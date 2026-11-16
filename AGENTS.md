@@ -66,10 +66,11 @@
 
 1. **API 계약 및 안정성 우선**: 프론트-백엔드가 연동된 기존 `/api/*` 계약을 보존하며, 현재 정상 동작하는 코드를 불필요하게 재작성하지 않습니다. 새 기능 추가보다 기존 기능 안정성을 우선합니다.
 2. **변경 영향 테스트 원칙**: 수정한 모듈과 직접 관련된 테스트만 실행하며, 이미 통과한 무관한 전체 테스트 스위트를 반복 실행하지 않습니다.
-3. **격리 DB 테스트 원칙**: DB 쓰기/스키마 변경이 포함된 테스트는 팀 공용 Supabase가 아닌 **격리된 테스트 PostgreSQL 환경** 또는 오프라인 Mock DB에서만 수행합니다.
+3. **격리 DB 테스트 원칙**: DB 쓰기/스키마 변경이 포함된 테스트는 팀 공용 Supabase가 아닌 **격리된 테스트 PostgreSQL 환경**(`backend/db/test-db-policy.js`, `RUN_ISOLATED_DB_TESTS=1`) 또는 오프라인 Mock DB에서만 수행합니다.
 4. **호환성**: Mac과 Windows 환경 모두에서 동작하도록 파일 경로, 스크립트, Origin 설정(`APP_ORIGIN`)을 고려합니다.
-5. **Git 승인 원칙**: `git commit`, `git push`, `reset`, 강제 푸시는 사용자가 명시적으로 요청할 때만 수행합니다.
-6. **외부 디자인 스킬(Taste Skill) 제한**: `.agents/skills/design-taste-frontend` 등 디자인 자료는 읽기 전용 참고만 허용하며, 내부 `.js`/`.mjs` 스크립트 실행·로컬 서버 실행·CDN 리소스 삽입·자동 브라우저 검사는 수행하지 않습니다.
+5. **프론트 디자인 보존**: 기기 비교 화면(`/compare`)은 [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)에 정의된 기존 팀 디자인을 그대로 유지합니다.
+6. **Git 승인 원칙**: `git commit`, `git push`, `reset`, 강제 푸시는 사용자가 명시적으로 요청할 때만 수행합니다.
+7. **외부 디자인 스킬(Taste Skill) 제한**: `.agents/skills/design-taste-frontend` 등 디자인 자료는 읽기 전용 참고만 허용하며, 내부 `.js`/`.mjs` 스크립트 실행·로컬 서버 실행·CDN 리소스 삽입·자동 브라우저 검사는 수행하지 않습니다.
 
 ---
 
@@ -95,11 +96,11 @@
 | [docs/DATA_COLLECTION_GUIDE.md](docs/DATA_COLLECTION_GUIDE.md) | 조원용 6개 제품군 데이터 수집 규격, CSV 작성, Import 절차 |
 | [docs/CATALOG_FIELD_MAP.md](docs/CATALOG_FIELD_MAP.md) | 6개 제품군 DB 컬럼·`JSONB`·추천/비교/업그레이드 엔진 매핑 기준 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 기기 비교 화면 기존 팀 디자인 보존 기준 문서 |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | 기능별 테스트 명세 및 추천 품질 평가 기준 |
 
 ---
 
 ## 9. 도구 호환성 안내 (Codex · Antigravity)
 
-- **단일 규칙 원본**: 이 문서(`AGENTS.md`)가 모든 AI 개발 도구의 유일한 공통 규칙 원본입니다.
-- **Codex**: 저장소 루트의 `AGENTS.md`를 작업 지침으로 사용합니다.
-- **Google Antigravity**: 루트의 `GEMINI.md`는 이 문서(`AGENTS.md`)를 가리키는 최소 연결 파일로 유지합니다. Antigravity가 `GEMINI.md` 없이 `AGENTS.md`만 자동으로 읽는지는 별도 검증 전까지 단정하지 않으며, 두 도구 모두 최종적으로는 `AGENTS.md`의 규칙을 따릅니다.
+- **단일 규칙 원본**: 저장소 루트의 `AGENTS.md`가 모든 AI 개발 도구의 유일한 공통 규칙 원본입니다.
+- **세션 안내**: 도구별 자동 인식 지원 여부는 환경에 따라 다를 수 있으므로, 새 세션 시작 시 `AGENTS.md`를 확인하도록 명시적으로 안내하는 것을 권장합니다.

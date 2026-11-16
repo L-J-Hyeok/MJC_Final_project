@@ -83,7 +83,7 @@
   - `router.beforeEach`가 `store.dispatch('restore')`(`/api/auth/me`)로 세션을 복원하며, `requiresAuth` 페이지에서 미인증 시 `/login?next=...`로 이동시킵니다.
   - `useMemberApi.js`는 API 호출 중 `401`이 반환되면 `store.commit('user', null)` 후 `/login`으로 이동시킵니다.
 - **로딩 · 빈 결과 · 네트워크 오류**: 네트워크 단절 시 `ApiError(0, 'NETWORK_ERROR')`를 발생시키며 자동 재전송하지 않습니다. 각 화면은 `loading`, `error`, 빈 배열 상태를 분리해 표시합니다.
-- **보안 수정 동기화 안내**: *(참고)* 현재 백엔드 인증·관리자 보안 보강 작업이 병행될 수 있으므로, `/api/auth/*` 및 `/api/admin/*` 응답/헤더 계약이 변경될 경우 `front/src/api/client.js`, `admin.js`, `store/index.js`와의 최종 동기화 확인이 필요합니다.
+- **보안 수정 동기화 안내**: 백엔드 관리자 권한(`ADMIN_USER_IDS`) 및 `backend/certs/prod-ca-2021.crt` TLS 검증이 적용되어 있으며, `/api/auth/*` 및 `/api/admin/*` 연동 시 해당 계약을 기준으로 확인합니다.
 
 ---
 
@@ -130,7 +130,7 @@
 | **4. 백엔드 API 변경 대응** | ① `front/src/api/*.js` 요청/매핑 수정 → ② `api/messages.js` 오류 코드 추가 → ③ 호출 `views/*.vue` 및 `store/index.js` 반영 | 영향받는 `front/test/*.test.cjs` |
 | **5. 회원가입·로그인 UI 수정** | ① `front/src/views/AuthView.vue` → ② `front/src/api/messages.js` → ③ `front/src/store/index.js` (`restore`/`login`) | `node --test test/home-ui.test.cjs` 및 백엔드 `test:auth` |
 | **6. 보유 기기·업그레이드 화면 수정** | ① `front/src/views/DevicesView.vue` → ② `front/src/components/UpgradeNotice.vue` → ③ `RecommendView.vue` 연계 확인 | `node --test test/devices-ui.test.cjs` |
-| **7. 제품 이미지 추가** | ① `front/assets-source/official-renders/README.md` 규칙 준수 → ② `npm run images:process` 실행 → ③ `front/src/utils/deviceImages.js` 매니페스트 등록 확인 | `node --test test/compare-ui.test.cjs` |
+| **7. 제품 이미지 추가** | ① 원본 이미지를 `front/assets-source/official-renders/originals/`에 `<모델번호>__<색상명>.<확장자>` 또는 `<모델번호>/<색상명>.<확장자>` 규칙으로 배치 (`metadata.json`에 출처·라이선스·`allowBgRemoval` 선택 등록) → ② `cd front && npm run images:process` 실행 (`front/public/images/official/optimized/` 생성 및 `user-official-renders.json` 자동 갱신, 미매칭은 `processing-report.json` 격리) → ③ `front/src/utils/deviceImages.js` 매니페스트 확인 | `node --test test/compare-ui.test.cjs` |
 | **8. Vuetify 공통 스타일 수정** | ① `front/src/design/tokens.js` → ② `front/src/plugins/vuetify.js` → ③ `front/src/styles/global.css` | `npm run build` 및 전체 `front/test/*.cjs` |
 
 ---
