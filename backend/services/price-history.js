@@ -115,8 +115,32 @@ async function getSmartphonePriceHistory(db, variantId, { range = '3m', now = ne
     { replacements: { resolvedVariantId, since, now }, type: QueryTypes.SELECT }
   );
 
+  let finalRows = obsRows;
+  if (!finalRows.length) {
+    const peerPub = pubClause.replaceAll('v.', 'peer_v.');
+    finalRows = await db.query(
+      `SELECT p.observed_at, (p.amount_krw + COALESCE(p.shipping_krw, 0)) AS total_krw
+       FROM smartphone_variants target_v
+       JOIN smartphones s ON s.id = target_v.smartphone_id
+       JOIN smartphone_variants peer_v ON peer_v.smartphone_id = target_v.smartphone_id
+         AND peer_v.storage_gb = target_v.storage_gb
+         AND peer_v.id <> target_v.id
+         AND peer_v.ram_gb = target_v.ram_gb
+       JOIN price_observations p ON p.variant_id = peer_v.id
+       WHERE target_v.id = CAST(:resolvedVariantId AS DECIMAL(20,0))
+         AND ${peerPub}
+         AND p.seller_name = '다나와 기준 최저가'
+         AND p.conditions_text LIKE '%[scope:capacity_common]%'
+         AND p.conditions_text NOT LIKE '%[scope:exact_color]%'
+         AND p.observed_at >= :since
+         AND p.observed_at <= :now
+       ORDER BY p.observed_at ASC`,
+      { replacements: { resolvedVariantId, since, now }, type: QueryTypes.SELECT }
+    );
+  }
+
   return buildPriceHistoryPayload({
-    rows: obsRows,
+    rows: finalRows,
     rangeKey,
     launchPriceKrw: variantRows[0].launch_price_krw,
     releasedOn: variantRows[0].released_on_kr,

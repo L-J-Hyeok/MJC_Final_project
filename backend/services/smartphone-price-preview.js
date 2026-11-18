@@ -136,7 +136,7 @@ function selectPrice({ candidate, observations = [], references = [], launch = n
   const id = String(candidate.variant_id);
   const valid = observations.filter(o => String(o.variant_id) === id && ['in_stock','is_new','is_unlocked','unconditional'].every(k => o[k] === true || o[k] === 1) && o.observed_at && o.expires_at && Number.isFinite(Date.parse(o.observed_at)) && Number.isFinite(Date.parse(o.expires_at)));
   const sale = catalog.selectBestPrice(valid, now).selected;
-  if (sale) return { ...empty, price_source: 'verified_sale', amount_krw: sale.amount_krw, shipping_krw: sale.shipping_krw, total_krw: sale.total_krw, budget_basis_krw: sale.total_krw, purchase_verified: true, source_url: sale.source_url, checked_at: sale.observed_at };
+  if (sale && sale.purchase_verified && !sale.is_expired) return { ...empty, price_source: 'verified_sale', amount_krw: sale.amount_krw, shipping_krw: sale.shipping_krw, total_krw: sale.total_krw, budget_basis_krw: sale.total_krw, purchase_verified: true, source_url: sale.source_url, checked_at: sale.observed_at };
   if (environment !== 'development' || allowDevelopmentPrices !== true) return empty;
   // These mappings must be curated on the server, never supplied by request bodies.
   const matches = references.filter(r => r.mapping_verified === true && String(r.variant_id) === id && r.storage_gb === candidate.storage_gb && r.color === candidate.color && r.ram_gb === candidate.ram_gb && positive(r.amount_krw));
@@ -151,20 +151,22 @@ function selectPrice({ candidate, observations = [], references = [], launch = n
 function buildCandidatePriceObject(row, observations = [], env = process.env, now = new Date(), customCurated = null) {
   const priceSummary = catalog.selectBestPrice(observations, now);
   const latest = priceSummary.latest_by_seller.filter(price => price.retained_observation)
-    .sort((a, b) => Number(b.color_scope === 'exact_color') - Number(a.color_scope === 'exact_color') ||
+    .sort((a, b) => Number(a.is_expired) - Number(b.is_expired) ||
+      Number(b.color_scope === 'exact_color') - Number(a.color_scope === 'exact_color') ||
       Date.parse(b.observed_at) - Date.parse(a.observed_at) ||
       (a.observation_id === b.observation_id ? 0 : BigInt(a.observation_id) < BigInt(b.observation_id) ? 1 : -1))[0];
   if (latest?.eligible) {
+    const isFreshVerified = !latest.is_expired && latest.purchase_verified === true;
     return {
       selected: {
         ...latest,
-        price_source: 'verified_sale',
+        price_source: isFreshVerified ? 'verified_sale' : 'reference_sale',
         budget_basis_krw: latest.total_krw,
-        purchase_verified: true,
+        purchase_verified: isFreshVerified,
         development_only: false,
         danawa_product_url: latest.danawa_product_url || null,
         checked_at: latest.observed_at,
-        warning: latest.warning || null
+        warning: latest.warning || (isFreshVerified ? null : '마지막 확인 시점 기준 참고 가격입니다. 24시간이 경과하여 현재 실제 판매가와 다를 수 있습니다.')
       },
       latest_by_seller: priceSummary.latest_by_seller
     };
@@ -184,7 +186,7 @@ function buildCandidatePriceObject(row, observations = [], env = process.env, no
         purchase_verified: false,
         development_only: false,
         eligible: false,
-        is_expired: false,
+        is_expired: Boolean(storedDanawaRef.is_expired),
         retained_observation: true,
         source_name: storedDanawaRef.source_name || 'danawa-cli',
         source_url: danawaUrl,

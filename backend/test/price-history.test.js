@@ -127,3 +127,34 @@ test('price-history HTTP routes resolve smartphone modelId -> variant_id in 1 qu
     connection.getDatabase = origGetDb;
   }
 });
+
+test('getSmartphonePriceHistory falls back to peer capacity_common observations when direct variant has none', async () => {
+  const seenSql = [];
+  const peerDb = {
+    getDialect: () => 'postgres',
+    async query(sql) {
+      seenSql.push(sql);
+      if (sql.includes('information_schema.COLUMNS')) return [];
+      if (sql.includes('FROM smartphone_variants v')) {
+        return [{ variant_id: '90000493', launch_price_krw: null, released_on_kr: '2024-07-24' }];
+      }
+      if (sql.includes('FROM price_observations') && !sql.includes('peer_v')) {
+        return [];
+      }
+      if (sql.includes('JOIN smartphone_variants peer_v')) {
+        assert.match(sql, /peer_v\.ram_gb = target_v\.ram_gb/);
+        assert.match(sql, /\[scope:capacity_common\]/);
+        assert.match(sql, /NOT LIKE '%\[scope:exact_color\]%'/);
+        return [{ observed_at: '2026-11-13T03:27:38.000Z', total_krw: 1250000 }];
+      }
+      return [];
+    }
+  };
+  const data = await getSmartphonePriceHistory(peerDb, '90000493', {
+    range: '1m',
+    now: new Date('2026-11-18T12:00:00Z')
+  });
+  assert.equal(data.summary.point_count, 1);
+  assert.deepEqual(data.points, [{ date: '2026-11-13', price_krw: 1250000 }]);
+  assert.ok(seenSql.some(s => s.includes('JOIN smartphone_variants peer_v')));
+});

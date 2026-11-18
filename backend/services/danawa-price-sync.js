@@ -565,10 +565,10 @@ function mapDanawaReferenceToObservationPayload(refPrice, variant, options = {})
     observed_at: observedAt,
     expires_at: expiresAt,
     conditions_text: `다나와 검색 기준 참고 최저가 (판매조건·배송비 미확인) [pcode:${productCode || 'unknown'}] ${colorOriginTag ? colorOriginTag + ' ' : ''}[scope:${refPrice.color_scope === 'capacity_common' ? 'capacity_common' : refPrice.color_scope === 'exact_color' ? 'exact_color' : 'unknown'}]`,
-    unconditional: 0,
-    in_stock: 0,
-    is_new: 1,
-    is_unlocked: 1,
+    unconditional: false,
+    in_stock: false,
+    is_new: true,
+    is_unlocked: true,
     product_code: productCode,
   };
 }
@@ -658,10 +658,10 @@ async function persistDanawaReferenceObservations(db, referenceOffers = [], opti
         observed_at: p.observed_at,
         expires_at: p.expires_at,
         conditions_text: p.conditions_text,
-        unconditional: 0,
-        in_stock: 0,
-        is_new: 1,
-        is_unlocked: 1,
+        unconditional: false,
+        in_stock: false,
+        is_new: true,
+        is_unlocked: true,
       };
 
       if (PriceObservationModel.rawAttributes?.price_metadata_json) {

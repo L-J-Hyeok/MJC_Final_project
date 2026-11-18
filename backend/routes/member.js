@@ -30,7 +30,7 @@ async function lockedProfile(uid,t){
  if(!p)throw v.fail('NOT_FOUND',404);
  return p;
 }
-async function increment(p,t,extra={}){if(p.version>=4294967295)throw v.fail('VERSION_EXHAUSTED',409);return p.update({...extra,version:p.version+1,updated_at:new Date()},{transaction:t});}
+async function increment(p,t,extra={}){if(p.version>=2147483647)throw v.fail('VERSION_EXHAUSTED',409);return p.update({...extra,version:p.version+1,updated_at:new Date()},{transaction:t});}
 async function invalidate(uid,t){await db().models.recommendations.destroy({where:{user_id:uid},transaction:t});}
 router.get('/profile',wrap(async(req,res)=>{
  v.object(req.query,[]);

@@ -20,18 +20,32 @@ function safeJson(value) {
 
 async function listAnnouncements(db, { onlyActive = false } = {}) {
   const where = onlyActive ? 'WHERE active IS TRUE' : '';
+  const columns = onlyActive
+    ? 'id, title, body, level, active, created_at, updated_at'
+    : 'id, title, body, level, active, created_by, created_at, updated_at';
   const rows = await db.query(
-    `SELECT id, title, body, level, active, created_by, created_at, updated_at
+    `SELECT ${columns}
      FROM admin_announcements
      ${where}
      ORDER BY created_at DESC
      LIMIT 50`,
     { type: QueryTypes.SELECT }
   );
-  return rows.map((row) => ({
-    ...row,
-    active: Boolean(row.active)
-  }));
+  return rows.map((row) => {
+    const entry = {
+      id: row.id,
+      title: row.title,
+      body: row.body,
+      level: row.level,
+      active: Boolean(row.active),
+      created_at: row.created_at,
+      updated_at: row.updated_at ?? null
+    };
+    if (!onlyActive) {
+      entry.created_by = row.created_by;
+    }
+    return entry;
+  });
 }
 
 async function createAnnouncement(db, { title, body, level = 'info', active = true }, adminUser) {
@@ -417,6 +431,22 @@ async function deleteNonAdminUser(db, targetUserId, { actorUserId, env = process
   return { deleted: true, id: String(targetId), email: user.email };
 }
 
+function parseHttpsProductUrl(raw) {
+  if (typeof raw !== 'string') throw catalog.fail('INVALID_INPUT', 422);
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2048) throw catalog.fail('INVALID_INPUT', 422);
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw catalog.fail('INVALID_INPUT', 422);
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) {
+    throw catalog.fail('INVALID_INPUT', 422);
+  }
+  return trimmed;
+}
+
 async function recordAdminPriceSnapshot(db, { category, variantId = null, modelId = null, skuId = null, amountKrw, sellerName, productUrl = null }) {
   const cat = String(category || '').trim().toLowerCase();
   const amount = Number(amountKrw);
@@ -424,14 +454,7 @@ async function recordAdminPriceSnapshot(db, { category, variantId = null, modelI
   if (!Number.isInteger(amount) || amount < 1000 || amount > 50000000 || !seller || seller.length > 100) {
     throw catalog.fail('INVALID_INPUT', 422);
   }
-  let url = 'https://prod.danawa.com/';
-  if (productUrl !== undefined && productUrl !== null && String(productUrl).trim() !== '') {
-    const trimmed = typeof productUrl === 'string' ? productUrl.trim() : '';
-    if (!/^https:\/\//i.test(trimmed) || trimmed.length > 2048) {
-      throw catalog.fail('INVALID_INPUT', 422);
-    }
-    url = trimmed;
-  }
+  const url = parseHttpsProductUrl(productUrl);
   const now = new Date();
 
   if (cat === 'smartphone') {
@@ -441,11 +464,11 @@ async function recordAdminPriceSnapshot(db, { category, variantId = null, modelI
       { replacements: { vid }, type: QueryTypes.SELECT }
     );
     if (!exists) throw catalog.fail('NOT_FOUND', 404);
-    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
     await db.query(
       `INSERT INTO price_observations
        (variant_id, source_name, source_url, seller_name, amount_krw, shipping_krw, observed_at, expires_at, conditions_text, unconditional, in_stock, is_new, is_unlocked)
-       VALUES (CAST(:vid AS DECIMAL(20,0)), 'admin_snapshot', :url, :seller, :amount, 0, :now, :expiresAt, '관리자 대시보드 수동 가격 스냅샷', TRUE, TRUE, TRUE, TRUE)`,
+       VALUES (CAST(:vid AS DECIMAL(20,0)), 'admin_snapshot', :url, :seller, :amount, NULL, :now, :expiresAt, '관리자 수동 참고 가격 (판매조건·배송비·재고·자급제 미확인)', FALSE, FALSE, FALSE, FALSE)`,
       { replacements: { vid, url, seller, amount, now, expiresAt }, type: QueryTypes.INSERT }
     );
     return { category: 'smartphone', variant_id: String(vid), amount_krw: amount, seller_name: seller, observed_at: now.toISOString() };
@@ -453,19 +476,26 @@ async function recordAdminPriceSnapshot(db, { category, variantId = null, modelI
 
   if (!Object.hasOwn(catalogCategories, cat)) throw catalog.fail('INVALID_INPUT', 422);
   const mid = catalog.id(modelId);
-  const sid = skuId ? catalog.id(skuId) : null;
+  const sid = skuId !== undefined && skuId !== null && skuId !== '' ? catalog.id(skuId) : null;
   const [modelRow] = await db.query(
     `SELECT id FROM catalog_models WHERE id = CAST(:mid AS DECIMAL(20,0)) AND category_code = :cat LIMIT 1`,
     { replacements: { mid, cat }, type: QueryTypes.SELECT }
   );
   if (!modelRow) throw catalog.fail('NOT_FOUND', 404);
 
-  const targetKey = sid ? `s:${sid}` : 'model';
+  if (sid) {
+    const [skuRow] = await db.query(
+      `SELECT id FROM catalog_skus WHERE id = CAST(:sid AS DECIMAL(20,0)) AND model_id = CAST(:mid AS DECIMAL(20,0)) AND category_code = :cat LIMIT 1`,
+      { replacements: { sid, mid, cat }, type: QueryTypes.SELECT }
+    );
+    if (!skuRow) throw catalog.fail('NOT_FOUND', 404);
+  }
+
   await db.query(
     `INSERT INTO catalog_price_observations
-     (model_id, sku_id, seller_name, amount_minor, currency, product_url, observed_at, checked_at, status, target_key)
-     VALUES (CAST(:mid AS DECIMAL(20,0)), ${sid ? 'CAST(:sid AS DECIMAL(20,0))' : 'NULL'}, :seller, :amount, 'KRW', :url, :now, :now, 'normal', :targetKey)`,
-    { replacements: { mid, ...(sid ? { sid } : {}), seller, amount, url, now, targetKey }, type: QueryTypes.INSERT }
+     (model_id, sku_id, seller_name, amount_minor, currency, product_url, observed_at, checked_at, status)
+     VALUES (CAST(:mid AS DECIMAL(20,0)), ${sid ? 'CAST(:sid AS DECIMAL(20,0))' : 'NULL'}, :seller, :amount, 'KRW', :url, :now, :now, 'normal')`,
+    { replacements: { mid, ...(sid ? { sid } : {}), seller, amount, url, now }, type: QueryTypes.INSERT }
   );
   return { category: cat, model_id: String(mid), sku_id: sid ? String(sid) : null, amount_krw: amount, seller_name: seller, observed_at: now.toISOString() };
 }

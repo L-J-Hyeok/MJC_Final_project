@@ -294,5 +294,6 @@ npm run serve
 | [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md) | 프론트엔드 화면별 API 연동 및 비교 디자인 유지 가이드 |
 | [docs/DB_SCHEMA.md](docs/DB_SCHEMA.md) | Supabase PostgreSQL 15개 운영 테이블 및 보안·복구 가이드 |
 | [docs/DATA_COLLECTION_GUIDE.md](docs/DATA_COLLECTION_GUIDE.md) | 6개 제품군 데이터 수집 규격, CSV 작성, Import 절차 |
+| [docs/PRICE_POLICY.md](docs/PRICE_POLICY.md) | 마지막 관측 가격 유지, 24시간 신선도, 다나와 수집·추이·관리자 수동 가격 정책 |
 | [docs/CATALOG_FIELD_MAP.md](docs/CATALOG_FIELD_MAP.md) | 6개 제품군 DB 컬럼·`JSONB`·추천/비교/업그레이드 엔진 매핑 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 기기 비교 화면 기존 팀 디자인 보존 기준 |

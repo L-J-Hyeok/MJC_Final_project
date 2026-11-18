@@ -140,14 +140,20 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
         return String(rep.vid) === '90000475' ? [{ id: '90000475' }] : [];
       }
       if (q.includes('INSERT INTO price_observations')) {
-        priceObservations.push({ ...rep });
+        priceObservations.push({ sql: q, ...rep });
         return [[], 1];
       }
       if (q.includes('SELECT id FROM catalog_models WHERE id =')) {
         return String(rep.mid) === '1' && rep.cat === 'tablet' ? [{ id: '1' }] : [];
       }
+      if (q.includes('SELECT id FROM catalog_skus WHERE id =')) {
+        return String(rep.sid) === '10' && String(rep.mid) === '1' && rep.cat === 'tablet' ? [{ id: '10' }] : [];
+      }
       if (q.includes('INSERT INTO catalog_price_observations')) {
-        catalogPriceObservations.push({ ...rep });
+        if (/\btarget_key\b/i.test(q)) {
+          throw new Error('cannot insert a non-DEFAULT value into column "target_key"');
+        }
+        catalogPriceObservations.push({ sql: q, ...rep });
         return [[], 1];
       }
 
@@ -280,14 +286,48 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
   assert.equal((await adminClient('GET', '/admin/price-targets?category=invalid')).status, 422);
 
   // Price snapshot writes + validation
-  const spSnap = await adminClient('POST', '/admin/price-snapshot', {
+  // Missing product_url is rejected (no fabricated Danawa fallback URL)
+  assert.equal((await adminClient('POST', '/admin/price-snapshot', {
     category: 'smartphone',
     variant_id: '90000475',
     amount_krw: 1090000,
     seller_name: '쿠팡'
+  }, adminCsrf)).status, 422);
+
+  const spSnap = await adminClient('POST', '/admin/price-snapshot', {
+    category: 'smartphone',
+    variant_id: '90000475',
+    amount_krw: 1090000,
+    seller_name: '쿠팡',
+    product_url: 'https://www.coupang.com/vp/products/12345'
   }, adminCsrf);
   assert.equal(spSnap.status, 201);
   assert.equal(priceObservations.length, 1);
+  assert.equal(priceObservations[0].url, 'https://www.coupang.com/vp/products/12345');
+  assert.equal(priceObservations[0].expiresAt.getTime() - priceObservations[0].now.getTime(), 24 * 60 * 60 * 1000);
+  assert.match(priceObservations[0].sql, /NULL,\s*:now,\s*:expiresAt,\s*'[^']+',\s*FALSE,\s*FALSE,\s*FALSE,\s*FALSE/);
+
+  const catalogService = require('../services/smartphone-catalog');
+  const evaluatedManual = catalogService.evaluateObservation({
+    id: '100',
+    variant_id: '90000475',
+    source_name: 'admin_snapshot',
+    source_url: priceObservations[0].url,
+    seller_name: priceObservations[0].seller,
+    amount_krw: priceObservations[0].amount,
+    shipping_krw: null,
+    observed_at: priceObservations[0].now,
+    expires_at: priceObservations[0].expiresAt,
+    conditions_text: '관리자 수동 참고 가격 (판매조건·배송비·재고·자급제 미확인)',
+    unconditional: false,
+    in_stock: false,
+    is_new: false,
+    is_unlocked: false
+  }, priceObservations[0].now);
+  assert.equal(evaluatedManual.price_source, 'reference_sale');
+  assert.equal(evaluatedManual.eligible, false);
+  assert.equal(evaluatedManual.purchase_verified, false);
+  assert.equal(evaluatedManual.is_expired, false);
 
   const tabSnap = await adminClient('POST', '/admin/price-snapshot', {
     category: 'tablet',
@@ -298,20 +338,49 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
   }, adminCsrf);
   assert.equal(tabSnap.status, 201);
   assert.equal(catalogPriceObservations.length, 1);
+  assert.equal(Object.hasOwn(catalogPriceObservations[0], 'targetKey'), false);
 
-  // Rejects non-https product_url and missing IDs cleanly
+  // Valid model-SKU link succeeds; mismatched SKU returns 404
+  const tabSkuSnap = await adminClient('POST', '/admin/price-snapshot', {
+    category: 'tablet',
+    model_id: '1',
+    sku_id: '10',
+    amount_krw: 990000,
+    seller_name: '삼성닷컴',
+    product_url: 'https://www.samsung.com/sec/'
+  }, adminCsrf);
+  assert.equal(tabSkuSnap.status, 201);
+  assert.equal(tabSkuSnap.body.data.sku_id, '10');
   assert.equal((await adminClient('POST', '/admin/price-snapshot', {
-    category: 'smartphone',
-    variant_id: '90000475',
-    amount_krw: 1090000,
-    seller_name: '쿠팡',
-    product_url: 'http://insecure.example.com'
-  }, adminCsrf)).status, 422);
+    category: 'tablet',
+    model_id: '1',
+    sku_id: '999',
+    amount_krw: 990000,
+    seller_name: '삼성닷컴',
+    product_url: 'https://www.samsung.com/sec/'
+  }, adminCsrf)).status, 404);
+
+  // Rejects non-https, malformed, or credentialed product_url and missing IDs cleanly
+  for (const badUrl of [
+    '',
+    'http://insecure.example.com',
+    'https://[invalid-url',
+    'https://user:pass@www.samsung.com/sec/'
+  ]) {
+    assert.equal((await adminClient('POST', '/admin/price-snapshot', {
+      category: 'smartphone',
+      variant_id: '90000475',
+      amount_krw: 1090000,
+      seller_name: '쿠팡',
+      product_url: badUrl
+    }, adminCsrf)).status, 422);
+  }
   assert.equal((await adminClient('POST', '/admin/price-snapshot', {
     category: 'smartphone',
     variant_id: '99999999',
     amount_krw: 1090000,
-    seller_name: '쿠팡'
+    seller_name: '쿠팡',
+    product_url: 'https://www.coupang.com/vp/products/12345'
   }, adminCsrf)).status, 404);
 
   // User list & self/admin delete guards
@@ -340,7 +409,13 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
   assert.equal(createRes.status, 201);
   const annId = createRes.body.data.id;
 
-  assert.equal((await userClient('GET', '/announcements')).body.data.length, 1);
+  const publicAnnRes = await userClient('GET', '/announcements');
+  assert.equal(publicAnnRes.body.data.length, 1);
+  assert.equal(Object.hasOwn(publicAnnRes.body.data[0], 'created_by'), false);
+  assert.equal(publicAnnRes.body.data[0].title, '시스템 점검 안내');
+  const adminAnnRes = await adminClient('GET', '/admin/announcements');
+  assert.equal(adminAnnRes.body.data.length, 1);
+  assert.equal(adminAnnRes.body.data[0].created_by, 'mjc');
   assert.equal((await adminClient('PATCH', `/admin/announcements/${annId}`, {}, adminCsrf)).status, 422);
   assert.equal((await adminClient('PATCH', `/admin/announcements/${annId}`, { active: false }, adminCsrf)).body.data.active, false);
   assert.equal((await userClient('GET', '/announcements')).body.data.length, 0);

@@ -6,7 +6,7 @@ function integer(x,max=1000000){if(!Number.isInteger(x)||x<1||x>max)throw fail()
 function option(x,values){if(x===undefined||x===null)return null;if(!values.includes(x))throw fail();return x;}
 function list(x,values,min,max){if(!Array.isArray(x)||x.length<min||x.length>max||new Set(x).size!==x.length||x.some(v=>!values.includes(v)))throw fail();return x;}
 function id(x){if(typeof x!=='string'||! /^(?:[1-9][0-9]{0,19})$/.test(x)||BigInt(x)>18446744073709551615n)throw fail();return x;}
-function version(x){return integer(x,4294967295);}
+function version(x){return integer(x,2147483647);}
 function profile(x){
  object(x,['expected_version','common','smartphone']);version(x.expected_version);
  object(x.common,['usages','spending_style','mobility','ecosystem','lifestyle_note']);

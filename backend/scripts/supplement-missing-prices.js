@@ -38,7 +38,7 @@ async function supplementMissingPrices() {
       v.color
     FROM smartphones s
     JOIN smartphone_variants v ON v.smartphone_id = s.id
-    WHERE s.verified = 1 AND v.verified = 1
+    WHERE s.verified IS TRUE AND v.verified IS TRUE
     ORDER BY s.id ASC, v.storage_gb ASC, v.id ASC
   `);
 

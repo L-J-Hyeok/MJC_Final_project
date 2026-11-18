@@ -103,6 +103,8 @@ function compareObservationRecency(a, b) {
   return left === right ? 0 : left > right ? -1 : 1;
 }
 
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
 // Evaluate a single price observation against reference timestamp `now`
 function evaluateObservation(obs, nowInput = new Date(), { pending = false } = {}) {
   const now = nowInput instanceof Date ? nowInput : new Date(nowInput);
@@ -120,13 +122,27 @@ function evaluateObservation(obs, nowInput = new Date(), { pending = false } = {
     : null;
 
   const observed = obs.observed_at != null && Number.isFinite(obsMs) && obsMs <= nowMs;
+  const hasValidExpiry = obs.expires_at != null && Number.isFinite(expMs) && Number.isFinite(obsMs) && expMs > obsMs;
+  const ttlWithin24h = hasValidExpiry && (expMs - obsMs) <= TWENTY_FOUR_HOURS_MS;
+  const isExpired = Boolean(
+    !Number.isFinite(obsMs) ||
+    !hasValidExpiry ||
+    expMs <= nowMs ||
+    (nowMs - obsMs) >= TWENTY_FOUR_HOURS_MS
+  );
 
   const flagsOk = ['unconditional', 'in_stock', 'is_new', 'is_unlocked'].every(key => obs[key] === true || obs[key] === 1);
   let metadata = obs.price_metadata_json || null;
   if (typeof metadata === 'string') { try { metadata = JSON.parse(metadata); } catch (_) { metadata = {}; } }
   const sellerPolicy = require('./danawa-seller-prices');
   const designated = !metadata || sellerPolicy.isAllowedSeller(metadata.seller_key);
-  const priceSource = metadata?.price_type || (obs.seller_name === '다나와 기준 최저가' ? 'danawa_reference' : 'verified_sale');
+  const priceSource = metadata?.price_type || (
+    obs.seller_name === '다나와 기준 최저가'
+      ? 'danawa_reference'
+      : obs.source_name === 'admin_snapshot'
+        ? 'reference_sale'
+        : 'verified_sale'
+  );
   let validUrl = false;
   try {
     const url = new URL(obs.source_url);
@@ -144,6 +160,7 @@ function evaluateObservation(obs, nowInput = new Date(), { pending = false } = {
     [obs.is_new, obs.is_unlocked].every(flag => flag === true || flag === 1));
   const eligible = Boolean(usable && priceSource === 'verified_sale' && flagsOk && total !== null
     && designated && (!metadata || (metadata.version === 1 && metadata.price_type === 'verified_sale')));
+  const purchaseVerified = Boolean(eligible && !isExpired && ttlWithin24h);
 
   return {
     observation_id: String(obs.id),
@@ -166,14 +183,14 @@ function evaluateObservation(obs, nowInput = new Date(), { pending = false } = {
     danawa_product_code: metadata?.product_code || null,
     seller_key: metadata?.seller_key || null,
     designated_seller: designated,
-    purchase_verified: eligible,
+    purchase_verified: purchaseVerified,
     warning: metadata ? '조회 시점의 참고 정보입니다. 배송비·판매 조건에 따라 실제 결제금액이 달라질 수 있습니다.' : null,
     conditions_text: obs.conditions_text,
     unconditional: obs.unconditional == null ? null : Boolean(obs.unconditional),
     in_stock: obs.in_stock == null ? null : Boolean(obs.in_stock),
     is_new: obs.is_new == null ? null : Boolean(obs.is_new),
     is_unlocked: obs.is_unlocked == null ? null : Boolean(obs.is_unlocked),
-    is_expired: false,
+    is_expired: isExpired,
     eligible
   };
 }
@@ -206,6 +223,7 @@ function selectBestPrice(observations, nowInput = new Date()) {
 
   evaluatedLatest.sort((a, b) => {
     if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+    if (a.is_expired !== b.is_expired) return a.is_expired ? 1 : -1;
     if (a.total_krw !== null && b.total_krw !== null && a.total_krw !== b.total_krw) {
       return a.total_krw - b.total_krw;
     }
@@ -381,7 +399,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
 }
 
 function effectiveBudgetPriceKrw(price, now = new Date()) {
-  if (!price || price.is_expired) return null;
+  if (!price || (price.is_expired && !price.retained_observation)) return null;
   if (!price.retained_observation && price.expires_at != null) {
     const expiry = Date.parse(price.expires_at);
     if (!Number.isFinite(expiry) || expiry <= new Date(now).getTime()) return null;
@@ -392,7 +410,7 @@ function effectiveBudgetPriceKrw(price, now = new Date()) {
       return price.budget_basis_krw;
     }
   }
-  if (price.price_source === 'danawa_reference' && !price.is_expired && price.observation_id) {
+  if (price.price_source === 'danawa_reference' && (!price.is_expired || price.retained_observation) && price.observation_id) {
     const basis = Number(price.budget_basis_krw || price.amount_krw);
     if (Number.isSafeInteger(basis) && basis > 0) return basis;
   }
@@ -485,6 +503,7 @@ function buildRelaxationQuestions(hard) {
 }
 
 module.exports = {
+  TWENTY_FOUR_HOURS_MS,
   fail,
   id,
   integer,

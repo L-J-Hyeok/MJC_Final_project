@@ -379,3 +379,117 @@ test('Phase 3 verification report JSON file integrity checks', () => {
     assert.equal(item.verification_reason_code, 'UNRELEASED_STORAGE_COLOR_COMBINATION');
   }
 });
+
+test('candidate registration duplicate check distinguishes RAM identity and preserves NULL/true/false booleans', async () => {
+  const registrationService = require('../services/smartphone-candidate-registration');
+
+  // 1. Duplicate check includes COALESCE(ram_gb, 0) matching UNIQUE(smartphone_id, storage_gb, ram_identity_gb, color)
+  const existingVariants = [
+    { id: 101, smartphone_id: '90000126', storage_gb: 1024, ram_gb: 12, color: '티타늄 블랙' },
+    { id: 102, smartphone_id: '90000106', storage_gb: 256, ram_gb: null, color: '블랙' }
+  ];
+  const mockDupDb = {
+    async query(sql, { replacements }) {
+      assert.match(sql, /COALESCE\(ram_gb,\s*0\)\s*=\s*:ram_identity_gb/);
+      const matched = existingVariants.filter(
+        (v) =>
+          String(v.smartphone_id) === String(replacements.smartphone_id) &&
+          Number(v.storage_gb) === Number(replacements.storage_gb) &&
+          Number(v.ram_gb ?? 0) === Number(replacements.ram_identity_gb) &&
+          v.color === replacements.color
+      );
+      return [matched];
+    }
+  };
+
+  // Same model/storage/color with different RAM (16GB vs 12GB) is NOT duplicate
+  const diffRam = await registrationService.checkRegistrationDuplicate({
+    candidate_kind: 'new_variant',
+    target_smartphone_id: '90000126',
+    storage_gb: 1024,
+    ram_gb: 16,
+    color: '티타늄 블랙'
+  }, mockDupDb, null);
+  assert.equal(diffRam.is_duplicate, false);
+
+  // Exact same RAM (12GB) IS duplicate
+  const sameRam = await registrationService.checkRegistrationDuplicate({
+    candidate_kind: 'new_variant',
+    target_smartphone_id: '90000126',
+    storage_gb: 1024,
+    ram_gb: 12,
+    color: '티타늄 블랙'
+  }, mockDupDb, null);
+  assert.equal(sameRam.is_duplicate, true);
+  assert.equal(sameRam.existing_id, 101);
+
+  // NULL RAM matches existing NULL RAM (ram_identity_gb = 0)
+  const nullRam = await registrationService.checkRegistrationDuplicate({
+    candidate_kind: 'new_variant',
+    target_smartphone_id: '90000106',
+    storage_gb: 256,
+    ram_gb: null,
+    color: '블랙'
+  }, mockDupDb, null);
+  assert.equal(nullRam.is_duplicate, true);
+  assert.equal(nullRam.existing_id, 102);
+
+  // 2. Unverified supports_5g / wireless_charging remain NULL (not coerced to false), while true/false are preserved
+  const insertedPayloads = [];
+  const makeCandidate = (id, specs) => ({
+    candidate_id: id,
+    candidate_kind: 'new_model',
+    brand: 'samsung',
+    model_name: 'Test Phone',
+    domestic_model_number: `SM-TEST-${id}`,
+    released_on_kr: '2026-01-01',
+    verification_status: 'VERIFIED',
+    official_sources: ['https://www.samsung.com/sec/test'],
+    specs,
+    phase3_payload: { model: {}, variants: [] },
+    admin_review: { admin_status: 'approved', history: [] },
+    registration: null
+  });
+
+  const candidatesById = new Map([
+    ['null_bools', makeCandidate('null_bools', { os: 'android' })],
+    ['explicit_bools', makeCandidate('explicit_bools', { os: 'android', supports_5g: true, wireless_charging: false })]
+  ]);
+  const mockStore = {
+    getCandidateById: async (id) => candidatesById.get(id) || null,
+    recordRegistration: async (id) => candidatesById.get(id)
+  };
+  const mockRegDb = {
+    getDialect: () => 'postgres',
+    transaction: async (fn) => fn({}),
+    async query(sql, { replacements }) {
+      if (sql.startsWith('SELECT id, brand')) return [[]];
+      if (sql.startsWith('INSERT INTO smartphones')) {
+        insertedPayloads.push({
+          supports_5g: replacements.supports_5g,
+          wireless_charging: replacements.wireless_charging
+        });
+        return [[{ last_id: String(insertedPayloads.length + 500) }]];
+      }
+      return [[]];
+    }
+  };
+
+  await registrationService.registerApprovedCandidate({
+    candidateId: 'null_bools',
+    adminUser: { id: '1', email: 'admin@test.invalid' },
+    db: mockRegDb,
+    reviewStore: mockStore
+  });
+  await registrationService.registerApprovedCandidate({
+    candidateId: 'explicit_bools',
+    adminUser: { id: '1', email: 'admin@test.invalid' },
+    db: mockRegDb,
+    reviewStore: mockStore
+  });
+
+  assert.strictEqual(insertedPayloads[0].supports_5g, null);
+  assert.strictEqual(insertedPayloads[0].wireless_charging, null);
+  assert.strictEqual(insertedPayloads[1].supports_5g, true);
+  assert.strictEqual(insertedPayloads[1].wireless_charging, false);
+});

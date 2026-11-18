@@ -487,3 +487,50 @@ test('latest valid stored observation supersedes old price and invalid replaceme
   }
   assert.equal(select([old]).expires_at, '2026-11-02T00:00:00.000Z');
 });
+
+test('PostgreSQL compatibility: salesChannel JSONB syntax and strict boolean reference observation payloads', async () => {
+  const salesChannel = require('../services/smartphone-sales-channel');
+  const pgSql = salesChannel.sql('s', true, true);
+  assert.match(pgSql, /review_metadata_json ->> 'channel'/);
+  assert.doesNotMatch(pgSql, /JSON_EXTRACT|JSON_UNQUOTE/i);
+
+  const now = new Date('2026-11-18T12:00:00.000Z');
+  const refPrice = {
+    amount_krw: 1190000,
+    danawa_product_url: 'https://prod.danawa.com/info/?pcode=99999999',
+    danawa_product_code: '99999999',
+    observed_at: now.toISOString(),
+    expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    color_scope: 'capacity_common'
+  };
+  const payload = syncService.mapDanawaReferenceToObservationPayload(refPrice, { variant_id: '90000500' }, { now, ttlHours: 24 });
+  assert.strictEqual(payload.unconditional, false);
+  assert.strictEqual(payload.in_stock, false);
+  assert.strictEqual(payload.is_new, true);
+  assert.strictEqual(payload.is_unlocked, true);
+
+  const createdRows = [];
+  const mockDb = {
+    transaction: async (fn) => fn({ LOCK: { UPDATE: 'UPDATE' } }),
+    models: {
+      smartphone_variants: { findByPk: async () => ({ id: '90000500' }) },
+      price_observations: {
+        rawAttributes: {},
+        findOne: async () => null,
+        create: async (data) => { createdRows.push(data); return data; }
+      }
+    }
+  };
+  const res = await syncService.persistDanawaReferenceObservations(mockDb, [{ refPrice, variant: { variant_id: '90000500' } }], {
+    apply: true,
+    allowDbWrite: true,
+    permissionRef: 'unit-test-pg-bool',
+    now,
+    ttlHours: 24
+  });
+  assert.equal(res.insertedCount, 1);
+  assert.strictEqual(createdRows[0].unconditional, false);
+  assert.strictEqual(createdRows[0].in_stock, false);
+  assert.strictEqual(createdRows[0].is_new, true);
+  assert.strictEqual(createdRows[0].is_unlocked, true);
+});

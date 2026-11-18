@@ -2,6 +2,13 @@
 
 const verifier = require('./smartphone-candidate-verifier');
 
+function normalizeNullableBoolean(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'boolean') return value;
+  if (value === 1 || value === 0) return Boolean(value);
+  return null;
+}
+
 function createRegistrationError(status, code, message, extra = {}) {
   const err = new Error(message || code);
   err.status = status;
@@ -142,12 +149,17 @@ async function checkRegistrationDuplicate(candidate, db, transaction) {
       };
     }
   } else if (candidate.candidate_kind === 'new_variant') {
+    const ramIdentityGb =
+      candidate.ram_gb !== null && candidate.ram_gb !== undefined && Number.isFinite(Number(candidate.ram_gb))
+        ? Number(candidate.ram_gb)
+        : 0;
     const [rows] = await db.query(
-      'SELECT id, smartphone_id, storage_gb, ram_gb, color, review_status, verified FROM smartphone_variants WHERE smartphone_id = :smartphone_id AND storage_gb = :storage_gb AND color = :color',
+      'SELECT id, smartphone_id, storage_gb, ram_gb, color, review_status, verified FROM smartphone_variants WHERE smartphone_id = :smartphone_id AND storage_gb = :storage_gb AND COALESCE(ram_gb, 0) = :ram_identity_gb AND color = :color',
       {
         replacements: {
           smartphone_id: String(candidate.target_smartphone_id),
           storage_gb: Number(candidate.storage_gb),
+          ram_identity_gb: ramIdentityGb,
           color: candidate.color || 'unspecified',
         },
         transaction,
@@ -285,8 +297,8 @@ async function registerApprovedCandidate({
             refresh_hz: candidate.specs?.refresh_hz ?? mPayload.refresh_hz ?? null,
             battery_mah: candidate.specs?.battery_mah ?? mPayload.battery_mah ?? null,
             weight_g: candidate.specs?.weight_g ?? mPayload.weight_g ?? null,
-            supports_5g: (candidate.specs?.supports_5g ?? mPayload.supports_5g) ? true : false,
-            wireless_charging: (candidate.specs?.wireless_charging ?? mPayload.wireless_charging) ? true : false,
+            supports_5g: normalizeNullableBoolean(candidate.specs?.supports_5g ?? mPayload.supports_5g),
+            wireless_charging: normalizeNullableBoolean(candidate.specs?.wireless_charging ?? mPayload.wireless_charging),
             source_name: mPayload.source_name || candidate.source_name || '제조사 공식',
             source_url: mPayload.source_url || candidate.official_sources?.[0] || null,
             official_product_url:

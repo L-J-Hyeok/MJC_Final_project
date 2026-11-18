@@ -22,7 +22,7 @@ async function collectAllLivePrices() {
   const { searchDanawa } = await import('danawa-cli');
   const db = conn.getDatabase();
   const pubSql = await publication.sql(db);
-  const chanSql = salesChannel.sql('s', true);
+  const chanSql = salesChannel.sql('s', true, db.getDialect?.() === 'postgres');
 
   const [variants] = await db.query(`
     SELECT

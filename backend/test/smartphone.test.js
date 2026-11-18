@@ -48,14 +48,32 @@ test('T06/T08/T15: last normal price retention, seller latest-normal rule, and s
   assert.equal(justUnder.is_expired, false);
   assert.equal(justUnder.total_krw, 1000000);
 
-  // An old expiry timestamp does not invalidate the last normal price.
+  // An old expiry timestamp marks is_expired=true and purchase_verified=false,
+  // while keeping retained_observation=true so the last normal price remains displayable.
   const exact24h = catalog.evaluateObservation({
     ...baseObs,
     observed_at: '2026-11-08T12:00:00.000Z',
     expires_at: '2026-11-09T12:00:00.000Z'
   }, now);
   assert.equal(exact24h.eligible, true);
-  assert.equal(exact24h.is_expired, false);
+  assert.equal(exact24h.retained_observation, true);
+  assert.equal(exact24h.is_expired, true);
+  assert.equal(exact24h.purchase_verified, false);
+
+  // Fresh observation takes priority over an older expired observation; expired remains retained when alone
+  const expiredOnlySelection = catalog.selectBestPrice([
+    { ...baseObs, id: '11', observed_at: '2026-11-08T08:00:00.000Z', expires_at: '2026-11-09T08:00:00.000Z' }
+  ], now);
+  assert.ok(expiredOnlySelection.selected);
+  assert.equal(expiredOnlySelection.selected.is_expired, true);
+  assert.equal(expiredOnlySelection.selected.retained_observation, true);
+  assert.equal(expiredOnlySelection.selected.purchase_verified, false);
+  const freshOverExpired = catalog.selectBestPrice([
+    { ...baseObs, id: '11', seller_name: 'SellerOld', amount_krw: 800000, shipping_krw: 0, observed_at: '2026-11-08T08:00:00.000Z', expires_at: '2026-11-09T08:00:00.000Z' },
+    { ...baseObs, id: '12', seller_name: 'SellerFresh', amount_krw: 950000, shipping_krw: 0, observed_at: '2026-11-09T11:00:00.000Z', expires_at: '2026-11-10T11:00:00.000Z' }
+  ], now);
+  assert.equal(freshOverExpired.selected.seller_name, 'SellerFresh');
+  assert.equal(freshOverExpired.selected.is_expired, false);
 
   // Future observed_at -> ineligible
   const futureObs = catalog.evaluateObservation({
@@ -227,4 +245,86 @@ test('T10/T11/T12: eligible_reasons only include verified catalog comparisons an
     'lighter_than_owned',
     'higher_refresh_than_owned'
   ]);
+});
+
+test('Price retention and expiration status: expired prices stay displayed as reference without purchase_verified', () => {
+  const preview = require('../services/smartphone-price-preview');
+  const now = new Date('2026-11-18T12:00:00.000Z');
+  const row = {
+    variant_id: '500',
+    phone_verified: true,
+    variant_verified: true,
+    brand: 'samsung',
+    model_name: 'Galaxy S25',
+    storage_gb: 256,
+    ram_gb: 12,
+    color: '블랙'
+  };
+
+  // 1. Expired verified_sale stays displayed as retained reference_sale with is_expired=true & purchase_verified=false
+  const expiredSale = {
+    id: '501',
+    variant_id: '500',
+    source_name: 'TestSource',
+    source_url: 'https://www.samsung.com/sec/smartphones/',
+    seller_name: '삼성닷컴',
+    amount_krw: 1090000,
+    shipping_krw: 0,
+    observed_at: '2026-11-16T12:00:00.000Z',
+    expires_at: '2026-11-17T12:00:00.000Z',
+    conditions_text: '무조건 자급제 신품',
+    unconditional: true,
+    in_stock: true,
+    is_new: true,
+    is_unlocked: true
+  };
+  const expiredPreview = preview.buildCandidatePriceObject(row, [expiredSale], { NODE_ENV: 'production' }, now);
+  assert.ok(expiredPreview.selected);
+  assert.equal(expiredPreview.selected.total_krw, 1090000);
+  assert.equal(expiredPreview.selected.is_expired, true);
+  assert.equal(expiredPreview.selected.retained_observation, true);
+  assert.equal(expiredPreview.selected.purchase_verified, false);
+  assert.equal(expiredPreview.selected.price_source, 'reference_sale');
+
+  // selectPrice in production rejects expired or >24h TTL observations as verified_sale
+  const freshSale = {
+    ...expiredSale,
+    id: '502',
+    observed_at: '2026-11-18T10:00:00.000Z',
+    expires_at: '2026-11-19T10:00:00.000Z'
+  };
+  const over24hTtlSale = {
+    ...freshSale,
+    id: '503',
+    expires_at: '2026-11-20T10:00:00.000Z'
+  };
+  assert.equal(preview.selectPrice({ candidate: row, observations: [freshSale], environment: 'production', now }).price_source, 'verified_sale');
+  assert.equal(preview.selectPrice({ candidate: row, observations: [expiredSale], environment: 'production', now }).price_source, null);
+  assert.equal(preview.selectPrice({ candidate: row, observations: [over24hTtlSale], environment: 'production', now }).price_source, null);
+
+  // 2. Expired danawa_reference stays displayed with is_expired=true & retained_observation=true
+  const expiredDanawa = {
+    id: '504',
+    variant_id: '500',
+    source_name: 'danawa-cli',
+    source_url: 'https://prod.danawa.com/info/?pcode=12345678',
+    seller_name: '다나와 기준 최저가',
+    amount_krw: 980000,
+    shipping_krw: null,
+    observed_at: '2026-11-12T18:00:00.000Z',
+    expires_at: '2026-11-13T18:00:00.000Z',
+    conditions_text: '다나와 기준 최저가 [scope:capacity_common]',
+    unconditional: false,
+    in_stock: false,
+    is_new: true,
+    is_unlocked: true
+  };
+  const danawaPreview = preview.buildCandidatePriceObject(row, [expiredDanawa], { NODE_ENV: 'production' }, now);
+  assert.ok(danawaPreview.selected);
+  assert.equal(danawaPreview.selected.amount_krw, 980000);
+  assert.equal(danawaPreview.selected.price_source, 'danawa_reference');
+  assert.equal(danawaPreview.selected.is_expired, true);
+  assert.equal(danawaPreview.selected.retained_observation, true);
+  assert.equal(danawaPreview.selected.purchase_verified, false);
+  assert.equal(catalog.effectiveBudgetPriceKrw(danawaPreview.selected, now), 980000);
 });
