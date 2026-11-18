@@ -8,7 +8,9 @@ const { QueryTypes } = require('sequelize');
 const connection = require('../db/connection');
 const catalog = require('../services/smartphone-catalog');
 const pricePreview = require('../services/smartphone-price-preview');
+const priceHistory = require('../services/price-history');
 const upgradeAdvisor = require('../services/upgrade-advisor');
+const { resolveProductImages } = require('../services/product-image-resolver');
 const memberRouter = require('./member');
 
 const router = express.Router();
@@ -98,6 +100,13 @@ function formatVariantRow(row, priceSummary, now) {
     ram_gb: row.ram_gb === null ? null : Number(row.ram_gb),
     color: row.color,
     official_product_url: row.official_product_url || null,
+    ...resolveProductImages({
+      category: 'smartphone',
+      brand: row.brand,
+      model_number: row.domestic_model_number,
+      model_name: row.model_name,
+      color: row.color
+    }),
     details_json: parseJsonColumn(row.details_json),
     launch_price_krw: row.launch_price_krw === null || row.launch_price_krw === undefined ? null : Number(row.launch_price_krw),
     launch_price_metadata_json: parseJsonColumn(row.launch_price_metadata_json),
@@ -250,6 +259,18 @@ router.get('/smartphones', wrap(async (req, res) => {
     as_of: now.toISOString(),
     next_cursor: hasMore ? data[data.length - 1].variant_id : null
   });
+}));
+
+// GET /api/smartphones/variants/:variantId/price-history?range=1m|3m|6m|1y
+router.get('/smartphones/variants/:variantId/price-history', wrap(async (req, res) => {
+  catalog.object(req.query, ['range']);
+  const variantId = catalog.id(req.params.variantId);
+  const includeTest = Boolean(process.env.NODE_ENV === 'test' && req.session?.user_id);
+  const data = await priceHistory.getSmartphonePriceHistory(db(), variantId, {
+    range: req.query.range,
+    includeTest
+  });
+  res.json({ data });
 }));
 
 // GET /api/smartphones/:variantId — Single smartphone variant detail, specs, and latest/expired prices

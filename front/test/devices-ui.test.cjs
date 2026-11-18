@@ -1,12 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 const {parse,compileScript}=require('@vue/compiler-sfc'),{transformSync}=require('@babel/core'),vue=require('vue'),{renderToString}=require('@vue/server-renderer')
-const source=fs.readFileSync(path.resolve(__dirname,'../src/views/DevicesView.vue'),'utf8')
+const source=fs.readFileSync(path.resolve(__dirname,'../src/components/profile/MyDevicesSection.vue'),'utf8')
 async function render(devices=[],offer=null){
- const seeded=source.replace('devices=ref([]),offer=ref(null),loaded=ref(false)',`devices=ref(${JSON.stringify(devices)}),offer=ref(${JSON.stringify(offer)}),loaded=ref(true)`)
+ const seeded=source.replace('const devices = ref([])\nconst offer = ref(null)\nconst loaded = ref(false)',`const devices = ref(${JSON.stringify(devices)})\nconst offer = ref(${JSON.stringify(offer)})\nconst loaded = ref(true)`)
  const js=compileScript(parse(seeded).descriptor,{id:'devices-test',inlineTemplate:true}).content
  const code=transformSync(js,{configFile:false,babelrc:false,plugins:['@babel/plugin-transform-modules-commonjs']}).code
  const button={setup:(_,ctx)=>()=>vue.h('button',ctx.attrs,ctx.slots.default?.())}
- const module={exports:{}};new Function('require','module','exports',code)(name=>name==='vue'?vue:name.includes('AppButton')?{default:button,__esModule:true}:name.includes('UpgradeNotice')?{default:{render:()=>null},__esModule:true}:name.includes('useMemberApi')?{useMemberApi:()=>()=>{throw Error('Real API forbidden')},memberMessage:()=>''}:require(name),module,module.exports)
+ const module={exports:{}};new Function('require','module','exports',code)(name=>name==='vue'?vue:name.includes('AppButton')?{default:button,__esModule:true}:name.includes('UpgradeNotice')?{default:{render:()=>null},__esModule:true}:name.includes('useMemberApi')?{useMemberApi:()=>()=>{throw Error('Real API forbidden')},memberMessage:()=>''}:name.includes('useHomeTheme')?{useHomeTheme:()=>({current:'dark',isWhite:false})}:name.includes('deviceImages')?{resolveDeviceImage:()=>null}:require(name),module,module.exports)
  const app=vue.createSSRApp(module.exports.default)
  app.component('v-icon',{setup:(_,ctx)=>()=>vue.h('span',ctx.attrs,ctx.slots.default?.())})
  app.component('v-card',button)

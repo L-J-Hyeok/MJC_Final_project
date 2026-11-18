@@ -15,6 +15,7 @@
  */
 
 import userOfficialRenders from '../data/user-official-renders.json'
+import productColorImageMap from '../data/product-color-image-map.json'
 
 export const IMAGE_POLICY = 'official_render_only'
 
@@ -657,6 +658,12 @@ function isAllowedOfficialExplicitUrl(rawUrl) {
   return trimmed.startsWith('/images/official/')
 }
 
+function isVerifiedColorMapAssetUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return false
+  const trimmed = rawUrl.trim()
+  return trimmed.startsWith('/images/official/') || trimmed.startsWith('/images/products/')
+}
+
 function buildManifestIndex(rawEntries, origin) {
   const byKey = new Map()
   const byCode = new Map()
@@ -793,7 +800,14 @@ function findReferenceInIndex(index, product) {
 export function createDeviceImageResolver(
   customUserRegistry = userOfficialRenders,
   customManifest = DEVICE_MODEL_IMAGE_MANIFEST,
-  customReferenceManifest = MODEL_REFERENCE_IMAGE_MANIFEST
+  customReferenceManifest = MODEL_REFERENCE_IMAGE_MANIFEST,
+  customColorMap = (
+    customUserRegistry === userOfficialRenders &&
+    customManifest === DEVICE_MODEL_IMAGE_MANIFEST &&
+    customReferenceManifest === MODEL_REFERENCE_IMAGE_MANIFEST
+  )
+    ? productColorImageMap
+    : null
 ) {
   const userIndex = buildManifestIndex(customUserRegistry?.entries || {}, 'user_provided')
   const builtInIndex = buildManifestIndex(customManifest, 'official_newsroom')
@@ -861,8 +875,79 @@ export function createDeviceImageResolver(
     }
   }
 
+  function resolveColorAliasCandidates(rawColor) {
+    // shortcut: mirrors backend resolveColorCandidates without cross-package ESM/CJS coupling
+    const base = normalizeColorKey(rawColor)
+    if (!base) return []
+    const out = [base]
+    for (const [canonical, list] of Object.entries(customColorMap?.colorAliases || {})) {
+      if (!Array.isArray(list)) continue
+      const ck = normalizeColorKey(canonical)
+      if (ck !== base && !list.some(a => normalizeColorKey(a) === base)) continue
+      for (const raw of [ck, ...list]) {
+        const k = normalizeColorKey(raw)
+        if (k && !out.includes(k)) out.push(k)
+      }
+    }
+    return out
+  }
+
+  function lookupInColorMap(product) {
+    if (!product || typeof product !== 'object') return null
+    const byModelColor = customColorMap?.byModelColor
+    if (!byModelColor || typeof byModelColor !== 'object') return null
+    const cat = normalizeBrand(product.category || 'smartphone') || 'smartphone'
+    const code = normalizeCode(product.domestic_model_number || product.model_number)
+    const brandKey = normalizeBrand(product.brand)
+    const modelKey = normalizeModelName(product.model_name).replace(/\+/g, ' plus ').replace(/[^a-z0-9가-힣]+/g, '')
+    const colorCandidates = resolveColorAliasCandidates(product.color)
+    if (!colorCandidates.length) return null
+
+    for (const ck of colorCandidates) {
+      const entry =
+        (code && byModelColor[`${cat}::${code}::${ck}`]) ||
+        (brandKey && modelKey && byModelColor[`${cat}::${brandKey}::${modelKey}::${ck}`]) ||
+        null
+      const url = typeof entry === 'string' ? entry : entry?.url
+      if (url && isVerifiedColorMapAssetUrl(url)) {
+        return {
+          key: code || `${brandKey}-${modelKey}`,
+          origin: 'official_color_map',
+          category: cat,
+          brand: brandKey,
+          domesticModelNumber: code || null,
+          storageGb: product.storage_gb ?? null,
+          url: url.trim(),
+          color: product.color || null,
+          matchedColor: product.color || null,
+          orientation: entry?.orientation || 'front-and-back',
+          transparent: Boolean(entry?.transparent),
+          format: entry?.format || (url.endsWith('.png') ? 'png' : 'jpg'),
+          sourceName: entry?.sourceName || '제조사 공식 스토어',
+          sourceUrl: entry?.sourceUrl || null,
+          scope: 'official_render_variant'
+        }
+      }
+    }
+    return null
+  }
+
   function getDeviceImageMeta(product) {
     if (!product || typeof product !== 'object') return null
+    if (isAllowedOfficialExplicitUrl(product.variant_image_url)) {
+      const explicitUrl = product.variant_image_url.trim()
+      return {
+        url: explicitUrl,
+        scope: 'official_render_variant',
+        transparent: explicitUrl.toLowerCase().endsWith('.png'),
+        orientation: 'front-and-back',
+        format: explicitUrl.toLowerCase().endsWith('.png') ? 'png' : 'jpg',
+        color: product.color || null,
+        matchedColor: product.color || null,
+        origin: 'backend_variant_official'
+      }
+    }
+
     // Priority 1: User-supplied processed official renders (exact model + DB color)
     const userMatch = lookupInIndex(userIndex, product)
     if (userMatch) return userMatch
@@ -871,9 +956,31 @@ export function createDeviceImageResolver(
     const builtInMatch = lookupInIndex(builtInIndex, product)
     if (builtInMatch) return builtInMatch
 
+    // Priority 2.5: Official per-color product map (exact model + DB color)
+    const colorMapMatch = lookupInColorMap(product)
+    if (colorMapMatch) return colorMapMatch
+
     // Priority 3: Teammate model-representative JPG asset from /images/products/
     const refMatch = lookupInReferenceIndex(product)
     if (refMatch) return refMatch
+
+    if (
+      customReferenceManifest &&
+      Object.keys(customReferenceManifest).length > 0 &&
+      typeof product.image_url === 'string' &&
+      product.image_url.trim().startsWith('/images/products/') &&
+      !product.image_url.includes('..')
+    ) {
+      return {
+        url: product.image_url.trim(),
+        scope: 'model_reference',
+        transparent: false,
+        orientation: 'front-and-back',
+        format: 'jpg',
+        color: product.color || null,
+        origin: 'backend_product_reference'
+      }
+    }
 
     // Priority 4: null -> clean SVG placeholder fallback
     return null
@@ -904,6 +1011,7 @@ export function createDeviceImageResolver(
 
   function isModelReferenceImage(product) {
     if (!product || typeof product !== 'object') return false
+    if (isAllowedOfficialExplicitUrl(product.variant_image_url)) return false
     const meta = getDeviceImageMeta(product)
     return Boolean(meta?.url && meta?.scope === 'model_reference')
   }
@@ -933,6 +1041,12 @@ export function createDeviceImageResolver(
     for (const ref of Object.values(customReferenceManifest || {})) {
       if (typeof ref?.url === 'string') {
         paths.push(ref.url)
+      }
+    }
+    for (const entry of Object.values(customColorMap?.byModelColor || {})) {
+      const url = typeof entry === 'string' ? entry : entry?.url
+      if (isVerifiedColorMapAssetUrl(url)) {
+        paths.push(url.trim())
       }
     }
     return [...new Set(paths)]
@@ -1002,6 +1116,38 @@ export function isPortraitOfficialRender(product) {
 
 export function getManifestImagePaths() {
   return defaultResolver.getManifestImagePaths()
+}
+
+const COLOR_SWATCH_TABLE = [
+  [/버건디|burgundy|와인/, '#5c2432'],
+  [/글래시어|아이스블루|아이스 블루|스카이블루|스카이 블루|glacier|iceblue|skyblue|미스트블루/, '#b8cde0'],
+  [/울트라마린|코발트|네이비|navy|블루베리|blueberry/, '#2a4b8d'],
+  [/블루티타늄|블루 블랙|블루블랙/, '#2f455c'],
+  [/블루|blue|틸|teal/, '#4f7ea8'],
+  [/제트블랙|스페이스블랙|오닉스블랙|크래프티드블랙|팬텀블랙|티타늄제트블랙|jetblack|spaceblack|onyx/, '#18181b'],
+  [/티타늄블랙|어썸블랙|블랙|black|차콜|charcoal/, '#27272a'],
+  [/그라파이트|스페이스그레이|스페이스 그레이|graphite|spacegray/, '#52525b'],
+  [/티타늄그레이|마블그레이|문스톤그레이|그레이|gray|grey|어썸그레이/, '#8e9299'],
+  [/플래티넘실버|실버쉐도우|티타늄실버|실버|silver/, '#d1d5db'],
+  [/스타화이트|클라우드화이트|어썸화이트|화이트티타늄|화이트|white/, '#f4f4f5'],
+  [/스타라이트|크림|cream|베이지|beige|starlight|샌드/, '#ede6d6'],
+  [/내추럴티타늄|natural/, '#a59e92'],
+  [/데저트티타늄|라이트골드|핑크골드|로즈골드|gold/, '#d9c2ae'],
+  [/코랄|coral|레드|red/, '#d9534f'],
+  [/소프트핑크|핑크|pink/, '#e8b4bc'],
+  [/바이올렛|라벤더|라일락|퍼플|violet|lavender|purple/, '#9e8dc7'],
+  [/세이지|피스타치오|민트|그린|green|mint|sage/, '#8ab89f'],
+  [/앰버옐로우|옐로|옐로우|yellow/, '#e8cf68'],
+  [/나이트스카이|미드나이트|midnight|nightsky/, '#232b3a']
+]
+
+export function getColorSwatchHex(colorName) {
+  const key = normalizeColorKey(colorName)
+  if (!key) return '#a1a1aa'
+  for (const [pattern, hex] of COLOR_SWATCH_TABLE) {
+    if (pattern.test(key)) return hex
+  }
+  return '#a1a1aa'
 }
 
 /**

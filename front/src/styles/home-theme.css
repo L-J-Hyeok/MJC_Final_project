@@ -1,0 +1,391 @@
+/* ============================================================================
+   GIKIROUM Scoped Dual-Theme System (Spotlight Blue Dark / Spotlight White)
+   Strictly scoped to [data-home-theme="dark"] and [data-home-theme="white"]
+   so internal Vuetify pages (/compare, /recommend, /devices, etc.) are untouched.
+   ============================================================================ */
+
+[data-home-theme='dark'],
+[data-home-theme='white'] {
+  --font-sans:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nav: 72px;
+  --gut: clamp(20px, 4vw, 48px);
+  --wrap-max: 1380px;
+  --grid-gap: 20px;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 22px;
+  --r-btn: 999px;
+  --btn-h: 46px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 44px;
+  --s-9: 60px;
+  --s-10: 84px;
+
+  --t-h1: clamp(34px, 4.2vw, 56px);
+  --t-h2: clamp(26px, 3vw, 42px);
+  --t-h3: clamp(20px, 2vw, 28px);
+  --t-body: 16px;
+  --t-cap: 14.5px;
+  --t-label: 13px;
+}
+
+/* 1. Spotlight Blue (Default Dark Theme) */
+[data-home-theme='dark'] {
+  color-scheme: dark;
+  --bg: #02050b;
+  --bg-main: #02050b;
+  --bg-spotlight: radial-gradient(circle at 50% 18%, rgba(0, 150, 255, 0.16), transparent 62%);
+  --text: #f8fafc;
+  --text-main: #f8fafc;
+  --text2: #cbd5e1;
+  --mute: #94a3b8;
+  --text-sub: #94a3b8;
+  --dim: #64748b;
+  --muted: #64748b;
+
+  --acc: #0096ff;
+  --acc-rgb: 0, 150, 255;
+  --acc2: #38bdf8;
+  --acc-d: #0284c7;
+  --acc3: #f97316;
+  --acc3-ink: #fb923c;
+  --acc3-soft: rgba(249, 115, 22, 0.14);
+  --acc3-border: rgba(251, 146, 60, 0.36);
+  --accent: #0096ff;
+  --accent-hover: #38bdf8;
+
+  --glass: rgba(8, 15, 30, 0.72);
+  --glass-s: rgba(11, 21, 40, 0.84);
+  --card: rgba(10, 18, 36, 0.78);
+  --card-bg: rgba(10, 18, 36, 0.78);
+  --card-inner: rgba(15, 25, 48, 0.65);
+  --card-border: rgba(148, 163, 184, 0.16);
+  --card-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.72);
+  --frag: rgba(15, 23, 42, 0.72);
+
+  --g-main: linear-gradient(135deg, #0096ff 0%, #38bdf8 100%);
+  --g-alt: linear-gradient(180deg, rgba(15, 23, 42, 0.85) 0%, rgba(5, 10, 22, 0.94) 100%);
+  --ink: #f8fafc;
+  --c-text: #f8fafc;
+
+  --line: rgba(148, 163, 184, 0.14);
+  --line2: rgba(148, 163, 184, 0.24);
+  --hairline: rgba(148, 163, 184, 0.14);
+  --hairline-strong: rgba(56, 189, 248, 0.34);
+  --divider: rgba(148, 163, 184, 0.14);
+
+  --fill: rgba(255, 255, 255, 0.045);
+  --fill2: rgba(255, 255, 255, 0.09);
+  --chip: rgba(15, 23, 42, 0.76);
+  --shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.72);
+  --header-bg: rgba(3, 8, 18, 0.78);
+  --nav-bg: rgba(3, 8, 18, 0.78);
+
+  --action: #0096ff;
+  --action-subtle: rgba(0, 150, 255, 0.14);
+  --badge-dark: #091326;
+
+  --a08: rgba(0, 150, 255, 0.08);
+  --a15: rgba(0, 150, 255, 0.15);
+  --a25: rgba(0, 150, 255, 0.25);
+  --a40: rgba(0, 150, 255, 0.4);
+  --a60: rgba(0, 150, 255, 0.6);
+
+  /* Global & MJC internal design token aliases (Dark Theme) */
+  --surface-white: rgba(10, 18, 36, 0.92);
+  --surface-gray: rgba(15, 25, 48, 0.78);
+  --surface-subtle: rgba(15, 25, 48, 0.6);
+  --ink-black: #f8fafc;
+  --ink-charcoal: #e2e8f0;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --border-hairline: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --border-color: rgba(148, 163, 184, 0.16);
+  --border-subtle: rgba(148, 163, 184, 0.1);
+  --bg-page: #02050b;
+  --bg-surface: rgba(10, 18, 36, 0.9);
+  --bg-subtle: rgba(15, 25, 48, 0.75);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --blue: #38bdf8;
+  --btn-primary-bg: #0096ff;
+  --btn-primary-hover: #38bdf8;
+  --btn-primary-ink: #ffffff;
+  --sem-warn-ink: #fbbf24;
+  --sem-warn-bg: rgba(245, 158, 11, 0.14);
+  --sem-err-ink: #f87171;
+  --sem-err-bg: rgba(239, 68, 68, 0.14);
+  --sem-ok-ink: #34d399;
+  --sem-ok-bg: rgba(16, 185, 129, 0.14);
+  --dropdown-bg: rgba(10, 20, 38, 0.97);
+  --trophy-glow: radial-gradient(ellipse at center, rgba(0, 150, 255, 0.48) 0%, rgba(0, 150, 255, 0.16) 44%, rgba(0, 150, 255, 0) 76%);
+}
+
+/* 2. Spotlight White (Light Theme) */
+[data-home-theme='white'] {
+  color-scheme: light;
+  --bg: #f1f5fb;
+  --bg-main: #f1f5fb;
+  --bg-spotlight: radial-gradient(circle at 50% 18%, rgba(0, 119, 255, 0.11), transparent 62%);
+  --text: #0b1324;
+  --text-main: #0b1324;
+  --text2: #1e293b;
+  --mute: #475569;
+  --text-sub: #475569;
+  --dim: #64748b;
+  --muted: #64748b;
+
+  --acc: #0077ff;
+  --acc-rgb: 0, 119, 255;
+  --acc2: #0284c7;
+  --acc-d: #0369a1;
+  --acc3: #ea580c;
+  --acc3-ink: #c2410c;
+  --acc3-soft: rgba(234, 88, 12, 0.10);
+  --acc3-border: rgba(234, 88, 12, 0.28);
+  --accent: #0077ff;
+  --accent-hover: #0284c7;
+
+  --glass: rgba(255, 255, 255, 0.86);
+  --glass-s: rgba(255, 255, 255, 0.94);
+  --card: rgba(255, 255, 255, 0.92);
+  --card-bg: rgba(255, 255, 255, 0.92);
+  --card-inner: rgba(241, 245, 249, 0.9);
+  --card-border: rgba(15, 23, 42, 0.1);
+  --card-shadow: 0 18px 42px -18px rgba(15, 23, 42, 0.12);
+  --frag: rgba(255, 255, 255, 0.88);
+
+  --g-main: linear-gradient(135deg, #0077ff 0%, #0284c7 100%);
+  --g-alt: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 251, 0.96) 100%);
+  --ink: #0b1324;
+  --c-text: #0b1324;
+
+  --line: rgba(15, 23, 42, 0.09);
+  --line2: rgba(15, 23, 42, 0.16);
+  --hairline: rgba(15, 23, 42, 0.1);
+  --hairline-strong: rgba(2, 132, 199, 0.32);
+  --divider: rgba(15, 23, 42, 0.09);
+
+  --fill: rgba(15, 23, 42, 0.04);
+  --fill2: rgba(15, 23, 42, 0.08);
+  --chip: rgba(255, 255, 255, 0.9);
+  --shadow: 0 18px 42px -16px rgba(15, 23, 42, 0.11);
+  --header-bg: rgba(248, 250, 253, 0.86);
+  --nav-bg: rgba(248, 250, 253, 0.86);
+
+  --action: #0077ff;
+  --action-subtle: rgba(0, 119, 255, 0.1);
+  --badge-dark: #0f172a;
+
+  --a08: rgba(0, 119, 255, 0.08);
+  --a15: rgba(0, 119, 255, 0.14);
+  --a25: rgba(0, 119, 255, 0.24);
+  --a40: rgba(0, 119, 255, 0.38);
+  --a60: rgba(0, 119, 255, 0.56);
+
+  /* Global & MJC internal design token aliases (Spotlight White Theme) */
+  --surface-white: #ffffff;
+  --surface-gray: #eef3fa;
+  --surface-subtle: #f8fafc;
+  --ink-black: #0b1324;
+  --ink-charcoal: #1e293b;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --border-hairline: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.2);
+  --border-color: rgba(15, 23, 42, 0.1);
+  --border-subtle: rgba(15, 23, 42, 0.06);
+  --bg-page: #f1f5fb;
+  --bg-surface: rgba(255, 255, 255, 0.94);
+  --bg-subtle: #eef3fa;
+  --text-primary: #0b1324;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --blue: #0077ff;
+  --btn-primary-bg: #0077ff;
+  --btn-primary-hover: #0284c7;
+  --btn-primary-ink: #ffffff;
+  --sem-warn-ink: #92400e;
+  --sem-warn-bg: #fffbeb;
+  --sem-err-ink: #b42318;
+  --sem-err-bg: #fef2f2;
+  --sem-ok-ink: #176b50;
+  --sem-ok-bg: #ecfdf5;
+  --dropdown-bg: rgba(255, 255, 255, 0.98);
+  --trophy-glow: radial-gradient(ellipse at center, rgba(10, 132, 255, 0.28) 0%, rgba(56, 189, 248, 0.12) 52%, transparent 78%);
+}
+
+/* Snap-lock on html ONLY when HomeView desktop fullpage snap is active */
+html.snap-lock,
+html.snap-lock body {
+  overflow: hidden !important;
+  height: 100vh;
+}
+
+/* Scoped Shared Utility Classes inside [data-home-theme] */
+[data-home-theme] .wrap {
+  max-width: min(var(--wrap-max), 93vw);
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 var(--gut);
+}
+
+[data-home-theme] .card,
+[data-home-theme] .glass {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+}
+
+/* MJC Vuetify / Member Card Dual-Theme Sync */
+[data-home-theme] .v-card.member-card,
+[data-home-theme] .v-card.auth-card,
+[data-home-theme] .v-card.picker-card {
+  background-color: var(--card) !important;
+  color: var(--text) !important;
+  border-color: var(--line) !important;
+}
+
+[data-home-theme='dark'] .v-alert {
+  color: var(--text) !important;
+  border-color: var(--line2) !important;
+}
+
+[data-home-theme] .member-heading h1,
+[data-home-theme] .compare-page h1,
+[data-home-theme] .compare-page h2,
+[data-home-theme] .member-card h2,
+[data-home-theme] .member-card h3,
+[data-home-theme] .auth-card h1 {
+  color: var(--text);
+}
+
+[data-home-theme] .member-heading p,
+[data-home-theme] .compare-page > p,
+[data-home-theme] .auth-card p,
+[data-home-theme] .compare-notes p {
+  color: var(--text2);
+}
+
+[data-home-theme] .v-btn.bg-primary {
+  background-color: var(--acc) !important;
+  color: #ffffff !important;
+}
+
+[data-home-theme] .v-btn.text-secondary {
+  color: var(--text) !important;
+  border-color: var(--line2) !important;
+}
+
+[data-home-theme='dark'] select option {
+  background-color: #0b1528;
+  color: #f8fafc;
+}
+
+[data-home-theme='white'] select option {
+  background-color: #ffffff;
+  color: #0b1324;
+}
+
+[data-home-theme] .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--btn-h);
+  padding: 0 22px;
+  border-radius: var(--r-btn);
+  font: 600 14.5px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    transform 0.22s var(--ease),
+    background 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+[data-home-theme] .btn--primary {
+  background: var(--acc);
+  color: #ffffff;
+}
+
+[data-home-theme] .btn--primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -8px var(--a40);
+}
+
+[data-home-theme] .btn--secondary {
+  background: var(--fill);
+  color: var(--text);
+  border-color: var(--line2);
+}
+
+[data-home-theme] .btn--secondary:hover {
+  background: var(--fill2);
+  border-color: var(--acc);
+}
+
+[data-home-theme] .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 var(--t-label) var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--acc2);
+}
+
+[data-home-theme] .num,
+[data-home-theme] .tech-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-home-theme] .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reserve bottom clearance when fixed CompareTray is visible */
+body.has-tray {
+  padding-bottom: 84px;
+}
+
+@media (max-width: 639px) {
+  body.has-tray {
+    padding-bottom: 128px;
+  }
+}
+
+/* Prevent staggered color transition lag across heavy pages when toggling themes */
+html.theme-switching *:not(.uiverse-switch__slider):not(.uiverse-switch__knob):not(.star) {
+  transition-duration: 0s !important;
+}

@@ -58,6 +58,10 @@ export function createSmartphoneApi(api) {
     async get(variantId, signal) {
       return api(`/api/smartphones/${variantId}`, { signal })
     },
+    async priceHistory(variantId, range = '3m', signal) {
+      const q = new URLSearchParams({ range: String(range || '3m') })
+      return api(`/api/smartphones/variants/${encodeURIComponent(variantId)}/price-history?${q.toString()}`, { signal })
+    },
     async search(query, cursor, signal) {
       const q = new URLSearchParams({ q: query })
       if (cursor) q.set('cursor', String(cursor))

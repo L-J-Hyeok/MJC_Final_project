@@ -22,6 +22,11 @@ export function createCatalogApi(request) {
     skus: (category, modelId, signal) => all(root + '/' + encodeURIComponent(category) + '/models/' +
       encodeURIComponent(modelId) + '/skus', signal),
     compare: (category, selections, signal) => request(root + '/' + encodeURIComponent(category) + '/compare?' +
-      new URLSearchParams({ items: selections.join(',') }), { signal })
+      new URLSearchParams({ items: selections.join(',') }), { signal }),
+    priceHistory: (category, modelId, { range = '3m', skuId = null } = {}, signal) => {
+      const q = new URLSearchParams({ range: String(range || '3m') })
+      if (skuId) q.set('sku_id', String(skuId))
+      return request(root + '/' + encodeURIComponent(category) + '/models/' + encodeURIComponent(modelId) + '/price-history?' + q, { signal })
+    }
   }
 }

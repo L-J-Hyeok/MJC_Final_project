@@ -59,6 +59,7 @@
                 :key="imageTrackKey(product)"
                 :src="productImageUrl(product)"
                 :alt="productImageAlt(product)"
+                decoding="async"
                 :data-image-scope="productImageScope(product)"
                 :data-transparency="isTransparentOfficialRender(product) ? 'transparent' : 'opaque'"
                 :class="[
@@ -156,6 +157,8 @@
                 class="variant-selector-group"
                 role="group"
                 :aria-label="`${product.model_name} 색상 선택`"
+                @pointerenter="preloadColorsFor(product)"
+                @focusin="preloadColorsFor(product)"
               >
                 <span class="variant-group-label">색상</span>
                 <div class="variant-chip-list">
@@ -174,7 +177,12 @@
                     :aria-pressed="normalizeColorKey(product.color) === normalizeColorKey(color)"
                     @click="onSelectColor(i, product, color)"
                   >
-                    {{ color }}
+                    <span
+                      class="color-swatch-dot"
+                      :style="{ backgroundColor: getColorSwatchHex(color) }"
+                      aria-hidden="true"
+                    />
+                    <span>{{ color }}</span>
                   </button>
                 </div>
               </div>
@@ -187,20 +195,16 @@
               <span :class="['hero-price-note', { warn: isDevOrRefPrice(product) }]">
                 {{ category === 'smartphone' ? formatPriceNoteShort(product) : '출고가 · 조원 참고' }}
               </span>
-              <a
-                v-if="category === 'smartphone' && getDanawaUrl(product)"
-                :href="getDanawaUrl(product)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="spec-external-link hero-danawa-link"
-              >
-                다나와에서 가격 비교하기 (다나와 상품 보기)
-              </a>
-              <small v-if="category === 'smartphone' && product.seller_price_summary?.lowest">
-                지정 판매처 수집 당시 참고 가격: {{ Number(product.seller_price_summary.lowest.total_krw).toLocaleString('ko-KR') }}원 (배송비 포함)
-                · {{ product.seller_price_summary.lowest.seller_name }} · 수집 시각 {{ formatPriceCheckedAt(product.seller_price_summary.lowest) }}
+              <MallLookupBar
+                compact
+                :name="product.model_name || ''"
+                :brand="product.brand || ''"
+                :danawa-url="category === 'smartphone' ? getDanawaUrl(product) : null"
+              />
+              <small v-if="category === 'smartphone' && product.seller_price_summary?.lowest" class="seller-price-mini">
+                참고 최저가 {{ Number(product.seller_price_summary.lowest.total_krw).toLocaleString('ko-KR') }}원 · {{ product.seller_price_summary.lowest.seller_name }} ({{ formatPriceCheckedAt(product.seller_price_summary.lowest) }})
               </small>
-              <details v-if="category === 'smartphone' && product.seller_price_summary">
+              <details v-if="category === 'smartphone' && product.seller_price_summary" class="seller-price-disclosure">
                 <summary>판매처별 조회 가격 · 구매 조건 확인 필요</summary>
                 <ul>
                   <li v-for="offer in product.latest_prices_by_seller" :key="offer.observation_id">
@@ -220,6 +224,13 @@
                 </p>
                 <small>조회 시점의 참고 정보이며 실제 결제금액은 달라질 수 있습니다.</small>
               </details>
+              <PriceTrendChart
+                v-if="category === 'smartphone' && (product.variant_id || product.id)"
+                category="smartphone"
+                :variant-id="product.variant_id || product.id"
+                :launch-price-krw="product.launch_price_krw"
+                :danawa-url="getDanawaUrl(product)"
+              />
             </div>
 
             <button type="button" class="hero-change-btn" @click="$emit('change', i)">
@@ -369,7 +380,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
+import MallLookupBar from './common/MallLookupBar.vue'
+import PriceTrendChart from './common/PriceTrendChart.vue'
 import {
   resolveDeviceImage,
   isOfficialRender,
@@ -377,7 +390,8 @@ import {
   isTransparentOfficialRender,
   isPortraitOfficialRender,
   getAvailableVariantsForProduct,
-  normalizeColorKey
+  normalizeColorKey,
+  getColorSwatchHex
 } from '../utils/deviceImages.js'
 import {
   isReferenceOrDevPrice,
@@ -557,6 +571,19 @@ function onImageLoad(key) {
 
 function onImageError(key) {
   if (key && key !== 'no-image') failedImages[key] = true
+}
+
+const preloadedColorUrls = new Set()
+function preloadColorsFor(product) {
+  if (!product || typeof Image === 'undefined') return
+  for (const variant of modelVariantsFor(product)) {
+    const url = resolveDeviceImage(variant)
+    if (url && !preloadedColorUrls.has(url)) {
+      preloadedColorUrls.add(url)
+      const img = new Image()
+      img.src = url
+    }
+  }
 }
 
 function isUnknown(val) {
@@ -1189,9 +1216,9 @@ const visibleCategories = computed(() => {
   position: sticky;
   top: 64px;
   z-index: 14;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid #e5e5e7;
+  background: var(--header-bg, rgba(255, 255, 255, 0.94));
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--divider, #e5e5e7);
   padding: 12px 0;
   margin-bottom: 32px;
 }
@@ -1220,7 +1247,7 @@ const visibleCategories = computed(() => {
 .sticky-model-name {
   font-size: 14px;
   font-weight: 700;
-  color: #111111;
+  color: var(--text, #111111);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1228,24 +1255,24 @@ const visibleCategories = computed(() => {
 
 .sticky-empty-label {
   font-size: 13px;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 
 .sticky-change-link {
   background: transparent;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--line2, #d4d4d8);
   border-radius: 9999px;
   padding: 2px 10px;
   font-size: 11px;
   font-weight: 600;
-  color: #3f3f46;
+  color: var(--text2, #3f3f46);
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .sticky-change-link:hover {
-  border-color: #111111;
-  color: #111111;
+  border-color: var(--acc, #111111);
+  color: var(--text, #111111);
 }
 
 /* 2. Independent Vertical Columns Grid */
@@ -1280,26 +1307,26 @@ const visibleCategories = computed(() => {
 }
 
 .brand-caption {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 
 .brand-caption.empty {
-  color: #a1a1aa;
+  color: var(--mute, #a1a1aa);
 }
 
 .col-remove-link {
   background: none;
   border: 0;
-  font-size: 12px;
-  color: #71717a;
+  font-size: 13px;
+  color: var(--mute, #71717a);
   cursor: pointer;
   padding: 2px 6px;
 }
 
 .col-remove-link:hover {
-  color: #b42318;
+  color: var(--sem-err-ink, #b42318);
   text-decoration: underline;
 }
 
@@ -1315,9 +1342,9 @@ const visibleCategories = computed(() => {
   position: relative;
   width: 100%;
   height: 224px;
-  background: transparent;
-  border: none;
-  border-radius: 0;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%);
+  border: 1px solid var(--line, #e5e5e7);
+  border-radius: 18px;
   box-shadow: none;
   display: flex;
   align-items: center;
@@ -1430,15 +1457,15 @@ const visibleCategories = computed(() => {
 .empty-visual-pedestal {
   width: 100%;
   height: 224px;
-  border: 1.5px dashed #d4d4d8;
+  border: 1.5px dashed var(--line2, #d4d4d8);
   border-radius: 16px;
-  background: #fafafa;
+  background: var(--fill, #fafafa);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   font-size: 13px;
   cursor: pointer;
   margin-bottom: 22px;
@@ -1450,27 +1477,27 @@ const visibleCategories = computed(() => {
 }
 
 .empty-visual-pedestal:hover {
-  border-color: #111111;
-  color: #111111;
+  border-color: var(--acc, #111111);
+  color: var(--text, #111111);
 }
 
 .hero-model-name {
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #111111;
+  color: var(--text, #111111);
   margin: 0 0 6px;
   word-break: keep-all;
 }
 
 .hero-model-name.muted {
-  color: #71717a;
+  color: var(--mute, #71717a);
   font-weight: 600;
 }
 
 .hero-model-sub {
-  font-size: 13px;
-  color: #52525b;
+  font-size: 14px;
+  color: var(--text2, #52525b);
   margin: 0 0 12px;
   min-height: 20px;
 }
@@ -1493,9 +1520,9 @@ const visibleCategories = computed(() => {
 }
 
 .variant-group-label {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #71717a;
+  color: var(--mute, #71717a);
   letter-spacing: -0.01em;
 }
 
@@ -1507,32 +1534,47 @@ const visibleCategories = computed(() => {
 }
 
 .variant-pill-btn {
-  border: 1px solid #d4d4d8;
-  background: #ffffff;
-  color: #3f3f46;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #3f3f46);
+  font-size: 12.5px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 9999px;
   cursor: pointer;
   line-height: 1.4;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
+.color-swatch-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+}
+
+.variant-pill-btn.active .color-swatch-dot {
+  border-color: rgba(255, 255, 255, 0.72);
+}
+
 .variant-pill-btn:hover {
-  border-color: #111111;
-  color: #111111;
+  border-color: var(--acc, #111111);
+  color: var(--text, #111111);
 }
 
 .variant-pill-btn.is-cross-option {
   border-style: dashed;
-  color: #71717a;
-  background: #fafafa;
+  color: var(--mute, #71717a);
+  background: var(--fill, #fafafa);
 }
 
 .variant-pill-btn.active {
-  background: #111111;
-  border-color: #111111;
+  background: var(--acc, #111111);
+  border-color: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -1547,37 +1589,59 @@ const visibleCategories = computed(() => {
 .hero-price-main {
   font-size: 17px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
 }
 
 .hero-price-note {
   font-size: 11px;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 
 .hero-price-note.warn {
-  color: #92400e;
+  color: var(--sem-warn-ink, #92400e);
+}
+
+.seller-price-mini,
+.seller-price-disclosure {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--mute, #71717a);
+  max-width: 100%;
+}
+
+.seller-price-disclosure summary {
+  cursor: pointer;
+  font-size: 10.5px;
+  color: var(--mute, #71717a);
+  list-style-position: inside;
+}
+
+.seller-price-disclosure ul {
+  margin: 6px 0 4px;
+  padding-left: 14px;
+  text-align: left;
+  font-size: 10.5px;
 }
 
 .hero-change-btn {
   background: transparent;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--line2, #d4d4d8);
   border-radius: 9999px;
   padding: 8px 20px;
   font-size: 13px;
   font-weight: 600;
-  color: #111111;
+  color: var(--text, #111111);
   cursor: pointer;
 }
 
 .hero-change-btn:hover {
-  background: #f5f5f7;
-  border-color: #111111;
+  background: var(--fill2, #f5f5f7);
+  border-color: var(--acc, #111111);
 }
 
 .hero-select-btn {
-  background: #111111;
-  border: 1px solid #111111;
+  background: var(--acc, #111111);
+  border: 1px solid var(--acc, #111111);
   border-radius: 9999px;
   padding: 9px 22px;
   font-size: 13px;
@@ -1589,7 +1653,7 @@ const visibleCategories = computed(() => {
 
 /* Divider */
 .apple-section-divider {
-  border-top: 1px solid #e5e5e7;
+  border-top: 1px solid var(--line, #e5e5e7);
   margin: 44px 0 36px;
 }
 
@@ -1601,7 +1665,7 @@ const visibleCategories = computed(() => {
 .no-diff-notice {
   padding: 40px 24px;
   text-align: center;
-  color: #52525b;
+  color: var(--text2, #52525b);
   font-size: 14px;
 }
 
@@ -1618,35 +1682,35 @@ const visibleCategories = computed(() => {
 }
 
 .spec-icon-holder {
-  color: #111111;
+  color: var(--acc2, #111111);
   margin-bottom: 12px;
 }
 
 .spec-headline-val {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 750;
   letter-spacing: -0.025em;
   line-height: 1.3;
-  color: #111111;
+  color: var(--text, #111111);
   margin-bottom: 4px;
   word-break: keep-all;
 }
 
 .spec-headline-val.is-unknown {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 500;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 
 .spec-sub-caption {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
-  color: #71717a;
+  color: var(--mute, #71717a);
   word-break: keep-all;
 }
 
 .cell-empty {
-  color: #d4d4d8;
+  color: var(--mute, #d4d4d8);
   font-size: 18px;
 }
 
@@ -1663,17 +1727,17 @@ const visibleCategories = computed(() => {
   gap: 8px;
   padding: 13px 28px;
   border-radius: 9999px;
-  border: 1px solid #111111;
-  background: #ffffff;
-  color: #111111;
-  font-size: 14px;
+  border: 1px solid var(--acc, #111111);
+  background: var(--card, #ffffff);
+  color: var(--text, #111111);
+  font-size: 15px;
   font-weight: 650;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .detail-accordion-btn:hover {
-  background: #111111;
+  background: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -1716,9 +1780,9 @@ const visibleCategories = computed(() => {
 
 .comparison-scroll {
   overflow-x: auto;
-  border: 1px solid #e5e5e7;
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 16px;
-  background: #ffffff;
+  background: var(--card, #ffffff);
 }
 
 .comparison-table {
@@ -1734,13 +1798,13 @@ const visibleCategories = computed(() => {
 }
 
 .corner-head {
-  background: #fafafa;
+  background: var(--card-inner, #fafafa);
   width: 200px;
   min-width: 170px;
   vertical-align: middle;
   padding: 16px 20px;
   text-align: left;
-  border-bottom: 1px solid #e5e5e7;
+  border-bottom: 1px solid var(--line, #e5e5e7);
 }
 
 .corner-label {
@@ -1748,7 +1812,7 @@ const visibleCategories = computed(() => {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #71717a;
+  color: var(--mute, #71717a);
   margin-bottom: 4px;
 }
 
@@ -1756,42 +1820,42 @@ const visibleCategories = computed(() => {
   padding: 16px 20px;
   text-align: center;
   vertical-align: middle;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 750;
-  color: #111111;
-  border-bottom: 1px solid #e5e5e7;
+  color: var(--text, #111111);
+  border-bottom: 1px solid var(--line, #e5e5e7);
   word-break: keep-all;
   overflow-wrap: break-word;
   line-height: 1.4;
 }
 
 .category-header-row th {
-  background: #f5f5f7;
+  background: var(--fill2, #f5f5f7);
   padding: 12px 20px;
   vertical-align: middle;
   text-align: left;
-  border-top: 1px solid #e5e5e7;
-  border-bottom: 1px solid #e5e5e7;
+  border-top: 1px solid var(--line, #e5e5e7);
+  border-bottom: 1px solid var(--line, #e5e5e7);
 }
 
 .category-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
   letter-spacing: -0.01em;
 }
 
 .spec-label-cell {
-  background: #fafafa;
-  font-size: 13px;
+  background: var(--card-inner, #fafafa);
+  font-size: 14px;
   font-weight: 600;
-  color: #111111;
+  color: var(--text, #111111);
   width: 200px;
   min-width: 170px;
   padding: 16px 20px;
   vertical-align: middle;
   text-align: left;
-  border-bottom: 1px solid #f0f0f2;
+  border-bottom: 1px solid var(--line, #f0f0f2);
 }
 
 .spec-label-wrap {
@@ -1810,12 +1874,12 @@ const visibleCategories = computed(() => {
 }
 
 .spec-value-cell {
-  font-size: 13px;
+  font-size: 14px;
   padding: 16px 20px;
   vertical-align: middle;
   text-align: center !important;
-  color: #111111;
-  border-bottom: 1px solid #f0f0f2;
+  color: var(--text, #111111);
+  border-bottom: 1px solid var(--line, #f0f0f2);
 }
 
 .spec-value-wrap {
@@ -1835,29 +1899,30 @@ const visibleCategories = computed(() => {
 }
 
 .is-unknown {
-  color: #71717a;
+  color: var(--mute, #71717a);
   font-size: 12px;
 }
 
 .spec-external-link {
-  color: #111111;
+  color: var(--acc2, #111111);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .spec-external-link:hover {
-  color: #3f3f46;
+  color: var(--acc, #3f3f46);
 }
 
 .difference-label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  color: #ffffff;
-  background: #111111;
+  color: var(--acc3-ink, #c2410c);
+  background: var(--acc3-soft, rgba(234, 88, 12, 0.1));
+  border: 1px solid var(--acc3-border, rgba(234, 88, 12, 0.28));
   padding: 2px 8px;
   border-radius: 9999px;
   white-space: nowrap;

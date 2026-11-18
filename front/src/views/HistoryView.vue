@@ -19,7 +19,7 @@
 
     <!-- Empty State -->
     <div v-if="!loading && !items.length && !error" class="member-card empty-history">
-      <v-icon icon="mdi-history" size="48" color="#111111" class="mb-3" />
+      <v-icon icon="mdi-history" size="48" class="mb-3" />
       <h2>저장된 추천 이력이 없어요</h2>
       <p>나의 생활스타일과 구매 성향에 꼭 맞는 스마트폰 추천을 받아보세요.</p>
       <div class="mt-4">
@@ -244,7 +244,7 @@ onBeforeUnmount(() => controller.abort())
 }
 .loading-status {
   padding: 24px 0;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 .empty-history {
   padding: 56px 24px !important;
@@ -254,11 +254,11 @@ onBeforeUnmount(() => controller.abort())
 .empty-history h2 {
   font-size: 20px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
   margin-bottom: 8px;
 }
 .empty-history p {
-  color: #52525b;
+  color: var(--text2, #52525b);
   font-size: 14px;
 }
 .history-list {
@@ -268,14 +268,14 @@ onBeforeUnmount(() => controller.abort())
 }
 .history-item-card {
   padding: 24px 28px !important;
-  border: 1px solid #e5e5e7 !important;
+  border: 1px solid var(--line, #e5e5e7) !important;
   border-radius: 16px !important;
   margin: 0 !important;
   box-shadow: none !important;
   transition: border-color .15s ease;
 }
 .history-item-card:hover {
-  border-color: #111111 !important;
+  border-color: var(--acc, #111111) !important;
 }
 .history-card-header {
   display: flex;
@@ -296,60 +296,60 @@ onBeforeUnmount(() => controller.abort())
   border-radius: 9999px;
 }
 .status-recommend {
-  background: #111111;
+  background: var(--acc, #111111);
   color: #ffffff;
 }
 .status-no_match {
-  background: #fffbeb;
-  color: #b45309;
-  border: 1px solid #fde68a;
+  background: var(--sem-warn-bg, #fffbeb);
+  color: var(--sem-warn-ink, #b45309);
+  border: 1px solid rgba(245, 158, 11, 0.3);
 }
 .status-keep {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--sem-ok-bg, #ecfdf5);
+  color: var(--sem-ok-ink, #047857);
 }
 .status-clarify {
-  background: #f4f4f5;
-  color: #3f3f46;
+  background: var(--fill2, #f4f4f5);
+  color: var(--text2, #3f3f46);
 }
 .status-defer {
-  background: #fef2f2;
-  color: #b42318;
+  background: var(--sem-err-bg, #fef2f2);
+  color: var(--sem-err-ink, #b42318);
 }
 .history-date {
   font-size: 13px;
   font-weight: 500;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 .delete-btn {
   background: none;
   border: 1px solid transparent;
   font-size: 12px;
   font-weight: 500;
-  color: #71717a;
+  color: var(--mute, #71717a);
   cursor: pointer;
   padding: 5px 10px;
   border-radius: 9999px;
   transition: all .12s ease;
 }
 .delete-btn:hover {
-  color: #b42318;
-  background: #fef2f2;
-  border-color: #fecaca;
+  color: var(--sem-err-ink, #b42318);
+  background: var(--sem-err-bg, #fef2f2);
+  border-color: rgba(239, 68, 68, 0.35);
 }
 .history-conditions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 24px;
-  font-size: 13px;
-  color: #111111;
-  background: #f5f5f7;
-  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--text, #111111);
+  background: var(--fill, #f5f5f7);
+  padding: 13px 16px;
   border-radius: 10px;
   margin-bottom: 14px;
 }
 .cond-item strong {
-  color: #52525b;
+  color: var(--text2, #52525b);
   font-weight: 600;
   margin-right: 6px;
 }
@@ -360,7 +360,7 @@ onBeforeUnmount(() => controller.abort())
   display: block;
   font-size: 12px;
   font-weight: 700;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin-bottom: 8px;
 }
 .device-pill-list {
@@ -373,20 +373,20 @@ onBeforeUnmount(() => controller.abort())
   align-items: center;
   font-size: 13px;
   font-weight: 650;
-  color: #111111;
-  background: #f5f5f7;
-  border: 1px solid #e5e5e7;
+  color: var(--text, #111111);
+  background: var(--fill, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
   padding: 5px 12px;
   border-radius: 9999px;
 }
 .device-pill small {
-  color: #52525b;
+  color: var(--mute, #52525b);
   font-weight: 500;
   margin-left: 4px;
 }
 .status-desc {
   font-size: 13px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin: 4px 0;
   line-height: 1.5;
 }
@@ -395,18 +395,18 @@ onBeforeUnmount(() => controller.abort())
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #f4f4f5;
+  border-top: 1px solid var(--line, #f4f4f5);
 }
 .detail-link {
   font-size: 13px;
   font-weight: 700;
-  color: #111111;
+  color: var(--acc2, #111111);
   text-decoration: none;
-  border-bottom: 1px solid #d4d4d8;
+  border-bottom: 1px solid var(--line2, #d4d4d8);
   padding-bottom: 2px;
 }
 .detail-link:hover {
-  border-bottom-color: #111111;
+  border-bottom-color: var(--acc, #111111);
 }
 .load-more-wrap {
   display: flex;

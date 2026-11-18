@@ -429,15 +429,15 @@ function priceLabel(p) {
 .skeleton-status-text {
   font-size: 14px;
   font-weight: 600;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin: 0;
 }
 
 .skeleton-result-card {
-  border: 1px solid #e5e5e7;
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 18px;
   padding: 24px;
-  background: #ffffff;
+  background: var(--card, #ffffff);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -478,7 +478,7 @@ function priceLabel(p) {
   font-size: clamp(24px, 3vw, 30px);
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #111111;
+  color: var(--text, #111111);
   margin-bottom: 10px;
   word-break: keep-all;
 }
@@ -489,14 +489,14 @@ function priceLabel(p) {
 
 .status-lead {
   font-size: 15px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin-bottom: 20px;
   word-break: keep-all;
 }
 
 .decision-notes-card {
-  background: #f5f5f7;
-  border: 1px solid #e5e5e7;
+  background: var(--card, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 14px;
   padding: 20px 24px;
   margin-bottom: 24px;
@@ -509,7 +509,7 @@ function priceLabel(p) {
 
 .notes-list li {
   font-size: 14px;
-  color: #111111;
+  color: var(--text, #111111);
   line-height: 1.6;
   margin: 6px 0;
 }
@@ -527,8 +527,9 @@ function priceLabel(p) {
   overflow-wrap: anywhere;
   margin: 0 !important;
   padding: 0 !important;
-  background: #ffffff !important;
-  border: 1px solid #e5e5e7 !important;
+  background: var(--card, #ffffff) !important;
+  color: var(--text, #111111) !important;
+  border: 1px solid var(--line, #e5e5e7) !important;
   border-radius: 18px !important;
   overflow: hidden;
   display: flex;
@@ -536,13 +537,13 @@ function priceLabel(p) {
 }
 
 .product-stage-band {
-  background: #f5f5f7;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%);
   padding: 24px 20px 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
-  border-bottom: 1px solid #e5e5e7;
+  border-bottom: 1px solid var(--line, #e5e5e7);
 }
 
 .rank-pill {
@@ -552,7 +553,7 @@ function priceLabel(p) {
   font-size: 11px;
   font-weight: 700;
   color: #ffffff;
-  background: #111111;
+  background: var(--acc, #111111);
   padding: 3px 10px;
   border-radius: 9999px;
 }
@@ -575,14 +576,14 @@ function priceLabel(p) {
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: #111111;
+  color: var(--text, #111111);
   word-break: keep-all;
   margin-bottom: 4px;
 }
 
 .model-number {
   font-size: 12px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   margin: 0;
 }
 
@@ -594,7 +595,7 @@ function priceLabel(p) {
 }
 
 .stat-tile {
-  background: #f5f5f7;
+  background: var(--fill, #f5f5f7);
   border-radius: 10px;
   padding: 10px 10px;
   text-align: center;
@@ -602,7 +603,7 @@ function priceLabel(p) {
 
 .stat-tile dt {
   font-size: 11px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   font-weight: 600;
   margin-bottom: 4px;
 }
@@ -611,15 +612,15 @@ function priceLabel(p) {
   margin: 0;
   font-size: 13px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
   word-break: break-word;
 }
 
 /* Price Block */
 .price-block {
   padding: 16px;
-  background: #fafafa;
-  border: 1px solid #e5e5e7;
+  background: var(--card-inner, #fafafa);
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 12px;
 }
 
@@ -627,13 +628,13 @@ function priceLabel(p) {
   display: block;
   font-size: 12px;
   font-weight: 700;
-  color: #b45309;
+  color: var(--sem-warn-ink, #b45309);
   line-height: 1.4;
   word-break: keep-all;
 }
 
 .price-type-label.verified {
-  color: #176b50;
+  color: var(--sem-ok-ink, #176b50);
 }
 
 .price-amount {
@@ -641,13 +642,13 @@ function priceLabel(p) {
   font-weight: 800;
   letter-spacing: -0.025em;
   margin: 6px 0;
-  color: #111111;
+  color: var(--text, #111111);
   word-break: break-all;
 }
 
 .price-dev-notice {
   font-size: 12px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin: 6px 0;
   word-break: keep-all;
   line-height: 1.5;
@@ -657,9 +658,9 @@ function priceLabel(p) {
   margin: 10px 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  color: #92400e;
+  background: var(--sem-warn-bg, #fffbeb);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--sem-warn-ink, #92400e);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.5;
@@ -678,7 +679,7 @@ function priceLabel(p) {
 .price-source,
 .price-date {
   font-size: 11px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   margin: 0;
 }
 
@@ -686,7 +687,7 @@ function priceLabel(p) {
 .reasons-section h4 {
   font-size: 14px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
   margin: 0 0 8px;
 }
 
@@ -698,7 +699,7 @@ function priceLabel(p) {
 .reasons-list li {
   font-size: 13px;
   line-height: 1.6;
-  color: #3f3f46;
+  color: var(--text2, #3f3f46);
   margin: 6px 0;
   word-break: keep-all;
 }
@@ -707,7 +708,7 @@ function priceLabel(p) {
   padding-left: 18px;
   margin: 10px 0 0;
   font-size: 12px;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 
 .result-card-actions {
@@ -721,7 +722,7 @@ function priceLabel(p) {
   margin-top: 10px;
   font-size: 13px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--acc2, #2563eb);
   text-decoration: none;
 }
 
@@ -731,7 +732,7 @@ function priceLabel(p) {
 
 .empty-items-note {
   font-size: 14px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin-top: 16px;
 }
 

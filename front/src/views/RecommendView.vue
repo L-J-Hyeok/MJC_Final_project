@@ -42,7 +42,7 @@
           </option>
         </select>
         <p v-if="isUpgradeRoute && !filteredDevices.length && !devicesError">
-          등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/devices">보유 기기 등록</router-link>
+          등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
         </p>
         <p v-if="isUpgradeRoute && devicesError" role="alert">{{ devicesError }}</p>
         <label for="conversation-text">{{ isUpgradeRoute ? '만족도·불편·교체 이유' : '구매 목적·예산·필수 조건' }}</label>
@@ -132,7 +132,7 @@
               </option>
             </select>
             <p v-if="!filteredDevices.length && !devicesError">
-              등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/devices">보유 기기 등록</router-link>
+              등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
             </p>
             <template v-if="form.deviceId">
               <label for="upgrade-reason">교체를 고려하는 이유</label>
@@ -997,7 +997,7 @@ onBeforeUnmount(() => controller.abort())
 .status-note {
   margin-bottom: 16px;
   font-size: 14px;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 
 .alert-link {
@@ -1015,24 +1015,24 @@ onBeforeUnmount(() => controller.abort())
   margin-top: 16px;
 }
 .cat-tab-btn {
-  padding: 8px 18px;
-  font-size: 13px;
+  padding: 9px 20px;
+  font-size: 14px;
   font-weight: 600;
   border-radius: 9999px;
-  border: 1px solid #e5e5e7;
-  background: #ffffff;
-  color: #52525b;
+  border: 1px solid var(--line2, #e5e5e7);
+  background: var(--card, #ffffff);
+  color: var(--text2, #52525b);
   cursor: pointer;
   transition: all .15s ease;
 }
 .cat-tab-btn:hover {
-  background: #f5f5f7;
-  color: #111111;
-  border-color: #d4d4d8;
+  background: var(--fill2, #f5f5f7);
+  color: var(--text, #111111);
+  border-color: var(--acc, #d4d4d8);
 }
 .cat-tab-btn.active {
-  background: #111111;
-  border-color: #111111;
+  background: var(--acc, #111111);
+  border-color: var(--acc, #111111);
   color: #ffffff;
   font-weight: 700;
 }
@@ -1049,8 +1049,9 @@ onBeforeUnmount(() => controller.abort())
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #ffffff;
-  border: 1px solid #e5e5e7;
+  background: var(--card, #ffffff);
+  color: var(--text, #111111);
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 14px;
   padding: 14px 18px;
   text-align: left;
@@ -1059,13 +1060,13 @@ onBeforeUnmount(() => controller.abort())
 }
 
 .wizard-step-btn:hover {
-  background: #fafafa;
-  border-color: #d4d4d8;
+  background: var(--fill, #fafafa);
+  border-color: var(--line2, #d4d4d8);
 }
 
 .wizard-step-btn.active {
-  background: #111111;
-  border-color: #111111;
+  background: var(--acc, #111111);
+  border-color: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -1073,8 +1074,8 @@ onBeforeUnmount(() => controller.abort())
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #f5f5f7;
-  color: #111111;
+  background: var(--fill2, #f5f5f7);
+  color: var(--text, #111111);
   font-size: 12px;
   font-weight: 800;
   display: grid;
@@ -1084,11 +1085,11 @@ onBeforeUnmount(() => controller.abort())
 
 .wizard-step-btn.active .step-num {
   background: #ffffff;
-  color: #111111;
+  color: #0b1324;
 }
 
 .wizard-step-btn.done:not(.active) .step-num {
-  background: #111111;
+  background: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -1102,12 +1103,12 @@ onBeforeUnmount(() => controller.abort())
 .step-meta small {
   display: block;
   font-size: 11px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   margin-top: 2px;
 }
 
 .wizard-step-btn.active .step-meta small {
-  color: #a1a1aa;
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .wizard-card {
@@ -1123,8 +1124,8 @@ onBeforeUnmount(() => controller.abort())
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #52525b;
-  background: #f4f4f5;
+  color: var(--acc2, #52525b);
+  background: var(--a15, #f4f4f5);
   padding: 4px 10px;
   border-radius: 6px;
   margin-bottom: 12px;
@@ -1139,7 +1140,7 @@ onBeforeUnmount(() => controller.abort())
 
 .panel-header p {
   font-size: 14px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   line-height: 1.5;
 }
 
@@ -1152,26 +1153,26 @@ onBeforeUnmount(() => controller.abort())
 }
 
 .preset-chip {
-  padding: 8px 16px;
-  font-size: 13px;
+  padding: 9px 18px;
+  font-size: 14px;
   font-weight: 600;
-  border: 1px solid #e5e5e7;
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 9999px;
-  background: #ffffff;
-  color: #52525b;
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .preset-chip:hover {
-  border-color: #d4d4d8;
-  background: #f5f5f7;
-  color: #111111;
+  border-color: var(--acc, #d4d4d8);
+  background: var(--fill2, #f5f5f7);
+  color: var(--text, #111111);
 }
 
 .preset-chip.active {
-  background: #111111;
-  border-color: #111111;
+  background: var(--acc, #111111);
+  border-color: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -1188,22 +1189,22 @@ onBeforeUnmount(() => controller.abort())
   align-items: flex-start;
   gap: 12px;
   padding: 16px;
-  background: #ffffff;
-  border: 1px solid #e5e5e7;
+  background: var(--card-inner, #ffffff);
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 14px;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .usage-tile:hover {
-  background: #fafafa;
-  border-color: #d4d4d8;
+  background: var(--fill, #fafafa);
+  border-color: var(--line2, #d4d4d8);
 }
 
 .usage-tile.checked {
-  border-color: #111111;
-  background: #fbfbfb;
-  box-shadow: inset 0 0 0 1px #111111;
+  border-color: var(--acc, #111111);
+  background: var(--a08, #fbfbfb);
+  box-shadow: inset 0 0 0 1px var(--acc, #111111);
 }
 
 .usage-tile input {
@@ -1211,41 +1212,42 @@ onBeforeUnmount(() => controller.abort())
 }
 
 .tile-icon {
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin-top: 2px;
 }
 
 .usage-tile.checked .tile-icon {
-  color: #111111;
+  color: var(--acc2, #111111);
 }
 
 .tile-copy strong {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: #111111;
+  color: var(--text, #111111);
 }
 
 .tile-copy small {
   display: block;
-  font-size: 12px;
-  color: #71717a;
-  margin-top: 2px;
-  line-height: 1.4;
+  font-size: 13px;
+  color: var(--mute, #71717a);
+  margin-top: 3px;
+  line-height: 1.45;
 }
 
 /* Category Extra Requirements Box */
 .category-extra-options {
   margin-top: 24px;
   padding: 20px;
-  background: #f9f9fb;
+  background: var(--fill, #f9f9fb);
   border-radius: 14px;
-  border: 1px solid #e5e5e7;
+  border: 1px solid var(--line, #e5e5e7);
 }
 .category-extra-options h3 {
   font-size: 15px;
   font-weight: 700;
   margin-bottom: 12px;
+  color: var(--text, #111111);
 }
 .extra-controls {
   display: flex;
@@ -1255,7 +1257,7 @@ onBeforeUnmount(() => controller.abort())
 .control-label {
   font-size: 13px;
   font-weight: 600;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 .choice-group.mini {
   display: flex;
@@ -1266,14 +1268,15 @@ onBeforeUnmount(() => controller.abort())
   padding: 8px 14px;
   font-size: 13px;
   border-radius: 8px;
-  border: 1px solid #e5e5e7;
-  background: #fff;
+  border: 1px solid var(--line, #e5e5e7);
+  background: var(--card-inner, #fff);
+  color: var(--text, #111);
   cursor: pointer;
 }
 .brand-tile.mini.checked {
-  background: #111;
+  background: var(--acc, #111);
   color: #fff;
-  border-color: #111;
+  border-color: var(--acc, #111);
 }
 
 /* Brand Grid */
@@ -1291,8 +1294,9 @@ onBeforeUnmount(() => controller.abort())
   align-items: center;
   text-align: center;
   padding: 20px 14px;
-  background: #ffffff;
-  border: 1px solid #e5e5e7;
+  background: var(--card-inner, #ffffff);
+  color: var(--text, #111111);
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 14px;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -1303,13 +1307,13 @@ onBeforeUnmount(() => controller.abort())
 }
 
 .brand-tile:hover {
-  background: #fafafa;
-  border-color: #d4d4d8;
+  background: var(--fill, #fafafa);
+  border-color: var(--line2, #d4d4d8);
 }
 
 .brand-tile.checked {
-  border-color: #111111;
-  background: #111111;
+  border-color: var(--acc, #111111);
+  background: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -1320,17 +1324,17 @@ onBeforeUnmount(() => controller.abort())
 
 .brand-tile small {
   font-size: 12px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   margin-top: 4px;
 }
 
 .brand-tile.checked small {
-  color: #a1a1aa;
+  color: rgba(255, 255, 255, 0.8);
 }
 
 /* Live summary strip */
 .wizard-summary-box {
-  background: #f5f5f7;
+  background: var(--fill, #f5f5f7);
   border-radius: 14px;
   padding: 16px 20px;
   margin-bottom: 24px;
@@ -1349,14 +1353,14 @@ onBeforeUnmount(() => controller.abort())
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #71717a;
+  color: var(--mute, #71717a);
   letter-spacing: 0.05em;
 }
 
 .sum-val {
   font-size: 14px;
   font-weight: 700;
-  color: #111111;
+  color: var(--text, #111111);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1370,7 +1374,7 @@ onBeforeUnmount(() => controller.abort())
   gap: 16px;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #f0f0f2;
+  border-top: 1px solid var(--line, #f0f0f2);
 }
 
 .wizard-footer-nav.end {
@@ -1387,23 +1391,23 @@ onBeforeUnmount(() => controller.abort())
 }
 
 .nav-prev-btn {
-  background: #f5f5f7;
-  border: 1px solid #e5e5e7;
-  color: #111111;
+  background: var(--fill, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
+  color: var(--text, #111111);
 }
 
 .nav-prev-btn:hover {
-  background: #ebebee;
+  background: var(--fill2, #ebebee);
 }
 
 .nav-next-btn {
-  background: #111111;
-  border: 1px solid #111111;
+  background: var(--acc, #111111);
+  border: 1px solid var(--acc, #111111);
   color: #ffffff;
 }
 
 .nav-next-btn:hover {
-  background: #27272a;
+  background: var(--acc2, #27272a);
 }
 
 .submit-zone {
@@ -1419,13 +1423,13 @@ onBeforeUnmount(() => controller.abort())
 
 .submit-caption {
   font-size: 12px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   margin: 0;
 }
 
 .manual-recommendation {
   margin-top: 32px;
-  border-top: 1px solid #e5e5e7;
+  border-top: 1px solid var(--line, #e5e5e7);
   padding-top: 24px;
 }
 
@@ -1434,7 +1438,7 @@ onBeforeUnmount(() => controller.abort())
   font-weight: 700;
   cursor: pointer;
   padding: 8px 0;
-  color: #111111;
+  color: var(--text, #111111);
 }
 
 .recommendation-output {

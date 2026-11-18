@@ -31,9 +31,15 @@ function load(file, mocks = {}) {
 
 const apiModule = load('api/smartphones.js')
 const deviceImages = load('utils/deviceImages.js')
+const mallLookupBar = load('components/common/MallLookupBar.vue', {
+  '../../utils/shopping.js': load('utils/shopping.js'),
+  './TechIcon.vue': { __esModule: true, default: { setup: () => () => null } }
+})
 const specComponent = load('components/SpecComparison.vue', {
   '../utils/deviceImages.js': deviceImages,
-  '../utils/deviceImages': deviceImages
+  '../utils/deviceImages': deviceImages,
+  './common/MallLookupBar.vue': mallLookupBar,
+  './common/PriceTrendChart.vue': { __esModule: true, default: { setup: () => () => null } }
 }).default
 const supplementalData = require('../src/data/supplemental-devices.json')
 
@@ -327,20 +333,31 @@ test('deviceImages enforces official_render_only policy with exact model and DB 
   assert.equal(deviceImages.isOfficialRender(s23Green), true)
   assert.equal(deviceImages.isModelReferenceImage(s23Green), false)
 
-  // Priority 3: When exact color official render is not present, falls back to teammate representative image
+  // Color-specific official renders resolve accurately for newly collected colorways
   assert.equal(
     deviceImages.resolveDeviceImage({ brand: 'samsung', model_name: 'Galaxy S23 Ultra', domestic_model_number: 'SM-S918N', color: '라벤더' }),
-    '/images/products/galaxy-s23-ultra.jpg'
+    '/images/official/variants/smartphone/sm-s918n/lavender.png'
   )
   assert.equal(
     deviceImages.isModelReferenceImage({ brand: 'samsung', model_name: 'Galaxy S23 Ultra', domestic_model_number: 'SM-S918N', color: '라벤더' }),
+    false
+  )
+
+  // Priority 3: When exact color official render is not present, falls back to teammate representative image
+  assert.equal(
+    deviceImages.resolveDeviceImage({ brand: 'samsung', model_name: 'Galaxy S23 Ultra', domestic_model_number: 'SM-S918N', color: '미등록 색상' }),
+    '/images/products/galaxy-s23-ultra.jpg'
+  )
+  assert.equal(
+    deviceImages.isModelReferenceImage({ brand: 'samsung', model_name: 'Galaxy S23 Ultra', domestic_model_number: 'SM-S918N', color: '미등록 색상' }),
     true
   )
 
-  // S24 Ultra & iPhone 15 Pro have representative images matched
-  assert.equal(deviceImages.resolveDeviceImage({ brand: 'samsung', model_name: 'Galaxy S24 Ultra', domestic_model_number: 'SM-S928N', color: '티타늄 그레이' }), '/images/products/galaxy-s24-ultra.jpg')
-  assert.equal(deviceImages.resolveDeviceImage({ brand: 'samsung', model_name: 'Galaxy S24 FE', domestic_model_number: 'SM-S721N', color: '그라파이트' }), '/images/products/galaxy-s24-fe.jpg')
-  assert.equal(deviceImages.resolveDeviceImage(mockApplePhone), '/images/products/iphone-15-pro.jpg')
+  // S24 Ultra, S24 FE and iPhone 15 Pro (Natural Titanium) have exact colorways; unregistered color falls back to representative image
+  assert.equal(deviceImages.resolveDeviceImage({ brand: 'samsung', model_name: 'Galaxy S24 Ultra', domestic_model_number: 'SM-S928N', color: '티타늄 그레이' }), '/images/official/variants/smartphone/sm-s928n/titanium-gray.png')
+  assert.equal(deviceImages.resolveDeviceImage({ brand: 'samsung', model_name: 'Galaxy S24 FE', domestic_model_number: 'SM-S721N', color: '그라파이트' }), '/images/official/variants/smartphone/sm-s721n/graphite.png')
+  assert.equal(deviceImages.resolveDeviceImage(mockApplePhone), '/images/official/variants/smartphone/a3102/natural-titanium.jpg')
+  assert.equal(deviceImages.resolveDeviceImage({ ...mockApplePhone, color: '미등록 색상' }), '/images/products/iphone-15-pro.jpg')
 
   // Unknown model without reference image returns null (clean SVG fallback)
   const unknownModel = { brand: 'other', model_name: 'Unknown Phone', domestic_model_number: 'UNKNOWN-001' }
@@ -349,11 +366,13 @@ test('deviceImages enforces official_render_only policy with exact model and DB 
   assert.equal(deviceImages.isModelReferenceImage(unknownModel), false)
   assert.equal(deviceImages.resolveDeviceImage({ ...unknownModel, image_url: 'https://example.com/hotlink.jpg' }), null)
 
-  // All 14 supplemental tablets resolve to their exact representative images
+  // All 14 supplemental tablets resolve to official or representative local images
   for (const t of supplementalData.tablets) {
     const img = deviceImages.resolveDeviceImage(t)
-    assert.ok(img && img.startsWith('/images/products/'), `Tablet ${t.model_name} should resolve image`)
-    assert.equal(deviceImages.isModelReferenceImage(t), true)
+    assert.ok(
+      img && (img.startsWith('/images/products/') || img.startsWith('/images/official/')),
+      `Tablet ${t.model_name} should resolve image`
+    )
   }
 
   // All 10 supplemental smartwatches resolve to their exact representative images (size-accurate)
@@ -363,10 +382,11 @@ test('deviceImages enforces official_render_only policy with exact model and DB 
     assert.equal(deviceImages.isModelReferenceImage(w), true)
   }
 
-  // SpecComparison SSR renders official variant <img> for verified Samsung colorway, and representative note for Apple
+  // SpecComparison SSR renders official variant <img> for verified Samsung colorway, and representative note for unmapped Apple colorway
   const fold6SilverFull = { ...mockSamsungPhone, variant_id: 'vf1', model_name: 'Galaxy Z Fold6', domestic_model_number: 'SM-F956N', storage_gb: 256, color: '실버 쉐도우' }
   const fold6NavyFull = { ...mockSamsungPhone, variant_id: 'vf2', model_name: 'Galaxy Z Fold6', domestic_model_number: 'SM-F956N', storage_gb: 512, color: '네이비' }
-  const htmlPhones = await renderTable({ products: [fold6NavyFull, mockApplePhone], catalog: [fold6SilverFull, fold6NavyFull, mockApplePhone], count: 2, category: 'smartphone' })
+  const appleFallbackPhone = { ...mockApplePhone, color: '미등록 색상' }
+  const htmlPhones = await renderTable({ products: [fold6NavyFull, appleFallbackPhone], catalog: [fold6SilverFull, fold6NavyFull, appleFallbackPhone], count: 2, category: 'smartphone' })
   // Verify that fold6 (official render) does NOT render reference note, but mockApplePhone (reference image) DOES
   assert.ok(htmlPhones.includes('src="/images/official/samsung-galaxy-z-fold6-navy.jpg"'))
   assert.ok(htmlPhones.includes('data-image-scope="official-render-variant"'))
@@ -485,8 +505,18 @@ test('user-provided official render resolver prioritizes model+color match, pres
   assert.equal(variants[0].storage_gb, 256)
   assert.equal(variants[1].variant_id, 's2')
   assert.equal(variants[2].variant_id, 's3')
+})
 
-  // Verify Python remove_bg.py safety & alpha preservation on temporary fixture files
+function hasPythonPillow() {
+  try {
+    execFileSync('python3', ['-c', 'import PIL'], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('remove_bg.py safety & alpha preservation on temporary fixture files', { skip: !hasPythonPillow() ? 'Python PIL (Pillow) not installed' : false }, () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'official-render-proc-'))
   try {
     const pyScript = path.resolve(__dirname, '../scripts/remove_bg.py')
@@ -559,13 +589,13 @@ test('SpecComparison displays 1 representative official render per slot and upda
     storage_gb: 256,
     specs: { storage: '256GB', display: '7.6인치', weight: '239g' }
   }
-  const s24fe = {
+  const s24feUnmapped = {
     variant_id: 's24fe-1',
-    smartphone_id: 'fe',
+    smartphone_id: 'sp2',
     brand: 'samsung',
     model_name: 'Galaxy S24 FE',
     domestic_model_number: 'SM-S721N',
-    color: '그라파이트',
+    color: '미등록 색상',
     storage_gb: 256,
     specs: { storage: '256GB', display: '6.7인치', weight: '213g' }
   }
@@ -581,8 +611,8 @@ test('SpecComparison displays 1 representative official render per slot and upda
   }
 
   const html = await renderTable({
-    products: [fold6, s24fe, noImageDevice],
-    catalog: [fold6, s24fe, noImageDevice],
+    products: [fold6, s24feUnmapped, noImageDevice],
+    catalog: [fold6, s24feUnmapped, noImageDevice],
     count: 3,
     category: 'smartphone'
   })
@@ -591,7 +621,7 @@ test('SpecComparison displays 1 representative official render per slot and upda
   assert.ok(html.includes('samsung-galaxy-z-fold6-silver-shadow.jpg'))
   assert.ok(html.includes('class="product-photo'))
 
-  // S24 FE has teammate reference render -> rendered with reference URL and notice
+  // S24 FE unmapped color falls back to teammate reference render with notice
   assert.ok(html.includes('galaxy-s24-fe.jpg'))
   assert.ok(html.includes('대표 이미지 · 선택한 색상과 다를 수 있음'))
 
@@ -637,4 +667,13 @@ test('option chips select real configurations and preserve unrelated options whe
   assert.equal(chooseSku([a, b], dimensions, a, 'gpu', '10코어', sku => sku === b), null)
   assert.equal(priceStatusLabel('price_excluded'), '가격 검증 제외')
   assert.equal(priceStatusLabel('unrecognized'), '가격 확인 불가')
+})
+
+test('deviceImages Plus-model name lookup does not collide with non-Plus base model', () => {
+  const s9PlusByName = { category: 'tablet', brand: 'samsung', model_name: 'Galaxy Tab S9+', color: '그라파이트' }
+  const s10PlusByName = { category: 'tablet', brand: 'samsung', model_name: 'Galaxy Tab S10+', color: '문스톤 그레이' }
+  assert.equal(deviceImages.resolveDeviceImage(s9PlusByName), '/images/products/galaxy-tab-s9-plus.jpg')
+  assert.equal(deviceImages.isOfficialRender(s9PlusByName), true)
+  assert.equal(deviceImages.resolveDeviceImage(s10PlusByName), '/images/official/variants/tablet/sm-x820/moonstone-gray.png')
+  assert.equal(deviceImages.isOfficialRender(s10PlusByName), true)
 })

@@ -10,6 +10,12 @@ const { buildCandidatePriceObject } = require('../services/smartphone-price-prev
 const phones = require('./smartphones');
 const { priceAvailability } = require('../services/catalog-price-availability');
 const comparisonService = require('../services/catalog-comparison');
+const priceHistory = require('../services/price-history');
+const { resolveProductImageUrl, resolveProductImages } = require('../services/product-image-resolver');
+
+const CATEGORIES_CACHE_TTL_MS = 60 * 1000;
+let cachedCategoriesPayload = null;
+let cachedCategoriesAtMs = 0;
 
 const router = express.Router();
 const select = (db, sql, replacements) => db.query(sql, { replacements, type: QueryTypes.SELECT });
@@ -53,16 +59,31 @@ function modelDto(row, category) {
     model_id: String(row.model_id), category, brand: row.brand, model_name: row.model_name,
     model_number: row.model_number, released_on: row.released_on, weight_g: amount(row.weight_g),
     official_product_url: row.official_product_url, sale_status: row.sale_status,
+    image_url: resolveProductImageUrl({ category, brand: row.brand, model_number: row.model_number, model_name: row.model_name }),
     specifications: json(row.specifications), source: source(row.source_name, row.source_url, row.verified_at)
   };
 }
 
 function skuDto(row, price) {
+  const cat = row.category || (row.smartphone_id != null ? 'smartphone' : null);
+  const code = row.model_number || row.domestic_model_number;
+  const { variant_image_url: variantImageUrl, image_url: imageUrl } = cat
+    ? resolveProductImages({
+        category: cat,
+        brand: row.brand,
+        model_number: code,
+        model_name: row.model_name,
+        color: row.color
+      })
+    : { variant_image_url: null, image_url: null };
   return {
     sku_id: String(row.sku_id), model_id: String(row.model_id), sku_code: row.sku_code,
     manufacturer_part_number: row.manufacturer_part_number, storage_gb: amount(row.storage_gb),
     ram_gb: amount(row.ram_gb), color: row.color, connectivity: row.connectivity,
-    options: json(row.options), sale_status: row.sale_status, reference_price: price,
+    options: json(row.options), sale_status: row.sale_status,
+    variant_image_url: variantImageUrl,
+    image_url: imageUrl,
+    reference_price: price,
     source: source(row.source_name, row.source_url, row.verified_at)
   };
 }
@@ -140,7 +161,7 @@ async function skus(db, category, modelId, { direction, after, limit, skuId = nu
     return { ...result, data: result.data.map(row => {
       const price = buildCandidatePriceObject(row, observations.get(row.variant_id) || [], {}).selected;
       return skuDto({
-        ...row, sku_id: row.variant_id, model_id: row.smartphone_id, sku_code: null,
+        ...row, category: 'smartphone', sku_id: row.variant_id, model_id: row.smartphone_id, sku_code: null,
         manufacturer_part_number: null, connectivity: null, options: {}, sale_status: 'unknown',
         source_name: row.variant_source_name, source_url: row.variant_source_url, verified_at: row.variant_verified_at
       }, price?.observed_at ? {
@@ -154,7 +175,7 @@ async function skus(db, category, modelId, { direction, after, limit, skuId = nu
 
   const rows = await select(db, `
     SELECT NULLIF(CONCAT('', k.id), '') AS sku_id, NULLIF(CONCAT('', k.model_id), '') AS model_id, k.sku_code,
-      m.category_code AS category, m.brand, m.model_number,
+      m.category_code AS category, m.brand, m.model_name, m.model_number,
       k.manufacturer_part_number, k.storage_gb, k.ram_gb, k.color, k.connectivity, k.options_json AS options,
       k.sale_status, NULLIF(CONCAT('', k.price_group_id), '') AS price_group_id, k.source_name, k.source_url, k.verified_at
     FROM catalog_skus k JOIN catalog_models m ON m.id = k.model_id
@@ -174,8 +195,40 @@ async function skus(db, category, modelId, { direction, after, limit, skuId = nu
   }) };
 }
 
-router.get('/categories', (req, res) => res.json({
-  data: Object.entries(categories).map(([code, label]) => ({ code, label }))
+router.get('/categories', wrap(async (req, res) => {
+  const bypassCache = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+  if (!bypassCache && cachedCategoriesPayload && Date.now() - cachedCategoriesAtMs < CATEGORIES_CACHE_TTL_MS) {
+    return res.json(cachedCategoriesPayload);
+  }
+  const db = connection.getDatabase();
+  const [phoneRow] = await select(db, `
+    SELECT COUNT(DISTINCT s.id) AS cnt
+    FROM smartphones s
+    WHERE s.brand IN ('apple','samsung')
+      AND EXISTS (SELECT 1 FROM smartphone_variants v WHERE v.smartphone_id = s.id AND ${await publication.sql(db)})
+  `);
+  const catalogRows = await select(db, `
+    SELECT m.category_code AS code, COUNT(*) AS cnt
+    FROM catalog_models m
+    WHERE ${publicModel}
+    GROUP BY m.category_code
+  `);
+  const counts = new Map([['smartphone', Number(phoneRow?.cnt || 0)]]);
+  for (const row of catalogRows) {
+    counts.set(row.code, Number(row.cnt || 0));
+  }
+  const payload = {
+    data: Object.entries(categories).map(([code, label]) => ({
+      code,
+      label,
+      model_count: counts.get(code) ?? 0
+    }))
+  };
+  if (!bypassCache) {
+    cachedCategoriesPayload = payload;
+    cachedCategoriesAtMs = Date.now();
+  }
+  res.json(payload);
 }));
 
 router.get('/:category/models', wrap(async (req, res) => {
@@ -197,6 +250,18 @@ router.get('/:category/models/:modelId', wrap(async (req, res) => {
   if (!model) throw fail('NOT_FOUND', 404);
   const prices = category === 'smartphone' ? new Map() : await storedPrices(db, modelId, ['model'], priceCurrency);
   res.json({ data: { ...model, reference_price: prices.get('model') ?? null } });
+}));
+
+router.get('/:category/models/:modelId/price-history', wrap(async (req, res) => {
+  const category = categoryCode(req.params.category);
+  const modelId = id(req.params.modelId);
+  object(req.query, ['range', 'sku_id']);
+  const skuId = req.query.sku_id === undefined ? null : id(req.query.sku_id);
+  const db = connection.getDatabase();
+  const data = category === 'smartphone'
+    ? await priceHistory.getSmartphonePriceHistory(db, skuId, { range: req.query.range, modelId })
+    : await priceHistory.getCatalogPriceHistory(db, category, modelId, { range: req.query.range, skuId });
+  res.json({ data });
 }));
 
 router.get('/:category/models/:modelId/skus', wrap(async (req, res) => {

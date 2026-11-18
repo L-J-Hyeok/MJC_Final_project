@@ -32,19 +32,58 @@ const imageMocks = {
 }
 
 const heroSlideshowComponent = load('components/HeroSlideshow.vue', imageMocks).default
+const useHomeThemeMod = load('composables/useHomeTheme.js')
+const useCatalogStoreMod = load('composables/useCatalogStore.js')
+
+const stubCanvasComponent = {
+  setup() {
+    return () => vue.h('div', { class: 'stub-webgl-stage' })
+  }
+}
 
 const homeViewComponent = load('views/HomeView.vue', {
   ...imageMocks,
   '../components/HeroSlideshow.vue': { __esModule: true, default: heroSlideshowComponent },
+  '../components/home/AuraRibbonBg.vue': { __esModule: true, default: stubCanvasComponent },
+  '../components/home/HeroNeonGlobe.vue': { __esModule: true, default: stubCanvasComponent },
+  '../components/home/HeroTrophyStage.vue': { __esModule: true, default: stubCanvasComponent },
+  '../composables/useHomeTheme.js': useHomeThemeMod,
+  '../composables/useCatalogStore.js': useCatalogStoreMod,
+  '../api/unifiedCatalog.js': {
+    fetchUnifiedCatalog: async () => ({ products: [], totalCount: 108, categoryCounts: {} })
+  },
+  '../styles/home-theme.css': {},
+  'vue-router': {
+    useRouter: () => ({ push: () => {}, replace: () => {} })
+  },
   'vuex': { useStore: () => ({ state: { user: null } }) }
 }).default
+
+function serializeToHref(to) {
+  if (typeof to === 'string') return to
+  if (to && typeof to === 'object') {
+    const p = to.path || '/products'
+    const q = to.query
+      ? Object.entries(to.query)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+          .join('&')
+      : ''
+    return q ? `${p}?${q}` : p
+  }
+  return '#'
+}
 
 async function renderComponent(comp, props = {}) {
   const app = vue.createSSRApp(comp, props)
   app.component('HeroSlideshow', heroSlideshowComponent)
   app.component('router-link', {
     props: ['to'],
-    setup: (p, ctx) => () => vue.h('a', { href: p.to, ...ctx.attrs }, ctx.slots.default?.())
+    setup: (p, ctx) => () => vue.h('a', { href: serializeToHref(p.to), ...ctx.attrs }, ctx.slots.default?.())
+  })
+  app.component('RouterLink', {
+    props: ['to'],
+    setup: (p, ctx) => () => vue.h('a', { href: serializeToHref(p.to), ...ctx.attrs }, ctx.slots.default?.())
   })
   return await renderToString(app)
 }
@@ -109,6 +148,8 @@ test('HeroSlideshow renders clean fallback frame when an image source is missing
 
 test('HomeView includes Section A (AI 추천), Section B (스펙 비교), Section C (PC-FIT), Section D (CTA) without legacy filler', async () => {
   const html = await renderComponent(homeViewComponent)
+  // Scoped theme attribute
+  assert.ok(html.includes('data-home-theme="dark"'))
   // Section A
   assert.ok(html.includes('예산과 일상에 맞춘'))
   assert.ok(html.includes('현재 실제 추천 지원: 스마트폰'))
@@ -121,6 +162,8 @@ test('HomeView includes Section A (AI 추천), Section B (스펙 비교), Sectio
   assert.ok(html.includes('CPU · GPU · 메인보드 · 파워 부품 간 호환성 자동 검사 (예정)'))
   // Section D
   assert.ok(html.includes('나에게 맞는 IT기기 탐색, 지금 시작하세요.'))
+  // No fabricated % score leakage on client preview
+  assert.ok(!html.includes('% 적합'))
   // Removed redundant sections
   assert.ok(!html.includes('기기별 지원 현황'))
 })
@@ -135,7 +178,7 @@ test('HomeView handles guest and logged-in utility navigation cleanly', async ()
     user: { id: 3, email: 'jihoon@example.com', name: '김지훈' }
   })
   assert.ok(authHtml.includes('김지훈'))
-  assert.ok(authHtml.includes('href="/devices"'))
+  assert.ok(authHtml.includes('href="/profile#my-devices"'))
   assert.ok(authHtml.includes('href="/profile"'))
   assert.ok(authHtml.includes('href="/history"'))
 })

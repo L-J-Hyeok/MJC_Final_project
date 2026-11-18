@@ -7,11 +7,12 @@ var password = require('../auth/password');
 var storeModule = require('../auth/store');
 var limiterFactory = require('../auth/limiter');
 function fail(status, code, message) { return Object.assign(new Error(message || code), { status: status, code: code }); }
-function credentials(body) {
+function credentials(body, { allowAccountId = false } = {}) {
   if (!body || Array.isArray(body) || Object.keys(body).sort().join(',') !== 'email,password' ||
       typeof body.email !== 'string' || typeof body.password !== 'string') throw fail(422, 'INVALID_INPUT');
   var email = body.email.trim().toLowerCase(), p = body.password;
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+  var validId = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (allowAccountId && /^[a-z0-9][a-z0-9._-]{1,63}$/.test(email));
+  if (email.length > 254 || !validId ||
       [...p].length < 8 || [...p].length > 128 || Buffer.byteLength(p) > 512) throw fail(422, 'INVALID_INPUT');
   return { email: email, password: p };
 }
@@ -39,7 +40,7 @@ module.exports = function createAuth(config) {
     res.status(201).json({ data: { id: String(user.id), email: user.email } });
   }));
   router.post('/login', wrap(async (req, res) => {
-    var input = credentials(req.body);
+    var input = credentials(req.body, { allowAccountId: true });
     var key = crypto.createHash('sha256').update(input.email).digest('hex') + ':' + req.ip;
     var releaseIp = limiter.take('login-ip:' + req.ip, 30, 900000);
     if (!releaseIp) throw fail(429, 'RATE_LIMITED');

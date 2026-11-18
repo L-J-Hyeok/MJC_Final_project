@@ -33,7 +33,10 @@ app.use('/api', require('./routes/smartphones'));
 app.use('/api/catalog', require('./routes/catalog'));
 app.use('/api', require('./routes/upgrade-offers'));
 app.use('/api', require('./routes/recommendations'));
+const adminDashRoutes = require('./routes/admin-dashboard');
+app.use('/api', adminDashRoutes.createPublicAnnouncementsRouter());
 app.use('/api/admin', require('./routes/admin-candidates')());
+app.use('/api/admin', adminDashRoutes.createAdminDashboardRouter());
 app.use('/api/auth', require('./routes/auth')(authConfig));
 
 // catch 404 and forward to error handler

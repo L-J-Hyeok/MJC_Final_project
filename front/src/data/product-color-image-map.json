@@ -1,0 +1,3442 @@
+{
+  "schemaVersion": "1.0.0",
+  "colorAliases": {
+    "내추럴티타늄": [
+      "natural titanium",
+      "naturaltitanium"
+    ],
+    "데저트티타늄": [
+      "desert titanium",
+      "deserttitanium"
+    ],
+    "블랙티타늄": [
+      "black titanium",
+      "blacktitanium"
+    ],
+    "화이트티타늄": [
+      "white titanium",
+      "whitetitanium"
+    ],
+    "블루티타늄": [
+      "blue titanium",
+      "bluetitanium"
+    ],
+    "글래시어": [
+      "glacier"
+    ],
+    "버건디": [
+      "burgundy"
+    ],
+    "나이트스카이": [
+      "night sky",
+      "nightsky"
+    ],
+    "스타화이트": [
+      "star white",
+      "starwhite"
+    ],
+    "소프트핑크": [
+      "soft pink",
+      "softpink"
+    ],
+    "미스트블루": [
+      "mist blue",
+      "mistblue"
+    ],
+    "라이트골드": [
+      "light gold",
+      "lightgold"
+    ],
+    "스카이블루": [
+      "sky blue",
+      "skyblue"
+    ],
+    "스페이스블랙": [
+      "space black",
+      "spaceblack"
+    ],
+    "클라우드화이트": [
+      "cloud white",
+      "cloudwhite"
+    ],
+    "코발트바이올렛": [
+      "cobalt violet",
+      "cobaltviolet"
+    ],
+    "핑크골드": [
+      "pink gold",
+      "pinkgold"
+    ],
+    "실버쉐도우": [
+      "silver shadow",
+      "silvershadow",
+      "실버 쉐도우"
+    ],
+    "블루쉐도우": [
+      "blue shadow",
+      "blueshadow"
+    ],
+    "제트블랙": [
+      "jet black",
+      "jetblack",
+      "오닉스 블랙"
+    ],
+    "코랄레드": [
+      "coral red",
+      "coralred"
+    ],
+    "아이스블루": [
+      "ice blue",
+      "iceblue",
+      "아이스 블루"
+    ],
+    "티타늄실버": [
+      "titanium silver"
+    ],
+    "티타늄아이스블루": [
+      "titanium iceblue"
+    ],
+    "티타늄제트블랙": [
+      "titanium jetblack"
+    ],
+    "티타늄그레이": [
+      "titanium gray",
+      "titanium grey"
+    ],
+    "티타늄블랙": [
+      "titanium black"
+    ],
+    "티타늄바이올렛": [
+      "titanium violet"
+    ],
+    "티타늄옐로우": [
+      "titanium yellow"
+    ],
+    "팬텀블랙": [
+      "phantom black"
+    ],
+    "마블그레이": [
+      "marble gray",
+      "marble grey"
+    ],
+    "앰버옐로우": [
+      "amber yellow"
+    ],
+    "오닉스블랙": [
+      "onyx black"
+    ],
+    "크래프티드블랙": [
+      "crafted black"
+    ],
+    "바이올렛쉐도우": [
+      "violet shadow"
+    ],
+    "그린쉐도우": [
+      "green shadow"
+    ],
+    "문스톤그레이": [
+      "moonstone gray",
+      "moonstone grey"
+    ],
+    "플래티넘실버": [
+      "platinum silver"
+    ],
+    "스페이스그레이": [
+      "space gray",
+      "space grey"
+    ],
+    "스타라이트": [
+      "starlight"
+    ],
+    "피스타치오": [
+      "pistachio"
+    ],
+    "핑크": [
+      "pink"
+    ],
+    "로즈 골드": [
+      "rose gold",
+      "rosegold",
+      "로즈골드"
+    ],
+    "제트 블랙": [
+      "jet black",
+      "jetblack",
+      "제트블랙"
+    ],
+    "제트 블랙 알루미늄": [
+      "jet black aluminum",
+      "jetblackaluminum",
+      "제트블랙알루미늄"
+    ],
+    "칠드 라일락": [
+      "chilled lilac",
+      "chilledlilac",
+      "칠드라일락"
+    ],
+    "화이트 스모크": [
+      "white smoke",
+      "whitesmoke",
+      "화이트스모크"
+    ],
+    "보라 퍼플": [
+      "bora purple",
+      "borapurple",
+      "보라퍼플"
+    ],
+    "블랙 코퍼": [
+      "black copper",
+      "blackcopper",
+      "블랙코퍼"
+    ],
+    "어스 블루": [
+      "earth blue",
+      "earthblue",
+      "어스블루"
+    ],
+    "이클립스 블랙": [
+      "eclipse black",
+      "eclipseblack",
+      "이클립스블랙"
+    ],
+    "이클립스 그레이": [
+      "eclipse gray",
+      "eclipsegrey",
+      "eclipsegray",
+      "이클립스그레이"
+    ],
+    "스노우 화이트": [
+      "snow white",
+      "snowwhite",
+      "스노우화이트"
+    ],
+    "옵시디언 블랙": [
+      "obsidian black",
+      "obsidianblack",
+      "옵시디언블랙"
+    ],
+    "에센스 화이트": [
+      "essence white",
+      "essencewhite",
+      "에센스화이트"
+    ],
+    "퍼플 그레이": [
+      "purple gray",
+      "purplegrey",
+      "purplegray",
+      "퍼플그레이"
+    ],
+    "매트 블랙": [
+      "matte black",
+      "matteblack",
+      "매트블랙"
+    ],
+    "메카 그레이": [
+      "mecha gray",
+      "mechagrey",
+      "mechagray",
+      "메카그레이"
+    ],
+    "루나 그레이": [
+      "luna gray",
+      "lunagrey",
+      "lunagray",
+      "루나그레이"
+    ],
+    "루나그레이": [
+      "luna gray",
+      "lunagray",
+      "루나 그레이"
+    ],
+    "폰더 블루": [
+      "ponder blue",
+      "ponderblue",
+      "폰더블루"
+    ],
+    "카본블랙": [
+      "carbon black",
+      "carbonblack",
+      "카본 블랙"
+    ],
+    "스톰그레이": [
+      "storm gray",
+      "stormgrey",
+      "stormgray",
+      "스톰 그레이"
+    ],
+    "오트": [
+      "oat",
+      "oatmeal"
+    ]
+  },
+  "byModelColor": {
+    "smartphone::A3714::블랙": {
+      "url": "/images/official/variants/smartphone/a3714/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18pro::블랙": {
+      "url": "/images/official/variants/smartphone/a3714/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3714::실버": {
+      "url": "/images/official/variants/smartphone/a3714/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18pro::실버": {
+      "url": "/images/official/variants/smartphone/a3714/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3720::나이트스카이": {
+      "url": "/images/official/variants/smartphone/a3720/night-sky.png",
+      "color": "나이트 스카이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-duo"
+    },
+    "smartphone::apple::iphoneduo::나이트스카이": {
+      "url": "/images/official/variants/smartphone/a3720/night-sky.png",
+      "color": "나이트 스카이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-duo"
+    },
+    "smartphone::A3717::글래시어": {
+      "url": "/images/official/variants/smartphone/a3717/glacier.png",
+      "color": "글래시어",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18promax::글래시어": {
+      "url": "/images/official/variants/smartphone/a3717/glacier.png",
+      "color": "글래시어",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3720::스타화이트": {
+      "url": "/images/official/variants/smartphone/a3720/star-white.png",
+      "color": "스타 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-duo"
+    },
+    "smartphone::apple::iphoneduo::스타화이트": {
+      "url": "/images/official/variants/smartphone/a3720/star-white.png",
+      "color": "스타 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-duo"
+    },
+    "smartphone::A3714::글래시어": {
+      "url": "/images/official/variants/smartphone/a3714/glacier.png",
+      "color": "글래시어",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18pro::글래시어": {
+      "url": "/images/official/variants/smartphone/a3714/glacier.png",
+      "color": "글래시어",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3714::버건디": {
+      "url": "/images/official/variants/smartphone/a3714/burgundy.png",
+      "color": "버건디",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18pro::버건디": {
+      "url": "/images/official/variants/smartphone/a3714/burgundy.png",
+      "color": "버건디",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3717::실버": {
+      "url": "/images/official/variants/smartphone/a3717/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18promax::실버": {
+      "url": "/images/official/variants/smartphone/a3717/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3717::버건디": {
+      "url": "/images/official/variants/smartphone/a3717/burgundy.png",
+      "color": "버건디",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18promax::버건디": {
+      "url": "/images/official/variants/smartphone/a3717/burgundy.png",
+      "color": "버건디",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3717::블랙": {
+      "url": "/images/official/variants/smartphone/a3717/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::apple::iphone18promax::블랙": {
+      "url": "/images/official/variants/smartphone/a3717/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-18-pro"
+    },
+    "smartphone::A3517::클라우드화이트": {
+      "url": "/images/official/variants/smartphone/a3517/cloudwhite.png",
+      "color": "클라우드 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::apple::iphoneair::클라우드화이트": {
+      "url": "/images/official/variants/smartphone/a3517/cloudwhite.png",
+      "color": "클라우드 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::A3520::화이트": {
+      "url": "/images/official/variants/smartphone/a3520/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::apple::iphone17::화이트": {
+      "url": "/images/official/variants/smartphone/a3520/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::A3634::소프트핑크": {
+      "url": "/images/official/variants/smartphone/a3634/softpink.png",
+      "color": "소프트 핑크",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+    },
+    "smartphone::apple::iphone17e::소프트핑크": {
+      "url": "/images/official/variants/smartphone/a3634/softpink.png",
+      "color": "소프트 핑크",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+    },
+    "smartphone::A3634::화이트": {
+      "url": "/images/official/variants/smartphone/a3634/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+    },
+    "smartphone::apple::iphone17e::화이트": {
+      "url": "/images/official/variants/smartphone/a3634/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+    },
+    "smartphone::A3520::블랙": {
+      "url": "/images/official/variants/smartphone/a3520/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::apple::iphone17::블랙": {
+      "url": "/images/official/variants/smartphone/a3520/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::A3520::미스트블루": {
+      "url": "/images/official/variants/smartphone/a3520/mistblue.png",
+      "color": "미스트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::apple::iphone17::미스트블루": {
+      "url": "/images/official/variants/smartphone/a3520/mistblue.png",
+      "color": "미스트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::A3520::세이지": {
+      "url": "/images/official/variants/smartphone/a3520/sage.png",
+      "color": "세이지",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::apple::iphone17::세이지": {
+      "url": "/images/official/variants/smartphone/a3520/sage.png",
+      "color": "세이지",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::A3517::라이트골드": {
+      "url": "/images/official/variants/smartphone/a3517/lightgold.png",
+      "color": "라이트 골드",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::apple::iphoneair::라이트골드": {
+      "url": "/images/official/variants/smartphone/a3517/lightgold.png",
+      "color": "라이트 골드",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::A3634::블랙": {
+      "url": "/images/official/variants/smartphone/a3634/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+    },
+    "smartphone::apple::iphone17e::블랙": {
+      "url": "/images/official/variants/smartphone/a3634/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+    },
+    "smartphone::A3520::라벤더": {
+      "url": "/images/official/variants/smartphone/a3520/lavender.png",
+      "color": "라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::apple::iphone17::라벤더": {
+      "url": "/images/official/variants/smartphone/a3520/lavender.png",
+      "color": "라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+    },
+    "smartphone::A3287::틸": {
+      "url": "/images/official/variants/smartphone/a3287/teal.jpg",
+      "color": "틸",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16::틸": {
+      "url": "/images/official/variants/smartphone/a3287/teal.jpg",
+      "color": "틸",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3287::핑크": {
+      "url": "/images/official/variants/smartphone/a3287/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16::핑크": {
+      "url": "/images/official/variants/smartphone/a3287/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3287::화이트": {
+      "url": "/images/official/variants/smartphone/a3287/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16::화이트": {
+      "url": "/images/official/variants/smartphone/a3287/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3287::울트라마린": {
+      "url": "/images/official/variants/smartphone/a3287/ultramarine.jpg",
+      "color": "울트라마린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16::울트라마린": {
+      "url": "/images/official/variants/smartphone/a3287/ultramarine.jpg",
+      "color": "울트라마린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3290::화이트": {
+      "url": "/images/official/variants/smartphone/a3290/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16plus::화이트": {
+      "url": "/images/official/variants/smartphone/a3290/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3290::핑크": {
+      "url": "/images/official/variants/smartphone/a3290/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16plus::핑크": {
+      "url": "/images/official/variants/smartphone/a3290/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3290::울트라마린": {
+      "url": "/images/official/variants/smartphone/a3290/ultramarine.jpg",
+      "color": "울트라마린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16plus::울트라마린": {
+      "url": "/images/official/variants/smartphone/a3290/ultramarine.jpg",
+      "color": "울트라마린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3290::틸": {
+      "url": "/images/official/variants/smartphone/a3290/teal.jpg",
+      "color": "틸",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16plus::틸": {
+      "url": "/images/official/variants/smartphone/a3290/teal.jpg",
+      "color": "틸",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::A3517::스카이블루": {
+      "url": "/images/official/variants/smartphone/a3517/skyblue.png",
+      "color": "스카이 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::apple::iphoneair::스카이블루": {
+      "url": "/images/official/variants/smartphone/a3517/skyblue.png",
+      "color": "스카이 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::A3517::스페이스블랙": {
+      "url": "/images/official/variants/smartphone/a3517/spaceblack.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::apple::iphoneair::스페이스블랙": {
+      "url": "/images/official/variants/smartphone/a3517/spaceblack.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-air"
+    },
+    "smartphone::SM-S947N::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s947n/cobalt-violet.jpg",
+      "color": "코발트 바이올렛",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26plus::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s947n/cobalt-violet.jpg",
+      "color": "코발트 바이올렛",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S947N::블랙": {
+      "url": "/images/official/variants/smartphone/sm-s947n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26plus::블랙": {
+      "url": "/images/official/variants/smartphone/sm-s947n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S942N::블랙": {
+      "url": "/images/official/variants/smartphone/sm-s942n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26::블랙": {
+      "url": "/images/official/variants/smartphone/sm-s942n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S947N::스카이블루": {
+      "url": "/images/official/variants/smartphone/sm-s947n/skyblue.jpg",
+      "color": "스카이 블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26plus::스카이블루": {
+      "url": "/images/official/variants/smartphone/sm-s947n/skyblue.jpg",
+      "color": "스카이 블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S942N::스카이블루": {
+      "url": "/images/official/variants/smartphone/sm-s942n/skyblue.jpg",
+      "color": "스카이 블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26::스카이블루": {
+      "url": "/images/official/variants/smartphone/sm-s942n/skyblue.jpg",
+      "color": "스카이 블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S942N::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s942n/cobalt-violet.jpg",
+      "color": "코발트 바이올렛",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s942n/cobalt-violet.jpg",
+      "color": "코발트 바이올렛",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::A3287::블랙": {
+      "url": "/images/official/variants/smartphone/a3287/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16::블랙": {
+      "url": "/images/official/variants/smartphone/a3287/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::SM-S948N::블랙": {
+      "url": "/images/official/variants/smartphone/sm-s948n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::samsung::galaxys26ultra::블랙": {
+      "url": "/images/official/variants/smartphone/sm-s948n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::A3290::블랙": {
+      "url": "/images/official/variants/smartphone/a3290/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::apple::iphone16plus::블랙": {
+      "url": "/images/official/variants/smartphone/a3290/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-iphone/iphone-16"
+    },
+    "smartphone::SM-S948N::스카이블루": {
+      "url": "/images/official/variants/smartphone/sm-s948n/skyblue.jpg",
+      "color": "스카이 블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::samsung::galaxys26ultra::스카이블루": {
+      "url": "/images/official/variants/smartphone/sm-s948n/skyblue.jpg",
+      "color": "스카이 블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::SM-S947N::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s947n/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26plus::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s947n/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S942N::핑크골드": {
+      "url": "/images/official/variants/smartphone/sm-s942n/pink-gold.jpg",
+      "color": "핑크 골드",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26::핑크골드": {
+      "url": "/images/official/variants/smartphone/sm-s942n/pink-gold.jpg",
+      "color": "핑크 골드",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S947N::핑크골드": {
+      "url": "/images/official/variants/smartphone/sm-s947n/pink-gold.jpg",
+      "color": "핑크 골드",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26plus::핑크골드": {
+      "url": "/images/official/variants/smartphone/sm-s947n/pink-gold.jpg",
+      "color": "핑크 골드",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S942N::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s942n/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s942n/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S942N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s942n/silver-shadow.jpg",
+      "color": "실버 쉐도우",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s942n/silver-shadow.jpg",
+      "color": "실버 쉐도우",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S948N::핑크골드": {
+      "url": "/images/official/variants/smartphone/sm-s948n/pink-gold.jpg",
+      "color": "핑크 골드",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::samsung::galaxys26ultra::핑크골드": {
+      "url": "/images/official/variants/smartphone/sm-s948n/pink-gold.jpg",
+      "color": "핑크 골드",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::SM-S948N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s948n/silver-shadow.jpg",
+      "color": "실버 쉐도우",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::samsung::galaxys26ultra::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s948n/silver-shadow.jpg",
+      "color": "실버 쉐도우",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::SM-S947N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s947n/silver-shadow.jpg",
+      "color": "실버 쉐도우",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::samsung::galaxys26plus::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s947n/silver-shadow.jpg",
+      "color": "실버 쉐도우",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/"
+    },
+    "smartphone::SM-S948N::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s948n/cobalt-violet.jpg",
+      "color": "코발트 바이올렛",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::samsung::galaxys26ultra::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s948n/cobalt-violet.jpg",
+      "color": "코발트 바이올렛",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::SM-S948N::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s948n/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::samsung::galaxys26ultra::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s948n/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/"
+    },
+    "smartphone::SM-S741N::피스타치오": {
+      "url": "/images/official/variants/smartphone/sm-s741n/pistachio.jpg",
+      "color": "피스타치오",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+    },
+    "smartphone::samsung::galaxys26fe::피스타치오": {
+      "url": "/images/official/variants/smartphone/sm-s741n/pistachio.jpg",
+      "color": "피스타치오",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+    },
+    "smartphone::SM-F976N::크림": {
+      "url": "/images/official/variants/smartphone/sm-f976n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NZWIKOO/"
+    },
+    "smartphone::samsung::galaxyzfold8ultra::크림": {
+      "url": "/images/official/variants/smartphone/sm-f976n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NZWIKOO/"
+    },
+    "smartphone::SM-F976N::그린쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f976n/green-shadow.png",
+      "color": "그린 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NDGIKOO/"
+    },
+    "smartphone::samsung::galaxyzfold8ultra::그린쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f976n/green-shadow.png",
+      "color": "그린 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NDGIKOO/"
+    },
+    "smartphone::SM-F971N::크림": {
+      "url": "/images/official/variants/smartphone/sm-f971n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F971NZWIKOD/"
+    },
+    "smartphone::samsung::galaxyzfold8::크림": {
+      "url": "/images/official/variants/smartphone/sm-f971n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F971NZWIKOD/"
+    },
+    "smartphone::SM-F971N::라벤더": {
+      "url": "/images/official/variants/smartphone/sm-f971n/lavender.png",
+      "color": "라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F971NLVIKOO/"
+    },
+    "smartphone::samsung::galaxyzfold8::라벤더": {
+      "url": "/images/official/variants/smartphone/sm-f971n/lavender.png",
+      "color": "라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F971NLVIKOO/"
+    },
+    "smartphone::SM-S741N::블루베리": {
+      "url": "/images/official/variants/smartphone/sm-s741n/blueberry.jpg",
+      "color": "블루베리",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+    },
+    "smartphone::samsung::galaxys26fe::블루베리": {
+      "url": "/images/official/variants/smartphone/sm-s741n/blueberry.jpg",
+      "color": "블루베리",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+    },
+    "smartphone::SM-F971N::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-f971n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F971NZKIKOO/"
+    },
+    "smartphone::samsung::galaxyzfold8::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-f971n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F971NZKIKOO/"
+    },
+    "smartphone::SM-F976N::바이올렛쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f976n/violet-shadow.png",
+      "color": "바이올렛 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NZVIKOO/"
+    },
+    "smartphone::samsung::galaxyzfold8ultra::바이올렛쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f976n/violet-shadow.png",
+      "color": "바이올렛 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NZVIKOO/"
+    },
+    "smartphone::SM-S741N::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-s741n/graphite.jpg",
+      "color": "그라파이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+    },
+    "smartphone::samsung::galaxys26fe::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-s741n/graphite.jpg",
+      "color": "그라파이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+    },
+    "smartphone::SM-F976N::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-f976n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NZKIKOO/"
+    },
+    "smartphone::samsung::galaxyzfold8ultra::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-f976n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F976NZKIKOO/"
+    },
+    "smartphone::SM-F776N::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-f776n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F776NZKIKOO/"
+    },
+    "smartphone::samsung::galaxyzflip8::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-f776n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F776NZKIKOO/"
+    },
+    "smartphone::SM-F776N::크림": {
+      "url": "/images/official/variants/smartphone/sm-f776n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F776NZWIKOO/"
+    },
+    "smartphone::samsung::galaxyzflip8::크림": {
+      "url": "/images/official/variants/smartphone/sm-f776n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F776NZWIKOO/"
+    },
+    "smartphone::SM-F776N::민트": {
+      "url": "/images/official/variants/smartphone/sm-f776n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F776NLGIKOO/"
+    },
+    "smartphone::samsung::galaxyzflip8::민트": {
+      "url": "/images/official/variants/smartphone/sm-f776n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F776NLGIKOO/"
+    },
+    "smartphone::SM-F966N::제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-f966n/jet-black.png",
+      "color": "제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F966NZKAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold7::제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-f966n/jet-black.png",
+      "color": "제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F966NZKAKOO/"
+    },
+    "smartphone::SM-F766N::블루쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f766n/blue-shadow.png",
+      "color": "블루 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NDBAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip7::블루쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f766n/blue-shadow.png",
+      "color": "블루 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NDBAKOO/"
+    },
+    "smartphone::SM-F766N::제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-f766n/jet-black.png",
+      "color": "제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NZKAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip7::제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-f766n/jet-black.png",
+      "color": "제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NZKAKOO/"
+    },
+    "smartphone::SM-F966N::블루쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f966n/blue-shadow.png",
+      "color": "블루 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F966NDBAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold7::블루쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f966n/blue-shadow.png",
+      "color": "블루 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F966NDBAKOO/"
+    },
+    "smartphone::SM-F766N::코랄레드": {
+      "url": "/images/official/variants/smartphone/sm-f766n/coral-red.png",
+      "color": "코랄 레드",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NZRAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip7::코랄레드": {
+      "url": "/images/official/variants/smartphone/sm-f766n/coral-red.png",
+      "color": "코랄 레드",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NZRAKOO/"
+    },
+    "smartphone::SM-F766N::민트": {
+      "url": "/images/official/variants/smartphone/sm-f766n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NLGAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip7::민트": {
+      "url": "/images/official/variants/smartphone/sm-f766n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F766NLGAKOO/"
+    },
+    "smartphone::SM-F966N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f966n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F966NZSAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold7::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f966n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F966NZSAKOO/"
+    },
+    "smartphone::SM-F761N::블랙": {
+      "url": "/images/official/variants/smartphone/sm-f761n/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F761NZKVKOO/"
+    },
+    "smartphone::samsung::galaxyzflip7fe::블랙": {
+      "url": "/images/official/variants/smartphone/sm-f761n/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F761NZKVKOO/"
+    },
+    "smartphone::SM-F761N::화이트": {
+      "url": "/images/official/variants/smartphone/sm-f761n/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F761NZWVKOO/"
+    },
+    "smartphone::samsung::galaxyzflip7fe::화이트": {
+      "url": "/images/official/variants/smartphone/sm-f761n/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F761NZWVKOO/"
+    },
+    "smartphone::SM-S931N::아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s931n/ice-blue.png",
+      "color": "아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NLBEKOO/"
+    },
+    "smartphone::samsung::galaxys25::아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s931n/ice-blue.png",
+      "color": "아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NLBEKOO/"
+    },
+    "smartphone::SM-S936N::네이비": {
+      "url": "/images/official/variants/smartphone/sm-s936n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NDBAKOO/"
+    },
+    "smartphone::samsung::galaxys25plus::네이비": {
+      "url": "/images/official/variants/smartphone/sm-s936n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NDBAKOO/"
+    },
+    "smartphone::SM-S936N::민트": {
+      "url": "/images/official/variants/smartphone/sm-s936n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NLGAKOO/"
+    },
+    "smartphone::samsung::galaxys25plus::민트": {
+      "url": "/images/official/variants/smartphone/sm-s936n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NLGAKOO/"
+    },
+    "smartphone::SM-S936N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s936n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NZSAKOO/"
+    },
+    "smartphone::samsung::galaxys25plus::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s936n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NZSAKOO/"
+    },
+    "smartphone::SM-S936N::아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s936n/ice-blue.png",
+      "color": "아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NLBAKOO/"
+    },
+    "smartphone::samsung::galaxys25plus::아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s936n/ice-blue.png",
+      "color": "아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S936NLBAKOO/"
+    },
+    "smartphone::SM-S931N::네이비": {
+      "url": "/images/official/variants/smartphone/sm-s931n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NDBEKOO/"
+    },
+    "smartphone::samsung::galaxys25::네이비": {
+      "url": "/images/official/variants/smartphone/sm-s931n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NDBEKOO/"
+    },
+    "smartphone::SM-S931N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s931n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NZSEKOO/"
+    },
+    "smartphone::samsung::galaxys25::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-s931n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NZSEKOO/"
+    },
+    "smartphone::SM-S931N::민트": {
+      "url": "/images/official/variants/smartphone/sm-s931n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NLGEKOO/"
+    },
+    "smartphone::samsung::galaxys25::민트": {
+      "url": "/images/official/variants/smartphone/sm-s931n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S931NLGEKOO/"
+    },
+    "smartphone::SM-S937N::티타늄아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s937n/titanium-iceblue.png",
+      "color": "티타늄 아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S937NLBWKOO/"
+    },
+    "smartphone::samsung::galaxys25edge::티타늄아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s937n/titanium-iceblue.png",
+      "color": "티타늄 아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S937NLBWKOO/"
+    },
+    "smartphone::SM-S938N::티타늄그레이": {
+      "url": "/images/official/variants/smartphone/sm-s938n/titanium-gray.png",
+      "color": "티타늄 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S938NZTEKOO/"
+    },
+    "smartphone::samsung::galaxys25ultra::티타늄그레이": {
+      "url": "/images/official/variants/smartphone/sm-s938n/titanium-gray.png",
+      "color": "티타늄 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S938NZTEKOO/"
+    },
+    "smartphone::SM-S937N::티타늄실버": {
+      "url": "/images/official/variants/smartphone/sm-s937n/titanium-silver.png",
+      "color": "티타늄 실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S937NZSWKOO/"
+    },
+    "smartphone::samsung::galaxys25edge::티타늄실버": {
+      "url": "/images/official/variants/smartphone/sm-s937n/titanium-silver.png",
+      "color": "티타늄 실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S937NZSWKOO/"
+    },
+    "smartphone::SM-S938N::티타늄블랙": {
+      "url": "/images/official/variants/smartphone/sm-s938n/titanium-black.png",
+      "color": "티타늄 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S938NZKAKOO/"
+    },
+    "smartphone::samsung::galaxys25ultra::티타늄블랙": {
+      "url": "/images/official/variants/smartphone/sm-s938n/titanium-black.png",
+      "color": "티타늄 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S938NZKAKOO/"
+    },
+    "smartphone::SM-S731N::네이비": {
+      "url": "/images/official/variants/smartphone/sm-s731n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NDBWKOD/"
+    },
+    "smartphone::samsung::galaxys25fe::네이비": {
+      "url": "/images/official/variants/smartphone/sm-s731n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NDBWKOD/"
+    },
+    "smartphone::SM-S938N::티타늄제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-s938n/titanium-jetblack.png",
+      "color": "티타늄 제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S938NAKFKOO/"
+    },
+    "smartphone::samsung::galaxys25ultra::티타늄제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-s938n/titanium-jetblack.png",
+      "color": "티타늄 제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S938NAKFKOO/"
+    },
+    "smartphone::SM-S937N::티타늄제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-s937n/titanium-jetblack.png",
+      "color": "티타늄 제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S937NZKWKOO/"
+    },
+    "smartphone::samsung::galaxys25edge::티타늄제트블랙": {
+      "url": "/images/official/variants/smartphone/sm-s937n/titanium-jetblack.png",
+      "color": "티타늄 제트블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S937NZKWKOO/"
+    },
+    "smartphone::SM-S731N::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s731n/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NZWWKOD/"
+    },
+    "smartphone::samsung::galaxys25fe::화이트": {
+      "url": "/images/official/variants/smartphone/sm-s731n/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NZWWKOD/"
+    },
+    "smartphone::SM-S731N::아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s731n/ice-blue.png",
+      "color": "아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NLBWKOD/"
+    },
+    "smartphone::samsung::galaxys25fe::아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-s731n/ice-blue.png",
+      "color": "아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NLBWKOD/"
+    },
+    "smartphone::SM-S921N::마블그레이": {
+      "url": "/images/official/variants/smartphone/sm-s921n/marble-gray.png",
+      "color": "마블 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZAEKOO/"
+    },
+    "smartphone::samsung::galaxys24::마블그레이": {
+      "url": "/images/official/variants/smartphone/sm-s921n/marble-gray.png",
+      "color": "마블 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZAEKOO/"
+    },
+    "smartphone::SM-S921N::앰버옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s921n/amber-yellow.png",
+      "color": "앰버 옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZYEKOO/"
+    },
+    "smartphone::samsung::galaxys24::앰버옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s921n/amber-yellow.png",
+      "color": "앰버 옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZYEKOO/"
+    },
+    "smartphone::SM-S921N::오닉스블랙": {
+      "url": "/images/official/variants/smartphone/sm-s921n/onyx-black.png",
+      "color": "오닉스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZKEKOO/"
+    },
+    "smartphone::samsung::galaxys24::오닉스블랙": {
+      "url": "/images/official/variants/smartphone/sm-s921n/onyx-black.png",
+      "color": "오닉스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZKEKOO/"
+    },
+    "smartphone::SM-S928N::티타늄블랙": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-black.png",
+      "color": "티타늄 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZKEKOO/"
+    },
+    "smartphone::samsung::galaxys24ultra::티타늄블랙": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-black.png",
+      "color": "티타늄 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZKEKOO/"
+    },
+    "smartphone::SM-S926N::마블그레이": {
+      "url": "/images/official/variants/smartphone/sm-s926n/marble-gray.png",
+      "color": "마블 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZAEKOO/"
+    },
+    "smartphone::samsung::galaxys24plus::마블그레이": {
+      "url": "/images/official/variants/smartphone/sm-s926n/marble-gray.png",
+      "color": "마블 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZAEKOO/"
+    },
+    "smartphone::SM-S926N::앰버옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s926n/amber-yellow.png",
+      "color": "앰버 옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZYEKOO/"
+    },
+    "smartphone::samsung::galaxys24plus::앰버옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s926n/amber-yellow.png",
+      "color": "앰버 옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZYEKOO/"
+    },
+    "smartphone::SM-S926N::오닉스블랙": {
+      "url": "/images/official/variants/smartphone/sm-s926n/onyx-black.png",
+      "color": "오닉스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZKEKOO/"
+    },
+    "smartphone::samsung::galaxys24plus::오닉스블랙": {
+      "url": "/images/official/variants/smartphone/sm-s926n/onyx-black.png",
+      "color": "오닉스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZKEKOO/"
+    },
+    "smartphone::SM-S928N::티타늄그레이": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-gray.png",
+      "color": "티타늄 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZTNKOO/"
+    },
+    "smartphone::samsung::galaxys24ultra::티타늄그레이": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-gray.png",
+      "color": "티타늄 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZTNKOO/"
+    },
+    "smartphone::SM-S928N::티타늄바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-violet.png",
+      "color": "티타늄 바이올렛",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZVEKOO/"
+    },
+    "smartphone::samsung::galaxys24ultra::티타늄바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-violet.png",
+      "color": "티타늄 바이올렛",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZVEKOO/"
+    },
+    "smartphone::SM-S926N::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s926n/cobalt-violet.png",
+      "color": "코발트 바이올렛",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZVEKOO/"
+    },
+    "smartphone::samsung::galaxys24plus::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s926n/cobalt-violet.png",
+      "color": "코발트 바이올렛",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S926NZVEKOO/"
+    },
+    "smartphone::SM-S921N::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s921n/cobalt-violet.png",
+      "color": "코발트 바이올렛",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZVEKOO/"
+    },
+    "smartphone::samsung::galaxys24::코발트바이올렛": {
+      "url": "/images/official/variants/smartphone/sm-s921n/cobalt-violet.png",
+      "color": "코발트 바이올렛",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S921NZVEKOO/"
+    },
+    "smartphone::SM-S721N::블루": {
+      "url": "/images/official/variants/smartphone/sm-s721n/blue.png",
+      "color": "블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NLBWKOO/"
+    },
+    "smartphone::samsung::galaxys24fe::블루": {
+      "url": "/images/official/variants/smartphone/sm-s721n/blue.png",
+      "color": "블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NLBWKOO/"
+    },
+    "smartphone::SM-S928N::티타늄옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-yellow.png",
+      "color": "티타늄 옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZYEKOO/"
+    },
+    "smartphone::samsung::galaxys24ultra::티타늄옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s928n/titanium-yellow.png",
+      "color": "티타늄 옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S928NZYEKOO/"
+    },
+    "smartphone::SM-S918N::라벤더": {
+      "url": "/images/official/variants/smartphone/sm-s918n/lavender.png",
+      "color": "라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NLIEKOO/"
+    },
+    "smartphone::samsung::galaxys23ultra::라벤더": {
+      "url": "/images/official/variants/smartphone/sm-s918n/lavender.png",
+      "color": "라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NLIEKOO/"
+    },
+    "smartphone::SM-S918N::크림": {
+      "url": "/images/official/variants/smartphone/sm-s918n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NZEEKOO/"
+    },
+    "smartphone::samsung::galaxys23ultra::크림": {
+      "url": "/images/official/variants/smartphone/sm-s918n/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NZEEKOO/"
+    },
+    "smartphone::SM-S721N::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s721n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NZYWKOO/"
+    },
+    "smartphone::samsung::galaxys24fe::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-s721n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NZYWKOO/"
+    },
+    "smartphone::SM-F956N::네이비": {
+      "url": "/images/official/variants/smartphone/sm-f956n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NDBAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold6::네이비": {
+      "url": "/images/official/variants/smartphone/sm-f956n/navy.png",
+      "color": "네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NDBAKOO/"
+    },
+    "smartphone::SM-S721N::그레이": {
+      "url": "/images/official/variants/smartphone/sm-s721n/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NZAWKOO/"
+    },
+    "smartphone::samsung::galaxys24fe::그레이": {
+      "url": "/images/official/variants/smartphone/sm-s721n/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NZAWKOO/"
+    },
+    "smartphone::SM-S918N::그린": {
+      "url": "/images/official/variants/smartphone/sm-s918n/green.png",
+      "color": "그린",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NZGEKOO/"
+    },
+    "smartphone::samsung::galaxys23ultra::그린": {
+      "url": "/images/official/variants/smartphone/sm-s918n/green.png",
+      "color": "그린",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NZGEKOO/"
+    },
+    "smartphone::SM-S721N::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-s721n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NZKWKOO/"
+    },
+    "smartphone::samsung::galaxys24fe::그라파이트": {
+      "url": "/images/official/variants/smartphone/sm-s721n/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-s24-fe-s721/SM-S721NZKWKOO/"
+    },
+    "smartphone::SM-S918N::팬텀블랙": {
+      "url": "/images/official/variants/smartphone/sm-s918n/phantom-black.png",
+      "color": "팬텀 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NZKEKOO/"
+    },
+    "smartphone::samsung::galaxys23ultra::팬텀블랙": {
+      "url": "/images/official/variants/smartphone/sm-s918n/phantom-black.png",
+      "color": "팬텀 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-S918NZKEKOO/"
+    },
+    "smartphone::SM-A376N::어썸라벤더": {
+      "url": "/images/official/variants/smartphone/sm-a376n/awesome-lavender.png",
+      "color": "어썸 라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a37-5g-a376/SM-A376NLVAKOO/"
+    },
+    "smartphone::samsung::galaxya375g::어썸라벤더": {
+      "url": "/images/official/variants/smartphone/sm-a376n/awesome-lavender.png",
+      "color": "어썸 라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a37-5g-a376/SM-A376NLVAKOO/"
+    },
+    "smartphone::SM-A376N::어썸차콜": {
+      "url": "/images/official/variants/smartphone/sm-a376n/awesome-charcoal.png",
+      "color": "어썸 차콜",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a37-5g-a376/SM-A376NZAAKOO/"
+    },
+    "smartphone::samsung::galaxya375g::어썸차콜": {
+      "url": "/images/official/variants/smartphone/sm-a376n/awesome-charcoal.png",
+      "color": "어썸 차콜",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a37-5g-a376/SM-A376NZAAKOO/"
+    },
+    "smartphone::SM-A376N::어썸화이트": {
+      "url": "/images/official/variants/smartphone/sm-a376n/awesome-white.png",
+      "color": "어썸 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a37-5g-a376/SM-A376NZWAKOO/"
+    },
+    "smartphone::samsung::galaxya375g::어썸화이트": {
+      "url": "/images/official/variants/smartphone/sm-a376n/awesome-white.png",
+      "color": "어썸 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a37-5g-a376/SM-A376NZWAKOO/"
+    },
+    "smartphone::SM-F956N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f956n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NZSAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold6::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f956n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NZSAKOO/"
+    },
+    "smartphone::SM-F741N::블루": {
+      "url": "/images/official/variants/smartphone/sm-f741n/blue.png",
+      "color": "블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NLBAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip6::블루": {
+      "url": "/images/official/variants/smartphone/sm-f741n/blue.png",
+      "color": "블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NLBAKOO/"
+    },
+    "smartphone::SM-F956N::핑크": {
+      "url": "/images/official/variants/smartphone/sm-f956n/pink.png",
+      "color": "핑크",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NLIAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold6::핑크": {
+      "url": "/images/official/variants/smartphone/sm-f956n/pink.png",
+      "color": "핑크",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NLIAKOO/"
+    },
+    "smartphone::SM-F956N::크래프티드블랙": {
+      "url": "/images/official/variants/smartphone/sm-f956n/crafted-black.png",
+      "color": "크래프티드 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NAKAKOO/"
+    },
+    "smartphone::samsung::galaxyzfold6::크래프티드블랙": {
+      "url": "/images/official/variants/smartphone/sm-f956n/crafted-black.png",
+      "color": "크래프티드 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F956NAKAKOO/"
+    },
+    "smartphone::SM-F741N::민트": {
+      "url": "/images/official/variants/smartphone/sm-f741n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NLGAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip6::민트": {
+      "url": "/images/official/variants/smartphone/sm-f741n/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NLGAKOO/"
+    },
+    "smartphone::SM-F741N::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f741n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NZSAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip6::실버쉐도우": {
+      "url": "/images/official/variants/smartphone/sm-f741n/silver-shadow.png",
+      "color": "실버 쉐도우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NZSAKOO/"
+    },
+    "smartphone::SM-F741N::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-f741n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NZYAKOO/"
+    },
+    "smartphone::samsung::galaxyzflip6::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-f741n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-F741NZYAKOO/"
+    },
+    "smartphone::SM-A256N::라이트블루": {
+      "url": "/images/official/variants/smartphone/sm-a256n/light-blue.png",
+      "color": "라이트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NLBAKOO/"
+    },
+    "smartphone::samsung::galaxya255g::라이트블루": {
+      "url": "/images/official/variants/smartphone/sm-a256n/light-blue.png",
+      "color": "라이트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NLBAKOO/"
+    },
+    "smartphone::SM-A366N::어썸라벤더": {
+      "url": "/images/official/variants/smartphone/sm-a366n/awesome-lavender.png",
+      "color": "어썸 라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NLVAKOO/"
+    },
+    "smartphone::samsung::galaxya365g::어썸라벤더": {
+      "url": "/images/official/variants/smartphone/sm-a366n/awesome-lavender.png",
+      "color": "어썸 라벤더",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NLVAKOO/"
+    },
+    "smartphone::SM-A175N::블랙": {
+      "url": "/images/official/variants/smartphone/sm-a175n/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-A175NZKAKOO/"
+    },
+    "smartphone::samsung::galaxya17lte::블랙": {
+      "url": "/images/official/variants/smartphone/sm-a175n/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-A175NZKAKOO/"
+    },
+    "smartphone::SM-A366N::어썸화이트": {
+      "url": "/images/official/variants/smartphone/sm-a366n/awesome-white.png",
+      "color": "어썸 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NZAAKOO/"
+    },
+    "smartphone::samsung::galaxya365g::어썸화이트": {
+      "url": "/images/official/variants/smartphone/sm-a366n/awesome-white.png",
+      "color": "어썸 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NZAAKOO/"
+    },
+    "smartphone::SM-A356N::어썸라일락": {
+      "url": "/images/official/variants/smartphone/sm-a356n/awesome-lilac.png",
+      "color": "어썸 라일락",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NLVWKOO/"
+    },
+    "smartphone::samsung::galaxya355g::어썸라일락": {
+      "url": "/images/official/variants/smartphone/sm-a356n/awesome-lilac.png",
+      "color": "어썸 라일락",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NLVWKOO/"
+    },
+    "smartphone::SM-A366N::어썸블랙": {
+      "url": "/images/official/variants/smartphone/sm-a366n/awesome-black.png",
+      "color": "어썸 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NZKAKOO/"
+    },
+    "smartphone::samsung::galaxya365g::어썸블랙": {
+      "url": "/images/official/variants/smartphone/sm-a366n/awesome-black.png",
+      "color": "어썸 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NZKAKOO/"
+    },
+    "smartphone::SM-A356N::어썸아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-a356n/awesome-iceblue.png",
+      "color": "어썸 아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NLBWKOO/"
+    },
+    "smartphone::samsung::galaxya355g::어썸아이스블루": {
+      "url": "/images/official/variants/smartphone/sm-a356n/awesome-iceblue.png",
+      "color": "어썸 아이스블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NLBWKOO/"
+    },
+    "smartphone::SM-A356N::어썸네이비": {
+      "url": "/images/official/variants/smartphone/sm-a356n/awesome-navy.png",
+      "color": "어썸 네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NZKWKOO/"
+    },
+    "smartphone::samsung::galaxya355g::어썸네이비": {
+      "url": "/images/official/variants/smartphone/sm-a356n/awesome-navy.png",
+      "color": "어썸 네이비",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NZKWKOO/"
+    },
+    "smartphone::SM-A256N::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-a256n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NZYAKOO/"
+    },
+    "smartphone::samsung::galaxya255g::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-a256n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NZYAKOO/"
+    },
+    "smartphone::SM-A256N::블루블랙": {
+      "url": "/images/official/variants/smartphone/sm-a256n/blue-black.png",
+      "color": "블루 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NZKAKOO/"
+    },
+    "smartphone::samsung::galaxya255g::블루블랙": {
+      "url": "/images/official/variants/smartphone/sm-a256n/blue-black.png",
+      "color": "블루 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NZKAKOO/"
+    },
+    "earbuds::SM-R530::화이트": {
+      "url": "/images/official/variants/earbuds/sm-r530/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/buds/galaxy-buds3-r530/SM-R530NZWAKOO/"
+    },
+    "earbuds::samsung::galaxybuds3::화이트": {
+      "url": "/images/official/variants/earbuds/sm-r530/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/buds/galaxy-buds3-r530/SM-R530NZWAKOO/"
+    },
+    "earbuds::SM-R530::실버": {
+      "url": "/images/official/variants/earbuds/sm-r530/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/buds/galaxy-buds3-r530/SM-R530NZAAKOO/"
+    },
+    "earbuds::samsung::galaxybuds3::실버": {
+      "url": "/images/official/variants/earbuds/sm-r530/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/buds/galaxy-buds3-r530/SM-R530NZAAKOO/"
+    },
+    "smartphone::SM-A165N::라이트그린": {
+      "url": "/images/official/variants/smartphone/sm-a165n/light-green.png",
+      "color": "라이트 그린",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NLGEKOO/"
+    },
+    "smartphone::samsung::galaxya16lte::라이트그린": {
+      "url": "/images/official/variants/smartphone/sm-a165n/light-green.png",
+      "color": "라이트 그린",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NLGEKOO/"
+    },
+    "smartphone::SM-A165N::그레이": {
+      "url": "/images/official/variants/smartphone/sm-a165n/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NZAEKOO/"
+    },
+    "smartphone::samsung::galaxya16lte::그레이": {
+      "url": "/images/official/variants/smartphone/sm-a165n/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NZAEKOO/"
+    },
+    "smartphone::SM-A165N::블랙": {
+      "url": "/images/official/variants/smartphone/sm-a165n/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NZKEKOO/"
+    },
+    "smartphone::samsung::galaxya16lte::블랙": {
+      "url": "/images/official/variants/smartphone/sm-a165n/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NZKEKOO/"
+    },
+    "smartphone::SM-A175N::라이트블루": {
+      "url": "/images/official/variants/smartphone/sm-a175n/light-blue.png",
+      "color": "라이트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-A175NLBAKOO/"
+    },
+    "smartphone::samsung::galaxya17lte::라이트블루": {
+      "url": "/images/official/variants/smartphone/sm-a175n/light-blue.png",
+      "color": "라이트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-A175NLBAKOO/"
+    },
+    "smartwatch::SM-L300::그린": {
+      "url": "/images/official/variants/smartwatch/sm-l300/green.png",
+      "color": "그린",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L300NZGAKOO/"
+    },
+    "smartwatch::samsung::galaxywatch740mm::그린": {
+      "url": "/images/official/variants/smartwatch/sm-l300/green.png",
+      "color": "그린",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L300NZGAKOO/"
+    },
+    "smartphone::SM-A155N::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-a155n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NZYEKOO/"
+    },
+    "smartphone::samsung::galaxya15lte::옐로우": {
+      "url": "/images/official/variants/smartphone/sm-a155n/yellow.png",
+      "color": "옐로우",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NZYEKOO/"
+    },
+    "smartphone::SM-A155N::라이트블루": {
+      "url": "/images/official/variants/smartphone/sm-a155n/light-blue.png",
+      "color": "라이트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NLBEKOO/"
+    },
+    "smartphone::samsung::galaxya15lte::라이트블루": {
+      "url": "/images/official/variants/smartphone/sm-a155n/light-blue.png",
+      "color": "라이트 블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NLBEKOO/"
+    },
+    "smartphone::SM-A155N::블루블랙": {
+      "url": "/images/official/variants/smartphone/sm-a155n/blue-black.png",
+      "color": "블루 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NZKEKOO/"
+    },
+    "smartphone::samsung::galaxya15lte::블루블랙": {
+      "url": "/images/official/variants/smartphone/sm-a155n/blue-black.png",
+      "color": "블루 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NZKEKOO/"
+    },
+    "speaker::FLIP 7::블랙": {
+      "url": "/images/official/variants/speaker/flip-7/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-flip7-d2c/JBLFLIP7BLK/"
+    },
+    "speaker::jbl::jblflip7::블랙": {
+      "url": "/images/official/variants/speaker/flip-7/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-flip7-d2c/JBLFLIP7BLK/"
+    },
+    "tablet::SM-X820::문스톤그레이": {
+      "url": "/images/official/variants/tablet/sm-x820/moonstone-gray.png",
+      "color": "문스톤 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X820NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs10plus::문스톤그레이": {
+      "url": "/images/official/variants/tablet/sm-x820/moonstone-gray.png",
+      "color": "문스톤 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X820NZAAKOO/"
+    },
+    "tablet::A2898::스타라이트": {
+      "url": "/images/official/variants/tablet/a2898/starlight.jpg",
+      "color": "스타라이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-air"
+    },
+    "tablet::apple::ipadair13m2::스타라이트": {
+      "url": "/images/official/variants/tablet/a2898/starlight.jpg",
+      "color": "스타라이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-air"
+    },
+    "tablet::A2898::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a2898/spacegray.jpg",
+      "color": "스페이스 그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-air"
+    },
+    "tablet::apple::ipadair13m2::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a2898/spacegray.jpg",
+      "color": "스페이스 그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-air"
+    },
+    "tablet::A2925::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a2925/spaceblack.jpg",
+      "color": "스페이스 블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-pro"
+    },
+    "tablet::apple::ipadpro13m4::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a2925/spaceblack.jpg",
+      "color": "스페이스 블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-pro"
+    },
+    "tablet::A2925::실버": {
+      "url": "/images/official/variants/tablet/a2925/silver.jpg",
+      "color": "실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-pro"
+    },
+    "tablet::apple::ipadpro13m4::실버": {
+      "url": "/images/official/variants/tablet/a2925/silver.jpg",
+      "color": "실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/shop/buy-ipad/ipad-pro"
+    },
+    "tablet::SM-X920::문스톤그레이": {
+      "url": "/images/official/variants/tablet/sm-x920/moonstone-gray.png",
+      "color": "문스톤 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X920NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs10ultra::문스톤그레이": {
+      "url": "/images/official/variants/tablet/sm-x920/moonstone-gray.png",
+      "color": "문스톤 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X920NZAAKOO/"
+    },
+    "smartwatch::SM-L300::크림": {
+      "url": "/images/official/variants/smartwatch/sm-l300/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L300NZEAKOO/"
+    },
+    "smartwatch::samsung::galaxywatch740mm::크림": {
+      "url": "/images/official/variants/smartwatch/sm-l300/cream.png",
+      "color": "크림",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L300NZEAKOO/"
+    },
+    "speaker::FLIP 7::블루": {
+      "url": "/images/official/variants/speaker/flip-7/blue.png",
+      "color": "블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-flip7-d2c/JBLFLIP7BLU/"
+    },
+    "speaker::jbl::jblflip7::블루": {
+      "url": "/images/official/variants/speaker/flip-7/blue.png",
+      "color": "블루",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-flip7-d2c/JBLFLIP7BLU/"
+    },
+    "tablet::SM-X920::플래티넘실버": {
+      "url": "/images/official/variants/tablet/sm-x920/platinum-silver.png",
+      "color": "플래티넘 실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X920NZSAKOO/"
+    },
+    "tablet::samsung::galaxytabs10ultra::플래티넘실버": {
+      "url": "/images/official/variants/tablet/sm-x920/platinum-silver.png",
+      "color": "플래티넘 실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X920NZSAKOO/"
+    },
+    "tablet::SM-X820::플래티넘실버": {
+      "url": "/images/official/variants/tablet/sm-x820/platinum-silver.png",
+      "color": "플래티넘 실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X820NZSAKOO/"
+    },
+    "tablet::samsung::galaxytabs10plus::플래티넘실버": {
+      "url": "/images/official/variants/tablet/sm-x820/platinum-silver.png",
+      "color": "플래티넘 실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X820NZSAKOO/"
+    },
+    "tablet::SM-X510::그레이": {
+      "url": "/images/official/variants/tablet/sm-x510/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X510NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs9fe::그레이": {
+      "url": "/images/official/variants/tablet/sm-x510/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X510NZAAKOO/"
+    },
+    "tablet::SM-X910::그라파이트": {
+      "url": "/images/official/variants/tablet/sm-x910/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X910NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs9ultra::그라파이트": {
+      "url": "/images/official/variants/tablet/sm-x910/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X910NZAAKOO/"
+    },
+    "tablet::SM-X910::베이지": {
+      "url": "/images/official/variants/tablet/sm-x910/beige.png",
+      "color": "베이지",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X910NZEAKOO/"
+    },
+    "tablet::samsung::galaxytabs9ultra::베이지": {
+      "url": "/images/official/variants/tablet/sm-x910/beige.png",
+      "color": "베이지",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X910NZEAKOO/"
+    },
+    "tablet::SM-X510::민트": {
+      "url": "/images/official/variants/tablet/sm-x510/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X510NLGAKOO/"
+    },
+    "tablet::samsung::galaxytabs9fe::민트": {
+      "url": "/images/official/variants/tablet/sm-x510/mint.png",
+      "color": "민트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X510NLGAKOO/"
+    },
+    "smartphone::SM-F971N::피스타치오": {
+      "url": "/images/official/variants/smartphone/sm-f971n/pistachio.jpg",
+      "color": "피스타치오",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/"
+    },
+    "smartphone::samsung::galaxyzfold8::피스타치오": {
+      "url": "/images/official/variants/smartphone/sm-f971n/pistachio.jpg",
+      "color": "피스타치오",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/"
+    },
+    "smartphone::SM-F776N::핑크": {
+      "url": "/images/official/variants/smartphone/sm-f776n/pink.webp",
+      "color": "핑크",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/"
+    },
+    "smartphone::samsung::galaxyzflip8::핑크": {
+      "url": "/images/official/variants/smartphone/sm-f776n/pink.webp",
+      "color": "핑크",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/"
+    },
+    "smartphone::A3409::블랙": {
+      "url": "/images/official/variants/smartphone/a3409/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16e::블랙": {
+      "url": "/images/official/variants/smartphone/a3409/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3409::화이트": {
+      "url": "/images/official/variants/smartphone/a3409/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16e::화이트": {
+      "url": "/images/official/variants/smartphone/a3409/white.jpg",
+      "color": "화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3293::데저트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/desert-titanium.jpg",
+      "color": "데저트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16pro::데저트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/desert-titanium.jpg",
+      "color": "데저트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3293::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16pro::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3293::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16pro::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3293::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16pro::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3296::데저트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/desert-titanium.jpg",
+      "color": "데저트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16promax::데저트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/desert-titanium.jpg",
+      "color": "데저트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3296::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16promax::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3296::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16promax::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3296::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone16promax::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3293/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3102::블루티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/blue-titanium.jpg",
+      "color": "블루 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15pro::블루티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/blue-titanium.jpg",
+      "color": "블루 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3102::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15pro::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3102::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15pro::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3102::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15pro::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3106::블루티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/blue-titanium.jpg",
+      "color": "블루 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15promax::블루티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/blue-titanium.jpg",
+      "color": "블루 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3106::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15promax::내추럴티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/natural-titanium.jpg",
+      "color": "내추럴 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3106::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15promax::화이트티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/white-titanium.jpg",
+      "color": "화이트 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3106::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15promax::블랙티타늄": {
+      "url": "/images/official/variants/smartphone/a3102/black-titanium.jpg",
+      "color": "블랙 티타늄",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3090::블랙": {
+      "url": "/images/official/variants/smartphone/a3090/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15::블랙": {
+      "url": "/images/official/variants/smartphone/a3090/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3090::블루": {
+      "url": "/images/official/variants/smartphone/a3090/blue.jpg",
+      "color": "블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15::블루": {
+      "url": "/images/official/variants/smartphone/a3090/blue.jpg",
+      "color": "블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3090::그린": {
+      "url": "/images/official/variants/smartphone/a3090/green.jpg",
+      "color": "그린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15::그린": {
+      "url": "/images/official/variants/smartphone/a3090/green.jpg",
+      "color": "그린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3090::핑크": {
+      "url": "/images/official/variants/smartphone/a3090/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15::핑크": {
+      "url": "/images/official/variants/smartphone/a3090/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3090::옐로": {
+      "url": "/images/official/variants/smartphone/a3090/yellow.jpg",
+      "color": "옐로",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15::옐로": {
+      "url": "/images/official/variants/smartphone/a3090/yellow.jpg",
+      "color": "옐로",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3094::블랙": {
+      "url": "/images/official/variants/smartphone/a3090/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15plus::블랙": {
+      "url": "/images/official/variants/smartphone/a3090/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3094::블루": {
+      "url": "/images/official/variants/smartphone/a3090/blue.jpg",
+      "color": "블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15plus::블루": {
+      "url": "/images/official/variants/smartphone/a3090/blue.jpg",
+      "color": "블루",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3094::그린": {
+      "url": "/images/official/variants/smartphone/a3090/green.jpg",
+      "color": "그린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15plus::그린": {
+      "url": "/images/official/variants/smartphone/a3090/green.jpg",
+      "color": "그린",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3094::핑크": {
+      "url": "/images/official/variants/smartphone/a3090/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15plus::핑크": {
+      "url": "/images/official/variants/smartphone/a3090/pink.jpg",
+      "color": "핑크",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::A3094::옐로": {
+      "url": "/images/official/variants/smartphone/a3090/yellow.jpg",
+      "color": "옐로",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "smartphone::apple::iphone15plus::옐로": {
+      "url": "/images/official/variants/smartphone/a3090/yellow.jpg",
+      "color": "옐로",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "laptop::A3449::실버": {
+      "url": "/images/official/variants/laptop/a3449/silver.jpg",
+      "color": "실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "laptop::apple::macbookair13m5::실버": {
+      "url": "/images/official/variants/laptop/a3449/silver.jpg",
+      "color": "실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "laptop::A3449::스타라이트": {
+      "url": "/images/official/variants/laptop/a3449/starlight.jpg",
+      "color": "스타라이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "laptop::apple::macbookair13m5::스타라이트": {
+      "url": "/images/official/variants/laptop/a3449/starlight.jpg",
+      "color": "스타라이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.apple.com/kr/"
+    },
+    "earbuds::A3056::화이트": {
+      "url": "/images/products/airpods-4-anc.jpg",
+      "source": "official_verified",
+      "label": "Apple AirPods 4 (노이즈 캔슬링 모델) - 화이트"
+    },
+    "earbuds::apple::airpods4노이즈캔슬링모델::화이트": {
+      "url": "/images/products/airpods-4-anc.jpg",
+      "source": "official_verified",
+      "label": "Apple AirPods 4 (노이즈 캔슬링 모델) - 화이트"
+    },
+    "earbuds::A3050::화이트": {
+      "url": "/images/products/airpods-4-standard.jpg",
+      "source": "official_verified",
+      "label": "Apple AirPods 4 (일반 모델) - 화이트"
+    },
+    "earbuds::apple::airpods4일반모델::화이트": {
+      "url": "/images/products/airpods-4-standard.jpg",
+      "source": "official_verified",
+      "label": "Apple AirPods 4 (일반 모델) - 화이트"
+    },
+    "earbuds::A3048::화이트": {
+      "url": "/images/products/airpods-pro-2-usbc.jpg",
+      "source": "official_verified",
+      "label": "Apple AirPods Pro 2 (USB-C MagSafe) - 화이트"
+    },
+    "earbuds::apple::airpodspro2usbcmagsafe::화이트": {
+      "url": "/images/products/airpods-pro-2-usbc.jpg",
+      "source": "official_verified",
+      "label": "Apple AirPods Pro 2 (USB-C MagSafe) - 화이트"
+    },
+    "earbuds::QC-EB-2024::칠드라일락": {
+      "url": "/images/official/variants/earbuds/qc-eb-2024/chilled-lilac.jpg",
+      "source": "official_verified",
+      "label": "Bose Bose QuietComfort Earbuds (2024) - 칠드 라일락"
+    },
+    "earbuds::bose::bosequietcomfortearbuds2024::칠드라일락": {
+      "url": "/images/official/variants/earbuds/qc-eb-2024/chilled-lilac.jpg",
+      "source": "official_verified",
+      "label": "Bose Bose QuietComfort Earbuds (2024) - 칠드 라일락"
+    },
+    "earbuds::QC-ULTRA-EB::화이트스모크": {
+      "url": "/images/official/variants/earbuds/qc-ultra-eb/white-smoke.jpg",
+      "source": "official_verified",
+      "label": "Bose Bose QuietComfort Ultra Earbuds - 화이트 스모크"
+    },
+    "earbuds::bose::bosequietcomfortultraearbuds::화이트스모크": {
+      "url": "/images/official/variants/earbuds/qc-ultra-eb/white-smoke.jpg",
+      "source": "official_verified",
+      "label": "Bose Bose QuietComfort Ultra Earbuds - 화이트 스모크"
+    },
+    "earbuds::SM-R400::그라파이트": {
+      "url": "/images/official/variants/earbuds/sm-r400/graphite.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Buds FE (가성비 ANC) - 그라파이트"
+    },
+    "earbuds::samsung::galaxybudsfe가성비::그라파이트": {
+      "url": "/images/official/variants/earbuds/sm-r400/graphite.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Buds FE (가성비 ANC) - 그라파이트"
+    },
+    "earbuds::SM-R510::보라퍼플": {
+      "url": "/images/official/variants/earbuds/sm-r510/bora-purple.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Buds2 Pro (24bit 하이파이) - 보라 퍼플"
+    },
+    "earbuds::samsung::galaxybuds2pro24bit하이파이::보라퍼플": {
+      "url": "/images/official/variants/earbuds/sm-r510/bora-purple.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Buds2 Pro (24bit 하이파이) - 보라 퍼플"
+    },
+    "earbuds::SM-R630::실버": {
+      "url": "/images/products/galaxy-buds3-pro.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Buds3 Pro - 실버"
+    },
+    "earbuds::samsung::galaxybuds3pro::실버": {
+      "url": "/images/products/galaxy-buds3-pro.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Buds3 Pro - 실버"
+    },
+    "earbuds::MTW4::블랙코퍼": {
+      "url": "/images/products/sennheiser-momentum-true-wireless-4.jpg",
+      "source": "official_verified",
+      "label": "Sennheiser Sennheiser Momentum True Wireless 4 - 블랙 코퍼"
+    },
+    "earbuds::sennheiser::sennheisermomentumtruewireless4::블랙코퍼": {
+      "url": "/images/products/sennheiser-momentum-true-wireless-4.jpg",
+      "source": "official_verified",
+      "label": "Sennheiser Sennheiser Momentum True Wireless 4 - 블랙 코퍼"
+    },
+    "earbuds::WF-LS900N::어스블루": {
+      "url": "/images/official/variants/earbuds/wf-ls900n/earth-blue.jpg",
+      "source": "official_verified",
+      "label": "Sony Sony LinkBuds S 이어폰 - 어스 블루"
+    },
+    "earbuds::sony::sonylinkbudss이어폰::어스블루": {
+      "url": "/images/official/variants/earbuds/wf-ls900n/earth-blue.jpg",
+      "source": "official_verified",
+      "label": "Sony Sony LinkBuds S 이어폰 - 어스 블루"
+    },
+    "earbuds::WF-1000XM5::블랙": {
+      "url": "/images/products/sony-wf-1000xm5.jpg",
+      "source": "official_verified",
+      "label": "Sony Sony WF-1000XM5 이어폰 - 블랙"
+    },
+    "earbuds::sony::sonywf1000xm5이어폰::블랙": {
+      "url": "/images/products/sony-wf-1000xm5.jpg",
+      "source": "official_verified",
+      "label": "Sony Sony WF-1000XM5 이어폰 - 블랙"
+    },
+    "laptop::NT960XFG-K71A::그라파이트": {
+      "url": "/images/products/galaxy-book3-pro-16.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book3 Pro 16 - 그라파이트"
+    },
+    "laptop::samsung::galaxybook3pro16::그라파이트": {
+      "url": "/images/products/galaxy-book3-pro-16.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book3 Pro 16 - 그라파이트"
+    },
+    "laptop::NT750QGK-K71A::그레이": {
+      "url": "/images/products/galaxy-book4-360.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 360 - 그레이"
+    },
+    "laptop::samsung::galaxybook4360::그레이": {
+      "url": "/images/products/galaxy-book4-360.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 360 - 그레이"
+    },
+    "laptop::NT940XGK-K51A::문스톤그레이": {
+      "url": "/images/official/variants/laptop/nt940xgk-k51a/moonstone-gray.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 Pro 14 - 문스톤 그레이"
+    },
+    "laptop::samsung::galaxybook4pro14::문스톤그레이": {
+      "url": "/images/official/variants/laptop/nt940xgk-k51a/moonstone-gray.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 Pro 14 - 문스톤 그레이"
+    },
+    "laptop::NT960XGK-K71A::플래티넘실버": {
+      "url": "/images/official/variants/laptop/nt960xgk-k71a/platinum-silver.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 Pro 16 - 플래티넘 실버"
+    },
+    "laptop::samsung::galaxybook4pro16::플래티넘실버": {
+      "url": "/images/official/variants/laptop/nt960xgk-k71a/platinum-silver.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 Pro 16 - 플래티넘 실버"
+    },
+    "laptop::NT960XGL-X94A::문스톤그레이": {
+      "url": "/images/products/galaxy-book4-ultra.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 Ultra - 문스톤 그레이"
+    },
+    "laptop::samsung::galaxybook4ultra::문스톤그레이": {
+      "url": "/images/products/galaxy-book4-ultra.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Book4 Ultra - 문스톤 그레이"
+    },
+    "laptop::16IRX9H-83DE::이클립스블랙": {
+      "url": "/images/products/legion-pro-7i-gen-9.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Legion Pro 7i Gen 9 - 이클립스 블랙"
+    },
+    "laptop::lenovo::legionpro7igen9::이클립스블랙": {
+      "url": "/images/products/legion-pro-7i-gen-9.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Legion Pro 7i Gen 9 - 이클립스 블랙"
+    },
+    "laptop::14Z90S-GA50K::스노우화이트": {
+      "url": "/images/products/lg-gram-14-2024.jpg",
+      "source": "official_verified",
+      "label": "LG LG gram 14 (2024) - 스노우 화이트"
+    },
+    "laptop::lg::lggram142024::스노우화이트": {
+      "url": "/images/products/lg-gram-14-2024.jpg",
+      "source": "official_verified",
+      "label": "LG LG gram 14 (2024) - 스노우 화이트"
+    },
+    "laptop::16Z90S-GA50K::옵시디언블랙": {
+      "url": "/images/products/lg-gram-16-2024.jpg",
+      "source": "official_verified",
+      "label": "LG LG gram 16 (2024) - 옵시디언 블랙"
+    },
+    "laptop::lg::lggram162024::옵시디언블랙": {
+      "url": "/images/products/lg-gram-16-2024.jpg",
+      "source": "official_verified",
+      "label": "LG LG gram 16 (2024) - 옵시디언 블랙"
+    },
+    "laptop::16Z90SP-ED7HK::에센스화이트": {
+      "url": "/images/products/lg-gram-pro-16.jpg",
+      "source": "official_verified",
+      "label": "LG LG gram Pro 16 - 에센스 화이트"
+    },
+    "laptop::lg::lggrampro16::에센스화이트": {
+      "url": "/images/products/lg-gram-pro-16.jpg",
+      "source": "official_verified",
+      "label": "LG LG gram Pro 16 - 에센스 화이트"
+    },
+    "laptop::17G90Q-BA76K::퍼플그레이": {
+      "url": "/images/products/lg-ultragear-17.jpg",
+      "source": "official_verified",
+      "label": "LG LG UltraGear 17 게이밍 - 퍼플 그레이"
+    },
+    "laptop::lg::lgultragear17게이밍::퍼플그레이": {
+      "url": "/images/products/lg-ultragear-17.jpg",
+      "source": "official_verified",
+      "label": "LG LG UltraGear 17 게이밍 - 퍼플 그레이"
+    },
+    "laptop::A3113::스타라이트": {
+      "url": "/images/products/macbook-air-13-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Air 13 (M3) - 스타라이트"
+    },
+    "laptop::apple::macbookair13m3::스타라이트": {
+      "url": "/images/products/macbook-air-13-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Air 13 (M3) - 스타라이트"
+    },
+    "laptop::A3114::미드나이트": {
+      "url": "/images/products/macbook-air-15-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Air 15 (M3) - 미드나이트"
+    },
+    "laptop::apple::macbookair15m3::미드나이트": {
+      "url": "/images/products/macbook-air-15-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Air 15 (M3) - 미드나이트"
+    },
+    "laptop::A2992::실버": {
+      "url": "/images/official/variants/laptop/a2992/silver.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Pro 14 (M3 Pro) - 실버"
+    },
+    "laptop::apple::macbookpro14m3pro::실버": {
+      "url": "/images/official/variants/laptop/a2992/silver.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Pro 14 (M3 Pro) - 실버"
+    },
+    "laptop::A2918::스페이스그레이": {
+      "url": "/images/products/macbook-pro-14-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Pro 14 (M3) - 스페이스 그레이"
+    },
+    "laptop::apple::macbookpro14m3::스페이스그레이": {
+      "url": "/images/products/macbook-pro-14-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Pro 14 (M3) - 스페이스 그레이"
+    },
+    "laptop::A2991::스페이스블랙": {
+      "url": "/images/products/macbook-pro-16-m3-max.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Pro 16 (M3 Max) - 스페이스 블랙"
+    },
+    "laptop::apple::macbookpro16m3max::스페이스블랙": {
+      "url": "/images/products/macbook-pro-16-m3-max.jpg",
+      "source": "official_verified",
+      "label": "Apple MacBook Pro 16 (M3 Max) - 스페이스 블랙"
+    },
+    "laptop::GU605MZ-QR064W::이클립스그레이": {
+      "url": "/images/official/variants/laptop/gu605mz-qr064w/eclipse-gray.jpg",
+      "source": "official_verified",
+      "label": "ASUS ROG Zephyrus G16 (2024) - 이클립스 그레이"
+    },
+    "laptop::asus::rogzephyrusg162024::이클립스그레이": {
+      "url": "/images/official/variants/laptop/gu605mz-qr064w/eclipse-gray.jpg",
+      "source": "official_verified",
+      "label": "ASUS ROG Zephyrus G16 (2024) - 이클립스 그레이"
+    },
+    "laptop::21KC002LKR::매트블랙": {
+      "url": "/images/products/thinkpad-x1-carbon-gen-12.jpg",
+      "source": "official_verified",
+      "label": "Lenovo ThinkPad X1 Carbon Gen 12 - 매트 블랙"
+    },
+    "laptop::lenovo::thinkpadx1carbongen12::매트블랙": {
+      "url": "/images/products/thinkpad-x1-carbon-gen-12.jpg",
+      "source": "official_verified",
+      "label": "Lenovo ThinkPad X1 Carbon Gen 12 - 매트 블랙"
+    },
+    "laptop::FA507NV-LP013::메카그레이": {
+      "url": "/images/products/tuf-gaming-a15-2023.jpg",
+      "source": "official_verified",
+      "label": "ASUS TUF Gaming A15 (2023) - 메카 그레이"
+    },
+    "laptop::asus::tufgaminga152023::메카그레이": {
+      "url": "/images/products/tuf-gaming-a15-2023.jpg",
+      "source": "official_verified",
+      "label": "ASUS TUF Gaming A15 (2023) - 메카 그레이"
+    },
+    "laptop::15ILL9-83HM::루나그레이": {
+      "url": "/images/products/yoga-slim-7i-aura.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Yoga Slim 7i Aura Edition - 루나 그레이"
+    },
+    "laptop::lenovo::yogaslim7iauraedition::루나그레이": {
+      "url": "/images/products/yoga-slim-7i-aura.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Yoga Slim 7i Aura Edition - 루나 그레이"
+    },
+    "laptop::UX3405MA-QD346W::폰더블루": {
+      "url": "/images/official/variants/laptop/ux3405ma-qd346w/ponder-blue.png",
+      "source": "official_verified",
+      "label": "ASUS Zenbook 14 OLED (2024) - 폰더 블루"
+    },
+    "laptop::asus::zenbook14oled2024::폰더블루": {
+      "url": "/images/official/variants/laptop/ux3405ma-qd346w/ponder-blue.png",
+      "source": "official_verified",
+      "label": "ASUS Zenbook 14 OLED (2024) - 폰더 블루"
+    },
+    "smartwatch::A2997::로즈골드": {
+      "url": "/images/official/variants/smartwatch/a2997/rose-gold.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 10 42mm - 로즈 골드"
+    },
+    "smartwatch::apple::applewatchseries1042mm::로즈골드": {
+      "url": "/images/official/variants/smartwatch/a2997/rose-gold.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 10 42mm - 로즈 골드"
+    },
+    "smartwatch::A2999::제트블랙": {
+      "url": "/images/official/variants/smartwatch/a2999/jet-black.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 10 46mm - 제트 블랙"
+    },
+    "smartwatch::apple::applewatchseries1046mm::제트블랙": {
+      "url": "/images/official/variants/smartwatch/a2999/jet-black.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 10 46mm - 제트 블랙"
+    },
+    "smartwatch::A3331::제트블랙알루미늄": {
+      "url": "/images/products/apple-watch-series-11-46.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 11 46mm - 제트 블랙 알루미늄"
+    },
+    "smartwatch::apple::applewatchseries1146mm::제트블랙알루미늄": {
+      "url": "/images/products/apple-watch-series-11-46.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 11 46mm - 제트 블랙 알루미늄"
+    },
+    "smartwatch::A2980::미드나이트": {
+      "url": "/images/official/variants/smartwatch/a2980/midnight.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 9 45mm - 미드나이트"
+    },
+    "smartwatch::apple::applewatchseries945mm::미드나이트": {
+      "url": "/images/official/variants/smartwatch/a2980/midnight.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Series 9 45mm - 미드나이트"
+    },
+    "smartwatch::A2986::내추럴티타늄": {
+      "url": "/images/official/variants/smartwatch/a2986/natural-titanium.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Ultra 2 49mm - 내추럴 티타늄"
+    },
+    "smartwatch::apple::applewatchultra249mm::내추럴티타늄": {
+      "url": "/images/official/variants/smartwatch/a2986/natural-titanium.jpg",
+      "source": "official_verified",
+      "label": "Apple Apple Watch Ultra 2 49mm - 내추럴 티타늄"
+    },
+    "smartwatch::SM-R861::블랙": {
+      "url": "/images/official/variants/smartwatch/sm-r861/black.png",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch FE 40mm - 블랙"
+    },
+    "smartwatch::samsung::galaxywatchfe40mm::블랙": {
+      "url": "/images/official/variants/smartwatch/sm-r861/black.png",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch FE 40mm - 블랙"
+    },
+    "smartwatch::SM-L705N::티타늄그레이": {
+      "url": "/images/products/galaxy-watch-ultra.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch Ultra 47mm - 티타늄 그레이"
+    },
+    "smartwatch::samsung::galaxywatchultra47mm::티타늄그레이": {
+      "url": "/images/products/galaxy-watch-ultra.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch Ultra 47mm - 티타늄 그레이"
+    },
+    "smartwatch::SM-R960::실버": {
+      "url": "/images/products/galaxy-watch6-classic-47.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch6 Classic 47mm - 실버"
+    },
+    "smartwatch::samsung::galaxywatch6classic47mm::실버": {
+      "url": "/images/products/galaxy-watch6-classic-47.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch6 Classic 47mm - 실버"
+    },
+    "smartwatch::SM-L310::그린": {
+      "url": "/images/official/variants/smartwatch/sm-l300/green.png",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch7 44mm - 그린"
+    },
+    "smartwatch::samsung::galaxywatch744mm::그린": {
+      "url": "/images/official/variants/smartwatch/sm-l300/green.png",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch7 44mm - 그린"
+    },
+    "smartwatch::SM-L330::실버": {
+      "url": "/images/official/variants/smartwatch/sm-l330/silver.png",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch8 44mm - 실버"
+    },
+    "smartwatch::samsung::galaxywatch844mm::실버": {
+      "url": "/images/official/variants/smartwatch/sm-l330/silver.png",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Watch8 44mm - 실버"
+    },
+    "tablet::SM-X710::그라파이트": {
+      "url": "/images/products/galaxy-tab-s9.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Tab S9 - 그라파이트"
+    },
+    "tablet::samsung::galaxytabs9::그라파이트": {
+      "url": "/images/products/galaxy-tab-s9.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Tab S9 - 그라파이트"
+    },
+    "tablet::SM-X610::그레이": {
+      "url": "/images/official/variants/tablet/sm-x610/gray.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Tab S9 FE+ - 그레이"
+    },
+    "tablet::samsung::galaxytabs9feplus::그레이": {
+      "url": "/images/official/variants/tablet/sm-x610/gray.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Tab S9 FE+ - 그레이"
+    },
+    "tablet::SM-X810::그라파이트": {
+      "url": "/images/products/galaxy-tab-s9-plus.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Tab S9+ - 그라파이트"
+    },
+    "tablet::samsung::galaxytabs9plus::그라파이트": {
+      "url": "/images/products/galaxy-tab-s9-plus.jpg",
+      "source": "official_verified",
+      "label": "Samsung Galaxy Tab S9+ - 그라파이트"
+    },
+    "tablet::A3354::실버": {
+      "url": "/images/official/variants/tablet/a3354/silver.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad (A16) Wi-Fi - 실버"
+    },
+    "tablet::apple::ipada16::실버": {
+      "url": "/images/official/variants/tablet/a3354/silver.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad (A16) Wi-Fi - 실버"
+    },
+    "tablet::A3266::스페이스그레이": {
+      "url": "/images/products/ipad-air-11-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad Air 11 (M3) - 스페이스 그레이"
+    },
+    "tablet::apple::ipadair11m3::스페이스그레이": {
+      "url": "/images/products/ipad-air-11-m3.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad Air 11 (M3) - 스페이스 그레이"
+    },
+    "tablet::A3268::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a2898/spacegray.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad Air 13 (M3) - 스페이스 그레이"
+    },
+    "tablet::apple::ipadair13m3::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a2898/spacegray.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad Air 13 (M3) - 스페이스 그레이"
+    },
+    "tablet::A2993::퍼플": {
+      "url": "/images/official/variants/tablet/a2993/purple.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad mini (A17 Pro) - 퍼플"
+    },
+    "tablet::apple::ipadminia17pro::퍼플": {
+      "url": "/images/official/variants/tablet/a2993/purple.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad mini (A17 Pro) - 퍼플"
+    },
+    "tablet::A2993::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a2993/space-gray.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad mini (A17 Pro) - 스페이스 그레이"
+    },
+    "tablet::apple::ipadminia17pro::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a2993/space-gray.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad mini (A17 Pro) - 스페이스 그레이"
+    },
+    "tablet::A2836::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a2925/spaceblack.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad Pro 11 (M4) - 스페이스 블랙"
+    },
+    "tablet::apple::ipadpro11m4::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a2925/spaceblack.jpg",
+      "source": "official_verified",
+      "label": "Apple iPad Pro 11 (M4) - 스페이스 블랙"
+    },
+    "tablet::TB-321FU::카본블랙": {
+      "url": "/images/official/variants/tablet/tb-321fu/carbon-black.png",
+      "source": "official_verified",
+      "label": "Lenovo Legion Tab (Y700 2024 3rd Gen) - 카본블랙"
+    },
+    "tablet::lenovo::legiontaby70020243rdgen::카본블랙": {
+      "url": "/images/official/variants/tablet/tb-321fu/carbon-black.png",
+      "source": "official_verified",
+      "label": "Lenovo Legion Tab (Y700 2024 3rd Gen) - 카본블랙"
+    },
+    "tablet::TB-320FC::스톰그레이": {
+      "url": "/images/official/variants/tablet/tb-320fc/storm-gray.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Legion Tab (Y700 2nd Gen) - 스톰그레이"
+    },
+    "tablet::lenovo::legiontaby7002ndgen::스톰그레이": {
+      "url": "/images/official/variants/tablet/tb-320fc/storm-gray.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Legion Tab (Y700 2nd Gen) - 스톰그레이"
+    },
+    "tablet::TB-330FU::루나그레이": {
+      "url": "/images/products/lenovo-tab-m11.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Lenovo Tab M11 - 루나그레이"
+    },
+    "tablet::lenovo::lenovotabm11::루나그레이": {
+      "url": "/images/products/lenovo-tab-m11.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Lenovo Tab M11 - 루나그레이"
+    },
+    "tablet::TB-132FU::오트": {
+      "url": "/images/official/variants/tablet/tb-132fu/oat.png",
+      "source": "official_verified",
+      "label": "Lenovo Lenovo Tab P11 Pro (2nd Gen) - 오트"
+    },
+    "tablet::lenovo::lenovotabp11pro2ndgen::오트": {
+      "url": "/images/official/variants/tablet/tb-132fu/oat.png",
+      "source": "official_verified",
+      "label": "Lenovo Lenovo Tab P11 Pro (2nd Gen) - 오트"
+    },
+    "tablet::TB-Q706F::스톰그레이": {
+      "url": "/images/products/lenovo-tab-p12-pro.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Lenovo Tab P12 Pro - 스톰그레이"
+    },
+    "tablet::lenovo::lenovotabp12pro::스톰그레이": {
+      "url": "/images/products/lenovo-tab-p12-pro.jpg",
+      "source": "official_verified",
+      "label": "Lenovo Lenovo Tab P12 Pro - 스톰그레이"
+    }
+  }
+}

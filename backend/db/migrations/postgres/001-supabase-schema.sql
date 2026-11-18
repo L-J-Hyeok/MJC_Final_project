@@ -397,3 +397,15 @@ CREATE TABLE IF NOT EXISTS public.catalog_admin_events (
   CONSTRAINT ck_catalog_admin_changes_object CHECK (jsonb_typeof(changes_json) = 'object')
 );
 CREATE INDEX IF NOT EXISTS ix_catalog_admin_model ON public.catalog_admin_events (model_id, id);
+
+-- 16. admin_announcements
+CREATE TABLE IF NOT EXISTS public.admin_announcements (
+  id VARCHAR(64) PRIMARY KEY,
+  title VARCHAR(100) NOT NULL,
+  body VARCHAR(400) NOT NULL,
+  level VARCHAR(16) NOT NULL DEFAULT 'info',
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by VARCHAR(254) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NULL
+);

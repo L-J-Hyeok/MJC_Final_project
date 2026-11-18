@@ -17,7 +17,7 @@
           :aria-selected="activeCategory === category.code"
           @click="switchCategory(category.code)"
         >
-          {{ category.label }}<span v-if="category.code === 'smartphone' && groupedSmartphoneModels.length"> ({{ groupedSmartphoneModels.length }})</span>
+          {{ category.label }}<span v-if="categoryCount(category) != null"> ({{ categoryCount(category) }})</span>
         </button>
       </div>
     </div>
@@ -37,6 +37,8 @@
       :initial-sku-id="route.query?.sku_id"
       :peer-model-id="route.query?.peer_model_id"
       :peer-sku-id="route.query?.peer_sku_id"
+      :third-model-id="route.query?.third_model_id"
+      :third-sku-id="route.query?.third_sku_id"
       :initial-variants="route.query?.variants"
     />
     <template v-else>
@@ -162,7 +164,7 @@
       <!-- Comparison Footnotes & Policy Notices -->
       <div class="compare-notes">
         <p>• ‘값 다름’ 표시는 기기 간 사양 차이를 안내하며, 더 우수한 제품이라는 뜻이 아닙니다.</p>
-        <p>• 스마트폰은 검증된 MySQL 데이터베이스를 연동하며, 미공개(pending) 모델은 노출되지 않습니다.</p>
+        <p>• 스마트폰은 검증된 공식 카탈로그 데이터베이스를 연동하며, 미공개(pending) 모델은 노출되지 않습니다.</p>
 
         <p>• 일반 스펙 비교는 AI를 호출하지 않으며, 공개 제품 카탈로그에서 직접 불러옵니다.</p>
         <p>• 표시된 출고가 및 개발용 참고 가격은 실제 판매처의 현재 판매가 및 재고와 다를 수 있습니다.</p>
@@ -308,6 +310,14 @@ const abortController = new AbortController()
 const isLoggedIn = computed(() => !!store.state.user)
 
 const currentCategoryLabel = computed(() => categories.value.find(item => item.code === activeCategory.value)?.label)
+
+function categoryCount(category) {
+  if (!category) return null
+  if (category.code === 'smartphone' && groupedSmartphoneModels.value.length) {
+    return groupedSmartphoneModels.value.length
+  }
+  return typeof category.model_count === 'number' ? category.model_count : null
+}
 
 async function loadCategories() {
   if (categoriesLoading) return
@@ -529,7 +539,7 @@ function switchCategory(cat) {
   selectedSlots.value = [null, null, null]
   if (cat === 'smartphone') initCategoryDefaults()
   if (router?.replace) {
-    router.replace({ path: route.path, query: { ...route.query, category: cat } })
+    router.replace({ path: route.path, query: cat === 'smartphone' ? {} : { category: cat } })
   }
 }
 
@@ -640,31 +650,53 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+}
+.section-heading > div:first-child {
+  flex: 0 0 auto;
+}
 .category-tabs {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
   margin-top: 12px;
 }
+@media (max-width: 800px) {
+  .section-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .category-tabs {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+}
 .cat-tab-btn {
-  padding: 8px 18px;
-  font-size: 13px;
+  padding: 9px 20px;
+  font-size: 14px;
   font-weight: 600;
   border-radius: 9999px;
-  border: 1px solid #e5e5e7;
-  background: #ffffff;
-  color: #52525b;
+  border: 1px solid var(--line2, #e5e5e7);
+  background: var(--card, #ffffff);
+  color: var(--text2, #52525b);
   cursor: pointer;
   transition: all .15s ease;
 }
 .cat-tab-btn:hover {
-  background: #f5f5f7;
-  color: #111111;
-  border-color: #d4d4d8;
+  background: var(--fill2, #f5f5f7);
+  color: var(--text, #111111);
+  border-color: var(--acc, #d4d4d8);
 }
 .cat-tab-btn.active {
-  background: #111111;
-  border-color: #111111;
+  background: var(--acc, #111111);
+  border-color: var(--acc, #111111);
   color: #ffffff;
   font-weight: 700;
 }
@@ -673,7 +705,7 @@ onBeforeUnmount(() => {
 }
 .login-action-link {
   font-weight: 700;
-  color: #111111;
+  color: var(--text, #111111);
   margin-left: 10px;
   text-decoration: underline;
 }
@@ -693,20 +725,20 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 16px;
   padding: 18px 22px;
-  background: #f5f5f7;
-  border: 1px solid #e5e5e7;
+  background: var(--card, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 16px;
   margin-bottom: 24px;
 }
 .toolbar-left span {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
 }
 .toolbar-left small {
   display: block;
-  font-size: 11px;
-  color: #71717a;
+  font-size: 12.5px;
+  color: var(--mute, #71717a);
   margin-top: 4px;
 }
 .toolbar-center {
@@ -723,24 +755,25 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 .quick-select {
-  padding: 7px 12px;
-  font-size: 13px;
+  padding: 8px 12px;
+  font-size: 14px;
   font-family: inherit;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--line2, #d4d4d8);
   border-radius: 10px;
-  background: #ffffff;
-  color: #111111;
+  background: var(--card-inner, #ffffff);
+  color: var(--text, #111111);
   max-width: 220px;
+  cursor: pointer;
 }
 .quick-vs {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 .toolbar-right {
   display: flex;
@@ -751,16 +784,16 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  color: #111111;
+  color: var(--text, #111111);
   cursor: pointer;
   user-select: none;
 }
 .diff-toggle input[type=checkbox] {
   width: 16px;
   height: 16px;
-  accent-color: #111111;
+  accent-color: var(--acc3, var(--acc, #111111));
   cursor: pointer;
 }
 .count-buttons {
@@ -777,7 +810,7 @@ onBeforeUnmount(() => {
   gap: 20px;
 }
 .skeleton-card {
-  border: 1px solid #e5e5e7;
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 20px;
   padding: 24px;
   display: flex;
@@ -809,7 +842,9 @@ onBeforeUnmount(() => {
 .picker-card {
   padding: 28px !important;
   border-radius: 16px !important;
-  border: 1px solid #e5e5e7 !important;
+  border: 1px solid var(--line, #e5e5e7) !important;
+  background-color: var(--card, #ffffff) !important;
+  color: var(--text, #111111) !important;
   box-shadow: none !important;
 }
 .picker-header {
@@ -821,18 +856,18 @@ onBeforeUnmount(() => {
 .picker-header h2 {
   font-size: 18px;
   font-weight: 750;
-  color: #111111;
+  color: var(--text, #111111);
 }
 .close-btn {
   background: none;
   border: none;
   font-size: 18px;
-  color: #71717a;
+  color: var(--mute, #71717a);
   cursor: pointer;
   padding: 4px;
 }
 .close-btn:hover {
-  color: #111111;
+  color: var(--text, #111111);
 }
 .picker-search-bar {
   margin-bottom: 14px;
@@ -841,16 +876,17 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: 11px 14px;
   font-size: 14px;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--line2, #d4d4d8);
   border-radius: 10px;
   font-family: inherit;
-  color: #111111;
+  background: var(--frag, #ffffff);
+  color: var(--text, #111111);
   outline: none;
   box-sizing: border-box;
 }
 .picker-input:focus {
-  border-color: #111111;
-  box-shadow: 0 0 0 2px rgba(17, 17, 17, 0.12);
+  border-color: var(--acc, #111111);
+  box-shadow: 0 0 0 2px var(--a25, rgba(17, 17, 17, 0.12));
 }
 .picker-brand-tabs {
   display: flex;
@@ -862,20 +898,20 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 600;
   border-radius: 9999px;
-  border: 1px solid #e5e5e7;
-  background: #ffffff;
-  color: #52525b;
+  border: 1px solid var(--line, #e5e5e7);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
   cursor: pointer;
 }
 .brand-tab.active {
-  background: #111111;
-  border-color: #111111;
+  background: var(--acc, #111111);
+  border-color: var(--acc, #111111);
   color: #ffffff;
 }
 .picker-product-list {
   max-height: 340px;
   overflow-y: auto;
-  border: 1px solid #e5e5e7;
+  border: 1px solid var(--line, #e5e5e7);
   border-radius: 12px;
   margin-bottom: 16px;
 }
@@ -884,7 +920,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid #f4f4f5;
+  border-bottom: 1px solid var(--line, #f4f4f5);
   cursor: pointer;
   transition: background .12s ease;
 }
@@ -892,7 +928,7 @@ onBeforeUnmount(() => {
   border-bottom: none;
 }
 .picker-product-item:hover, .picker-product-item:focus {
-  background: #f5f5f7;
+  background: var(--fill, #f5f5f7);
   outline: none;
 }
 .item-left {
@@ -908,22 +944,22 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 .tag-samsung {
-  background: #f4f4f5;
-  color: #111111;
+  background: var(--fill2, #f4f4f5);
+  color: var(--text, #111111);
 }
 .tag-apple {
-  background: #18181b;
+  background: var(--acc, #18181b);
   color: #ffffff;
 }
 .item-model-name {
   display: block;
   font-size: 14px;
   font-weight: 700;
-  color: #111111;
+  color: var(--text, #111111);
 }
 .item-sub {
   font-size: 12px;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 .item-right {
   display: flex;
@@ -933,18 +969,18 @@ onBeforeUnmount(() => {
 }
 .item-date {
   font-size: 11px;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 .item-select-action {
   font-size: 12px;
   font-weight: 700;
-  color: #111111;
+  color: var(--acc2, #111111);
 }
 .picker-empty {
   padding: 32px;
   text-align: center;
   font-size: 13px;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 .picker-footer {
   display: flex;
@@ -954,14 +990,14 @@ onBeforeUnmount(() => {
   padding: 8px 18px;
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid #d4d4d8;
-  background: #ffffff;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
   border-radius: 9999px;
   cursor: pointer;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 .picker-cancel-btn:hover {
-  background: #f5f5f7;
-  color: #111111;
+  background: var(--fill2, #f5f5f7);
+  color: var(--text, #111111);
 }
 </style>

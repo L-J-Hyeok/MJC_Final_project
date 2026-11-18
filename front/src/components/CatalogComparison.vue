@@ -2,11 +2,21 @@
   <div class="catalog-comparison">
     <div class="compare-controls">
       <h2>{{ label }} 비교 <small v-if="!loading && !catalogError">· {{ models.length }}개 모델</small></h2>
-      <div class="d-flex flex-wrap ga-2">
-        <label class="mr-2"><input v-model="onlyDifferences" type="checkbox"> 차이 있는 항목만 보기</label>
-        <v-btn v-for="number in [2, 3]" :key="number" size="small" rounded="pill"
-          :variant="count === number ? 'flat' : 'outlined'" :aria-pressed="count === number"
-          @click="setCount(number)">{{ number }}개 비교</v-btn>
+      <div class="compare-controls__right">
+        <label class="diff-toggle"><input v-model="onlyDifferences" type="checkbox"> 차이 있는 항목만 보기</label>
+        <div class="count-pills" role="group" aria-label="비교 기기 수">
+          <button
+            v-for="number in [2, 3]"
+            :key="number"
+            type="button"
+            class="count-pill-btn"
+            :class="{ active: count === number }"
+            :aria-pressed="count === number"
+            @click="setCount(number)"
+          >
+            {{ number }}개 비교
+          </button>
+        </div>
       </div>
     </div>
 
@@ -24,7 +34,7 @@
           </div>
           <div class="pedestal">
             <img v-if="imageUrl(slot, index)" :key="imageUrl(slot, index)" :src="imageUrl(slot, index)"
-              :alt="modelFor(slot)?.model_name" @error="failedImages.add(index + ':' + imageUrl(slot, index))">
+              :alt="modelFor(slot)?.model_name" decoding="async" @error="failedImages.add(index + ':' + imageUrl(slot, index))">
             <template v-else>
               <v-icon :icon="deviceIcons[category]" size="62" aria-hidden="true" />
               <small>{{ slot.modelId ? '제품 이미지 없음' : '선택된 기기 없음' }}</small>
@@ -41,7 +51,9 @@
                   :aria-pressed="skuValue(selectedSku(slot), group.key) === value"
                   :disabled="!optionSku(slot, index, group.key, value)"
                   @click="changeOption(slot, index, group.key, value)">
-                  {{ displayValue(group.key, value) }}
+                  <span v-if="group.key === 'color'" class="color-swatch-dot"
+                    :style="{ backgroundColor: getColorSwatchHex(value) }" aria-hidden="true" />
+                  <span>{{ displayValue(group.key, value) }}</span>
                 </button>
               </div>
             </div>
@@ -52,18 +64,29 @@
             <template v-if="selectedSku(slot).reference_price">
               <strong>{{ priceAmount(selectedSku(slot).reference_price) }}</strong>
               <small>{{ selectedSku(slot).reference_price.price_source === 'danawa_reference' ? DANAWA_REFERENCE_LABEL : '수집 당시 참고 가격' }}</small>
-              <small>{{ selectedSku(slot).reference_price.seller_name }} · {{ formatPriceCheckedAt(selectedSku(slot).reference_price) }}</small>
-              <a v-if="safeLink(selectedSku(slot).reference_price.product_url)"
-                :href="safeLink(selectedSku(slot).reference_price.product_url)" target="_blank" rel="noopener noreferrer">
-                {{ selectedSku(slot).reference_price.price_source === 'danawa_reference' ? '다나와에서 가격 비교하기' : '상품 페이지 확인' }}
-              </a>
+              <small class="seller-price-mini">{{ selectedSku(slot).reference_price.seller_name }} · {{ formatPriceCheckedAt(selectedSku(slot).reference_price) }}</small>
             </template>
             <template v-else>
               <strong>{{ priceStatusLabel(selectedSku(slot).price_status) }}</strong>
-              <small v-if="selectedSku(slot).price_status_reviewed_at">
+              <small v-if="selectedSku(slot).price_status_reviewed_at" class="seller-price-mini">
                 확인 기록 · {{ formatPriceCheckedAt({ checked_at: selectedSku(slot).price_status_reviewed_at }) }}
               </small>
             </template>
+            <MallLookupBar
+              v-if="modelFor(slot)"
+              compact
+              :name="modelFor(slot)?.model_name || ''"
+              :brand="modelFor(slot)?.brand || ''"
+              :danawa-url="danawaUrlForSlot(slot)"
+            />
+            <small class="seller-price-mini">판매처별 조회 가격 · 구매 조건 확인 필요</small>
+            <PriceTrendChart
+              v-if="slot.modelId"
+              :category="category"
+              :model-id="slot.modelId"
+              :sku-id="selectedSku(slot)?.sku_id || null"
+              :danawa-url="danawaUrlForSlot(slot)"
+            />
           </div>
 
           <button type="button" class="device-select" :aria-label="'기기 ' + (index + 1) + (slot.modelId ? ' 변경' : ' 선택')"
@@ -76,7 +99,7 @@
         </article>
       </div>
       <v-dialog v-model="pickerOpen" max-width="620">
-        <v-card class="picker-card" title="비교할 기기 선택">
+        <v-card class="picker-card" :data-home-theme="themeStore.current" title="비교할 기기 선택">
           <v-card-text>
             <v-select v-model="pickerBrand" :items="brands" label="제조사" variant="outlined" density="compact" />
             <v-text-field v-model="pickerQuery" label="모델명 또는 모델번호 검색" variant="outlined" density="compact" />
@@ -157,7 +180,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import MallLookupBar from './common/MallLookupBar.vue'
+import PriceTrendChart from './common/PriceTrendChart.vue'
+import { useHomeTheme } from '../composables/useHomeTheme.js'
 import { skuDimensions, skuValue, chooseSku, priceStatusLabel } from '../utils/catalogComparison'
+import { getColorSwatchHex } from '../utils/deviceImages'
 import { memberMessage } from '../composables/useMemberApi'
 import { DANAWA_REFERENCE_LABEL, formatPriceCheckedAt, getDanawaProductUrl } from '../utils/priceDisplay'
 
@@ -169,8 +196,11 @@ const props = defineProps({
   initialSkuId: [String, Number],
   peerModelId: [String, Number],
   peerSkuId: [String, Number],
+  thirdModelId: [String, Number],
+  thirdSkuId: [String, Number],
   initialVariants: [String, Array]
 })
+const themeStore = useHomeTheme()
 const models = ref([])
 const loading = ref(true)
 const catalogError = ref('')
@@ -227,12 +257,19 @@ function displayValue(key, value) {
   return units[key] ? formatted + ' ' + units[key] : formatted
 }
 
+const preloadedCatalogUrls = new Set()
 const safeLink = url => getDanawaProductUrl({ danawa_product_url: url })
+const danawaUrlForSlot = slot => {
+  const url = safeLink(selectedSku(slot)?.reference_price?.product_url)
+  return url && url.includes('danawa.com') ? url : null
+}
 const modelFor = slot => models.value.find(model => model.model_id === slot.modelId)
 const selectedSku = slot => slot.skus.find(sku => sku.sku_id === slot.skuId)
 
 function imageUrl(slot, index) {
-  const url = safeLink(selectedSku(slot)?.image_url || modelFor(slot)?.image_url)
+  const raw = selectedSku(slot)?.variant_image_url || selectedSku(slot)?.image_url || modelFor(slot)?.image_url
+  const trimmed = typeof raw === 'string' ? raw.trim() : ''
+  const url = trimmed.startsWith('/images/') && !trimmed.includes('..') ? trimmed : safeLink(trimmed)
   return url && !failedImages.value.has(index + ':' + url) ? url : null
 }
 
@@ -282,12 +319,18 @@ function setCount(number) {
 async function applyInitialSelections() {
   if (!models.value.length) return
   if (props.initialModelId && models.value.some(m => String(m.model_id) === String(props.initialModelId))) {
+    const hasThird =
+      props.thirdModelId && models.value.some(m => String(m.model_id) === String(props.thirdModelId))
+    count.value = hasThird ? 3 : 2
     await selectModel(0, props.initialModelId, props.initialSkuId)
     if (props.peerModelId && models.value.some(m => String(m.model_id) === String(props.peerModelId))) {
       await selectModel(1, props.peerModelId, props.peerSkuId)
     } else {
       const other = models.value.find(m => String(m.model_id) !== String(props.initialModelId))
       if (other) await selectModel(1, other.model_id)
+    }
+    if (hasThird) {
+      await selectModel(2, props.thirdModelId, props.thirdSkuId)
     }
   } else if (models.value.length >= 2) {
     await selectModel(0, models.value[0].model_id)
@@ -320,6 +363,16 @@ async function selectModel(index, modelId, targetSkuId = null) {
     const options = await props.api.skus(props.category, modelId, current.signal)
     if (current.signal.aborted) return
     slot.skus = options
+    if (typeof Image !== 'undefined') {
+      for (const s of options) {
+        const u = s.variant_image_url || s.image_url
+        if (u && u.startsWith('/images/') && !preloadedCatalogUrls.has(u)) {
+          preloadedCatalogUrls.add(u)
+          const img = new Image()
+          img.src = u
+        }
+      }
+    }
     if (targetSkuId && options.some(s => String(s.sku_id) === String(targetSkuId))) {
       slot.skuId = options.find(s => String(s.sku_id) === String(targetSkuId)).sku_id
     } else {
@@ -436,7 +489,7 @@ async function refresh() {
 
 watch(selectionKey, refresh)
 watch(
-  () => [props.initialModelId, props.initialSkuId],
+  () => [props.initialModelId, props.initialSkuId, props.peerModelId, props.peerSkuId, props.thirdModelId, props.thirdSkuId],
   () => {
     if (models.value.length && props.initialModelId) {
       applyInitialSelections()
@@ -452,30 +505,63 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.catalog-comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; color: #111; }
-.compare-controls, .col-utility { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.compare-controls h2 { font-size: 1.1rem; }
-small, .muted { color: #65656b; font-size: .8rem; font-weight: 400; }
+.catalog-comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; color: var(--text, #111); }
+.compare-controls, .col-utility { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.compare-controls {
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: var(--card, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
+}
+.compare-controls h2 { font-size: 1.15rem; color: var(--text, #111); }
+.compare-controls__right { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.diff-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text, #111); cursor: pointer; }
+.diff-toggle input { width: 16px; height: 16px; accent-color: var(--acc3, var(--acc, #0077ff)); cursor: pointer; }
+.count-pills { display: flex; gap: 6px; }
+.count-pill-btn {
+  padding: 7px 15px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 9999px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.count-pill-btn:hover {
+  border-color: var(--acc, #0077ff);
+  color: var(--text, #111);
+}
+.count-pill-btn.active {
+  background: var(--acc, #0077ff);
+  border-color: var(--acc, #0077ff);
+  color: #ffffff;
+  font-weight: 700;
+}
+small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400; }
 .device-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); column-gap: 32px; }
 .device-column { min-width: 0; text-align: center; overflow-wrap: anywhere; }
-.col-utility { min-height: 36px; font-size: .82rem; color: #65656b; }
+.col-utility { min-height: 36px; font-size: .82rem; color: var(--text2, #65656b); }
 .col-utility button { text-decoration: underline; }
-.pedestal { height: clamp(112px, 22vw, 240px); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #71717a; background: #f5f5f7; border-radius: 18px; margin-bottom: 16px; }
+.pedestal { height: clamp(112px, 22vw, 240px); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 16px; }
 .pedestal img { max-width: 90%; max-height: 92%; object-fit: contain; }
-.device-column h3 { font-size: clamp(1rem, 2.2vw, 1.65rem); line-height: 1.2; }
+.device-column h3 { font-size: clamp(1rem, 2.2vw, 1.65rem); line-height: 1.2; color: var(--text, #111111); }
 .option-panel { display: grid; gap: 8px; text-align: start; margin: 12px 0; }
-.option-field { font-size: .8rem; display: grid; gap: 4px; }
-.option-field > span { color: #65656b; }
-.option-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.option-chips button { max-width: 100%; overflow-wrap: anywhere; border: 1px solid #d4d4d8; border-radius: 999px; padding: 4px 9px; }
-.option-chips button[aria-pressed="true"] { border-color: #111; box-shadow: inset 0 0 0 1px #111; font-weight: 700; }
+.option-field { font-size: 13.5px; display: grid; gap: 5px; color: var(--text, #111111); }
+.option-field > span { color: var(--mute, #65656b); }
+.option-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.option-chips button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--line2, #d4d4d8); background: var(--card-inner, #ffffff); color: var(--text2, #3f3f46); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; cursor: pointer; }
+.color-swatch-dot { width: 10px; height: 10px; border-radius: 9999px; flex-shrink: 0; border: 1px solid rgba(148, 163, 184, 0.4); }
+.option-chips button[aria-pressed="true"] { background: var(--acc, #111111); color: #ffffff; border-color: var(--acc, #111111); font-weight: 700; }
 .option-chips button:disabled { opacity: .45; }
-.device-select { border-radius: 999px; border: 1px solid currentColor; padding: 7px 14px; margin: 8px 0; }
-.hero-price { display: grid; gap: 3px; margin: 14px 0; }
-.hero-price strong { font-size: clamp(.9rem, 1.7vw, 1.25rem); }
+.device-select { border-radius: 999px; border: 1px solid var(--line2, currentColor); color: var(--text, #111111); padding: 7px 14px; margin: 8px 0; background: transparent; cursor: pointer; }
+.hero-price { display: grid; gap: 3px; margin: 14px 0; justify-items: center; color: var(--text, #111111); }
+.hero-price strong { font-size: clamp(.9rem, 1.7vw, 1.25rem); color: var(--text, #111111); }
+.seller-price-mini { font-size: 10.5px; color: var(--mute, #71717a); line-height: 1.4; }
 a { color: inherit; text-decoration: underline; font-size: .83rem; }
 .apple-section-divider {
-  border-top: 1px solid #e5e5e7;
+  border-top: 1px solid var(--line, #e5e5e7);
   margin: 24px 0 16px;
 }
 
@@ -487,7 +573,7 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 .no-diff-notice {
   padding: 40px 24px;
   text-align: center;
-  color: #52525b;
+  color: var(--text2, #52525b);
   font-size: 14px;
 }
 
@@ -504,35 +590,35 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 }
 
 .spec-icon-holder {
-  color: #111111;
+  color: var(--acc2, #111111);
   margin-bottom: 12px;
 }
 
 .spec-headline-val {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 750;
   letter-spacing: -0.025em;
   line-height: 1.3;
-  color: #111111;
+  color: var(--text, #111111);
   margin-bottom: 4px;
   word-break: keep-all;
 }
 
 .spec-headline-val.is-unknown {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 500;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 
 .spec-sub-caption {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
-  color: #71717a;
+  color: var(--mute, #71717a);
   word-break: keep-all;
 }
 
 .cell-empty {
-  color: #d4d4d8;
+  color: var(--mute, #d4d4d8);
   font-size: 18px;
 }
 
@@ -549,9 +635,9 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   gap: 8px;
   padding: 13px 28px;
   border-radius: 9999px;
-  border: 1px solid #111111;
-  background: #ffffff;
-  color: #111111;
+  border: 1px solid var(--acc, #111111);
+  background: var(--card, #ffffff);
+  color: var(--text, #111111);
   font-size: 14px;
   font-weight: 650;
   cursor: pointer;
@@ -559,7 +645,7 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 }
 
 .detail-accordion-btn:hover {
-  background: #111111;
+  background: var(--acc, #111111);
   color: #ffffff;
 }
 
@@ -576,7 +662,7 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 
 .spec-headline-val, .spec-sub-caption { overflow-wrap: anywhere; }
 .spec-leading { text-decoration: underline; text-decoration-color: #a1a1aa; text-underline-offset: 4px; }
-.higher { font-weight: 700; background: #f2f2f5; }
+.higher { font-weight: 700; background: var(--fill2, #f2f2f5); }
 @media (max-width: 800px) {
   .device-grid { column-gap: var(--tablet-gap); }
   .specs-matrix { row-gap: var(--tablet-row-gap); }
@@ -587,16 +673,16 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   .specs-matrix { row-gap: 12px; }
   .spec-headline-val { font-size: 15px; }
 }
-.comparison-table { min-width: 0; overflow-x: auto; border-radius: 16px; border: 1px solid #e5e5e7; }
+.comparison-table { min-width: 0; overflow-x: auto; border-radius: 16px; border: 1px solid var(--line, #e5e5e7); background: var(--card, #ffffff); }
 table { border-collapse: collapse; width: 100%; }
-th, td { padding: 12px; text-align: start; border-bottom: 1px solid #e5e5e7; }
+th, td { padding: 12px; text-align: start; border-bottom: 1px solid var(--line, #e5e5e7); color: var(--text, #111111); }
 th[scope="row"] { min-width: 106px; }
 td { min-width: 114px; overflow-wrap: anywhere; }
 td a, th small { display: block; }
-.group-heading { background: #f5f5f7; }
+.group-heading { background: var(--fill2, #f5f5f7); }
 .picker-list { display: grid; max-height: 52vh; overflow-y: auto; }
-.picker-list button { text-align: start; padding: 12px; border-bottom: 1px solid #e5e5e7; display: grid; }
-.picker-list button:hover { background: #f5f5f7; }
+.picker-list button { text-align: start; padding: 12px; border-bottom: 1px solid var(--line, #e5e5e7); color: var(--text, #111); display: grid; cursor: pointer; }
+.picker-list button:hover { background: var(--fill, #f5f5f7); }
 @media (max-width: 600px) {
   .device-select { padding-inline: 8px; font-size: .8rem; }
   th, td { padding: 8px; }

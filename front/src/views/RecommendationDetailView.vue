@@ -181,17 +181,17 @@ onBeforeUnmount(() => controller.abort())
 .nav-back-link {
   font-size: 13px;
   font-weight: 650;
-  color: #111111;
+  color: var(--text, #111111);
   text-decoration: none;
-  border-bottom: 1px solid #d4d4d8;
+  border-bottom: 1px solid var(--line2, #d4d4d8);
   padding-bottom: 2px;
 }
 .nav-back-link:hover {
-  border-bottom-color: #111111;
+  border-bottom-color: var(--acc, #111111);
 }
 .loading-status {
   padding: 32px 0;
-  color: #52525b;
+  color: var(--text2, #52525b);
 }
 .detail-header {
   margin-bottom: 28px;
@@ -202,12 +202,12 @@ onBeforeUnmount(() => controller.abort())
   gap: 16px;
   margin-top: 10px;
   font-size: 13px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   flex-wrap: wrap;
 }
 .meta-tag {
-  background: #f5f5f7;
-  color: #111111;
+  background: var(--fill2, #f5f5f7);
+  color: var(--text, #111111);
   padding: 3px 10px;
   border-radius: 9999px;
   font-size: 11px;
@@ -215,8 +215,8 @@ onBeforeUnmount(() => controller.abort())
 }
 .conditions-card {
   padding: 28px !important;
-  background: #f5f5f7 !important;
-  border: 1px solid #e5e5e7 !important;
+  background: var(--card, #f5f5f7) !important;
+  border: 1px solid var(--line, #e5e5e7) !important;
   border-radius: 16px !important;
   margin-bottom: 32px !important;
   box-shadow: none !important;
@@ -225,7 +225,7 @@ onBeforeUnmount(() => controller.abort())
   font-size: 17px;
   font-weight: 750;
   margin-bottom: 16px;
-  color: #111111;
+  color: var(--text, #111111);
 }
 .conditions-grid {
   display: grid;
@@ -234,8 +234,8 @@ onBeforeUnmount(() => controller.abort())
   margin-bottom: 14px;
 }
 .condition-box {
-  background: #ffffff;
-  border: 1px solid #e5e5e7;
+  background: var(--card-inner, #ffffff);
+  border: 1px solid var(--line, #e5e5e7);
   padding: 14px 18px;
   border-radius: 12px;
   display: flex;
@@ -245,16 +245,16 @@ onBeforeUnmount(() => controller.abort())
 .box-label {
   font-size: 11px;
   font-weight: 600;
-  color: #71717a;
+  color: var(--mute, #71717a);
 }
 .box-value {
   font-size: 15px;
   font-weight: 700;
-  color: #111111;
+  color: var(--text, #111111);
 }
 .conditions-notice {
   font-size: 12px;
-  color: #52525b;
+  color: var(--text2, #52525b);
   margin-top: 10px;
   line-height: 1.5;
 }
@@ -267,7 +267,7 @@ onBeforeUnmount(() => controller.abort())
   gap: 16px;
   margin-top: 44px;
   padding-top: 28px;
-  border-top: 1px solid #e5e5e7;
+  border-top: 1px solid var(--line, #e5e5e7);
   flex-wrap: wrap;
 }
 </style>

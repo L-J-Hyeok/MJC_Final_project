@@ -115,5 +115,5 @@ test('changing color updates the comparison SKU without changing the selected co
   assert(nodes().some(node => node.props?.to?.includes('variants=43%2C77')))
   assert(nodes().some(node => node.props?.href === price.danawa_product_url))
   const texts = nodes().map(node => node.text).join(' ')
-  for (const expected of ['256GB', '54.49', '337,000원']) assert(texts.includes(expected))
+  for (const expected of ['256GB', '337,000원']) assert(texts.includes(expected))
 })
