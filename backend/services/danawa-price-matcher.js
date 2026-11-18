@@ -4,6 +4,7 @@ const pricePreview = require('./smartphone-price-preview');
 
 const MIN_VALID_PHONE_PRICE_KRW = 50000;
 const MIN_LAUNCH_RATIO = 0.25;
+const MAX_LAUNCH_RATIO = 1.5;
 
 // Covers all distinct colors in `smartphone_variants` with Korean/English aliases.
 // Keys are canonical normalized color keys; aliases are matched longest-first so compound colors
@@ -141,6 +142,8 @@ const QUALIFIER_TOKENS = [
   { key: 'air', pattern: /\b(air)\b|에어/i },
   { key: 'duo', pattern: /\b(duo)\b|듀오/i },
   { key: 'lite', pattern: /\b(lite)\b|라이트(?!\s*(?:골드|블루|그린))/i },
+  { key: 'special_edition', pattern: /special\s*edition|스페셜\s*에디션/i },
+  { key: 'trifold', pattern: /\btrifold\b|트라이\s*폴드/i },
   { key: 'e_suffix', pattern: /\b(?:16|17|18)e\b/i },
 ];
 
@@ -279,6 +282,8 @@ function classifyDisqualifiedListing(item = {}, variant = {}) {
     } else if (variant.launch_price_krw != null && Number(variant.launch_price_krw) > 0) {
       if (price < Number(variant.launch_price_krw) * MIN_LAUNCH_RATIO) {
         addReason('ABNORMAL_BELOW_LAUNCH_RATIO', 'abnormal_price');
+      } else if (price > Number(variant.launch_price_krw) * MAX_LAUNCH_RATIO) {
+        addReason('ABNORMAL_ABOVE_LAUNCH_RATIO', 'abnormal_price');
       }
     }
   }
@@ -298,8 +303,10 @@ function canonicalizeModelText(text) {
     .replace(/플러스/g, 'plus')
     .replace(/프로/g, 'pro')
     .replace(/맥스/g, 'max')
-    .replace(/플립(?=\d|\b)/g, 'flip')
-    .replace(/폴드(?=\d|\b)/g, 'fold')
+    .replace(/플립(?=\d|\b|\s|$)/g, 'flip')
+    .replace(/트라이\s*폴드/g, 'trifold')
+    .replace(/스페셜\s*에디션/g, 'specialedition')
+    .replace(/폴드(?=\d|\b|\s|$)/g, 'fold')
     .replace(/엣지/g, 'edge')
     .replace(/에어/g, 'air')
     .replace(/듀오/g, 'duo')
@@ -668,6 +675,7 @@ function evaluateVariantCandidates(items = [], variant = {}, options = {}) {
 module.exports = {
   MIN_VALID_PHONE_PRICE_KRW,
   MIN_LAUNCH_RATIO,
+  MAX_LAUNCH_RATIO,
   COLOR_ALIAS_DEFINITIONS,
   extractSamsungModelCodes,
   extractAppleModelCodes,
