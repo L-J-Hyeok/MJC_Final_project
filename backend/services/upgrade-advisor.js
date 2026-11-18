@@ -401,11 +401,22 @@ function buildDeviceCandidateComparison(ownedDeviceProduct, candidate) {
     fields[fieldKey] = { status: 'verified_comparison', current: cur, candidate: next, diff, unit, direction };
 
     if (fieldKey === 'weight_g') {
-      if (diff < 0) improvements.push(`무게가 ${cur}g에서 ${next}g으로 ${Math.abs(diff)}g 가벼워집니다.`);
-      else if (diff > 0) tradeoffs.push(`무게가 ${cur}g에서 ${next}g으로 ${diff}g 무거워집니다.`);
+      const pctChange = cur > 0 ? Math.abs(diff) / cur : 0;
+      if (diff < 0) {
+        if (pctChange >= 0.05) {
+          improvements.push(`무게가 ${cur}g에서 ${next}g으로 ${Math.abs(diff)}g 가벼워집니다.`);
+        } else {
+          cautions.push(`무게가 ${cur}g에서 ${next}g으로 ${Math.abs(diff)}g 감소하나 차이가 5% 미만으로 체감 휴대성 변화는 제한적일 수 있습니다.`);
+        }
+      } else if (diff > 0) tradeoffs.push(`무게가 ${cur}g에서 ${next}g으로 ${diff}g 무거워집니다.`);
     } else if (fieldKey === 'battery_mah') {
+      const pctGain = cur > 0 ? diff / cur : 0;
       if (diff > 0) {
-        improvements.push(`배터리 정격 용량이 ${cur}mAh에서 ${next}mAh로 ${diff}mAh 증가합니다.`);
+        if (pctGain >= 0.05) {
+          improvements.push(`배터리 정격 용량이 ${cur}mAh에서 ${next}mAh로 ${diff}mAh 증가합니다.`);
+        } else {
+          cautions.push(`배터리 용량이 ${cur}mAh에서 ${next}mAh로 소폭(${diff}mAh, 5% 미만) 증가하여 체감 사용 시간 차이는 제한적일 수 있습니다.`);
+        }
         cautions.push('배터리 표기 용량(mAh) 증가가 실제 화면 켜짐 시간 비례 증가를 보장하지는 않습니다.');
       } else if (diff < 0) {
         tradeoffs.push(`배터리 정격 용량이 ${cur}mAh에서 ${next}mAh로 ${Math.abs(diff)}mAh 감소합니다.`);

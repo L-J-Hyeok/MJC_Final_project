@@ -71,19 +71,38 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
 
   const weights = { ...BASE_METRIC_WEIGHTS };
 
-  // 1. Spending style adjustments
-  if (common.spending_style === 'value') {
+  // 1. Spending style & Value focus adjustments
+  if (soft.value_focus === 'performance') {
+    weights.budget_fit += 0.15;
+    weights.memory_spec += 0.12;
+    weights.display += 0.05;
+  } else if (soft.value_focus === 'camera') {
+    weights.budget_fit += 0.15;
+    weights.storage += 0.06;
+    weights.display += 0.05;
+    weights.battery += 0.04;
+    weights.feature_preference += 0.05;
+  }
+
+  const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
+  if (effectiveStyle === 'budget_saver') {
+    weights.budget_fit += 1.50;
+    weights.display -= 0.08;
+    weights.memory_spec -= 0.04;
+  } else if (effectiveStyle === 'value') {
     weights.budget_fit += 0.18;
     weights.storage += 0.02;
     weights.battery += 0.02;
     weights.display -= 0.05;
     weights.memory_spec -= 0.02;
-  } else if (common.spending_style === 'premium') {
-    weights.budget_fit -= 0.10;
-    weights.storage += 0.06;
-    weights.display += 0.06;
-    weights.memory_spec += 0.04;
-    weights.battery += 0.02;
+  } else if (effectiveStyle === 'premium') {
+    weights.budget_fit = 0.04;
+    weights.storage += 0.14;
+    weights.display += 0.16;
+    weights.memory_spec += 0.14;
+    weights.battery += 0.08;
+    // 프리미엄 최상위 라인업(Ultra/Pro Max 등)이 휴대성 미요청 상태에서 무게 때문에 불리해지지 않도록 기본 휴대성 가중치 완화
+    weights.portability = Math.max(0.04, weights.portability - 0.10);
   }
 
   // 2. Mobility adjustments
@@ -130,10 +149,11 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
     else if (prio === 'performance') weights.memory_spec += boost * 0.5;
   });
 
-  // 5. Feature/brand/OS preferences
+  // 5. Feature/brand/OS preferences (타인 선물용 요청 시 본인 개인 생태계 간섭 차단)
+  const isGiftQuery = Boolean(purchaseConditions?.purchase_reason && /부모님|효도|어르신|할머니|할아버지|어머니|아버지|엄마|아빠|남편|아내|와이프|친구|조카|아이\s*(?:선물|쓸)|입학\s*선물|선물용/i.test(purchaseConditions.purchase_reason));
   const hasBrandPref = Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0;
   const hasOsPref = Boolean(soft.preferred_os);
-  const hasEcoPref = common.ecosystem === 'apple' || common.ecosystem === 'android';
+  const hasEcoPref = !isGiftQuery && (common.ecosystem === 'apple' || common.ecosystem === 'android');
   if (!hasBrandPref && !hasOsPref && !hasEcoPref) {
     weights.feature_preference = 0;
   } else {
@@ -248,11 +268,18 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   if (priceKrw !== null) {
     const reliability = PRICE_SOURCE_RELIABILITY[priceSource] ?? 0.90;
     const budgetCeiling = hard.budget_max_krw != null ? hard.budget_max_krw : (maxObservedPrice || priceKrw);
+    const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
     const headroomRatio = budgetCeiling > 0
       ? clamp01((budgetCeiling - priceKrw) / budgetCeiling)
       : 0.5;
-    // Blend headroom with base reliability so lower price within budget scores better without ignoring source trust
-    budget_fit = clamp01((0.3 + 0.7 * headroomRatio) * reliability);
+    if (effectiveStyle === 'budget_saver' && !soft.value_focus) {
+      budget_fit = clamp01((0.1 + 0.9 * headroomRatio) * reliability);
+    } else if (effectiveStyle === 'premium' && !soft.value_focus) {
+      // 프리미엄 지향 시 비싸기만 한 동일 스펙 모델에 가점을 주지 않고 가격 신뢰도·동급 합리성만 소폭 반영
+      budget_fit = clamp01((0.90 + 0.10 * headroomRatio) * reliability);
+    } else {
+      budget_fit = clamp01((0.3 + 0.7 * headroomRatio) * reliability);
+    }
 
     if (priceSource === 'danawa_reference') {
       priceCaution = '다나와 수집 당시 참고 가격이며, 배송비 및 실제 구매 조건에 따라 가격이 달라질 수 있습니다.';
@@ -268,10 +295,14 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   }
 
   // 2. Storage (objective GB)
+  const effectiveStyleForSpecs = soft.spending_intent || common.spending_style || 'balanced';
+  const isPremiumSpecs = effectiveStyleForSpecs === 'premium' && !soft.value_focus;
   const storageGb = toFiniteNumber(cand.storage_gb);
   let storage = null;
   if (storageGb !== null && storageGb > 0) {
-    const baseline = usages.some(usage => ['camera', 'gaming', 'coding', 'work'].includes(usage)) ? 256 : 128;
+    const baseline = isPremiumSpecs
+      ? 512
+      : (usages.some(usage => ['camera', 'gaming', 'coding', 'work'].includes(usage)) ? 256 : 128);
     const target = Math.max(baseline, hard.min_storage_gb || 0);
     storage = capacityFit(storageGb, target);
   } else {
@@ -314,7 +345,7 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     insufficientInfoNotes.push('화면 주사율(Hz) 정보가 누락되어 있습니다.');
   }
   if (screenInches !== null && screenInches > 0) {
-    const largeMediaUsage = (usages.includes('video') || usages.includes('gaming')) && !priorities.includes('portability');
+    const largeMediaUsage = (usages.includes('video') || usages.includes('gaming') || priorities.includes('display')) && !priorities.includes('portability');
     const screenDisplayScore = largeMediaUsage
       ? clamp01((screenInches - 5.8) / 1.0)
       : 1 - Math.min(1, Math.max(0, Math.abs(screenInches - 6.4) - 0.3) / 0.7);
@@ -342,7 +373,9 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   const ramGb = toFiniteNumber(cand.ram_gb);
   let memory_spec = null;
   if (ramGb !== null && ramGb > 0) {
-    const target = usages.some(usage => ['gaming', 'coding', 'work'].includes(usage)) ? 8 : 6;
+    const target = isPremiumSpecs
+      ? Math.max(12, hard.min_ram_gb || 0)
+      : Math.max(usages.some(usage => ['gaming', 'coding', 'work'].includes(usage)) ? 8 : 6, hard.min_ram_gb || 0);
     memory_spec = capacityFit(ramGb, target);
   } else {
     missingMetrics.push('memory_spec');
@@ -356,7 +389,8 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     insufficientInfoNotes.push('칩셋 벤치마크 실측 점수가 없어 RAM·주사율 등 확인된 사양 위주로 비교했습니다.');
   }
 
-  // 7. Feature / brand / OS / ecosystem preferences
+  // 7. Feature / brand / OS / ecosystem preferences (타인 선물용 요청 시 본인 개인 생태계 간섭 차단)
+  const isGiftQuery = Boolean(purchaseConditions?.purchase_reason && /부모님|효도|어르신|할머니|할아버지|어머니|아버지|엄마|아빠|남편|아내|와이프|친구|조카|아이\s*(?:선물|쓸)|입학\s*선물|선물용/i.test(purchaseConditions.purchase_reason));
   const prefChecks = [];
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) {
     prefChecks.push(soft.preferred_brands.includes(cand.brand) ? 1 : 0);
@@ -364,9 +398,9 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   if (soft.preferred_os) {
     prefChecks.push(cand.os === soft.preferred_os ? 1 : 0);
   }
-  if (common.ecosystem === 'apple') {
+  if (!isGiftQuery && common.ecosystem === 'apple') {
     prefChecks.push(cand.os === 'ios' ? 1 : 0);
-  } else if (common.ecosystem === 'android') {
+  } else if (!isGiftQuery && common.ecosystem === 'android') {
     prefChecks.push(cand.os === 'android' ? 1 : 0);
   }
   const feature_preference = prefChecks.length > 0
@@ -504,12 +538,14 @@ function rankSmartphoneCandidates({
   const maxObservedPrice = pricedValues.length > 0 ? Math.max(...pricedValues) : null;
 
   const products = eligibleEntries.map(entry => entry.cand);
-  const priorities = purchaseConditions.soft?.priorities || [];
+  const soft = purchaseConditions.soft || {};
+  const priorities = soft.priorities || [];
   const usages = hard.usages || profile.common?.usages || [];
   const dimensionsRequested = performanceDimensions(purchaseConditions, profile);
   const performanceMetrics = dimensionsRequested.includes('sustained')
     ? ['cpu', 'gpu', 'sustained'] : dimensionsRequested.length ? ['cpu', 'gpu'] : [];
-  const cameraMetrics = priorities.includes('camera') || usages.includes('camera') ? ['camera_photo', 'camera_video'] : [];
+  const cameraMetrics = priorities.includes('camera') || usages.includes('camera') || soft.value_focus === 'camera'
+    ? ['camera_photo', 'camera_video', 'camera'] : [];
   const batteryMetrics = ['battery_runtime'];
   const performanceScores = comparableScores(performanceMeasurements, products, performanceMetrics);
   const photoScores = comparableScores(performanceMeasurements, products, cameraMetrics);
@@ -531,17 +567,20 @@ function rankSmartphoneCandidates({
   const minVolume = compact ? Math.min(...dimensions.map(capacity)) : null;
   if (photoScores.size) {
     // Reserve a camera weight only when all eligible options have comparable evidence.
-    for (const metric of Object.keys(weights)) weights[metric] *= 0.85;
-    weights.camera_quality = 0.15;
+    const cameraFactor = soft.value_focus === 'camera' ? 0.6 : 0.85;
+    for (const metric of Object.keys(weights)) weights[metric] *= cameraFactor;
+    weights.camera_quality = soft.value_focus === 'camera' ? 0.40 : 0.15;
   }
 
   const prepared = eligibleEntries.map(({ cand, priceKrw, priceExpired }) => {
     const evaluation = evaluateCandidateMetrics(cand, priceKrw, profile, purchaseConditions, maxObservedPrice, priceExpired);
     const scores = evaluation.metric_scores;
     const id = String(cand.variant_id);
+    const mId = String(cand.smartphone_id);
     const blend = (spec, measured) => spec == null ? measured : (spec + measured) / 2;
-    if (performanceScores.has(id)) {
-      scores.memory_spec = blend(scores.memory_spec, performanceScores.get(id));
+    const perfScore = performanceScores.get(id) ?? performanceScores.get(mId);
+    if (perfScore != null) {
+      scores.memory_spec = blend(scores.memory_spec, perfScore);
       evaluation.insufficient_info_notes = evaluation.insufficient_info_notes.filter(note => !note.startsWith('칩셋 벤치마크'));
       evaluation.insufficient_info_notes.push(performanceMetrics.includes('sustained')
         ? '동일 기준의 CPU·GPU·게임 시험 중 확보한 지표를 반영했습니다.'
@@ -552,8 +591,9 @@ function rankSmartphoneCandidates({
       evaluation.insufficient_info_notes.push('같은 시험으로 비교할 수 있는 일부 제품의 성능 자료를 제한적으로 반영했습니다.');
     }
     if (batteryScores.has(id)) scores.battery = blend(scores.battery, batteryScores.get(id));
-    if (photoScores.has(id)) {
-      scores.camera_quality = photoScores.get(id);
+    const photoScore = photoScores.get(id) ?? photoScores.get(mId);
+    if (photoScore != null) {
+      scores.camera_quality = photoScore;
       evaluation.insufficient_info_notes = evaluation.insufficient_info_notes.filter(note => !note.startsWith('카메라 실사용'));
     }
     if (compact && scores.portability != null) {
@@ -621,7 +661,7 @@ function rankSmartphoneCandidates({
   };
 }
 
-function buildFallbackItemText(entry) {
+function buildFallbackItemText(entry, soft = {}) {
   const cand = entry.candidate;
   const priceText = entry.effective_price_krw
     ? `${entry.effective_price_krw.toLocaleString('ko-KR')}원`
@@ -634,6 +674,8 @@ function buildFallbackItemText(entry) {
   if (cand.weight_g != null) specParts.push(`${cand.weight_g}g`);
 
   const pros = [];
+  if (soft?.value_focus === 'performance') pros.push('가격 대비 성능 우수');
+  else if (soft?.value_focus === 'camera') pros.push('가격 대비 카메라 우수');
   for (const r of (cand.eligible_reasons || []).slice(0, 3)) {
     if (r.code === 'budget_headroom') pros.push(`예산 대비 ${Number(r.value).toLocaleString('ko-KR')}원 여유`);
     else if (r.code === 'storage_meets_requirement') pros.push(`저장 용량 ${r.value}GB 조건 충족`);
@@ -664,6 +706,7 @@ function buildFallbackRecommendationOutput(rankingResult, aiContext) {
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length) profileRefs.push('soft.preferred_brands');
   if (soft.preferred_os) profileRefs.push('soft.preferred_os');
   if (Array.isArray(soft.priorities) && soft.priorities.length) profileRefs.push('soft.priorities');
+  if (soft.value_focus) profileRefs.push('soft.value_focus');
   if (!profileRefs.length) profileRefs.push('common.usages');
 
   const items = (rankingResult?.top_candidates || []).map(entry => {
@@ -697,7 +740,7 @@ function buildFallbackRecommendationOutput(rankingResult, aiContext) {
       }
     }
 
-    const text = buildFallbackItemText(entry);
+    const text = buildFallbackItemText(entry, soft);
     return {
       variant_id: String(cand.variant_id),
       rank: entry.rank,

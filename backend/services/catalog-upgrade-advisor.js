@@ -385,11 +385,17 @@ function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDe
     if (needCode) comparedNeeds.add(needCode);
     fields[key] = { status: 'verified_comparison', current: c, candidate: n, diff, unit, direction };
     if (direction === 'improved') {
-      if (needCode) improvedNeeds.add(needCode);
-      if (higherIsBetter) {
-        improvements.push(`${label}: ${c}${unit} → ${n}${unit} (+${diff}${unit} 향상)`);
+      const ratio = c > 0 ? Math.abs(diff) / c : 1;
+      const isMinorPhysicalDelta = (key === 'weight_g' || key === 'battery_mah' || key === 'battery_wh') && ratio < 0.05;
+      if (isMinorPhysicalDelta) {
+        cautions.push(`${label}: ${c}${unit} → ${n}${unit} 차이(5% 미만)가 작아 실사용 체감 개선 폭은 제한적일 수 있습니다.`);
       } else {
-        improvements.push(`${label}: ${c}${unit} → ${n}${unit} (${Math.abs(diff)}${unit} 경량화)`);
+        if (needCode) improvedNeeds.add(needCode);
+        if (higherIsBetter) {
+          improvements.push(`${label}: ${c}${unit} → ${n}${unit} (+${diff}${unit} 향상)`);
+        } else {
+          improvements.push(`${label}: ${c}${unit} → ${n}${unit} (${Math.abs(diff)}${unit} 경량화)`);
+        }
       }
     } else if (direction === 'tradeoff') {
       if (higherIsBetter) {

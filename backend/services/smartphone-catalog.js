@@ -336,7 +336,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
 
   let softInput = {};
   if (body.soft !== undefined && body.soft !== null) {
-    object(body.soft, ['preferred_brands', 'priorities', 'preferred_os']);
+    object(body.soft, ['preferred_brands', 'priorities', 'preferred_os', 'value_focus', 'spending_intent']);
     softInput = body.soft;
   }
 
@@ -351,6 +351,12 @@ function validateCandidateInput(body, profileSmartphone = {}) {
       ? option(softInput.preferred_os, OS_VALUES)
       : (profileSmartphone.preferred_os || null)
   };
+  if (softInput.value_focus !== undefined) {
+    mergedSoft.value_focus = option(softInput.value_focus, ['performance', 'camera']);
+  }
+  if (softInput.spending_intent !== undefined) {
+    mergedSoft.spending_intent = option(softInput.spending_intent, ['budget_saver', 'value', 'balanced', 'premium']);
+  }
 
   const replacement_device_id = body.replacement_device_id === undefined || body.replacement_device_id === null
     ? null
@@ -448,8 +454,11 @@ function buildEligibleReasons(candidate, hard, soft, replacementDevice, now = ne
     reasons.push({ code: 'storage_meets_requirement', field: 'storage_gb', value: Number(candidate.storage_gb) });
   }
   const basisPrice = effectiveBudgetPriceKrw(candidate.price, now);
-  if (hard.budget_max_krw !== null && basisPrice !== null && basisPrice <= hard.budget_max_krw) {
+  if (hard.budget_max_krw !== null && basisPrice !== null && basisPrice < hard.budget_max_krw) {
     reasons.push({ code: 'budget_headroom', field: 'total_krw', value: hard.budget_max_krw - basisPrice });
+  }
+  if (hard.budget_max_krw !== null && basisPrice !== null && basisPrice === hard.budget_max_krw) {
+    reasons.push({ code: 'budget_limit_met', field: 'budget_basis_krw', value: basisPrice });
   }
   if (hard.budget_unlimited && basisPrice !== null) reasons.push({ code: 'eligible_price', field: 'total_krw', value: basisPrice });
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.includes(candidate.brand)) {

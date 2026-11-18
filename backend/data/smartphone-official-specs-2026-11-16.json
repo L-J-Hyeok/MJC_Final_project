@@ -1,0 +1,409 @@
+{
+  "schema_version": 1,
+  "mode": "offline_preparation_only",
+  "checked_at": "2026-11-16",
+  "production_approved": false,
+  "execution_authorized": false,
+  "models": [
+    {
+      "key": "iphone-17",
+      "brand": "apple",
+      "model_name": "iPhone 17",
+      "domestic_model_number": "A3520",
+      "released_on_kr": "2025-09-19",
+      "os": "ios",
+      "chipset": "Apple A19",
+      "screen_inches": 6.3,
+      "refresh_hz": 120,
+      "battery_mah": null,
+      "weight_g": 177,
+      "wireless_charging": true,
+      "supports_5g": true,
+      "fact_status": "verified",
+      "production_approved": false,
+      "details_json": {
+        "cpu_cores": 6,
+        "gpu_cores": 5,
+        "main_camera_mp": 48,
+        "ultrawide_camera_mp": 48,
+        "telephoto_cameras": [],
+        "optical_quality_zoom": 2,
+        "front_camera_mp": 18,
+        "wireless_charging_w": 25
+      },
+      "source_refs": {
+        "specs": {
+          "url": "https://www.apple.com/kr/iphone-17/specs/",
+          "kind": "official_specs",
+          "checked_at": "2026-11-16"
+        },
+        "store": {
+          "url": "https://www.apple.com/kr/shop/buy-iphone/iphone-17",
+          "kind": "official_store",
+          "checked_at": "2026-11-16"
+        },
+        "launch": {
+          "url": "https://www.apple.com/kr/newsroom/2025/09/apple-introduces-iphone-17/",
+          "kind": "official_launch",
+          "checked_at": "2026-11-16"
+        },
+        "standard_shipping": {
+          "url": "https://www.apple.com/kr/shop/help/shipping_delivery",
+          "kind": "official_standard_shipping_policy",
+          "checked_at": "2026-11-16"
+        }
+      },
+      "links": {
+        "official_product": {
+          "url": "https://www.apple.com/kr/iphone-17/specs/"
+        },
+        "official_store": {
+          "url": "https://www.apple.com/kr/shop/buy-iphone/iphone-17"
+        }
+      }
+    },
+    {
+      "key": "iphone-17e",
+      "brand": "apple",
+      "model_name": "iPhone 17e",
+      "domestic_model_number": "A3634",
+      "released_on_kr": "2026-03-11",
+      "os": "ios",
+      "chipset": "Apple A19",
+      "screen_inches": 6.1,
+      "refresh_hz": null,
+      "battery_mah": null,
+      "weight_g": 170,
+      "wireless_charging": true,
+      "supports_5g": true,
+      "fact_status": "verified",
+      "production_approved": false,
+      "details_json": {
+        "cpu_cores": 6,
+        "gpu_cores": 4,
+        "main_camera_mp": 48,
+        "ultrawide_camera_mp": null,
+        "telephoto_cameras": [],
+        "optical_quality_zoom": 2,
+        "front_camera_mp": 12,
+        "wireless_charging_w": 15
+      },
+      "source_refs": {
+        "specs": {
+          "url": "https://support.apple.com/ko-kr/126470",
+          "kind": "official_specs",
+          "checked_at": "2026-11-16"
+        },
+        "store": {
+          "url": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e",
+          "kind": "official_store",
+          "checked_at": "2026-11-16"
+        },
+        "launch": {
+          "url": "https://www.apple.com/kr/newsroom/2026/03/apple-introduces-iphone-17e/",
+          "kind": "official_launch",
+          "checked_at": "2026-11-16"
+        },
+        "standard_shipping": {
+          "url": "https://www.apple.com/kr/shop/help/shipping_delivery",
+          "kind": "official_standard_shipping_policy",
+          "checked_at": "2026-11-16"
+        }
+      },
+      "links": {
+        "official_product": {
+          "url": "https://support.apple.com/ko-kr/126470"
+        },
+        "official_store": {
+          "url": "https://www.apple.com/kr/shop/buy-iphone/iphone-17e"
+        }
+      }
+    },
+    {
+      "key": "s26",
+      "brand": "samsung",
+      "model_name": "Galaxy S26",
+      "domestic_model_number": "SM-S942N",
+      "released_on_kr": "2026-03-11",
+      "os": "android",
+      "chipset": "Exynos 2600",
+      "screen_inches": 6.3,
+      "refresh_hz": 120,
+      "battery_mah": 4300,
+      "weight_g": 167,
+      "wireless_charging": true,
+      "supports_5g": true,
+      "fact_status": "verified",
+      "production_approved": false,
+      "details_json": {
+        "main_camera_mp": 50,
+        "ultrawide_camera_mp": 12,
+        "telephoto_cameras": [
+          {
+            "mp": 10,
+            "optical_zoom_x": 3
+          }
+        ],
+        "optical_quality_zoom": 2,
+        "front_camera_mp": 12
+      },
+      "source_refs": {
+        "specs": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26/specs/",
+          "kind": "official_specs",
+          "checked_at": "2026-11-16"
+        },
+        "store": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/?modelCode=SM-S942NZKEKOO",
+          "kind": "official_store",
+          "checked_at": "2026-11-16"
+        },
+        "announcement": {
+          "url": "https://news.samsung.com/kr/삼성전자-3세대-ai폰-갤럭시-s26-시리즈-공개",
+          "kind": "official_announcement",
+          "checked_at": "2026-11-16"
+        },
+        "launch": {
+          "url": "https://news.samsung.com/kr/삼성전자-갤럭시-s26-시리즈-사전-판매-시작",
+          "kind": "official_launch",
+          "checked_at": "2026-11-16"
+        },
+        "charging": {
+          "url": "https://www.samsung.com/sec/mobile-accessories/magnet-wireless-battery-pack/EB-U2500XJEGKR/",
+          "kind": "official_compatible_charger",
+          "checked_at": "2026-11-16"
+        }
+      },
+      "links": {
+        "official_product": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26/specs/"
+        },
+        "official_store": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26/buy/?modelCode=SM-S942NZKEKOO"
+        }
+      }
+    },
+    {
+      "key": "s26-ultra",
+      "brand": "samsung",
+      "model_name": "Galaxy S26 Ultra",
+      "domestic_model_number": "SM-S948N",
+      "released_on_kr": "2026-03-11",
+      "os": "android",
+      "chipset": "Snapdragon 8 Elite Gen 5 for Galaxy",
+      "screen_inches": 6.9,
+      "refresh_hz": 120,
+      "battery_mah": 5000,
+      "weight_g": 214,
+      "wireless_charging": true,
+      "supports_5g": true,
+      "fact_status": "verified",
+      "production_approved": false,
+      "details_json": {
+        "main_camera_mp": 200,
+        "ultrawide_camera_mp": 50,
+        "telephoto_cameras": [
+          {
+            "mp": 10,
+            "optical_zoom_x": 3
+          },
+          {
+            "mp": 50,
+            "optical_zoom_x": 5
+          }
+        ],
+        "optical_quality_zoom": 10,
+        "front_camera_mp": 12,
+        "wireless_charging_w": 25
+      },
+      "source_refs": {
+        "specs": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/specs/",
+          "kind": "official_specs",
+          "checked_at": "2026-11-16"
+        },
+        "store": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/?modelCode=SM-S948NZKBKOO",
+          "kind": "official_store",
+          "checked_at": "2026-11-16"
+        },
+        "announcement": {
+          "url": "https://news.samsung.com/kr/삼성전자-3세대-ai폰-갤럭시-s26-시리즈-공개",
+          "kind": "official_announcement",
+          "checked_at": "2026-11-16"
+        },
+        "launch": {
+          "url": "https://news.samsung.com/kr/삼성전자-갤럭시-s26-시리즈-사전-판매-시작",
+          "kind": "official_launch",
+          "checked_at": "2026-11-16"
+        },
+        "charging": {
+          "url": "https://www.samsungsvc.co.kr/shop/product/0000158993",
+          "kind": "official_compatible_charger",
+          "checked_at": "2026-11-16"
+        }
+      },
+      "links": {
+        "official_product": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/specs/"
+        },
+        "official_store": {
+          "url": "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/buy/?modelCode=SM-S948NZKBKOO"
+        }
+      }
+    }
+  ],
+  "variants": [
+    {
+      "model_key": "iphone-17",
+      "storage_gb": 256,
+      "ram_gb": null,
+      "color": "블랙",
+      "official_sku": "MG6J4KH/A",
+      "fact_status": "verified",
+      "production_approved": false,
+      "color_evidence": {
+        "kind": "exact_sku",
+        "source_ids": [
+          "store"
+        ]
+      },
+      "sku_verification_source": {
+        "url": "https://www.costco.co.kr/ElectronicsComputers/Apple/iPhone/Apple-iPhone-17-256GB/p/688619",
+        "kind": "domestic_retailer_product_identity",
+        "checked_at": "2026-11-16"
+      },
+      "launch_price": {
+        "currency": "KRW",
+        "amount_krw": 1290000,
+        "fact_status": "verified",
+        "source_ids": [
+          "launch"
+        ],
+        "production_approved": false
+      },
+      "store_display_price": {
+        "currency": "KRW",
+        "amount_krw": 1450000,
+        "shipping_krw": 0,
+        "in_stock": null,
+        "source_id": "store",
+        "checked_at": "2026-11-16",
+        "shipping_policy_source_id": "standard_shipping"
+      },
+      "current_price": null,
+      "danawa_catalog": {
+        "product_code": "96314051",
+        "url": "https://prod.danawa.com/info/?pcode=96314051",
+        "checked_at": "2026-11-16"
+      }
+    },
+    {
+      "model_key": "iphone-17e",
+      "storage_gb": 256,
+      "ram_gb": null,
+      "color": "블랙",
+      "official_sku": "MHRV4KH/A",
+      "fact_status": "verified",
+      "production_approved": false,
+      "color_evidence": {
+        "kind": "exact_sku",
+        "source_ids": [
+          "store"
+        ]
+      },
+      "sku_verification_source": {
+        "url": "https://www.e-himart.co.kr/app/goods/goodsDetail?goodsNo=0062749583",
+        "kind": "domestic_retailer_product_identity",
+        "checked_at": "2026-11-16"
+      },
+      "launch_price": {
+        "currency": "KRW",
+        "amount_krw": 990000,
+        "fact_status": "verified",
+        "source_ids": [
+          "launch"
+        ],
+        "production_approved": false
+      },
+      "store_display_price": {
+        "currency": "KRW",
+        "amount_krw": 1150000,
+        "shipping_krw": 0,
+        "in_stock": null,
+        "source_id": "store",
+        "checked_at": "2026-11-16",
+        "shipping_policy_source_id": "standard_shipping"
+      },
+      "current_price": null,
+      "danawa_catalog": {
+        "product_code": "106746263",
+        "url": "https://prod.danawa.com/info/?pcode=106746263",
+        "checked_at": "2026-11-16"
+      }
+    },
+    {
+      "model_key": "s26",
+      "storage_gb": 256,
+      "ram_gb": 12,
+      "color": "블랙",
+      "official_sku": "SM-S942NZKEKOO",
+      "fact_status": "verified",
+      "production_approved": false,
+      "color_evidence": {
+        "kind": "exact_sku",
+        "source_ids": [
+          "store"
+        ]
+      },
+      "launch_price": {
+        "currency": "KRW",
+        "amount_krw": 1254000,
+        "fact_status": "verified",
+        "source_ids": [
+          "launch"
+        ],
+        "production_approved": false
+      },
+      "store_display_price": null,
+      "current_price": null,
+      "danawa_catalog": {
+        "product_code": "106720964",
+        "url": "https://prod.danawa.com/info/?pcode=106720964",
+        "checked_at": "2026-11-16"
+      }
+    },
+    {
+      "model_key": "s26-ultra",
+      "storage_gb": 256,
+      "ram_gb": 12,
+      "color": "블랙",
+      "official_sku": "SM-S948NZKBKOO",
+      "fact_status": "verified",
+      "production_approved": false,
+      "color_evidence": {
+        "kind": "exact_sku",
+        "source_ids": [
+          "store"
+        ]
+      },
+      "launch_price": {
+        "currency": "KRW",
+        "amount_krw": 1797400,
+        "fact_status": "verified",
+        "source_ids": [
+          "launch"
+        ],
+        "production_approved": false
+      },
+      "store_display_price": null,
+      "current_price": null,
+      "danawa_catalog": {
+        "product_code": "106046840",
+        "url": "https://prod.danawa.com/info/?pcode=106046840",
+        "checked_at": "2026-11-16"
+      }
+    }
+  ],
+  "price_observations": []
+}

@@ -28,7 +28,16 @@ async function build({ candidates, conditions, profile, hard, rank, explain, ver
   return {
     budget_alternatives: ranking.top_candidates.map(({ candidate }, index) => {
       const price = priceOf(candidate);
+      const overBudget = price - budget;
       const { pros, cons } = explanation.items[index];
+      const specHighlights = [];
+      if (candidate.ram_gb) specHighlights.push(`RAM ${candidate.ram_gb}GB`);
+      if (candidate.storage_gb) specHighlights.push(`저장 용량 ${candidate.storage_gb}GB`);
+      if (candidate.refresh_hz && candidate.refresh_hz >= 120) specHighlights.push(`${candidate.refresh_hz}Hz 고주사율`);
+      const valueHighlight = specHighlights.length
+        ? `예산을 ${overBudget.toLocaleString('ko-KR')}원 추가하면 ${specHighlights.join(' · ')} 사양 구성 선택 가능`
+        : `예산 대비 ${overBudget.toLocaleString('ko-KR')}원 초과 구간 대안 모델`;
+      const enrichedPros = [valueHighlight, ...pros].slice(0, 4);
       return {
         model_name: candidate.model_name,
         model_id: String(candidate.model_id ?? candidate.smartphone_id),
@@ -37,10 +46,10 @@ async function build({ candidates, conditions, profile, hard, rank, explain, ver
         ram_gb: candidate.ram_gb ?? null,
         budget_krw: budget,
         price_krw: price,
-        over_budget_krw: price - budget,
+        over_budget_krw: overBudget,
         price_source: candidate.price.price_source ?? null,
-        pros,
-        cons: ['요청한 예산을 초과합니다.', ...cons]
+        pros: enrichedPros,
+        cons: [`요청한 예산을 ${overBudget.toLocaleString('ko-KR')}원 초과합니다.`, ...cons]
       };
     })
   };
