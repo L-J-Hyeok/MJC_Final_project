@@ -178,8 +178,8 @@ function toggleBookmark(e) {
             <dd class="num pcard__price">{{ formatKrw(product.currentLowestPriceKrw ?? product.launchPriceKrw) }}</dd>
           </div>
           <div v-else class="pcard__spec-item">
-            <dt>주요 사양</dt>
-            <dd class="num pcard__spec-highlight">{{ product.keySpecText || '상세 스펙 비교 가능' }}</dd>
+            <dt>공식/참고 가격</dt>
+            <dd class="num pcard__price-muted">실시간 시세 확인</dd>
           </div>
         </dl>
       </div>
@@ -428,6 +428,12 @@ function toggleBookmark(e) {
   font-size: 16.5px;
   font-weight: 700;
   color: var(--ink) !important;
+}
+
+.pcard__price-muted {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--mute, #71717a) !important;
 }
 
 .pcard__spec-highlight {

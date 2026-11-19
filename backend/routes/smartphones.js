@@ -165,7 +165,7 @@ async function fetchPricesByVariantIds(variantIds, t, { commonOnly = false, comp
        JOIN smartphone_variants peer_v ON peer_v.smartphone_id = target_v.smartphone_id
          AND peer_v.storage_gb = target_v.storage_gb
          AND peer_v.id <> target_v.id
-         AND peer_v.ram_gb = target_v.ram_gb
+         AND (peer_v.ram_gb = target_v.ram_gb OR peer_v.ram_gb IS NULL OR target_v.ram_gb IS NULL)
        JOIN price_observations p ON p.variant_id = peer_v.id
        WHERE target_v.id IN (:missingIds) AND ${peerPublication}
          AND p.seller_name = '다나와 기준 최저가'

@@ -61,40 +61,40 @@ const DB_CATS = [
     slug: 'laptop',
     ico: '#ico-laptop',
     lb: '노트북',
-    fallbackCnt: 21,
-    sample: 'MacBook Pro 16 M3 · Galaxy Book4 Ultra · LG gram Pro',
+    fallbackCnt: 49,
+    sample: 'MacBook Pro 16 M4 · Galaxy Book5 Pro · LG gram Pro',
   },
   {
     slug: 'tablet',
     ico: '#ico-tab',
     lb: '태블릿',
-    fallbackCnt: 19,
-    sample: 'iPad Pro 13 (M4) · Galaxy Tab S10 Ultra · Legion Tab',
+    fallbackCnt: 31,
+    sample: 'iPad Pro 13 (M5) · Galaxy Tab S11 Ultra · Legion Tab',
   },
   {
     slug: 'earbuds',
     ico: '#ico-audio',
     lb: '이어버드',
-    fallbackCnt: 12,
-    sample: 'AirPods Pro 2 · Galaxy Buds3 Pro · WF-1000XM5',
+    fallbackCnt: 30,
+    sample: 'AirPods Pro 3 · Galaxy Buds4 Pro · WF-1000XM6',
   },
   {
     slug: 'smartwatch',
     ico: '#ico-watch',
     lb: '스마트워치',
-    fallbackCnt: 11,
-    sample: 'Apple Watch Series 10 · Galaxy Watch Ultra · Garmin',
+    fallbackCnt: 15,
+    sample: 'Apple Watch Series 11 · Galaxy Watch9 · Watch Ultra 2',
   },
   {
     slug: 'speaker',
     ico: '#ico-speaker',
     lb: '스피커',
-    fallbackCnt: 1,
-    sample: 'JBL 블루투스 스피커 공식 라인업',
+    fallbackCnt: 14,
+    sample: 'JBL Charge 6 · LG xboom · Sony ULT FIELD 7',
   },
 ]
 
-const totalCount = computed(() => allProducts.value.length || 108)
+const totalCount = computed(() => allProducts.value.length || 183)
 
 const dbRows = computed(() => {
   const counts = DB_CATS.map((c) => {

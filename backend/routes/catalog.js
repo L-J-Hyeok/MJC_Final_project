@@ -236,8 +236,31 @@ router.get('/:category/models', wrap(async (req, res) => {
   const pagingOptions = paging(req.query, ['brand', 'q']);
   const brand = str(req.query.brand, 80, true);
   const q = str(req.query.q, 120, true);
-  const data = await models(connection.getDatabase(), category, { ...pagingOptions, brand, q });
-  res.json(page(data, pagingOptions.limit, 'model_id'));
+  const db = connection.getDatabase();
+  const data = await models(db, category, { ...pagingOptions, brand, q });
+  const paged = page(data, pagingOptions.limit, 'model_id');
+  if (category !== 'smartphone' && paged.data.length) {
+    const modelIds = paged.data.map(item => item.model_id);
+    const priceRows = await select(db, `
+      SELECT NULLIF(CONCAT('', p.model_id), '') AS model_id,
+        MIN(p.amount_minor) AS min_amount_minor
+      FROM (
+        SELECT model_id, target_key, amount_minor,
+          ROW_NUMBER() OVER (PARTITION BY model_id, target_key ORDER BY observed_at DESC, id DESC) AS price_rank
+        FROM catalog_price_observations
+        WHERE model_id IN (:modelIds) AND currency = 'KRW' AND status = 'normal'
+          AND observed_at <= CURRENT_TIMESTAMP(3) AND checked_at <= CURRENT_TIMESTAMP(3)
+      ) p
+      WHERE p.price_rank = 1
+      GROUP BY p.model_id
+    `, { modelIds });
+    const priceByModelId = new Map(priceRows.map(r => [String(r.model_id), amount(r.min_amount_minor)]));
+    paged.data = paged.data.map(item => ({
+      ...item,
+      representative_price_krw: priceByModelId.get(item.model_id) ?? null
+    }));
+  }
+  res.json(paged);
 }));
 
 router.get('/:category/models/:modelId', wrap(async (req, res) => {

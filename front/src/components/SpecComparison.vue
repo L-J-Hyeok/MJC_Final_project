@@ -602,8 +602,13 @@ function isDevOrRefPrice(p) {
 }
 
 function formatPriceNoteShort(p) {
-  if (!p || !p.price) return '현재 판매가 미확인'
-  return formatPolicyPriceTypeLabel(p.price, { emptyText: '가격 정보 미확인' })
+  if (!p || !p.price) {
+    if (p && p.launch_price_krw) {
+      return `국내 신품 최저가 미확인 · 출시 출고가 ${Number(p.launch_price_krw).toLocaleString('ko-KR')}원 (참고)`
+    }
+    return '국내 신품 최저가 미확인 · 하단 쇼핑몰에서 실시간 확인'
+  }
+  return formatPolicyPriceTypeLabel(p.price, { emptyText: '국내 신품 최저가 미확인 · 하단 쇼핑몰에서 실시간 확인' })
 }
 
 function formatSupplementalPriceShort(p) {

@@ -63,12 +63,32 @@ export function formatPriceAmount(price, { emptyText = '가격 정보 없음', i
   return `${formatted} (개발용 가격)`
 }
 
+export function formatPriceYearMonth(price, now = new Date()) {
+  if (!price || isPriceExpired(price, now)) return null
+  const raw = price.observed_at || price.checked_at
+  if (!raw) return null
+  const d = new Date(raw)
+  if (Number.isNaN(d.getTime())) return null
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: 'numeric'
+  }).formatToParts(d)
+  const year = parts.find(p => p.type === 'year')?.value
+  const month = parts.find(p => p.type === 'month')?.value
+  return year && month ? `${year}년 ${Number(month)}월 수집` : null
+}
+
 export function formatPriceTypeLabel(price, { emptyText = '가격 정보 없음', now = new Date() } = {}) {
   if (!price || isPriceExpired(price, now)) return emptyText
   if (isVerifiedPrice(price, now)) return '수집 당시 참고 가격 · 배송비 포함'
-  if (isDanawaReferencePrice(price)) return price.color_scope === 'capacity_common'
-    ? '모델·용량 기준 수집 당시 참고 가격'
-    : DANAWA_REFERENCE_LABEL
+  if (isDanawaReferencePrice(price)) {
+    const base = price.color_scope === 'capacity_common'
+      ? '모델·용량 기준 수집 당시 참고 가격'
+      : DANAWA_REFERENCE_LABEL
+    const ym = formatPriceYearMonth(price, now)
+    return ym ? `${base} (${ym})` : base
+  }
   if (price.price_source === 'official_launch') return '개발용 공식 출고가 · 실제 판매가 아님'
   if (price.price_source === 'reference_sale') return '개발용 참고가 · 구매 조건 미검증'
   if (price.development_only === true) return '개발용 가격 · 실제 판매가 아님'

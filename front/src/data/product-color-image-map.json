@@ -3437,6 +3437,1140 @@
       "url": "/images/products/lenovo-tab-p12-pro.jpg",
       "source": "official_verified",
       "label": "Lenovo Lenovo Tab P12 Pro - 스톰그레이"
+    },
+    "earbuds::A3063::화이트": {
+      "url": "/images/official/variants/earbuds/a3063/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/airpods-pro/specs/"
+    },
+    "earbuds::apple::airpodspro3::화이트": {
+      "url": "/images/official/variants/earbuds/a3063/white.png",
+      "color": "화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/airpods-pro/specs/"
+    },
+    "earbuds::ACCENTUM-TW::블랙": {
+      "url": "/images/official/variants/earbuds/accentum-tw/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.sennheiser-hearing.com/product/accentum-true-wireless/513/"
+    },
+    "earbuds::sennheiser::sennheiseraccentumtruewireless::블랙": {
+      "url": "/images/official/variants/earbuds/accentum-tw/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.sennheiser-hearing.com/product/accentum-true-wireless/513/"
+    },
+    "earbuds::SM-R540::블랙": {
+      "url": "/images/official/variants/earbuds/sm-r540/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-R540NZKAKOO/"
+    },
+    "earbuds::samsung::galaxybuds4::블랙": {
+      "url": "/images/official/variants/earbuds/sm-r540/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-R540NZKAKOO/"
+    },
+    "earbuds::SM-R640::블랙": {
+      "url": "/images/official/variants/earbuds/sm-r640/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/buds/galaxy-buds4/buy/?modelCode=SM-R640NZKAKOO"
+    },
+    "earbuds::samsung::galaxybuds4pro::블랙": {
+      "url": "/images/official/variants/earbuds/sm-r640/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/buds/galaxy-buds4/buy/?modelCode=SM-R640NZKAKOO"
+    },
+    "laptop::A3240::미드나이트": {
+      "url": "/images/official/variants/laptop/a3240/midnight.png",
+      "color": "미드나이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-air/specs/"
+    },
+    "laptop::apple::macbookair13m4::미드나이트": {
+      "url": "/images/official/variants/laptop/a3240/midnight.png",
+      "color": "미드나이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-air/specs/"
+    },
+    "laptop::A3241::실버": {
+      "url": "/images/official/variants/laptop/a3241/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-air/specs/"
+    },
+    "laptop::apple::macbookair15m4::실버": {
+      "url": "/images/official/variants/laptop/a3241/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-air/specs/"
+    },
+    "laptop::16Z95U-GS5WK::화이트": {
+      "url": "/images/official/variants/laptop/16z95u-gs5wk/white.webp",
+      "color": "화이트",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.lge.co.kr/product/notebook/16z95u-gs5wk?modelId=MD10744830&pdpType=PURCHASE"
+    },
+    "laptop::lg::lggramproai162026::화이트": {
+      "url": "/images/official/variants/laptop/16z95u-gs5wk/white.webp",
+      "color": "화이트",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.lge.co.kr/product/notebook/16z95u-gs5wk?modelId=MD10744830&pdpType=PURCHASE"
+    },
+    "laptop::15U50T-GA5HK::화이트": {
+      "url": "/images/official/variants/laptop/15u50t-ga5hk/white.webp",
+      "color": "화이트",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.lge.co.kr/product/notebook/15u50t-ga5hk?modelId=MD10483829&pdpType=PURCHASE"
+    },
+    "laptop::lg::lg울트라pc15::화이트": {
+      "url": "/images/official/variants/laptop/15u50t-ga5hk/white.webp",
+      "color": "화이트",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.lge.co.kr/product/notebook/15u50t-ga5hk?modelId=MD10483829&pdpType=PURCHASE"
+    },
+    "laptop::A3434::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3434/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/liquid-retina-xdr-display/specs/"
+    },
+    "laptop::apple::macbookpro14m5::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3434/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/liquid-retina-xdr-display/specs/"
+    },
+    "laptop::A3434::실버": {
+      "url": "/images/official/variants/laptop/a3434/space-black.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/liquid-retina-xdr-display/specs/"
+    },
+    "laptop::apple::macbookpro14m5::실버": {
+      "url": "/images/official/variants/laptop/a3434/space-black.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/liquid-retina-xdr-display/specs/"
+    },
+    "laptop::GA403GM-SY136W::이클립스그레이": {
+      "url": "/images/official/variants/laptop/ga403gm-sy136w/default.png",
+      "color": "이클립스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.asus.com/kr/store/"
+    },
+    "laptop::asus::asusrogzephyrusg14::이클립스그레이": {
+      "url": "/images/official/variants/laptop/ga403gm-sy136w/default.png",
+      "color": "이클립스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.asus.com/kr/store/"
+    },
+    "laptop::UX5406SA-PV153W::스칸디나비안화이트": {
+      "url": "/images/official/variants/laptop/ux5406sa-pv153w/default.png",
+      "color": "스칸디나비안 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.asus.com/kr/laptops/for-home/zenbook/asus-zenbook-s-14-ux5406/"
+    },
+    "laptop::asus::asuszenbooks14::스칸디나비안화이트": {
+      "url": "/images/official/variants/laptop/ux5406sa-pv153w/default.png",
+      "color": "스칸디나비안 화이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.asus.com/kr/laptops/for-home/zenbook/asus-zenbook-s-14-ux5406/"
+    },
+    "laptop::NT960QHA-KC71S::실버": {
+      "url": "/images/official/variants/laptop/nt960qha-kc71s/silver.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960QHA-KC71S/"
+    },
+    "laptop::samsung::galaxybook5pro360::실버": {
+      "url": "/images/official/variants/laptop/nt960qha-kc71s/silver.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960QHA-KC71S/"
+    },
+    "laptop::A3448::실버": {
+      "url": "/images/official/variants/laptop/a3448/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-air/specs/"
+    },
+    "laptop::apple::macbookair15m5::실버": {
+      "url": "/images/official/variants/laptop/a3448/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-air/specs/"
+    },
+    "laptop::NT960XHA-KC71G::그레이": {
+      "url": "/images/official/variants/laptop/nt960xha-kc71g/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960XHA-KC71G/"
+    },
+    "laptop::samsung::galaxybook5pro16::그레이": {
+      "url": "/images/official/variants/laptop/nt960xha-kc71g/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960XHA-KC71G/"
+    },
+    "laptop::NT960XHA-KC71G::실버": {
+      "url": "/images/official/variants/laptop/nt960xha-kc71g/gray.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960XHA-KC71G/"
+    },
+    "laptop::samsung::galaxybook5pro16::실버": {
+      "url": "/images/official/variants/laptop/nt960xha-kc71g/gray.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960XHA-KC71G/"
+    },
+    "laptop::NT940XHA-KC51G::그레이": {
+      "url": "/images/official/variants/laptop/nt940xha-kc51g/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT940XHA-KC51G/"
+    },
+    "laptop::samsung::galaxybook5pro14::그레이": {
+      "url": "/images/official/variants/laptop/nt940xha-kc51g/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT940XHA-KC51G/"
+    },
+    "laptop::NT960XJG-KC51G::그레이": {
+      "url": "/images/official/variants/laptop/nt960xjg-kc51g/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960XJG-KC51G/"
+    },
+    "laptop::samsung::galaxybook6pro16::그레이": {
+      "url": "/images/official/variants/laptop/nt960xjg-kc51g/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/NT960XJG-KC51G/"
+    },
+    "laptop::FA401UV-RG025::이클립스그레이": {
+      "url": "/images/official/variants/laptop/fa401uv-rg025/default.png",
+      "color": "이클립스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.asus.com/kr/laptops/for-gaming/tuf-gaming/asus-tuf-gaming-a14-2024/"
+    },
+    "laptop::asus::asustufgaminga14::이클립스그레이": {
+      "url": "/images/official/variants/laptop/fa401uv-rg025/default.png",
+      "color": "이클립스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.asus.com/kr/laptops/for-gaming/tuf-gaming/asus-tuf-gaming-a14-2024/"
+    },
+    "smartwatch::SM-L340::크림": {
+      "url": "/images/official/variants/smartwatch/sm-l340/cream.webp",
+      "color": "크림",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L340NZEAKOO/"
+    },
+    "smartwatch::samsung::galaxywatch940mm::크림": {
+      "url": "/images/official/variants/smartwatch/sm-l340/cream.webp",
+      "color": "크림",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L340NZEAKOO/"
+    },
+    "smartwatch::SM-L350::실버": {
+      "url": "/images/official/variants/smartwatch/sm-l350/silver.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L350NZSAKOO/"
+    },
+    "smartwatch::samsung::galaxywatch944mm::실버": {
+      "url": "/images/official/variants/smartwatch/sm-l350/silver.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L350NZSAKOO/"
+    },
+    "speaker::JBLXTREME4BLKAS::블랙": {
+      "url": "/images/official/variants/speaker/jblxtreme4blkas/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-xtreme4-d2c/JBLXTREME4BLKAS/"
+    },
+    "speaker::jbl::jblxtreme4::블랙": {
+      "url": "/images/official/variants/speaker/jblxtreme4blkas/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-xtreme4-d2c/JBLXTREME4BLKAS/"
+    },
+    "smartwatch::SM-L500::블랙": {
+      "url": "/images/official/variants/smartwatch/sm-l500/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L500NZKAKOO/"
+    },
+    "smartwatch::samsung::galaxywatch8classic46mm::블랙": {
+      "url": "/images/official/variants/smartwatch/sm-l500/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-L500NZKAKOO/"
+    },
+    "tablet::A3459::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a3459/space-gray.png",
+      "color": "스페이스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-air/specs/"
+    },
+    "tablet::apple::ipadair11m4::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a3459/space-gray.png",
+      "color": "스페이스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-air/specs/"
+    },
+    "tablet::A3461::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a3461/space-gray.png",
+      "color": "스페이스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-air/specs/"
+    },
+    "tablet::apple::ipadair13m4::스페이스그레이": {
+      "url": "/images/official/variants/tablet/a3461/space-gray.png",
+      "color": "스페이스 그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-air/specs/"
+    },
+    "tablet::SM-X730::그레이": {
+      "url": "/images/official/variants/tablet/sm-x730/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X730NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs11::그레이": {
+      "url": "/images/official/variants/tablet/sm-x730/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X730NZAAKOO/"
+    },
+    "tablet::SM-X730::실버": {
+      "url": "/images/official/variants/tablet/sm-x730/gray.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X730NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs11::실버": {
+      "url": "/images/official/variants/tablet/sm-x730/gray.webp",
+      "color": "실버",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X730NZAAKOO/"
+    },
+    "tablet::A3360::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a3360/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::apple::ipadpro13m5::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a3360/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::A3360::실버": {
+      "url": "/images/official/variants/tablet/a3360/space-black.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::apple::ipadpro13m5::실버": {
+      "url": "/images/official/variants/tablet/a3360/space-black.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::A3357::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a3357/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::apple::ipadpro11m5::스페이스블랙": {
+      "url": "/images/official/variants/tablet/a3357/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::A3357::실버": {
+      "url": "/images/official/variants/tablet/a3357/space-black.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::apple::ipadpro11m5::실버": {
+      "url": "/images/official/variants/tablet/a3357/space-black.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/ipad-pro/specs/"
+    },
+    "tablet::SM-X520::그레이": {
+      "url": "/images/official/variants/tablet/sm-x520/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X520NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs10fe::그레이": {
+      "url": "/images/official/variants/tablet/sm-x520/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X520NZAAKOO/"
+    },
+    "tablet::SM-X930::그레이": {
+      "url": "/images/official/variants/tablet/sm-x930/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X930NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs11ultra::그레이": {
+      "url": "/images/official/variants/tablet/sm-x930/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X930NZAAKOO/"
+    },
+    "tablet::SM-X620::그레이": {
+      "url": "/images/official/variants/tablet/sm-x620/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/sm-x620nzaakoo/"
+    },
+    "tablet::samsung::galaxytabs10feplus::그레이": {
+      "url": "/images/official/variants/tablet/sm-x620/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/sm-x620nzaakoo/"
+    },
+    "tablet::TB373FU::루나그레이": {
+      "url": "/images/official/variants/tablet/tb373fu/luna-gray.webp",
+      "color": "루나 그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.lenovo.com/kr/ko/p/tablets/android-tablets/idea-tab-series/lenovo-idea-tab-pro/len103l0026?displayrulevalidation=false"
+    },
+    "tablet::lenovo::lenovoideatabpro127::루나그레이": {
+      "url": "/images/official/variants/tablet/tb373fu/luna-gray.webp",
+      "color": "루나 그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.lenovo.com/kr/ko/p/tablets/android-tablets/idea-tab-series/lenovo-idea-tab-pro/len103l0026?displayrulevalidation=false"
+    },
+    "tablet::SM-X400::그레이": {
+      "url": "/images/official/variants/tablet/sm-x400/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X400NZAAKOO/"
+    },
+    "tablet::samsung::galaxytabs10lite::그레이": {
+      "url": "/images/official/variants/tablet/sm-x400/gray.webp",
+      "color": "그레이",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X400NZAAKOO/"
+    },
+    "earbuds::JBLTOURPRO3::블랙": {
+      "url": "/images/official/variants/earbuds/jbltourpro3/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.jbl.com/TOUR-PRO-3-.html"
+    },
+    "earbuds::jbl::jbltourpro3::블랙": {
+      "url": "/images/official/variants/earbuds/jbltourpro3/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.jbl.com/TOUR-PRO-3-.html"
+    },
+    "earbuds::JBLLIVEBEAM3::블랙": {
+      "url": "/images/official/variants/earbuds/jbllivebeam3/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/LIVE-BEAM-3-.html"
+    },
+    "earbuds::jbl::jbllivebeam3::블랙": {
+      "url": "/images/official/variants/earbuds/jbllivebeam3/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/LIVE-BEAM-3-.html"
+    },
+    "earbuds::JBLTUNEBUDS2::블랙": {
+      "url": "/images/official/variants/earbuds/jbltunebuds2/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/TUNE-BUDS-2-.html"
+    },
+    "earbuds::jbl::jbltunebuds2::블랙": {
+      "url": "/images/official/variants/earbuds/jbltunebuds2/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/TUNE-BUDS-2-.html"
+    },
+    "earbuds::JBLTUNEBEAM2::블랙": {
+      "url": "/images/official/variants/earbuds/jbltunebeam2/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/TUNE-BEAM-2-.html"
+    },
+    "earbuds::jbl::jbltunebeam2::블랙": {
+      "url": "/images/official/variants/earbuds/jbltunebeam2/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/TUNE-BEAM-2-.html"
+    },
+    "earbuds::MOMENTUM-SPORT::블랙": {
+      "url": "/images/official/variants/earbuds/momentum-sport/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sennheiser-hearing.com/momentum-sport"
+    },
+    "earbuds::sennheiser::sennheisermomentumsport::블랙": {
+      "url": "/images/official/variants/earbuds/momentum-sport/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sennheiser-hearing.com/momentum-sport"
+    },
+    "earbuds::SM-R420::블랙": {
+      "url": "/images/official/variants/earbuds/sm-r420/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-R420NZKAKOO/"
+    },
+    "earbuds::samsung::galaxybuds3fe::블랙": {
+      "url": "/images/official/variants/earbuds/sm-r420/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-R420NZKAKOO/"
+    },
+    "earbuds::WF-1000XM6::블랙": {
+      "url": "/images/official/variants/earbuds/wf-1000xm6/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-1000xm6"
+    },
+    "earbuds::sony::sonywf1000xm6::블랙": {
+      "url": "/images/official/variants/earbuds/wf-1000xm6/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-1000xm6"
+    },
+    "earbuds::WF-LS910N::블랙": {
+      "url": "/images/official/variants/earbuds/wf-ls910n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-ls910n/specifications"
+    },
+    "earbuds::sony::sonylinkbudsfit::블랙": {
+      "url": "/images/official/variants/earbuds/wf-ls910n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-ls910n/specifications"
+    },
+    "earbuds::WF-L910::블랙": {
+      "url": "/images/official/variants/earbuds/wf-l910/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-l910/specifications"
+    },
+    "earbuds::sony::sonylinkbudsopen::블랙": {
+      "url": "/images/official/variants/earbuds/wf-l910/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-l910/specifications"
+    },
+    "earbuds::WF-C710N::블랙": {
+      "url": "/images/official/variants/earbuds/wf-c710n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-c710n/specifications"
+    },
+    "earbuds::sony::sonywfc710n::블랙": {
+      "url": "/images/official/variants/earbuds/wf-c710n/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-c710n/specifications"
+    },
+    "earbuds::WF-C510::블랙": {
+      "url": "/images/official/variants/earbuds/wf-c510/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-c510"
+    },
+    "earbuds::sony::sonywfc510::블랙": {
+      "url": "/images/official/variants/earbuds/wf-c510/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.sony.co.kr/electronics/support/wireless-headphones-bluetooth-headphones/wf-c510"
+    },
+    "earbuds::BOSE-ULTRA-OPEN-EB::블랙": {
+      "url": "/images/official/variants/earbuds/bose-ultra-open-eb/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.bose.com/p/earbuds/bose-ultra-open-earbuds/CL-UOEB-HEADPHONEW-BLCK.html"
+    },
+    "earbuds::bose::boseultraopenearbuds::블랙": {
+      "url": "/images/official/variants/earbuds/bose-ultra-open-eb/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.bose.com/p/earbuds/bose-ultra-open-earbuds/CL-UOEB-HEADPHONEW-BLCK.html"
+    },
+    "earbuds::441408::블랙": {
+      "url": "/images/official/variants/earbuds/441408/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.bose.com/p/earbuds/bose-quietcomfort-ultra-earbuds-2nd-gen/QCUE2-HEADPHONEIN.html"
+    },
+    "earbuds::bose::bosequietcomfortultraearbuds2ndgen::블랙": {
+      "url": "/images/official/variants/earbuds/441408/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.bose.com/p/earbuds/bose-quietcomfort-ultra-earbuds-2nd-gen/QCUE2-HEADPHONEIN.html"
+    },
+    "earbuds::XBOOM BUDS::블랙": {
+      "url": "/images/official/variants/earbuds/xboom-buds/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/home-audio/xboom-buds"
+    },
+    "earbuds::lg::lgxboombuds::블랙": {
+      "url": "/images/official/variants/earbuds/xboom-buds/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/home-audio/xboom-buds"
+    },
+    "laptop::A3112::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3112/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::apple::macbookpro14m4::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3112/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::A3401::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3401/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::apple::macbookpro14m4pro::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3401/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::A3185::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3185/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::apple::macbookpro14m4max::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3185/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::A3403::실버": {
+      "url": "/images/official/variants/laptop/a3403/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::apple::macbookpro16m4pro::실버": {
+      "url": "/images/official/variants/laptop/a3403/silver.png",
+      "color": "실버",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::A3186::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3186/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::apple::macbookpro16m4max::스페이스블랙": {
+      "url": "/images/official/variants/laptop/a3186/space-black.png",
+      "color": "스페이스 블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.apple.com/kr/macbook-pro/specs/"
+    },
+    "laptop::SFG14-73-52V6::실버": {
+      "url": "/images/official/variants/laptop/sfg14-73-52v6/silver.jpg",
+      "color": "실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.acer.com/us-en/support/product-support/SFG14-73/ssp"
+    },
+    "laptop::acer::acerswiftgo14::실버": {
+      "url": "/images/official/variants/laptop/sfg14-73-52v6/silver.jpg",
+      "color": "실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.acer.com/us-en/support/product-support/SFG14-73/ssp"
+    },
+    "laptop::XPS-9340::플래티넘실버": {
+      "url": "/images/official/variants/laptop/xps-9340/platinum-silver.jpg",
+      "color": "플래티넘 실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.dell.com/support/manuals/en-us/xps-13-9340-laptop/xps-13-9340-owner-s-manual/"
+    },
+    "laptop::dell::dellxps139340::플래티넘실버": {
+      "url": "/images/official/variants/laptop/xps-9340/platinum-silver.jpg",
+      "color": "플래티넘 실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.dell.com/support/manuals/en-us/xps-13-9340-laptop/xps-13-9340-owner-s-manual/"
+    },
+    "laptop::16Z90TP-KA5WK::에센스화이트": {
+      "url": "/images/official/variants/laptop/16z90tp-ka5wk/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/16z90tp-ka5wk"
+    },
+    "laptop::lg::lggrampro162025::에센스화이트": {
+      "url": "/images/official/variants/laptop/16z90tp-ka5wk/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/16z90tp-ka5wk"
+    },
+    "laptop::17Z90T::에센스화이트": {
+      "url": "/images/official/variants/laptop/17z90t/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/17z90t-ga5sk"
+    },
+    "laptop::lg::lggram172025::에센스화이트": {
+      "url": "/images/official/variants/laptop/17z90t/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/17z90t-ga5sk"
+    },
+    "laptop::15Z90T::에센스화이트": {
+      "url": "/images/official/variants/laptop/15z90t/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/15z90t-ga5hk"
+    },
+    "laptop::lg::lggram152025::에센스화이트": {
+      "url": "/images/official/variants/laptop/15z90t/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/15z90t-ga5hk"
+    },
+    "laptop::14Z90T::에센스화이트": {
+      "url": "/images/official/variants/laptop/14z90t/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/md10521845"
+    },
+    "laptop::lg::lggram142025::에센스화이트": {
+      "url": "/images/official/variants/laptop/14z90t/default.jpg",
+      "color": "에센스 화이트",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/notebook/md10521845"
+    },
+    "laptop::16-R0094TX::미카실버": {
+      "url": "/images/official/variants/laptop/16-r0094tx/default.jpg",
+      "color": "미카 실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://support.hp.com/us-en/document/ish_8101678_8101742-8101743-16"
+    },
+    "laptop::hp::hpvictus16::미카실버": {
+      "url": "/images/official/variants/laptop/16-r0094tx/default.jpg",
+      "color": "미카 실버",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://support.hp.com/us-en/document/ish_8101678_8101742-8101743-16"
+    },
+    "laptop::16-AM0261TX::쉐도우블랙": {
+      "url": "/images/official/variants/laptop/16-am0261tx/default.jpg",
+      "color": "쉐도우 블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://support.hp.com/us-en/product/setup-user-guides/omen-16-inch-gaming-laptop-pc-16-am0000/75218776"
+    },
+    "laptop::hp::hpomen16::쉐도우블랙": {
+      "url": "/images/official/variants/laptop/16-am0261tx/default.jpg",
+      "color": "쉐도우 블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://support.hp.com/us-en/product/setup-user-guides/omen-16-inch-gaming-laptop-pc-16-am0000/75218776"
+    },
+    "smartwatch::SM-L320::그라파이트": {
+      "url": "/images/official/variants/smartwatch/sm-l320/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/watches/galaxy-watch8/SM-L320NZGAKOO/"
+    },
+    "smartwatch::samsung::galaxywatch840mm::그라파이트": {
+      "url": "/images/official/variants/smartwatch/sm-l320/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/watches/galaxy-watch8/SM-L320NZGAKOO/"
+    },
+    "speaker::CHARGE6::블랙": {
+      "url": "/images/official/variants/speaker/charge6/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/bluetooth-speakers/CHARGE-6.html"
+    },
+    "speaker::jbl::jblcharge6::블랙": {
+      "url": "/images/official/variants/speaker/charge6/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/bluetooth-speakers/CHARGE-6.html"
+    },
+    "speaker::JBLCLIP5::블랙": {
+      "url": "/images/official/variants/speaker/jblclip5/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-clip5-d2c/JBLCLIP5BLKAS/"
+    },
+    "speaker::jbl::jblclip5::블랙": {
+      "url": "/images/official/variants/speaker/jblclip5/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-clip5-d2c/JBLCLIP5BLKAS/"
+    },
+    "speaker::JBLPULSE5::블랙": {
+      "url": "/images/official/variants/speaker/jblpulse5/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-pulse5-d2c/JBLPULSE5BLKAS/"
+    },
+    "speaker::jbl::jblpulse5::블랙": {
+      "url": "/images/official/variants/speaker/jblpulse5/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.samsung.com/sec/harman-life-style-audio/jbl-speaker-pulse5-d2c/JBLPULSE5BLKAS/"
+    },
+    "speaker::JBLAUTH300::블랙": {
+      "url": "/images/official/variants/speaker/jblauth300/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/JBLAUTH300BLKAS/"
+    },
+    "speaker::jbl::jblauthentics300::블랙": {
+      "url": "/images/official/variants/speaker/jblauth300/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/JBLAUTH300BLKAS/"
+    },
+    "speaker::BOUNCE::블랙": {
+      "url": "/images/official/variants/speaker/bounce/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/bluetooth-speaker/bounce"
+    },
+    "speaker::lg::lgxboombounce::블랙": {
+      "url": "/images/official/variants/speaker/bounce/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/bluetooth-speaker/bounce"
+    },
+    "speaker::GRAB.AKORBK::블랙": {
+      "url": "/images/official/variants/speaker/grab-akorbk/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/bluetooth-speaker/grab"
+    },
+    "speaker::lg::lgxboomgrab::블랙": {
+      "url": "/images/official/variants/speaker/grab-akorbk/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/bluetooth-speaker/grab"
+    },
+    "speaker::GRAB.AKORBK::화이트그레이": {
+      "url": "/images/official/variants/speaker/grab-akorbk/black.jpg",
+      "color": "화이트그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/bluetooth-speaker/grab"
+    },
+    "speaker::lg::lgxboomgrab::화이트그레이": {
+      "url": "/images/official/variants/speaker/grab-akorbk/black.jpg",
+      "color": "화이트그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/bluetooth-speaker/grab"
+    },
+    "speaker::HK-ONYX-STUDIO-9::그레이": {
+      "url": "/images/official/variants/speaker/hk-onyx-studio-9/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/HKOS9GRYAS/"
+    },
+    "speaker::harman kardon::harmankardononyxstudio9::그레이": {
+      "url": "/images/official/variants/speaker/hk-onyx-studio-9/gray.png",
+      "color": "그레이",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/HKOS9GRYAS/"
+    },
+    "speaker::HK-GO-PLAY-3::블랙": {
+      "url": "/images/official/variants/speaker/hk-go-play-3/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/HKGOPLAY3BLKAS/"
+    },
+    "speaker::harman kardon::harmankardongoplusplay3::블랙": {
+      "url": "/images/official/variants/speaker/hk-go-play-3/black.png",
+      "color": "블랙",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/HKGOPLAY3BLKAS/"
+    },
+    "speaker::JBLGO4::블랙": {
+      "url": "/images/official/variants/speaker/jblgo4/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/GO-4-.html"
+    },
+    "speaker::jbl::jblgo4::블랙": {
+      "url": "/images/official/variants/speaker/jblgo4/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://kr.jbl.com/GO-4-.html"
+    },
+    "speaker::STAGE301::블랙": {
+      "url": "/images/official/variants/speaker/stage301/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/audio/stage301"
+    },
+    "speaker::lg::lgxboomstage301::블랙": {
+      "url": "/images/official/variants/speaker/stage301/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://www.lge.co.kr/kr/audio/stage301"
+    },
+    "tablet::SM-X210::그라파이트": {
+      "url": "/images/official/variants/tablet/sm-x210/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X210NZAAKOO/"
+    },
+    "tablet::samsung::galaxytaba9plus::그라파이트": {
+      "url": "/images/official/variants/tablet/sm-x210/graphite.png",
+      "color": "그라파이트",
+      "transparent": true,
+      "format": "png",
+      "sourceUrl": "https://www.samsung.com/sec/support/model/SM-X210NZAAKOO/"
+    },
+    "tablet::TB351FU::루나그레이": {
+      "url": "/images/official/variants/tablet/tb351fu/luna-gray.jpg",
+      "color": "루나 그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://pcsupport.lenovo.com/us/en/products/tablets/m-series-tablets/lenovo-tab-plus-tb351fu"
+    },
+    "tablet::lenovo::lenovotabplus::루나그레이": {
+      "url": "/images/official/variants/tablet/tb351fu/luna-gray.jpg",
+      "color": "루나 그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://pcsupport.lenovo.com/us/en/products/tablets/m-series-tablets/lenovo-tab-plus-tb351fu"
+    },
+    "laptop::C3MG-004XKR::그레이": {
+      "url": "/images/official/variants/laptop/c3mg-004xkr/gray.jpg",
+      "color": "그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://search.danawa.com/"
+    },
+    "laptop::msi::msiprestige16aiplusc3m::그레이": {
+      "url": "/images/official/variants/laptop/c3mg-004xkr/gray.jpg",
+      "color": "그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://search.danawa.com/"
+    },
+    "laptop::83RW004NKR::그레이": {
+      "url": "/images/official/variants/laptop/83rw004nkr/gray.jpg",
+      "color": "그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://search.danawa.com/"
+    },
+    "laptop::lenovo::lenovolegion5igen11::그레이": {
+      "url": "/images/official/variants/laptop/83rw004nkr/gray.jpg",
+      "color": "그레이",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://search.danawa.com/"
+    },
+    "speaker::JBLBOOMBOX3::블랙": {
+      "url": "/images/official/variants/speaker/jblboombox3/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://search.danawa.com/"
+    },
+    "speaker::jbl::jblboombox3::블랙": {
+      "url": "/images/official/variants/speaker/jblboombox3/black.jpg",
+      "color": "블랙",
+      "transparent": false,
+      "format": "jpg",
+      "sourceUrl": "https://search.danawa.com/"
+    },
+    "speaker::SRS-ULT70::블랙": {
+      "url": "/images/official/variants/speaker/srs-ult70/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://electronics.sony.com/audio/speakers/wireless-speakers/p/srsult70"
+    },
+    "speaker::sony::sonyultfield7::블랙": {
+      "url": "/images/official/variants/speaker/srs-ult70/black.webp",
+      "color": "블랙",
+      "transparent": false,
+      "format": "webp",
+      "sourceUrl": "https://electronics.sony.com/audio/speakers/wireless-speakers/p/srsult70"
     }
   }
 }

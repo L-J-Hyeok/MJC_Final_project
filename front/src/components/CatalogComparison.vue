@@ -1,21 +1,86 @@
 <template>
   <div class="catalog-comparison">
-    <div class="compare-controls">
-      <h2>{{ label }} 비교 <small v-if="!loading && !catalogError">· {{ models.length }}개 모델</small></h2>
-      <div class="compare-controls__right">
-        <label class="diff-toggle"><input v-model="onlyDifferences" type="checkbox"> 차이 있는 항목만 보기</label>
-        <div class="count-pills" role="group" aria-label="비교 기기 수">
-          <button
+    <div class="compare-toolbar">
+      <div class="toolbar-left">
+        <span>{{ label }} 비교</span>
+        <small>검증된 정규 DB 연동</small>
+      </div>
+
+      <div class="toolbar-center">
+        <div v-if="models.length" class="quick-pickers">
+          <label class="quick-field">
+            <span class="quick-label">기기 1</span>
+            <select
+              :value="slots[0]?.modelId || ''"
+              class="quick-select"
+              :data-brand="brandSlug(modelFor(slots[0])?.brand)"
+              aria-label="기기 1 선택"
+              @change="selectModel(0, $event.target.value || null)"
+            >
+              <option value="">선택 안 됨</option>
+              <option v-for="m in models" :key="'q0-' + m.model_id" :value="m.model_id">
+                [{{ displayBrand(m.brand) }}] {{ m.model_name }}
+              </option>
+            </select>
+          </label>
+
+          <span class="quick-vs">VS</span>
+
+          <label class="quick-field">
+            <span class="quick-label">기기 2</span>
+            <select
+              :value="slots[1]?.modelId || ''"
+              class="quick-select"
+              :data-brand="brandSlug(modelFor(slots[1])?.brand)"
+              aria-label="기기 2 선택"
+              @change="selectModel(1, $event.target.value || null)"
+            >
+              <option value="">선택 안 됨</option>
+              <option v-for="m in models" :key="'q1-' + m.model_id" :value="m.model_id">
+                [{{ displayBrand(m.brand) }}] {{ m.model_name }}
+              </option>
+            </select>
+          </label>
+
+          <template v-if="count === 3">
+            <span class="quick-vs">VS</span>
+            <label class="quick-field">
+              <span class="quick-label">기기 3</span>
+              <select
+                :value="slots[2]?.modelId || ''"
+                class="quick-select"
+                :data-brand="brandSlug(modelFor(slots[2])?.brand)"
+                aria-label="기기 3 선택"
+                @change="selectModel(2, $event.target.value || null)"
+              >
+                <option value="">선택 안 됨</option>
+                <option v-for="m in models" :key="'q2-' + m.model_id" :value="m.model_id">
+                  [{{ displayBrand(m.brand) }}] {{ m.model_name }}
+                </option>
+              </select>
+            </label>
+          </template>
+        </div>
+      </div>
+
+      <div class="toolbar-right">
+        <label class="diff-toggle">
+          <input v-model="onlyDifferences" type="checkbox">
+          <span>차이 있는 항목만 보기</span>
+        </label>
+        <div role="group" aria-label="비교 열 수" class="count-buttons">
+          <v-btn
             v-for="number in [2, 3]"
             :key="number"
-            type="button"
-            class="count-pill-btn"
-            :class="{ active: count === number }"
+            :variant="count === number ? 'flat' : 'outlined'"
+            :color="count === number ? 'primary' : 'secondary'"
+            size="small"
+            rounded="pill"
             :aria-pressed="count === number"
             @click="setCount(number)"
           >
             {{ number }}개 비교
-          </button>
+          </v-btn>
         </div>
       </div>
     </div>
@@ -26,6 +91,34 @@
     <p v-else-if="loading" role="status">제품 목록을 불러오는 중이에요.</p>
     <p v-else-if="!models.length">등록된 공개 제품이 없어요.</p>
     <template v-else>
+      <div class="sticky-compare-bar" role="region" aria-label="비교 중인 제품 고정 헤더">
+        <div class="sticky-cols" :class="`cols-${visibleSlots.length}`">
+          <div v-for="(slot, index) in visibleSlots" :key="'sticky-' + index" class="sticky-col-item">
+            <template v-if="modelFor(slot)">
+              <span class="sticky-model-name">{{ modelFor(slot).model_name }}</span>
+              <button
+                type="button"
+                class="sticky-change-link"
+                :aria-label="`${modelFor(slot).model_name} 기기 변경`"
+                @click="openPicker(index)"
+              >
+                변경
+              </button>
+            </template>
+            <template v-else>
+              <span class="sticky-empty-label">기기 {{ index + 1 }}</span>
+              <button
+                type="button"
+                class="sticky-change-link"
+                :aria-label="`기기 ${index + 1} 선택`"
+                @click="openPicker(index)"
+              >
+                선택
+              </button>
+            </template>
+          </div>
+        </div>
+      </div>
       <div class="device-grid hero-row" :style="columnStyle">
         <article v-for="(slot, index) in visibleSlots" :key="index" class="device-column">
           <div class="col-utility">
@@ -63,11 +156,12 @@
           <div v-if="selectedSku(slot)" class="hero-price">
             <template v-if="selectedSku(slot).reference_price">
               <strong>{{ priceAmount(selectedSku(slot).reference_price) }}</strong>
-              <small>{{ selectedSku(slot).reference_price.price_source === 'danawa_reference' ? DANAWA_REFERENCE_LABEL : '수집 당시 참고 가격' }}</small>
+              <small>{{ selectedSku(slot).reference_price.price_source === 'danawa_reference' ? DANAWA_REFERENCE_LABEL : '수집 당시 참고 가격' }}<template v-if="formatPriceYearMonth(selectedSku(slot).reference_price)"> ({{ formatPriceYearMonth(selectedSku(slot).reference_price) }})</template></small>
               <small class="seller-price-mini">{{ selectedSku(slot).reference_price.seller_name }} · {{ formatPriceCheckedAt(selectedSku(slot).reference_price) }}</small>
             </template>
             <template v-else>
-              <strong>{{ priceStatusLabel(selectedSku(slot).price_status) }}</strong>
+              <strong>{{ selectedSku(slot).price_status ? priceStatusLabel(selectedSku(slot).price_status) : '국내 신품 최저가 미확인' }}</strong>
+              <small>단종·품절 또는 해외직구 모델 · 하단 쇼핑몰에서 실시간 확인</small>
               <small v-if="selectedSku(slot).price_status_reviewed_at" class="seller-price-mini">
                 확인 기록 · {{ formatPriceCheckedAt({ checked_at: selectedSku(slot).price_status_reviewed_at }) }}
               </small>
@@ -89,8 +183,8 @@
             />
           </div>
 
-          <button type="button" class="device-select" :aria-label="'기기 ' + (index + 1) + (slot.modelId ? ' 변경' : ' 선택')"
-            @click="openPicker(index)">{{ slot.modelId ? '기기 변경' : '기기 선택' }}</button>
+          <button v-if="!slot.modelId" type="button" class="device-select" :aria-label="'기기 ' + (index + 1) + ' 선택'"
+            @click="openPicker(index)">기기 선택</button>
           <p v-if="slot.loading" role="status">옵션을 불러오는 중이에요.</p>
           <p v-else-if="slot.error" role="alert">
             {{ slot.error }} <v-btn variant="text" @click="selectModel(index, slot.modelId)">다시 시도</v-btn>
@@ -104,8 +198,12 @@
             <v-select v-model="pickerBrand" :items="brands" label="제조사" variant="outlined" density="compact" />
             <v-text-field v-model="pickerQuery" label="모델명 또는 모델번호 검색" variant="outlined" density="compact" />
             <div class="picker-list">
-              <button v-for="model in filteredModels" :key="model.model_id" type="button" @click="pickModel(model)">
-                <strong>{{ model.model_name }}</strong><small>{{ model.brand }} · {{ model.model_number }}</small>
+              <button v-for="model in filteredModels" :key="model.model_id" type="button" class="picker-item-row" @click="pickModel(model)">
+                <span class="item-brand-tag" :class="`tag-${brandSlug(model.brand)}`">{{ displayBrand(model.brand) }}</span>
+                <span class="picker-item-info">
+                  <strong>{{ model.model_name }}</strong>
+                  <small>{{ model.brand }} · {{ model.model_number }}</small>
+                </span>
               </button>
               <p v-if="!filteredModels.length">검색 조건에 맞는 기기가 없어요.</p>
             </div>
@@ -186,7 +284,24 @@ import { useHomeTheme } from '../composables/useHomeTheme.js'
 import { skuDimensions, skuValue, chooseSku, priceStatusLabel } from '../utils/catalogComparison'
 import { getColorSwatchHex } from '../utils/deviceImages'
 import { memberMessage } from '../composables/useMemberApi'
-import { DANAWA_REFERENCE_LABEL, formatPriceCheckedAt, getDanawaProductUrl } from '../utils/priceDisplay'
+import { DANAWA_REFERENCE_LABEL, formatPriceCheckedAt, formatPriceYearMonth, getDanawaProductUrl } from '../utils/priceDisplay'
+
+const BRAND_KR_MAP = {
+  samsung: '삼성',
+  apple: '애플',
+  sony: '소니',
+  lenovo: '레노버',
+  sennheiser: '젠하이저',
+  bose: '보스',
+  'harman kardon': '하만카돈'
+}
+function displayBrand(brand) {
+  const key = String(brand || '').trim().toLowerCase()
+  return BRAND_KR_MAP[key] || brand || ''
+}
+function brandSlug(brand) {
+  return String(brand || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'default'
+}
 
 const props = defineProps({
   api: { type: Object, required: true },
@@ -506,45 +621,95 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .catalog-comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; color: var(--text, #111); }
-.compare-controls, .col-utility { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.compare-controls {
-  padding: 14px 20px;
-  border-radius: 16px;
+.col-utility { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.compare-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px 22px;
   background: var(--card, #f5f5f7);
   border: 1px solid var(--line, #e5e5e7);
+  border-radius: 16px;
+  margin-bottom: 4px;
 }
-.compare-controls h2 { font-size: 1.15rem; color: var(--text, #111); }
-.compare-controls__right { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
-.diff-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text, #111); cursor: pointer; }
-.diff-toggle input { width: 16px; height: 16px; accent-color: var(--acc3, var(--acc, #0077ff)); cursor: pointer; }
-.count-pills { display: flex; gap: 6px; }
-.count-pill-btn {
-  padding: 7px 15px;
-  font-size: 13.5px;
-  font-weight: 600;
-  border-radius: 9999px;
+.toolbar-left span { font-size: 16px; font-weight: 750; color: var(--text, #111111); }
+.compare-toolbar .toolbar-left small { display: block; font-size: 12.5px; color: var(--mute, #71717a); margin-top: 4px; }
+.toolbar-center { display: flex; align-items: center; }
+.quick-pickers { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.quick-field { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text2, #52525b); }
+.quick-select {
+  padding: 8px 12px;
+  font-size: 14px;
+  font-family: inherit;
   border: 1px solid var(--line2, #d4d4d8);
+  border-radius: 10px;
   background: var(--card-inner, #ffffff);
-  color: var(--text2, #52525b);
+  color: var(--text, #111111);
+  max-width: 220px;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
-.count-pill-btn:hover {
-  border-color: var(--acc, #0077ff);
-  color: var(--text, #111);
-}
-.count-pill-btn.active {
-  background: var(--acc, #0077ff);
-  border-color: var(--acc, #0077ff);
-  color: #ffffff;
-  font-weight: 700;
-}
+.quick-select[data-brand="samsung"] { border-left: 4px solid #2563eb; }
+.quick-select[data-brand="apple"] { border-left: 4px solid #18181b; }
+.quick-select[data-brand="lg"] { border-left: 4px solid #a50034; }
+.quick-select[data-brand="sony"] { border-left: 4px solid #4338ca; }
+.quick-select[data-brand="lenovo"] { border-left: 4px solid #e2231a; }
+.quick-select[data-brand="asus"] { border-left: 4px solid #0d9488; }
+.quick-select[data-brand="jbl"] { border-left: 4px solid #ff5a00; }
+.quick-select[data-brand="bose"] { border-left: 4px solid #6d28d9; }
+.quick-select[data-brand="sennheiser"] { border-left: 4px solid #0284c7; }
+.quick-select[data-brand="harman-kardon"] { border-left: 4px solid #047857; }
+.quick-select[data-brand="hp"] { border-left: 4px solid #0096d6; }
+.quick-select[data-brand="dell"] { border-left: 4px solid #007db8; }
+.quick-select[data-brand="acer"] { border-left: 4px solid #65a30d; }
+.quick-select[data-brand="msi"] { border-left: 4px solid #dc2626; }
+.quick-vs { font-size: 13px; font-weight: 800; color: var(--mute, #71717a); }
+.toolbar-right { display: flex; align-items: center; gap: 18px; }
+.diff-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text, #111111); cursor: pointer; user-select: none; white-space: nowrap; }
+.diff-toggle input { width: 16px; height: 16px; accent-color: var(--acc3, var(--acc, #111111)); cursor: pointer; }
+.count-buttons { display: flex; gap: 6px; }
 small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400; }
+.sticky-compare-bar {
+  position: sticky;
+  top: 64px;
+  z-index: 14;
+  background: var(--header-bg, rgba(255, 255, 255, 0.94));
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--divider, var(--line, #e5e5e7));
+  padding: 12px 0;
+  margin-bottom: 28px;
+}
+.sticky-cols { display: grid; gap: 32px; }
+.sticky-cols.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sticky-cols.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sticky-col-item { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.sticky-model-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text, #111111);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sticky-empty-label { font-size: 13px; color: var(--mute, #71717a); }
+.sticky-change-link {
+  background: transparent;
+  border: 1px solid var(--line2, #d4d4d8);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2, #3f3f46);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.sticky-change-link:hover { border-color: var(--acc, #111111); color: var(--text, #111111); }
 .device-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); column-gap: 32px; }
 .device-column { min-width: 0; text-align: center; overflow-wrap: anywhere; }
 .col-utility { min-height: 36px; font-size: .82rem; color: var(--text2, #65656b); }
 .col-utility button { text-decoration: underline; }
-.pedestal { height: clamp(112px, 22vw, 240px); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 16px; }
+.pedestal { height: 240px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
 .pedestal img { max-width: 90%; max-height: 92%; object-fit: contain; }
 .device-column h3 { font-size: clamp(1rem, 2.2vw, 1.65rem); line-height: 1.2; color: var(--text, #111111); }
 .option-panel { display: grid; gap: 8px; text-align: start; margin: 12px 0; }
@@ -681,8 +846,41 @@ td { min-width: 114px; overflow-wrap: anywhere; }
 td a, th small { display: block; }
 .group-heading { background: var(--fill2, #f5f5f7); }
 .picker-list { display: grid; max-height: 52vh; overflow-y: auto; }
-.picker-list button { text-align: start; padding: 12px; border-bottom: 1px solid var(--line, #e5e5e7); color: var(--text, #111); display: grid; cursor: pointer; }
-.picker-list button:hover { background: var(--fill, #f5f5f7); }
+.picker-list button.picker-item-row {
+  text-align: start;
+  padding: 12px;
+  border-bottom: 1px solid var(--line, #e5e5e7);
+  color: var(--text, #111);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.picker-list button.picker-item-row:hover { background: var(--fill, #f5f5f7); }
+.picker-item-info { display: grid; min-width: 0; }
+.item-brand-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  background: #52525b;
+  color: #ffffff;
+}
+.tag-samsung { background: #2563eb; color: #ffffff; }
+.tag-apple { background: #18181b; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.18); }
+.tag-lg { background: #a50034; color: #ffffff; }
+.tag-sony { background: #4338ca; color: #ffffff; }
+.tag-lenovo { background: #e2231a; color: #ffffff; }
+.tag-asus { background: #0d9488; color: #ffffff; }
+.tag-jbl { background: #ff5a00; color: #ffffff; }
+.tag-bose { background: #6d28d9; color: #ffffff; }
+.tag-sennheiser { background: #0284c7; color: #ffffff; }
+.tag-harman-kardon { background: #047857; color: #ffffff; }
+.tag-hp { background: #0096d6; color: #ffffff; }
+.tag-dell { background: #007db8; color: #ffffff; }
+.tag-acer { background: #65a30d; color: #ffffff; }
+.tag-msi { background: #dc2626; color: #ffffff; }
 @media (max-width: 600px) {
   .device-select { padding-inline: 8px; font-size: .8rem; }
   th, td { padding: 8px; }

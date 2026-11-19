@@ -72,7 +72,12 @@
           <div class="quick-pickers" v-if="groupedSmartphoneModels.length">
             <label class="quick-field">
               <span class="quick-label">기기 1</span>
-              <select v-model="quickSlot1" class="quick-select" @change="onQuickSelect(0, $event.target.value)">
+              <select
+                v-model="quickSlot1"
+                class="quick-select"
+                :data-brand="selectedProducts[0]?.brand || ''"
+                @change="onQuickSelect(0, $event.target.value)"
+              >
                 <option value="">선택 안 됨</option>
                   <option v-for="m in groupedSmartphoneModels" :key="m.modelKey" :value="m.modelKey">
                     [{{ m.brand === 'samsung' ? '삼성' : '애플' }}] {{ m.model_name }}
@@ -84,7 +89,12 @@
 
             <label class="quick-field">
               <span class="quick-label">기기 2</span>
-              <select v-model="quickSlot2" class="quick-select" @change="onQuickSelect(1, $event.target.value)">
+              <select
+                v-model="quickSlot2"
+                class="quick-select"
+                :data-brand="selectedProducts[1]?.brand || ''"
+                @change="onQuickSelect(1, $event.target.value)"
+              >
                 <option value="">선택 안 됨</option>
                   <option v-for="m in groupedSmartphoneModels" :key="m.modelKey" :value="m.modelKey">
                     [{{ m.brand === 'samsung' ? '삼성' : '애플' }}] {{ m.model_name }}
@@ -96,7 +106,12 @@
               <span class="quick-vs">VS</span>
               <label class="quick-field">
                 <span class="quick-label">기기 3</span>
-                <select v-model="quickSlot3" class="quick-select" @change="onQuickSelect(2, $event.target.value)">
+                <select
+                  v-model="quickSlot3"
+                  class="quick-select"
+                  :data-brand="selectedProducts[2]?.brand || ''"
+                  @change="onQuickSelect(2, $event.target.value)"
+                >
                   <option value="">선택 안 됨</option>
                     <option v-for="m in groupedSmartphoneModels" :key="m.modelKey" :value="m.modelKey">
                       [{{ m.brand === 'samsung' ? '삼성' : '애플' }}] {{ m.model_name }}
@@ -770,6 +785,12 @@ onBeforeUnmount(() => {
   max-width: 220px;
   cursor: pointer;
 }
+.quick-select[data-brand="samsung"] {
+  border-left: 4px solid #2563eb;
+}
+.quick-select[data-brand="apple"] {
+  border-left: 4px solid #18181b;
+}
 .quick-vs {
   font-size: 13px;
   font-weight: 800;
@@ -944,12 +965,13 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 .tag-samsung {
-  background: var(--fill2, #f4f4f5);
-  color: var(--text, #111111);
+  background: #2563eb;
+  color: #ffffff;
 }
 .tag-apple {
-  background: var(--acc, #18181b);
+  background: #18181b;
   color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
 }
 .item-model-name {
   display: block;
