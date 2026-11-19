@@ -18,10 +18,10 @@
           <div
             class="nav-dropdown"
             :class="{ 'is-open': catalogMenuOpen }"
-            @mouseenter="catalogMenuOpen = true"
+            @mouseenter="openNavDropdown('catalog')"
             @mouseleave="catalogMenuOpen = false"
-            @focusin="catalogMenuOpen = true"
-            @focusout="onCatalogFocusOut"
+            @focusin="openNavDropdown('catalog')"
+            @focusout="onNavDropdownFocusOut($event, 'catalog')"
           >
             <router-link
               to="/products"
@@ -62,9 +62,58 @@
             </div>
           </div>
 
-          <!-- 2. 핵심 서비스 메뉴 + PC-FIT 준비 중 -->
+          <!-- 2. AI 추천 ▾ (AI 제품 추천 · 업그레이드 통합 드롭다운) -->
+          <div
+            v-if="aiNavigation.length"
+            class="nav-dropdown"
+            :class="{ 'is-open': aiMenuOpen }"
+            @mouseenter="openNavDropdown('ai')"
+            @mouseleave="aiMenuOpen = false"
+            @focusin="openNavDropdown('ai')"
+            @focusout="onNavDropdownFocusOut($event, 'ai')"
+          >
+            <router-link
+              :to="aiNavigation[0].to"
+              class="nav-dropdown__trigger"
+              :class="{ 'is-nav-active': isAiNavActive }"
+              :aria-expanded="aiMenuOpen ? 'true' : 'false'"
+            >
+              <span>AI 추천</span>
+              <svg
+                class="nav-dropdown__caret"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </router-link>
+
+            <div class="nav-dropdown__menu" role="menu" aria-label="AI 추천 및 업그레이드 바로가기">
+              <router-link
+                v-for="item in aiNavigation"
+                :key="item.to"
+                :to="item.to"
+                class="nav-dropdown__item"
+                :class="{ 'is-cat-active': isAiItemActive(item.to) }"
+                role="menuitem"
+                @click="aiMenuOpen = false"
+              >
+                <span class="nav-dropdown__item-label">{{ item.label }}</span>
+                <small class="nav-dropdown__item-sub">{{ item.sub }}</small>
+              </router-link>
+            </div>
+          </div>
+
+          <!-- 3. 단독 서비스 메뉴 (제품 스펙 비교 · PC-FIT) -->
           <router-link
-            v-for="n in navigation"
+            v-for="n in standaloneNavigation"
             :key="n.to"
             :to="n.to"
             class="desktop-nav__link"
@@ -72,17 +121,54 @@
             <span>{{ n.label }}</span>
             <span v-if="n.badge" class="nav-badge">{{ n.badge }}</span>
           </router-link>
-          <router-link
-            v-for="board in readingLinks"
-            :key="board.path"
-            :to="board.path"
-            class="desktop-nav__link"
-            :class="{ 'is-board-active': isBoardActive(board.path) }"
-          >{{ board.title }}</router-link>
-          <router-link :to="boards.notices.path" class="desktop-nav__link desktop-nav__link--notices">
-            <v-icon icon="mdi-bullhorn-outline" size="17" aria-hidden="true" />
-            {{ boards.notices.title }}
-          </router-link>
+
+          <!-- 4. 소식 ▾ (휴대폰 이야기 · IT 뉴스 · 공지사항 통합 드롭다운) -->
+          <div
+            class="nav-dropdown"
+            :class="{ 'is-open': communityMenuOpen }"
+            @mouseenter="openNavDropdown('community')"
+            @mouseleave="communityMenuOpen = false"
+            @focusin="openNavDropdown('community')"
+            @focusout="onNavDropdownFocusOut($event, 'community')"
+          >
+            <router-link
+              :to="boards.community.path"
+              class="nav-dropdown__trigger"
+              :class="{ 'is-nav-active': isCommunityNavActive }"
+              :aria-expanded="communityMenuOpen ? 'true' : 'false'"
+            >
+              <span>소식</span>
+              <svg
+                class="nav-dropdown__caret"
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </router-link>
+
+            <div class="nav-dropdown__menu" role="menu" aria-label="휴대폰 이야기, IT 뉴스, 공지사항 바로가기">
+              <router-link
+                v-for="board in communityNavItems"
+                :key="board.path"
+                :to="board.path"
+                class="nav-dropdown__item"
+                :class="{ 'is-cat-active': isBoardActive(board.path) }"
+                role="menuitem"
+                @click="communityMenuOpen = false"
+              >
+                <span class="nav-dropdown__item-label">{{ board.title }}</span>
+                <small class="nav-dropdown__item-sub">{{ board.sub }}</small>
+              </router-link>
+            </div>
+          </div>
         </nav>
 
         <div class="header-actions">
@@ -243,6 +329,47 @@
         </div>
       </div>
 
+      <!-- 메인페이지 네비바 하단 공지사항 티커 (오른쪽 → 왼쪽 순차 흐름) -->
+      <div
+        v-if="showHomeNoticeTicker"
+        class="home-notice-ticker"
+        role="region"
+        aria-label="공지사항 안내"
+      >
+        <div class="home-notice-ticker__inner">
+          <router-link to="/notices" class="home-notice-ticker__label">
+            <v-icon icon="mdi-bullhorn-outline" size="15" aria-hidden="true" />
+            <span>공지사항</span>
+          </router-link>
+          <div class="home-notice-ticker__viewport">
+            <div
+              class="home-notice-ticker__track"
+              :style="{ '--marquee-duration': `${noticeTickerDuration}s` }"
+            >
+              <router-link
+                v-for="(notice, idx) in publicAnnouncements"
+                :key="notice.id || idx"
+                to="/notices"
+                class="home-notice-ticker__item"
+              >
+                <span
+                  class="home-notice-ticker__badge"
+                  :class="`is-${notice.level || 'info'}`"
+                >
+                  {{ announcementLevelLabel(notice.level) }}
+                </span>
+                <span class="home-notice-ticker__title">{{ notice.title }}</span>
+                <span
+                  v-if="idx < publicAnnouncements.length - 1"
+                  class="home-notice-ticker__sep"
+                  aria-hidden="true"
+                >·</span>
+              </router-link>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- 모바일 드로어 메뉴 -->
       <nav
         v-if="menu"
@@ -251,10 +378,6 @@
         aria-label="모바일 메뉴"
         @keydown.esc="closeMenu"
       >
-        <router-link :to="boards.notices.path" class="mobile-nav__notices" @click="closeMenu">
-          <v-icon icon="mdi-bullhorn-outline" size="18" aria-hidden="true" />
-          {{ boards.notices.title }}
-        </router-link>
         <div class="mobile-nav__group">
           <small class="mobile-nav__heading">카테고리별 전체 모델</small>
           <router-link
@@ -265,19 +388,38 @@
             {{ cat.label }} ({{ cat.sub }})
           </router-link>
         </div>
-        <div class="mobile-nav__group">
-          <small class="mobile-nav__heading">핵심 서비스</small>
+        <div v-if="aiNavigation.length" class="mobile-nav__group">
+          <small class="mobile-nav__heading">AI 추천</small>
           <router-link
-            v-for="n in navigation"
+            v-for="item in aiNavigation"
+            :key="item.to"
+            :to="item.to"
+            @click="closeMenu"
+          >
+            {{ item.label }}
+          </router-link>
+        </div>
+        <div v-if="standaloneNavigation.length" class="mobile-nav__group">
+          <small class="mobile-nav__heading">비교 · 확장</small>
+          <router-link
+            v-for="n in standaloneNavigation"
             :key="n.to"
             :to="n.to"
+            @click="closeMenu"
           >
             {{ n.label }} <template v-if="n.badge">· {{ n.badge }}</template>
           </router-link>
         </div>
         <div class="mobile-nav__group">
-          <small class="mobile-nav__heading">읽을거리</small>
-          <router-link v-for="board in readingLinks" :key="board.path" :to="board.path" @click="closeMenu">{{ board.title }}</router-link>
+          <small class="mobile-nav__heading">소식</small>
+          <router-link
+            v-for="board in communityNavItems"
+            :key="board.path"
+            :to="board.path"
+            @click="closeMenu"
+          >
+            {{ board.title }}
+          </router-link>
         </div>
         <div class="mobile-nav__group">
           <small class="mobile-nav__heading">계정 · 시작</small>
@@ -383,10 +525,13 @@ const loggingOut = ref(false)
 const logoutError = ref('')
 const menu = ref(false)
 const catalogMenuOpen = ref(false)
+const aiMenuOpen = ref(false)
+const communityMenuOpen = ref(false)
 const accountMenuOpen = ref(false)
 const accountPinned = ref(false)
 const accountDropdownRef = ref(null)
 const renderError = ref(false)
+const publicAnnouncements = ref([])
 const activeAnnouncement = ref(null)
 const announcementDismissed = ref(false)
 
@@ -399,7 +544,8 @@ function announcementLevelLabel(level) {
 async function loadPublicAnnouncement() {
   try {
     const res = await fetchPublicAnnouncements()
-    const items = Array.isArray(res?.data) ? res.data : []
+    const items = Array.isArray(res?.data) ? res.data.filter((item) => item && item.title) : []
+    publicAnnouncements.value = items
     const next = items[0] || null
     if (!next || next.id !== activeAnnouncement.value?.id) {
       announcementDismissed.value = false
@@ -412,11 +558,30 @@ async function loadPublicAnnouncement() {
 
 const isFullBleed = computed(() => Boolean(route.meta?.fullBleed))
 const isAdminWorkspace = computed(() => Boolean(route.meta?.adminWorkspace))
-const readingLinks = [boards.community, boards.news]
+const showHomeNoticeTicker = computed(
+  () => route.path === '/' && publicAnnouncements.value.length > 0,
+)
+const noticeTickerDuration = computed(() => {
+  const totalChars = publicAnnouncements.value.reduce(
+    (sum, item) => sum + String(item.title || '').length + 8,
+    0,
+  )
+  return Math.max(18, Math.min(54, Math.round(totalChars * 0.42)))
+})
+
+const communityNavItems = [
+  { ...boards.community, sub: '구매 가이드 · 사용 팁' },
+  { ...boards.news, sub: '신제품 · 업계 소식' },
+  { ...boards.notices, sub: '서비스 안내 · 점검' },
+]
 
 function isBoardActive(path) {
   return route.path === path || route.path.startsWith(path + '/')
 }
+
+const isCommunityNavActive = computed(() =>
+  communityNavItems.some((board) => isBoardActive(board.path)),
+)
 
 const catalogCategories = [
   { key: '', to: '/products', label: '전체 기기 보기', sub: '6개 제품군 통합' },
@@ -436,8 +601,31 @@ function isCatalogCatActive(catKey) {
   return qCat === catKey
 }
 
+const AI_NAV_SUBS = {
+  '/recommend': '맞춤 제품 추천',
+  '/upgrade': '교체 · 유지 판단',
+}
+const AI_NAV_PATHS = Object.keys(AI_NAV_SUBS)
+
 const visibleMenu = ref(menuOptions.map(item => item.to))
 const navigation = computed(() => menuOptions.filter(item => visibleMenu.value.includes(item.to)))
+const aiNavigation = computed(() =>
+  navigation.value
+    .filter((item) => AI_NAV_PATHS.includes(item.to))
+    .map((item) => ({ ...item, sub: AI_NAV_SUBS[item.to] || '' })),
+)
+const standaloneNavigation = computed(() =>
+  navigation.value.filter((item) => !AI_NAV_PATHS.includes(item.to)),
+)
+
+function isAiItemActive(path) {
+  if (path === '/recommend') {
+    return route.path === '/recommend' || route.path.startsWith('/recommendations/')
+  }
+  return route.path === path
+}
+
+const isAiNavActive = computed(() => aiNavigation.value.some((item) => isAiItemActive(item.to)))
 function updateMenu(event) { visibleMenu.value = event.detail }
 onMounted(async () => {
   window.addEventListener('admin-navigation-saved', updateMenu)
@@ -460,13 +648,27 @@ async function logout() {
   }
 }
 
-function onCatalogFocusOut(e) {
+function closeAllNavDropdowns() {
+  catalogMenuOpen.value = false
+  aiMenuOpen.value = false
+  communityMenuOpen.value = false
+}
+
+function openNavDropdown(name) {
+  catalogMenuOpen.value = name === 'catalog'
+  aiMenuOpen.value = name === 'ai'
+  communityMenuOpen.value = name === 'community'
+}
+
+function onNavDropdownFocusOut(e, name) {
   const currentTarget = e.currentTarget
   const related = e.relatedTarget
   if (currentTarget && related && typeof currentTarget.contains === 'function' && currentTarget.contains(related)) {
     return
   }
-  catalogMenuOpen.value = false
+  if (name === 'catalog') catalogMenuOpen.value = false
+  else if (name === 'ai') aiMenuOpen.value = false
+  else if (name === 'community') communityMenuOpen.value = false
 }
 
 function onAccountEnter() {
@@ -519,7 +721,7 @@ function onDocumentClick(e) {
 
 function onDocumentKeyDown(e) {
   if (e.key === 'Escape') {
-    catalogMenuOpen.value = false
+    closeAllNavDropdowns()
     closeAccountMenu()
   }
 }
@@ -568,7 +770,7 @@ watch(
   () => route.path,
   async () => {
     menu.value = false
-    catalogMenuOpen.value = false
+    closeAllNavDropdowns()
     closeAccountMenu()
     renderError.value = false
     if (!route.meta?.fullBleed && typeof document !== 'undefined') {
@@ -1179,6 +1381,132 @@ onErrorCaptured(() => {
   cursor: pointer;
   padding: 2px 6px;
   font-size: 12px;
+}
+
+/* 메인페이지 네비바 하단 공지사항 티커 (오른쪽 → 왼쪽 순차 스크롤) */
+.home-notice-ticker {
+  border-top: 1px solid var(--divider);
+  background: color-mix(in srgb, var(--header-bg) 88%, var(--acc) 4%);
+  color: var(--text);
+}
+
+.home-notice-ticker__inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 6px 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.home-notice-ticker__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--a15);
+  border: 1px solid var(--a25);
+  color: var(--acc2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.home-notice-ticker__label:hover {
+  background: var(--a25);
+  border-color: var(--acc);
+}
+
+.home-notice-ticker__viewport {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+
+.home-notice-ticker__track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding-left: 100%;
+  will-change: transform;
+  animation: homeNoticeMarquee var(--marquee-duration, 24s) linear infinite;
+}
+
+.home-notice-ticker__viewport:hover .home-notice-ticker__track,
+.home-notice-ticker__viewport:focus-within .home-notice-ticker__track {
+  animation-play-state: paused;
+}
+
+.home-notice-ticker__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+  transition: color 0.15s ease;
+}
+
+.home-notice-ticker__item:hover {
+  color: var(--text);
+}
+
+.home-notice-ticker__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--acc);
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.home-notice-ticker__badge.is-maintenance {
+  background: #d97706;
+}
+
+.home-notice-ticker__badge.is-notice {
+  background: var(--acc3, #f97316);
+}
+
+.home-notice-ticker__title {
+  letter-spacing: -0.01em;
+}
+
+.home-notice-ticker__sep {
+  margin: 0 24px;
+  color: var(--mute);
+  opacity: 0.7;
+}
+
+@keyframes homeNoticeMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-notice-ticker__track {
+    padding-left: 0;
+    animation: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .home-notice-ticker__inner {
+    padding: 6px 16px;
+    gap: 10px;
+  }
 }
 
 .site-footer {

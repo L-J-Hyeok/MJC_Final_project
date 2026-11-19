@@ -962,7 +962,7 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   display: flex;
   align-items: center;
-  padding: clamp(68px, 7.5vh, 86px) 0 clamp(16px, 2.4vh, 28px);
+  padding: clamp(104px, 11vh, 122px) 0 clamp(16px, 2.4vh, 28px);
   position: relative;
 }
 
