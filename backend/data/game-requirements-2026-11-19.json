@@ -1,0 +1,3495 @@
+{
+  "schema_version": "game-requirements-dataset-v1",
+  "generated_at": "2026-11-19T15:18:00+09:00",
+  "checked_on": "2026-11-19",
+  "project_git_head": "2470fbc",
+  "policy_notes": [
+    "출처 우선순위: 1) 개발사/배급사 공식 홈페이지 -> 2) 공식 고객지원/패치노트 -> 3) Steam 등 공식 스토어 -> 4) App Store / Google Play.",
+    "블로그·APK 사이트·유튜브·AI 추정 사양 및 미공개 권장 사양 보간 금지.",
+    "동일 게임의 플랫폼별(windows/macos/android/ios) 및 티어별(minimum/recommended/high/ultra) 사양 엄격 분리."
+  ],
+  "proposed_db_tables": [
+    "games",
+    "game_platforms",
+    "game_requirements"
+  ],
+  "games": [
+    {
+      "slug": "league-of-legends",
+      "requested_list_group": "pc",
+      "requested_index": 1,
+      "requested_title": "리그 오브 레전드",
+      "official_title": "League of Legends",
+      "title_ko": "리그 오브 레전드",
+      "developer": "Riot Games",
+      "publisher": "Riot Games",
+      "release_status": "released",
+      "released_on": "2009-10-27",
+      "platforms_supported": [
+        "windows",
+        "macos"
+      ],
+      "official_site_url": "https://www.leagueoflegends.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support",
+          "source_url": "https://support-leagueoflegends.riotgames.com/hc/en-us/articles/201752654-Minimum-and-Recommended-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (Build 19041+) / Windows 11 (64-bit, TPM 2.0)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10 (19041+)",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i3-530 / AMD FX-4100 (SSE 4.2, ARM not supported)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i3-530",
+              "note": "SSE 4.2"
+            },
+            {
+              "vendor": "AMD",
+              "model": "FX-4100",
+              "note": "SSE 4.2"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 400 Series / AMD Radeon HD 6570 / Intel HD 4600",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 400 Series"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 6570"
+            },
+            {
+              "vendor": "Intel",
+              "model": "HD 4600"
+            }
+          ],
+          "ram_mb": 2048,
+          "ram_raw": "2 GB",
+          "vram_mb": 1024,
+          "storage_mb": 16384,
+          "storage_raw": "16 GB HDD",
+          "ssd_required": false,
+          "graphics_api": "DirectX 11 (Feature Level 11_0)",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1024x768",
+          "target_fps": null,
+          "graphics_preset": "Low",
+          "extra_conditions": [
+            "SSE 4.2",
+            "TPM 2.0 on Windows 11",
+            "ARM not supported"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support",
+          "source_url": "https://support-leagueoflegends.riotgames.com/hc/en-us/articles/201752654-Minimum-and-Recommended-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 11 (64-bit, TPM 2.0)",
+          "os_family": "windows",
+          "os_min_version": "Windows 11",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-8250 / AMD Ryzen 3 1200 (SSE 4.2, ARM not supported)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-8250",
+              "note": "SSE 4.2"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 3 1200",
+              "note": "SSE 4.2"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 560 / AMD Radeon HD 6950 / Intel UHD 630",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 560"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 6950"
+            },
+            {
+              "vendor": "Intel",
+              "model": "UHD 630"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB",
+          "vram_mb": 2048,
+          "storage_mb": 16384,
+          "storage_raw": "16 GB SSD",
+          "ssd_required": true,
+          "graphics_api": "DirectX 11 (Feature Level 11_0)",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": null,
+          "graphics_preset": "High",
+          "extra_conditions": [
+            "SSE 4.2",
+            "TPM 2.0"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Riot Games Support",
+          "source_url": "https://support-leagueoflegends.riotgames.com/hc/en-us/articles/201752654-Minimum-and-Recommended-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "macOS (Apple Silicon M1+ natively supported; Metal required)",
+          "os_family": "macos",
+          "os_min_version": null,
+          "architecture": "arm64",
+          "cpu_raw": "Apple M1 or newer",
+          "cpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M1"
+            }
+          ],
+          "gpu_raw": "Metal-capable GPU",
+          "gpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple Silicon Metal GPU"
+            }
+          ],
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "Metal",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "공식 Riot Support에서 Apple Silicon M1+ 및 Metal GPU 필수 확인. 세부 macOS 버전/RAM/저장공간 수치는 2차 출처만 확인되어 미확인(null) 유지."
+        }
+      ]
+    },
+    {
+      "slug": "valorant",
+      "requested_list_group": "pc",
+      "requested_index": 2,
+      "requested_title": "발로란트",
+      "official_title": "VALORANT",
+      "title_ko": "발로란트",
+      "developer": "Riot Games",
+      "publisher": "Riot Games",
+      "release_status": "released",
+      "released_on": "2020-06-02",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://playvalorant.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support",
+          "source_url": "https://support-valorant.riotgames.com/hc/en-us/articles/360044841193-Minimum-Recommended-PC-Specs",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (Build 19041+) / Windows 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10 (19041+)",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i3-540 / AMD Athlon 200GE",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i3-540"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Athlon 200GE"
+            }
+          ],
+          "gpu_raw": "Intel HD 4000 / AMD Radeon R5 220",
+          "gpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "HD 4000"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon R5 220"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB",
+          "vram_mb": 1024,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": 30,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "SSE 4.2 or AVX",
+            "TPM 2.0 & UEFI Secure Boot on Windows 11 (Vanguard)",
+            "No VM / Cloud Gaming"
+          ],
+          "notes": "Riot 공식 스펙표에 고정 저장공간 용량(GB) 미기재."
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support",
+          "source_url": "https://support-valorant.riotgames.com/hc/en-us/articles/360044841193-Minimum-Recommended-PC-Specs",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (Build 19041+) / Windows 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10 (19041+)",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i3-4150 / AMD Ryzen 3 1200",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i3-4150"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 3 1200"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GT 730 / AMD Radeon R7 240",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GT 730"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon R7 240"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB",
+          "vram_mb": 1024,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": 60,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "TPM 2.0 & UEFI Secure Boot on Windows 11 (Vanguard)"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "high",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support",
+          "source_url": "https://support-valorant.riotgames.com/hc/en-us/articles/360044841193-Minimum-Recommended-PC-Specs",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (Build 19041+) / Windows 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10 (19041+)",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-9400F (2.90 GHz) / AMD Ryzen 5 2600X",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-9400F"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 2600X"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 1050 Ti / AMD Radeon R7 370 / Intel Arc A310",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1050 Ti"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon R7 370"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Arc A310"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB+",
+          "vram_mb": 1024,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": 144,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "TPM 2.0 & UEFI Secure Boot on Windows 11"
+          ],
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "fc-online",
+      "requested_list_group": "pc",
+      "requested_index": 3,
+      "requested_title": "FC 온라인",
+      "official_title": "EA SPORTS FC ONLINE",
+      "title_ko": "FC 온라인",
+      "developer": "EA Korea Studio",
+      "publisher": "Nexon Korea",
+      "release_status": "released",
+      "released_on": "2018-05-17",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://fconline.nexon.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Nexon FC Online Official Download",
+          "source_url": "https://fconline.nexon.com/pds/download",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 7 / 8 / 8.1 / 10 / 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 7",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i3-2100 3.1GHz / AMD Phenom 7950 / Athlon II X4 620",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i3-2100"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Phenom 7950"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Athlon II X4 620"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GT 730 / ATI Radeon HD 7570",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GT 730"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 7570"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB",
+          "vram_mb": 1024,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB 이상",
+          "ssd_required": null,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Nexon FC Online Official Download",
+          "source_url": "https://fconline.nexon.com/pds/download",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 7 / 8 / 8.1 / 10 / 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 7",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-2550K 3.4GHz / AMD FX-6350 Six-Core",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-2550K"
+            },
+            {
+              "vendor": "AMD",
+              "model": "FX-6350"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 460 / AMD Radeon HD 6870",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 460"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 6870"
+            }
+          ],
+          "ram_mb": 8192,
+          "ram_raw": "8 GB",
+          "vram_mb": 3072,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB 이상",
+          "ssd_required": null,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "pubg-battlegrounds",
+      "requested_list_group": "pc",
+      "requested_index": 4,
+      "requested_title": "PUBG: 배틀그라운드",
+      "official_title": "PUBG: BATTLEGROUNDS",
+      "title_ko": "PUBG: 배틀그라운드",
+      "developer": "PUBG Studios",
+      "publisher": "KRAFTON",
+      "release_status": "released",
+      "released_on": "2017-12-21",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://pubg.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 3,
+          "source_name": "Steam Store",
+          "source_url": "https://store.steampowered.com/app/578080/PUBG_BATTLEGROUNDS/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "64-bit Windows 10",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-4430 / AMD FX-6300",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-4430"
+            },
+            {
+              "vendor": "AMD",
+              "model": "FX-6300"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 960 2GB / AMD Radeon R7 370 2GB",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 960 (2GB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon R7 370 (2GB)"
+            }
+          ],
+          "ram_mb": 8192,
+          "ram_raw": "8 GB",
+          "vram_mb": 2048,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB",
+          "ssd_required": false,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Broadband Internet connection"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 3,
+          "source_name": "Steam Store",
+          "source_url": "https://store.steampowered.com/app/578080/PUBG_BATTLEGROUNDS/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "64-bit Windows 10",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-6600K / AMD Ryzen 5 1600",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-6600K"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 1600"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 1060 3GB / AMD Radeon RX 580 4GB",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1060 (3GB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 580 (4GB)"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": 3072,
+          "storage_mb": 51200,
+          "storage_raw": "50 GB",
+          "ssd_required": false,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Broadband Internet connection"
+          ],
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "overwatch",
+      "requested_list_group": "pc",
+      "requested_index": 5,
+      "requested_title": "오버워치",
+      "official_title": "Overwatch",
+      "title_ko": "오버워치",
+      "developer": "Blizzard Entertainment",
+      "publisher": "Blizzard Entertainment",
+      "release_status": "released",
+      "released_on": "2022-10-04",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://overwatch.blizzard.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Blizzard Battle.net Support & Steam Store",
+          "source_url": "https://store.steampowered.com/app/2357570/Overwatch/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 64-bit (latest Service Pack)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i3 / AMD Phenom X3 8650",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i3"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Phenom X3 8650"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 600 series / AMD Radeon HD 7000 series",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 600 series"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 7000 series"
+            }
+          ],
+          "ram_mb": 6144,
+          "ram_raw": "6 GB",
+          "vram_mb": null,
+          "storage_mb": 51200,
+          "storage_raw": "50 GB",
+          "ssd_required": false,
+          "graphics_api": "DirectX 11",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Broadband Internet",
+            "Minimum 1024x768 display"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Blizzard Battle.net Support & Steam Store",
+          "source_url": "https://store.steampowered.com/app/2357570/Overwatch/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 64-bit (latest Service Pack)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i7 / AMD Ryzen 5",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i7"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 1060 / GTX 1650 / AMD Radeon R9 380 / RX 6400 / Intel Arc A770",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1060"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1650"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon R9 380"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 6400"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Arc A770"
+            }
+          ],
+          "ram_mb": 8192,
+          "ram_raw": "8 GB",
+          "vram_mb": null,
+          "storage_mb": 51200,
+          "storage_raw": "50 GB",
+          "ssd_required": false,
+          "graphics_api": "DirectX 11 (DirectX 12 optional beta)",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Broadband Internet",
+            "SSD recommended by Blizzard"
+          ],
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "sudden-attack",
+      "requested_list_group": "pc",
+      "requested_index": 6,
+      "requested_title": "서든어택",
+      "official_title": "Sudden Attack",
+      "title_ko": "서든어택",
+      "developer": "Nexon Games",
+      "publisher": "Nexon Korea",
+      "release_status": "released",
+      "released_on": "2005-08-23",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://sa.nexon.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Nexon Sudden Attack Official Guide",
+          "source_url": "https://sa.nexon.com/gameguide/page11.aspx",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 이상",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": null,
+          "cpu_raw": "Intel Core2 Duo E6300",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core2 Duo E6300"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 7600GT",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 7600GT"
+            }
+          ],
+          "ram_mb": 2048,
+          "ram_raw": "2 GB",
+          "vram_mb": null,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB 이상",
+          "ssd_required": null,
+          "graphics_api": "DirectX 9 이상",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Nexon Sudden Attack Official Guide",
+          "source_url": "https://sa.nexon.com/gameguide/page11.aspx",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 이상",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": null,
+          "cpu_raw": "Intel Core i5-2500",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-2500"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 9600GT",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 9600GT"
+            }
+          ],
+          "ram_mb": 8192,
+          "ram_raw": "8 GB",
+          "vram_mb": null,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB 이상",
+          "ssd_required": null,
+          "graphics_api": "DirectX 9 이상",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "roblox",
+      "requested_list_group": "pc_and_mobile",
+      "requested_index": 7,
+      "requested_title": "Roblox",
+      "official_title": "Roblox",
+      "title_ko": "Roblox",
+      "developer": "Roblox Corporation",
+      "publisher": "Roblox Corporation",
+      "release_status": "released",
+      "released_on": "2006-09-01",
+      "platforms_supported": [
+        "windows",
+        "macos",
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://www.roblox.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Roblox Support",
+          "source_url": "https://en.help.roblox.com/hc/en-us/articles/203312800-Computer-Hardware-Operating-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 / Windows 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Recent processor (2005+) 1.6 GHz or better",
+          "cpu_alternatives": [
+            {
+              "vendor": "Generic",
+              "model": "x86-64 Processor 1.6 GHz+ (2005+)"
+            }
+          ],
+          "gpu_raw": "DirectX 10 or higher feature level support",
+          "gpu_alternatives": [
+            {
+              "vendor": "Generic",
+              "model": "DirectX 10+ Feature Level GPU"
+            }
+          ],
+          "ram_mb": 1024,
+          "ram_raw": "1 GB",
+          "vram_mb": null,
+          "storage_mb": 300,
+          "storage_raw": "300 MB",
+          "ssd_required": null,
+          "graphics_api": "DirectX 10+",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Broadband internet 4-8 Mb/s"
+          ],
+          "notes": "공식 권장 사양 미제공(최소 사양만 안내)."
+        },
+        {
+          "platform": "macos",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Roblox Support",
+          "source_url": "https://en.help.roblox.com/hc/en-us/articles/203312800-Computer-Hardware-Operating-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "macOS 10.13 (High Sierra) or higher",
+          "os_family": "macos",
+          "os_min_version": "macOS 10.13",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "공식 지원 페이지에서 macOS 10.13+ 확인; macOS 전용 RAM/저장공간 수치는 2차 출처만 존재해 null 처리."
+        },
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Roblox Support",
+          "source_url": "https://en.help.roblox.com/hc/en-us/articles/203312800-Computer-Hardware-Operating-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 8.0 (Oreo) or higher",
+          "os_family": "android",
+          "os_min_version": "Android 8.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "OpenGL ES 3.0",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Tegra 2 devices unsupported"
+          ],
+          "notes": "공식 지원 페이지에 Android RAM/저장공간/권장사양 미기재."
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Roblox Support",
+          "source_url": "https://en.help.roblox.com/hc/en-us/articles/203312800-Computer-Hardware-Operating-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 14 / iPadOS 14 or higher",
+          "os_family": "ios",
+          "os_min_version": "iOS 14.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "iPhone 6s",
+            "iPhone 6s Plus",
+            "iPhone SE (1st gen)",
+            "iPad Air 2",
+            "iPad mini 4",
+            "iPad (5th gen)",
+            "iPad Pro",
+            "iPod Touch (7th gen)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "공식 지원 페이지에 iOS RAM/저장공간/권장사양 미기재."
+        }
+      ]
+    },
+    {
+      "slug": "maplestory",
+      "requested_list_group": "pc",
+      "requested_index": 8,
+      "requested_title": "메이플스토리",
+      "official_title": "MapleStory",
+      "title_ko": "메이플스토리",
+      "developer": "Nexon Korea",
+      "publisher": "Nexon Korea",
+      "release_status": "released",
+      "released_on": "2003-04-29",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://maplestory.nexon.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Nexon MapleStory Official Download",
+          "source_url": "https://maplestory.nexon.com/testworld/Download",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 64-bit 이상",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Pentium Dual Core급 이상",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Pentium Dual Core"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GT 430 / AMD Radeon HD 5670 이상 (Shader 3.0 이상)",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GT 430"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 5670"
+            }
+          ],
+          "ram_mb": 8192,
+          "ram_raw": "8 GB 이상",
+          "vram_mb": null,
+          "storage_mb": 35840,
+          "storage_raw": "35 GB 이상",
+          "ssd_required": null,
+          "graphics_api": "DirectX 11.0 이상",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "한국 공식 홈페이지에 별도 최소 사양 표기 없이 권장 사양만 제공."
+        }
+      ]
+    },
+    {
+      "slug": "starcraft-remastered",
+      "requested_list_group": "pc",
+      "requested_index": 9,
+      "requested_title": "스타크래프트",
+      "official_title": "StarCraft: Remastered",
+      "title_ko": "스타크래프트: 리마스터",
+      "developer": "Blizzard Entertainment",
+      "publisher": "Blizzard Entertainment",
+      "release_status": "released",
+      "released_on": "2017-08-14",
+      "platforms_supported": [
+        "windows",
+        "macos"
+      ],
+      "official_site_url": "https://starcraft.blizzard.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Blizzard Battle.net Support (StarCraft: Remastered)",
+          "source_url": "https://battle.net/support/en/article/StarCraft-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 7 / Windows 8 / Windows 10",
+          "os_family": "windows",
+          "os_min_version": "Windows 7",
+          "architecture": null,
+          "cpu_raw": "Intel Pentium D / AMD Athlon 64 X2",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Pentium D"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Athlon 64 X2"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 6800 (256 MB) / ATI Radeon X1600 Pro (256 MB)",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 6800 (256MB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon X1600 Pro (256MB)"
+            }
+          ],
+          "ram_mb": 2048,
+          "ram_raw": "2 GB",
+          "vram_mb": 256,
+          "storage_mb": 2867,
+          "storage_raw": "2.8 GB (최신 패치 8 GB 권장)",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Broadband Internet",
+            "1024x768 minimum display"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Blizzard Battle.net Support (StarCraft: Remastered)",
+          "source_url": "https://battle.net/support/en/article/StarCraft-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core 2 Duo E6600 (2.4 GHz) / AMD Athlon 64 X2 5000+ (2.6 GHz)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core 2 Duo E6600"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Athlon 64 X2 5000+"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 8800 GT (512 MB) / ATI Radeon HD 4850 (512 MB)",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 8800 GT (512MB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 4850 (512MB)"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB",
+          "vram_mb": 512,
+          "storage_mb": 2867,
+          "storage_raw": "2.8 GB (최신 패치 8 GB 권장)",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Blizzard Battle.net Support (StarCraft: Remastered)",
+          "source_url": "https://battle.net/support/en/article/StarCraft-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "OS X 10.10 (Yosemite)",
+          "os_family": "macos",
+          "os_min_version": "OS X 10.10",
+          "architecture": null,
+          "cpu_raw": "Intel Core 2 Duo",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core 2 Duo"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce 8600M GT / ATI Radeon HD 2600 Pro",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce 8600M GT"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 2600 Pro"
+            }
+          ],
+          "ram_mb": 2048,
+          "ram_raw": "2 GB",
+          "vram_mb": null,
+          "storage_mb": 2867,
+          "storage_raw": "2.8 GB",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "recommended",
+          "verification_status": "partial",
+          "source_priority": 2,
+          "source_name": "Blizzard Battle.net Support (StarCraft: Remastered)",
+          "source_url": "https://battle.net/support/en/article/StarCraft-System-Requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "macOS 10.12 (latest)",
+          "os_family": "macos",
+          "os_min_version": "macOS 10.12",
+          "architecture": null,
+          "cpu_raw": "Intel Core i3 or better",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i3"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GT 650M / ATI Radeon HD 5670 or better",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GT 650M"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon HD 5670"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB",
+          "vram_mb": null,
+          "storage_mb": 2867,
+          "storage_raw": "2.8 GB",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "cyberpunk-2077",
+      "requested_list_group": "pc",
+      "requested_index": 10,
+      "requested_title": "Cyberpunk 2077",
+      "official_title": "Cyberpunk 2077",
+      "title_ko": "사이버펑크 2077",
+      "developer": "CD PROJEKT RED",
+      "publisher": "CD PROJEKT RED",
+      "release_status": "released",
+      "released_on": "2020-12-10",
+      "platforms_supported": [
+        "windows",
+        "macos"
+      ],
+      "official_site_url": "https://www.cyberpunk.net/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "CD PROJEKT RED Support & Steam",
+          "source_url": "https://support.cdprojektred.com/en/cyberpunk/pc/sp-technical/issue/1556/cyberpunk-2077-system-requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "Update 2.0+ / Phantom Liberty",
+          "os_min_raw": "Windows 10 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i7-6700 / AMD Ryzen 5 1600",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i7-6700"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 1600"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 1060 6GB / AMD Radeon RX 580 8GB / Intel Arc A380",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1060 (6GB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 580 (8GB)"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Arc A380"
+            }
+          ],
+          "ram_mb": 12288,
+          "ram_raw": "12 GB",
+          "vram_mb": 6144,
+          "storage_mb": 71680,
+          "storage_raw": "70 GB SSD",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": 30,
+          "graphics_preset": "Low",
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "CD PROJEKT RED Support & Steam",
+          "source_url": "https://support.cdprojektred.com/en/cyberpunk/pc/sp-technical/issue/1556/cyberpunk-2077-system-requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "Update 2.0+ / Phantom Liberty",
+          "os_min_raw": "Windows 10 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i7-12700 / AMD Ryzen 7 7800X3D",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i7-12700"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 7 7800X3D"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce RTX 2060 Super / AMD Radeon RX 5700 XT / Intel Arc A770",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce RTX 2060 Super"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 5700 XT"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Arc A770"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": 8192,
+          "storage_mb": 71680,
+          "storage_raw": "70 GB NVMe SSD",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": 60,
+          "graphics_preset": "High",
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "CD PROJEKT RED Support",
+          "source_url": "https://support.cdprojektred.com/en/cyberpunk/pc/sp-technical/issue/1556/cyberpunk-2077-system-requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "Ultimate Edition (Apple Silicon)",
+          "os_min_raw": "macOS 15.5 or later",
+          "os_family": "macos",
+          "os_min_version": "macOS 15.5",
+          "architecture": "arm64",
+          "cpu_raw": "Apple M1 chip (or later)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M1"
+            }
+          ],
+          "gpu_raw": "Apple M1 integrated GPU (Metal)",
+          "gpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M1 GPU"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB Unified Memory (8 GB unsupported)",
+          "vram_mb": null,
+          "storage_mb": 94208,
+          "storage_raw": "92 GB SSD (Mac App Store: 159 GB)",
+          "ssd_required": true,
+          "graphics_api": "Metal / MetalFX",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1440x900 / 1600x900",
+          "target_fps": 30,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "8 GB Macs officially unsupported"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "CD PROJEKT RED Support",
+          "source_url": "https://support.cdprojektred.com/en/cyberpunk/pc/sp-technical/issue/1556/cyberpunk-2077-system-requirements",
+          "checked_on": "2026-11-19",
+          "spec_version": "Ultimate Edition (Apple Silicon)",
+          "os_min_raw": "macOS 15.5 or later",
+          "os_family": "macos",
+          "os_min_version": "macOS 15.5",
+          "architecture": "arm64",
+          "cpu_raw": "Apple M3 Pro chip (or later)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M3 Pro"
+            }
+          ],
+          "gpu_raw": "Apple M3 Pro GPU",
+          "gpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M3 Pro GPU"
+            }
+          ],
+          "ram_mb": 18432,
+          "ram_raw": "18 GB Unified Memory",
+          "vram_mb": null,
+          "storage_mb": 94208,
+          "storage_raw": "92 GB SSD (Mac App Store: 159 GB)",
+          "ssd_required": true,
+          "graphics_api": "Metal / MetalFX",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1800x1125 / 1920x1080",
+          "target_fps": 60,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "monster-hunter-wilds",
+      "requested_list_group": "pc",
+      "requested_index": 11,
+      "requested_title": "Monster Hunter Wilds",
+      "official_title": "Monster Hunter Wilds",
+      "title_ko": "몬스터 헌터 와일즈",
+      "developer": "CAPCOM Co., Ltd.",
+      "publisher": "CAPCOM Co., Ltd.",
+      "release_status": "released",
+      "released_on": "2025-02-28",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://www.monsterhunter.com/wilds/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Capcom Monster Hunter Support & Steam",
+          "source_url": "https://store.steampowered.com/app/2246340/Monster_Hunter_Wilds/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 / 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-10400 / Core i3-12100 / AMD Ryzen 5 3600",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-10400"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i3-12100"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 3600"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 1660 (6GB VRAM) / AMD Radeon RX 5500 XT (8GB VRAM)",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1660 (6GB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 5500 XT (8GB)"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": 6144,
+          "storage_mb": 76800,
+          "storage_raw": "75 GB SSD (DirectStorage supported)",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080 (upscaled from 720p)",
+          "target_fps": 30,
+          "graphics_preset": "Lowest",
+          "extra_conditions": [
+            "Integrated graphics unsupported"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Capcom Monster Hunter Support & Steam",
+          "source_url": "https://store.steampowered.com/app/2246340/Monster_Hunter_Wilds/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 / 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-10400 / Core i3-12100 / AMD Ryzen 5 3600",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-10400"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i3-12100"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 3600"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce RTX 2060 Super (8GB VRAM) / AMD Radeon RX 6600 (8GB VRAM)",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce RTX 2060 Super (8GB)"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 6600 (8GB)"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": 8192,
+          "storage_mb": 76800,
+          "storage_raw": "75 GB SSD (DirectStorage supported)",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": 60,
+          "graphics_preset": "Medium (with Frame Generation)",
+          "extra_conditions": [
+            "Integrated graphics unsupported"
+          ],
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "call-of-duty-modern-warfare-4",
+      "requested_list_group": "pc",
+      "requested_index": 12,
+      "requested_title": "Call of Duty: Modern Warfare 4",
+      "official_title": "Call of Duty: Modern Warfare 4",
+      "title_ko": "콜 오브 듀티: 모던 워페어 4",
+      "developer": "Infinity Ward",
+      "publisher": "Activision",
+      "release_status": "released",
+      "released_on": "2026-10-23",
+      "platforms_supported": [
+        "windows"
+      ],
+      "official_site_url": "https://www.callofduty.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Activision Support (Call of Duty: Modern Warfare 4)",
+          "source_url": "https://support.activision.com/modern-warfare-4/articles/pc-system-requirements-for-modern-warfare-4",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 64-bit (latest update)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "AMD Ryzen 5 1400 / Intel Core i5-6600",
+          "cpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 1400"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i5-6600"
+            }
+          ],
+          "gpu_raw": "AMD Radeon RX 470 / NVIDIA GeForce GTX 970 / GTX 1060 / Intel Arc A580",
+          "gpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 470"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 970"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1060"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Arc A580"
+            }
+          ],
+          "ram_mb": 8192,
+          "ram_raw": "8 GB",
+          "vram_mb": 3072,
+          "storage_mb": 117760,
+          "storage_raw": "115 GB SSD at launch",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "TPM 2.0 & Secure Boot (RICOCHET)",
+            "Broadband Internet"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Activision Support (Call of Duty: Modern Warfare 4)",
+          "source_url": "https://support.activision.com/modern-warfare-4/articles/pc-system-requirements-for-modern-warfare-4",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 11 64-bit (latest update)",
+          "os_family": "windows",
+          "os_min_version": "Windows 11",
+          "architecture": "64-bit",
+          "cpu_raw": "AMD Ryzen 5 3600 / Intel Core i7-8700K",
+          "cpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 3600"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i7-8700K"
+            }
+          ],
+          "gpu_raw": "AMD Radeon RX 6600 XT / NVIDIA GeForce RTX 3060 Ti / Intel Arc B580",
+          "gpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 6600 XT"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce RTX 3060 Ti"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Arc B580"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": 8192,
+          "storage_mb": 117760,
+          "storage_raw": "115 GB SSD at launch",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": 90,
+          "graphics_preset": "High (Multiplayer)",
+          "extra_conditions": [
+            "TPM 2.0 & Secure Boot (RICOCHET)",
+            "Broadband Internet"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "ultra",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Activision Support (Call of Duty: Modern Warfare 4)",
+          "source_url": "https://support.activision.com/modern-warfare-4/articles/pc-system-requirements-for-modern-warfare-4",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 11 64-bit (latest update)",
+          "os_family": "windows",
+          "os_min_version": "Windows 11",
+          "architecture": "64-bit",
+          "cpu_raw": "AMD Ryzen 7 3700X / Intel Core i7-10700K",
+          "cpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 7 3700X"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i7-10700K"
+            }
+          ],
+          "gpu_raw": "AMD Radeon RX 9070 XT / NVIDIA GeForce RTX 5070 Ti",
+          "gpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 9070 XT"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce RTX 5070 Ti"
+            }
+          ],
+          "ram_mb": 32768,
+          "ram_raw": "32 GB",
+          "vram_mb": 16384,
+          "storage_mb": 117760,
+          "storage_raw": "115 GB SSD at launch",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "4K upscaled",
+          "target_fps": null,
+          "graphics_preset": "Ray Tracing / Ultra",
+          "extra_conditions": [
+            "TPM 2.0 & Secure Boot (RICOCHET)",
+            "Broadband Internet"
+          ],
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "crimson-desert",
+      "requested_list_group": "pc",
+      "requested_index": 13,
+      "requested_title": "붉은사막",
+      "official_title": "Crimson Desert",
+      "title_ko": "붉은사막",
+      "developer": "Pearl Abyss",
+      "publisher": "Pearl Abyss",
+      "release_status": "released",
+      "released_on": "2026-03-20",
+      "platforms_supported": [
+        "windows",
+        "macos"
+      ],
+      "official_site_url": "https://crimsondesert.pearlabyss.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 3,
+          "source_name": "Steam Store & Pearl Abyss",
+          "source_url": "https://store.steampowered.com/app/3321460/Crimson_Desert/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "AMD Ryzen 5 2600X / Intel Core i5-8500",
+          "cpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 2600X"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i5-8500"
+            }
+          ],
+          "gpu_raw": "AMD Radeon RX 5500 XT / NVIDIA GeForce GTX 1060",
+          "gpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 5500 XT"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1060"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": null,
+          "storage_mb": 153600,
+          "storage_raw": "150 GB SSD",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": 30,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 3,
+          "source_name": "Steam Store & Pearl Abyss",
+          "source_url": "https://store.steampowered.com/app/3321460/Crimson_Desert/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 / 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "AMD Ryzen 5 5600 / Intel Core i5-11600K",
+          "cpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 5 5600"
+            },
+            {
+              "vendor": "Intel",
+              "model": "Core i5-11600K"
+            }
+          ],
+          "gpu_raw": "AMD Radeon RX 6700 XT / NVIDIA GeForce RTX 2080",
+          "gpu_alternatives": [
+            {
+              "vendor": "AMD",
+              "model": "Radeon RX 6700 XT"
+            },
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce RTX 2080"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": null,
+          "storage_mb": 153600,
+          "storage_raw": "150 GB SSD",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": 60,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 4,
+          "source_name": "Apple Mac App Store & Pearl Abyss",
+          "source_url": "https://apps.apple.com/us/app/crimson-desert-enhanced/id6747100856?mt=12",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "macOS 15.0 or later (Apple Silicon only)",
+          "os_family": "macos",
+          "os_min_version": "macOS 15.0",
+          "architecture": "arm64",
+          "cpu_raw": "Apple M2 Pro / M3 / M4 (Apple Silicon)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M2 Pro"
+            },
+            {
+              "vendor": "Apple",
+              "model": "Apple M3"
+            },
+            {
+              "vendor": "Apple",
+              "model": "Apple M4"
+            }
+          ],
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": null,
+          "storage_mb": 153600,
+          "storage_raw": "150 GB SSD",
+          "ssd_required": true,
+          "graphics_api": "Metal",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Apple Silicon only (Intel Mac unsupported)"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "macos",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 4,
+          "source_name": "Apple Mac App Store & Pearl Abyss",
+          "source_url": "https://apps.apple.com/us/app/crimson-desert-enhanced/id6747100856?mt=12",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "macOS 15.0 or later (Apple Silicon only)",
+          "os_family": "macos",
+          "os_min_version": "macOS 15.0",
+          "architecture": "arm64",
+          "cpu_raw": "Apple M3 Pro / M4 Pro / M5 (Apple Silicon)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple M3 Pro"
+            },
+            {
+              "vendor": "Apple",
+              "model": "Apple M4 Pro"
+            },
+            {
+              "vendor": "Apple",
+              "model": "Apple M5"
+            }
+          ],
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 16384,
+          "ram_raw": "16 GB",
+          "vram_mb": null,
+          "storage_mb": 153600,
+          "storage_raw": "150 GB SSD",
+          "ssd_required": true,
+          "graphics_api": "Metal",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Apple Silicon only (Intel Mac unsupported)"
+          ],
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "block-blast",
+      "requested_list_group": "mobile",
+      "requested_index": 2,
+      "requested_title": "블록 블라스트",
+      "official_title": "Block Blast!",
+      "title_ko": "블록 블라스트",
+      "developer": "Hungry Studio",
+      "publisher": "Hungry Studio",
+      "release_status": "released",
+      "released_on": "2022-04-03",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://www.hungrystudio.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 4,
+          "source_name": "Apple App Store (Block Blast!)",
+          "source_url": "https://apps.apple.com/nz/app/block-blast/id1617391485",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Requires iOS 15.0 or later",
+          "os_family": "ios",
+          "os_min_version": "iOS 15.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "App Store download size: 210.4 MB (앱 다운로드 크기이며 최소 설치 여유 공간과 별도)"
+          ],
+          "notes": "App Store 공식 최소 iOS 호환 버전 확인. 공식 권장 사양·RAM·최소 설치 공간 기준 미제공(앱 다운로드 크기 210.4 MB와 구분하여 storage_mb=null 유지)."
+        },
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "unverified",
+          "source_priority": 4,
+          "source_name": "Google Play Store",
+          "source_url": "https://play.google.com/store/apps/details?id=com.block.blast",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": null,
+          "os_family": "android",
+          "os_min_version": null,
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "Google Play 배포 확인. 단, 공식 페이지에서 Android 최소 OS 버전/RAM 수치 직접 미확인(비공식 APK 사이트 수치는 배제해 null 유지)."
+        }
+      ]
+    },
+    {
+      "slug": "pokemon-go",
+      "requested_list_group": "mobile",
+      "requested_index": 3,
+      "requested_title": "Pokémon GO",
+      "official_title": "Pokémon GO",
+      "title_ko": "포켓몬 고",
+      "developer": "Niantic, Inc.",
+      "publisher": "Niantic, Inc.",
+      "release_status": "released",
+      "released_on": "2016-07-06",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://pokemongolive.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Niantic Pokémon GO Help Center",
+          "source_url": "https://niantic.helpshift.com/hc/en/6-pokemon-go/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 9 or above (64-bit)",
+          "os_family": "android",
+          "os_min_version": "Android 9.0",
+          "architecture": "64-bit",
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 2048,
+          "ram_raw": "2 GB or more",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Preferred resolution 720x1280",
+            "Strong Internet (Wi-Fi/5G/4G)",
+            "GPS and Location Services required",
+            "Rooted devices unsupported"
+          ],
+          "notes": "공식 권장 사양 및 고정 저장공간 미기재."
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Niantic Pokémon GO Help Center",
+          "source_url": "https://niantic.helpshift.com/hc/en/6-pokemon-go/",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 15 or above",
+          "os_family": "ios",
+          "os_min_version": "iOS 15.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 2048,
+          "ram_raw": "2 GB or more",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "iPhone 6s or above",
+            "iPhone 7 or above (for Pokémon GO Plus +)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "GPS and Location Services required",
+            "Jailbroken devices unsupported"
+          ],
+          "notes": "공식 권장 사양 및 고정 저장공간 미기재."
+        }
+      ]
+    },
+    {
+      "slug": "brawl-stars",
+      "requested_list_group": "mobile",
+      "requested_index": 4,
+      "requested_title": "브롤스타즈",
+      "official_title": "Brawl Stars",
+      "title_ko": "브롤스타즈",
+      "developer": "Supercell",
+      "publisher": "Supercell",
+      "release_status": "released",
+      "released_on": "2018-12-12",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://supercell.com/en/games/brawlstars/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 4,
+          "source_name": "Apple App Store (Brawl Stars)",
+          "source_url": "https://apps.apple.com/us/app/brawl-stars/id1229016807",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Requires iOS 15.5 or later",
+          "os_family": "ios",
+          "os_min_version": "iOS 15.5",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "App Store download size: 2.2 GB (앱 다운로드 크기이며 최소 설치 여유 공간과 별도)"
+          ],
+          "notes": "App Store 공식 최소 iOS 호환 버전 확인. 공식 권장 사양·RAM·최소 설치 공간 미제공(앱 다운로드 크기 2.2 GB와 구분하여 storage_mb=null 유지)."
+        },
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "unverified",
+          "source_priority": 4,
+          "source_name": "Google Play Store & Supercell Support",
+          "source_url": "https://play.google.com/store/apps/details?id=com.supercell.brawlstars",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": null,
+          "os_family": "android",
+          "os_min_version": null,
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "Google Play 공식 배포 확인. Android 최소 OS 버전·RAM은 2차 사이트 정보만 있어 공식 미확인(null) 유지."
+        }
+      ]
+    },
+    {
+      "slug": "royal-match",
+      "requested_list_group": "mobile",
+      "requested_index": 5,
+      "requested_title": "로얄 매치",
+      "official_title": "Royal Match",
+      "title_ko": "로얄 매치",
+      "developer": "Dream Games",
+      "publisher": "Dream Games",
+      "release_status": "released",
+      "released_on": "2021-02-25",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://www.dreamgames.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 4,
+          "source_name": "Apple App Store (Royal Match)",
+          "source_url": "https://apps.apple.com/us/app/royal-match/id1482155847",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Requires iOS 15.0 or later",
+          "os_family": "ios",
+          "os_min_version": "iOS 15.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "App Store download size: 334-335 MB (앱 다운로드 크기이며 최소 설치 여유 공간과 별도)"
+          ],
+          "notes": "App Store 공식 최소 iOS 호환 버전 확인. 공식 권장 사양·RAM·최소 설치 공간 미제공(앱 다운로드 크기 334-335 MB와 구분하여 storage_mb=null 유지)."
+        },
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "unverified",
+          "source_priority": 4,
+          "source_name": "Google Play Store",
+          "source_url": "https://play.google.com/store/apps/details?id=com.dreamgames.royalmatch",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": null,
+          "os_family": "android",
+          "os_min_version": null,
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "Google Play 공식 배포 확인. Android 최소 OS 버전·RAM은 비공식 출처 제외 후 공식 미확인(null) 유지."
+        }
+      ]
+    },
+    {
+      "slug": "teamfight-tactics",
+      "requested_list_group": "mobile",
+      "requested_index": 6,
+      "requested_title": "전략적 팀 전투",
+      "official_title": "Teamfight Tactics",
+      "title_ko": "전략적 팀 전투 (TFT 모바일)",
+      "developer": "Riot Games",
+      "publisher": "Riot Games",
+      "release_status": "released",
+      "released_on": "2020-03-19",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://teamfighttactics.leagueoflegends.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support (TFT Android Specs)",
+          "source_url": "https://support.riotgames.com/en-us/tft/gameplay/mobile-specs-android",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 9.0 (Pie) or newer (64-bit)",
+          "os_family": "android",
+          "os_min_version": "Android 9.0",
+          "architecture": "64-bit",
+          "cpu_raw": "1.7 GHz Octa-core or higher",
+          "cpu_alternatives": [
+            {
+              "vendor": "Generic",
+              "model": "1.7 GHz Octa-core ARM64+"
+            }
+          ],
+          "gpu_raw": "700 MHz or higher (OpenGL 3.2+ or Vulkan)",
+          "gpu_alternatives": [
+            {
+              "vendor": "Generic",
+              "model": "700 MHz+ Mobile GPU (OpenGL ES 3.2+ / Vulkan)"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB or higher",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "OpenGL ES 3.2+ / Vulkan",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "모바일 권장 사양 및 고정 저장공간 공식 미기재."
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Riot Games Support (TFT Apple Specs)",
+          "source_url": "https://support.riotgames.com/en-us/tft/gameplay/mobile-specs-apple",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 17 or later",
+          "os_family": "ios",
+          "os_min_version": "iOS 17.0",
+          "architecture": null,
+          "cpu_raw": "1.8 GHz Duo-core (Apple A9 or better)",
+          "cpu_alternatives": [
+            {
+              "vendor": "Apple",
+              "model": "Apple A9 (1.8 GHz Dual-core)"
+            }
+          ],
+          "gpu_raw": "PowerVR GT7600 or equivalent Apple GPU (Metal required)",
+          "gpu_alternatives": [
+            {
+              "vendor": "PowerVR",
+              "model": "PowerVR GT7600"
+            },
+            {
+              "vendor": "Apple",
+              "model": "Apple Metal GPU"
+            }
+          ],
+          "ram_mb": 3072,
+          "ram_raw": "3 GB",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": "Metal",
+          "supported_chipsets": [
+            "Apple A9 or better"
+          ],
+          "supported_devices": [
+            "iPhone 7 / iPhone 8 Plus and later"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "모바일 권장 사양 및 고정 저장공간 공식 미기재."
+        }
+      ]
+    },
+    {
+      "slug": "minecraft",
+      "requested_list_group": "mobile",
+      "requested_index": 7,
+      "requested_title": "Minecraft",
+      "official_title": "Minecraft (Bedrock Edition)",
+      "title_ko": "마인크래프트",
+      "developer": "Mojang Studios",
+      "publisher": "Mojang Studios / Xbox Game Studios",
+      "release_status": "released",
+      "released_on": "2011-08-16",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://www.minecraft.net/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Minecraft Help Center (Mojang Android Requirements)",
+          "source_url": "https://help.minecraft.net/hc/en-us/articles/4408896232461-Minecraft-Bedrock-Edition-for-Android-Requirements-and-Troubleshooting",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android OS 9.0 or higher (Android 8 unsupported)",
+          "os_family": "android",
+          "os_min_version": "Android 9.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 1024,
+          "ram_raw": "More than 1 GB",
+          "vram_mb": null,
+          "storage_mb": 1024,
+          "storage_raw": "1 GB or higher",
+          "ssd_required": null,
+          "graphics_api": "OpenGL ES 3.1 or higher",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "모바일 권장 사양 별도 미분리(최소 요구 사양만 공식 안내)."
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "Minecraft Help Center (Mojang iOS Requirements)",
+          "source_url": "https://help.minecraft.net/hc/en-us/articles/24723754023821-iOS-Operating-System-Requirements-for-Minecraft",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 14 / iPadOS 14 or higher",
+          "os_family": "ios",
+          "os_min_version": "iOS 14.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": 1024,
+          "storage_raw": "1 GB - 2 GB recommended free space",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "Mojang 공식 페이지에 iOS RAM 수치 별도 미표기."
+        }
+      ]
+    },
+    {
+      "slug": "dokkaebi-world",
+      "requested_list_group": "mobile",
+      "requested_index": 8,
+      "requested_title": "도깨비의세계",
+      "official_title": "도깨비의세계",
+      "title_ko": "도깨비의세계",
+      "developer": "Supercat",
+      "publisher": "Kakao Games",
+      "release_status": "released",
+      "released_on": "2026-10-08",
+      "platforms_supported": [
+        "android",
+        "ios",
+        "windows"
+      ],
+      "official_site_url": "https://dokkaebi.kakaogames.com",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kakao Games Official (도깨비의세계)",
+          "source_url": "https://dokkaebi.kakaogames.com",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 10 이상",
+          "os_family": "android",
+          "os_min_version": "Android 10.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 8192,
+          "ram_raw": "8 GB 이상",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "Galaxy S20 (동급 이상)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "android",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kakao Games Official (도깨비의세계)",
+          "source_url": "https://dokkaebi.kakaogames.com",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 10 이상",
+          "os_family": "android",
+          "os_min_version": "Android 10.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 8192,
+          "ram_raw": "8 GB 이상",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "Galaxy S23 (동급 이상)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kakao Games Official (도깨비의세계)",
+          "source_url": "https://dokkaebi.kakaogames.com",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 16 이상",
+          "os_family": "ios",
+          "os_min_version": "iOS 16.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 6144,
+          "ram_raw": "6 GB 이상",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "iPhone 14 (동급 이상)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kakao Games Official (도깨비의세계)",
+          "source_url": "https://dokkaebi.kakaogames.com",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 16 이상",
+          "os_family": "ios",
+          "os_min_version": "iOS 16.0",
+          "architecture": null,
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 8192,
+          "ram_raw": "8 GB 이상",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "iPhone 15 Pro (동급 이상)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kakao Games Official (Google Play Games PC)",
+          "source_url": "https://dokkaebi.kakaogames.com",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 10 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 10",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i5-10400F / AMD Ryzen 3 3300X 이상",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i5-10400F"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 3 3300X"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce GTX 1660 이상",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce GTX 1660"
+            }
+          ],
+          "ram_mb": 16384,
+          "ram_raw": "16 GB 이상",
+          "vram_mb": null,
+          "storage_mb": 30720,
+          "storage_raw": "30 GB SSD 이상",
+          "ssd_required": true,
+          "graphics_api": "DirectX 11 이상",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": "1920x1080",
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "windows",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kakao Games Official (Google Play Games PC)",
+          "source_url": "https://dokkaebi.kakaogames.com",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Windows 11 (64-bit)",
+          "os_family": "windows",
+          "os_min_version": "Windows 11",
+          "architecture": "64-bit",
+          "cpu_raw": "Intel Core i9-9900K / AMD Ryzen 7 3700X 이상",
+          "cpu_alternatives": [
+            {
+              "vendor": "Intel",
+              "model": "Core i9-9900K"
+            },
+            {
+              "vendor": "AMD",
+              "model": "Ryzen 7 3700X"
+            }
+          ],
+          "gpu_raw": "NVIDIA GeForce RTX 3060 이상",
+          "gpu_alternatives": [
+            {
+              "vendor": "NVIDIA",
+              "model": "GeForce RTX 3060"
+            }
+          ],
+          "ram_mb": 32768,
+          "ram_raw": "32 GB 이상",
+          "vram_mb": null,
+          "storage_mb": 30720,
+          "storage_raw": "30 GB SSD 이상",
+          "ssd_required": true,
+          "graphics_api": "DirectX 12 이상",
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "genshin-impact",
+      "requested_list_group": "mobile",
+      "requested_index": 9,
+      "requested_title": "원신",
+      "official_title": "Genshin Impact",
+      "title_ko": "원신",
+      "developer": "HoYoverse",
+      "publisher": "COGNOSPHERE (HoYoverse)",
+      "release_status": "released",
+      "released_on": "2020-09-28",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://genshin.hoyoverse.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "HoYoverse Official Device Performance Requirements",
+          "source_url": "https://genshin.hoyoverse.com/en/news/detail/158502",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 10.0 or later (ARMv8-A 64-bit)",
+          "os_family": "android",
+          "os_min_version": "Android 10.0",
+          "architecture": "arm64",
+          "cpu_raw": "Qualcomm Snapdragon 660 / MediaTek Helio G88 or better",
+          "cpu_alternatives": null,
+          "gpu_raw": "Adreno 512 / Adreno 610 / Mali-G52 (Non-PowerVR GPU)",
+          "gpu_alternatives": [
+            {
+              "vendor": "Qualcomm",
+              "model": "Adreno 512"
+            },
+            {
+              "vendor": "Qualcomm",
+              "model": "Adreno 610"
+            },
+            {
+              "vendor": "ARM",
+              "model": "Mali-G52"
+            }
+          ],
+          "ram_mb": 4096,
+          "ram_raw": "4 GB or more",
+          "vram_mb": null,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB or more",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Qualcomm Snapdragon 660 (Adreno 512/610)",
+            "MediaTek Helio G88 (Mali-G52)"
+          ],
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "ARMv8-A 64-bit required",
+            "PowerVR / certain Imagination GPUs unsupported or cautioned"
+          ],
+          "notes": null
+        },
+        {
+          "platform": "android",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "HoYoverse Official Device Performance Requirements",
+          "source_url": "https://genshin.hoyoverse.com/en/news/detail/158502",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 12.0 or later (ARMv8-A 64-bit)",
+          "os_family": "android",
+          "os_min_version": "Android 12.0",
+          "architecture": "arm64",
+          "cpu_raw": "Qualcomm Snapdragon 855 / MediaTek Dimensity 1000 / Kirin 980 or better",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 6144,
+          "ram_raw": "6 GB or more",
+          "vram_mb": null,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB or more (60 GB+ for future updates)",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Qualcomm Snapdragon 855",
+            "MediaTek Dimensity 1000",
+            "HiSilicon Kirin 980"
+          ],
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "HoYoverse Official Device Performance Requirements",
+          "source_url": "https://genshin.hoyoverse.com/en/news/detail/158502",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 13.0 and above (Bluetooth controller requires iOS 14.0+)",
+          "os_family": "ios",
+          "os_min_version": "iOS 13.0",
+          "architecture": null,
+          "cpu_raw": "Apple A11 or later (iPhone) / Apple A12 or above (iPad)",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 3072,
+          "ram_raw": "3 GB or more",
+          "vram_mb": null,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB or more",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Apple A11",
+            "Apple A12"
+          ],
+          "supported_devices": [
+            "iPhone 8 Plus",
+            "iPhone X",
+            "iPad mini (5th gen)",
+            "iPad Air (3rd gen)",
+            "iPad (8th gen)"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "HoYoverse Official Device Performance Requirements",
+          "source_url": "https://genshin.hoyoverse.com/en/news/detail/158502",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 13.0 and above (Bluetooth controller requires iOS 14.0+)",
+          "os_family": "ios",
+          "os_min_version": "iOS 13.0",
+          "architecture": null,
+          "cpu_raw": "Apple A13 or above",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 4096,
+          "ram_raw": "4 GB or more",
+          "vram_mb": null,
+          "storage_mb": 40960,
+          "storage_raw": "40 GB or more (60 GB+ for future updates)",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Apple A13"
+          ],
+          "supported_devices": [
+            "iPhone 12 series or later",
+            "iPad (9th gen) or later"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "wuthering-waves",
+      "requested_list_group": "mobile",
+      "requested_index": 10,
+      "requested_title": "명조: 워더링 웨이브",
+      "official_title": "Wuthering Waves",
+      "title_ko": "명조: 워더링 웨이브",
+      "developer": "Kuro Games",
+      "publisher": "Kuro Games",
+      "release_status": "released",
+      "released_on": "2024-05-23",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://wutheringwaves.kurogames.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "partial",
+          "source_priority": 1,
+          "source_name": "Kuro Games Official System Requirements FAQ",
+          "source_url": "https://wutheringwaves.kurogames.com/en/main/news/detail/748",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 7.0 and above",
+          "os_family": "android",
+          "os_min_version": "Android 7.0",
+          "architecture": null,
+          "cpu_raw": "Qualcomm Snapdragon 835 / MediaTek G71 / G72 or equivalent",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": 12288,
+          "storage_raw": "12 GB reserved space",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Qualcomm Snapdragon 835",
+            "MediaTek Mali-G71/G72 class"
+          ],
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "공식 1차 FAQ에서 Android RAM 수치가 명시적으로 기재되지 않아 ram_mb=null 유지."
+        },
+        {
+          "platform": "android",
+          "tier": "recommended",
+          "verification_status": "partial",
+          "source_priority": 1,
+          "source_name": "Kuro Games Official System Requirements FAQ",
+          "source_url": "https://wutheringwaves.kurogames.com/en/main/news/detail/748",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 7.0 and above",
+          "os_family": "android",
+          "os_min_version": "Android 7.0",
+          "architecture": null,
+          "cpu_raw": "Qualcomm Snapdragon 8 Gen 1+ / Gen 2 / Gen 3 or equivalent MediaTek",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": 12288,
+          "storage_raw": "12 GB and above reserved space",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Qualcomm Snapdragon 8 Gen 1+",
+            "Qualcomm Snapdragon 8 Gen 2",
+            "Qualcomm Snapdragon 8 Gen 3"
+          ],
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "권장 RAM 6/8GB 수치는 2차 출처만 확인되어 null 유지."
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kuro Games Official System Requirements FAQ",
+          "source_url": "https://wutheringwaves.kurogames.com/en/main/news/detail/748",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 14 and above",
+          "os_family": "ios",
+          "os_min_version": "iOS 14.0",
+          "architecture": null,
+          "cpu_raw": "Apple A13 or equivalent (iPhone 11 and above / iPad A13 SoC)",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": 12288,
+          "storage_raw": "12 GB reserved space",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Apple A13 Bionic"
+          ],
+          "supported_devices": [
+            "iPhone 11 and above",
+            "iPad with A13 SoC"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "Kuro Games Official System Requirements FAQ",
+          "source_url": "https://wutheringwaves.kurogames.com/en/main/news/detail/748",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 15 and above",
+          "os_family": "ios",
+          "os_min_version": "iOS 15.0",
+          "architecture": null,
+          "cpu_raw": "Apple A15 or equivalent (iPhone 13 and above / iPad A15 SoC)",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": 12288,
+          "storage_raw": "12 GB and above reserved space",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Apple A15 Bionic"
+          ],
+          "supported_devices": [
+            "iPhone 13 and above",
+            "iPad with A15 SoC"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "honkai-star-rail",
+      "requested_list_group": "mobile",
+      "requested_index": 11,
+      "requested_title": "붕괴: 스타레일",
+      "official_title": "Honkai: Star Rail",
+      "title_ko": "붕괴: 스타레일",
+      "developer": "HoYoverse",
+      "publisher": "COGNOSPHERE (HoYoverse)",
+      "release_status": "released",
+      "released_on": "2023-04-26",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://hsr.hoyoverse.com/",
+      "verification_status": "verified",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "HoYoLAB Official Device Compatibility Notice",
+          "source_url": "https://www.hoyolab.com/article/43078330",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 9.0 or higher",
+          "os_family": "android",
+          "os_min_version": "Android 9.0",
+          "architecture": null,
+          "cpu_raw": "Qualcomm Snapdragon 835 / MediaTek Dimensity 720 / HiSilicon Kirin 810 or better",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 4096,
+          "ram_raw": "4 GB or more",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Qualcomm Snapdragon 835",
+            "MediaTek Dimensity 720",
+            "HiSilicon Kirin 810"
+          ],
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": [
+            "Incompatible with most PowerVR GPUs (except Imagination D-Series)"
+          ],
+          "notes": "공식 호환 안내 내 저장공간 GB 고정 수치 미기재(리소스 업데이트 변동)."
+        },
+        {
+          "platform": "android",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "HoYoLAB Official Device Compatibility Notice",
+          "source_url": "https://www.hoyolab.com/article/43078330",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 9.0 or higher",
+          "os_family": "android",
+          "os_min_version": "Android 9.0",
+          "architecture": null,
+          "cpu_raw": "Qualcomm Snapdragon 870 / MediaTek Dimensity 1300 / HiSilicon Kirin 9000 or better",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 6144,
+          "ram_raw": "6 GB or more",
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Qualcomm Snapdragon 870",
+            "MediaTek Dimensity 1300",
+            "HiSilicon Kirin 9000"
+          ],
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "HoYoLAB Official Device Compatibility Notice",
+          "source_url": "https://www.hoyolab.com/article/43078330",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 13.0 or higher",
+          "os_family": "ios",
+          "os_min_version": "iOS 13.0",
+          "architecture": null,
+          "cpu_raw": "Apple A10 / A10X or better",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Apple A10",
+            "Apple A10X"
+          ],
+          "supported_devices": [
+            "iPhone 8 Plus or later",
+            "iPad (7th gen / 2019) or later",
+            "iPad Pro 10.5-inch (2017) or later"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        },
+        {
+          "platform": "ios",
+          "tier": "recommended",
+          "verification_status": "verified",
+          "source_priority": 2,
+          "source_name": "HoYoLAB Official Device Compatibility Notice",
+          "source_url": "https://www.hoyolab.com/article/43078330",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 13.0 or higher",
+          "os_family": "ios",
+          "os_min_version": "iOS 13.0",
+          "architecture": null,
+          "cpu_raw": "Apple A13 Bionic / M1 or better",
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": null,
+          "storage_raw": null,
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": [
+            "Apple A13 Bionic",
+            "Apple M1"
+          ],
+          "supported_devices": [
+            "iPhone 11 or later",
+            "iPad (9th gen) or later",
+            "iPad mini (6th gen) or later",
+            "iPad Pro 11-inch (3rd gen M1) or later"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": null
+        }
+      ]
+    },
+    {
+      "slug": "goddess-of-victory-nikke",
+      "requested_list_group": "mobile",
+      "requested_index": 12,
+      "requested_title": "승리의 여신: 니케",
+      "official_title": "GODDESS OF VICTORY: NIKKE",
+      "title_ko": "승리의 여신: 니케",
+      "developer": "SHIFT UP",
+      "publisher": "Level Infinite / SHIFT UP",
+      "release_status": "released",
+      "released_on": "2022-11-04",
+      "platforms_supported": [
+        "android",
+        "ios"
+      ],
+      "official_site_url": "https://nikke-en.com/",
+      "verification_status": "partial",
+      "requirements": [
+        {
+          "platform": "android",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "NIKKE Official Notice (Device & Storage Specs)",
+          "source_url": "https://nikke-en.com/newsdetail.html?content_id=eb03f076a0141a4196a84cfa81d822b3dec4",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "Android 7.0 or higher (64-bit)",
+          "os_family": "android",
+          "os_min_version": "Android 7.0",
+          "architecture": "64-bit",
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": 3072,
+          "ram_raw": "3 GB and above",
+          "vram_mb": null,
+          "storage_mb": 4096,
+          "storage_raw": "4 GB - 10 GB+",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": null,
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "공식 권장 사양(6GB RAM 등)은 비공식 커뮤니티/위키 근거뿐이므로 공식 최소 사양만 verified 등록."
+        },
+        {
+          "platform": "ios",
+          "tier": "minimum",
+          "verification_status": "verified",
+          "source_priority": 1,
+          "source_name": "NIKKE Official Notice (Device & Storage Specs)",
+          "source_url": "https://nikke-en.com/newsdetail.html?content_id=eb03f076a0141a4196a84cfa81d822b3dec4",
+          "checked_on": "2026-11-19",
+          "spec_version": "baseline-2026-11-19",
+          "os_min_raw": "iOS 11.0 or higher (64-bit)",
+          "os_family": "ios",
+          "os_min_version": "iOS 11.0",
+          "architecture": "64-bit",
+          "cpu_raw": null,
+          "cpu_alternatives": null,
+          "gpu_raw": null,
+          "gpu_alternatives": null,
+          "ram_mb": null,
+          "ram_raw": null,
+          "vram_mb": null,
+          "storage_mb": 4096,
+          "storage_raw": "4 GB - 10 GB+",
+          "ssd_required": null,
+          "graphics_api": null,
+          "supported_chipsets": null,
+          "supported_devices": [
+            "iPhone 7 Plus or later"
+          ],
+          "target_resolution": null,
+          "target_fps": null,
+          "graphics_preset": null,
+          "extra_conditions": null,
+          "notes": "공식 페이지상 iPhone 7 Plus 기준(iOS 최소 RAM 및 권장 iPhone 15 6GB 수치는 2차 출처만 있어 미입력)."
+        }
+      ]
+    },
+    {
+      "slug": "grand-theft-auto-vi",
+      "requested_list_group": "separate",
+      "requested_index": 1,
+      "requested_title": "Grand Theft Auto VI",
+      "official_title": "Grand Theft Auto VI",
+      "title_ko": "그랜드 테프트 오토 VI (GTA VI)",
+      "developer": "Rockstar Games",
+      "publisher": "Rockstar Games",
+      "release_status": "console_only",
+      "released_on": "2026-11-19",
+      "platforms_supported": [
+        "PlayStation 5",
+        "Xbox Series X/S"
+      ],
+      "official_site_url": "https://www.rockstargames.com/VI",
+      "verification_status": "unpublished",
+      "requirements": [],
+      "notes": "2026-11-19 PlayStation 5 및 Xbox Series X/S 콘솔 전용 출시. PC 및 모바일 버전 공식 발표·요구 사양 없음(추정 입력 금지)."
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "generated_on": "2026-11-19",
+  "target_table": "price_observations",
+  "policy_reference": "docs/PRICE_POLICY.md",
+  "description": "Verified domestic KR unlocked retail reference prices on Danawa for smartphones previously missed by strict 5G token matching",
+  "records": [
+    {
+      "smartphone_id": "90000132",
+      "variant_id": "90001447",
+      "model_name": "Galaxy A36 5G",
+      "domestic_model_number": "SM-A366N",
+      "storage_gb": 128,
+      "ram_gb": 6,
+      "pcode": "92146238",
+      "danawa_title": "삼성전자 갤럭시A36 128GB, 자급제(정품)",
+      "amount_krw": 594990,
+      "source_name": "danawa-cli",
+      "source_url": "https://prod.danawa.com/info/?pcode=92146238",
+      "seller_name": "다나와 기준 최저가",
+      "is_new": true,
+      "is_unlocked": true,
+      "scope": "capacity_common",
+      "observed_at": "2026-11-19T10:15:00.000Z"
+    },
+    {
+      "smartphone_id": "90000138",
+      "variant_id": "90001468",
+      "model_name": "Galaxy A37 5G",
+      "domestic_model_number": "SM-A376N",
+      "storage_gb": 128,
+      "ram_gb": 6,
+      "pcode": "122705391",
+      "danawa_title": "삼성전자 갤럭시A37 128GB, 자급제(정품)",
+      "amount_krw": 497000,
+      "source_name": "danawa-cli",
+      "source_url": "https://prod.danawa.com/info/?pcode=122705391",
+      "seller_name": "다나와 기준 최저가",
+      "is_new": true,
+      "is_unlocked": true,
+      "scope": "capacity_common",
+      "observed_at": "2026-11-19T10:15:00.000Z"
+    }
+  ]
+}
