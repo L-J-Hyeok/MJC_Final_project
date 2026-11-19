@@ -1,25 +1,5 @@
 <template>
-  <section class="member-page section-wrap admin-review-page admin-v2">
-    <!-- Top Greeting Header + Pill Tab Navigation (Admin V2) -->
-    <header class="admin-v2-hero">
-      <div class="admin-v2-hero__left">
-        <span class="eyebrow">ADMIN DASHBOARD V2 · ADMIN CANDIDATE REVIEW · PHASE 3</span>
-        <h1>기기로운 통합 관리자 대시보드</h1>
-        <p class="admin-v2-hero__sub">
-          안녕하세요, <strong>{{ adminDisplayName }}</strong> 관리자님. 회원·카탈로그·AI 추천·최저가 수집·공지 및 후보 DB 검수를 한눈에 관리하세요.
-        </p>
-      </div>
-      <div v-if="!accessDenied" class="admin-v2-hero__right">
-        <span class="admin-live-pill">
-          <span class="admin-live-dot" aria-hidden="true"></span>
-          관리자 인증 · {{ adminDisplayName }}
-        </span>
-        <button type="button" class="v2-outline-btn" :disabled="refreshingAll" @click="refreshAll">
-          {{ refreshingAll ? '갱신 중...' : '전체 새로고침' }}
-        </button>
-      </div>
-    </header>
-
+  <section class="admin-review-page admin-v2" :class="test2 ? 'admin-workspace' : 'member-page section-wrap'">
     <p v-if="loading && !initialized && !overview" role="status" class="loading-status">
       관리자 권한과 대시보드 데이터를 불러오는 중입니다...
     </p>
@@ -33,9 +13,64 @@
       primary-label="홈으로 돌아가기"
     />
 
-    <template v-else>
+    <template v-else-if="adminSession">
+      <div :class="{ 'workspace-grid': test2 }">
+      <aside v-if="test2" class="workspace-side">
+        <div class="workspace-brand"><span class="workspace-mark" aria-hidden="true">g.</span><strong>기기로운</strong></div>
+        <button type="button" class="mobile-toggle" :aria-expanded="mobileOpen" aria-controls="admin-side-nav" @click="mobileOpen = !mobileOpen">관리 메뉴 {{ mobileOpen ? '접기' : '열기' }} <v-icon aria-hidden="true">{{ mobileOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon></button>
+        <nav id="admin-side-nav" aria-label="관리 메뉴" :class="{ expanded: mobileOpen }">
+          <button v-for="item in sideItems" :key="item.id" type="button" :aria-current="activeAdminTab === item.id ? 'page' : undefined"
+            @click="selectWorkspaceSection(item.id)"><v-icon aria-hidden="true" size="20">{{ item.icon }}</v-icon><span>{{ item.label }}</span></button>
+        </nav>
+        <div class="workspace-account" :class="{ expanded: mobileOpen }">
+          <div class="workspace-account-name"><small>관리자 계정</small><strong>{{ adminDisplayName }}</strong></div>
+          <router-link class="workspace-home" to="/">사용자 화면으로 <span aria-hidden="true">↗</span></router-link>
+          <button type="button" :disabled="loggingOut" @click="logoutAdmin">로그아웃</button>
+        </div>
+      </aside>
+      <div class="workspace-content">
+    <!-- Top Greeting Header + Pill Tab Navigation (Admin V2) -->
+    <header v-if="!test2" class="admin-v2-hero">
+      <div class="admin-v2-hero__left">
+        <span class="eyebrow">KIKIROWUM · ADMIN WORKSPACE</span>
+        <h1>기기로운 통합 관리자 대시보드</h1>
+        <p class="admin-v2-hero__sub">
+          안녕하세요, <strong>{{ adminDisplayName }}</strong> 관리자님. 회원·카탈로그·AI 추천·최저가 수집·공지 및 후보 DB 검수를 한눈에 관리하세요.
+        </p>
+      </div>
+      <div v-if="adminSession && !accessDenied" class="admin-v2-hero__right">
+        <span class="admin-live-pill">
+          <span class="admin-live-dot" aria-hidden="true"></span>
+          관리자 인증 · {{ adminDisplayName }}
+        </span>
+        <button type="button" class="v2-outline-btn" :disabled="refreshingAll" @click="refreshAll">
+          {{ refreshingAll ? '갱신 중...' : '전체 새로고침' }}
+        </button>
+      </div>
+    </header>
+
+      <div v-if="test2" class="workspace-toolbar">
+        <span class="workspace-toolbar-label">기기로운 운영 센터</span>
+        <div class="workspace-toolbar-actions">
+          <v-btn variant="text" size="small" @click="themeStore.toggleTheme()">{{ themeStore.isWhite ? '다크 모드' : '라이트 모드' }}</v-btn>
+          <v-btn variant="outlined" size="small" :loading="refreshingAll" @click="refreshAll">새로고침</v-btn>
+        </div>
+      </div>
+      <nav v-if="adminSession" class="version-nav" aria-label="대시보드 버전">
+        <v-btn :to="versionLocation(false)" :aria-current="!test2 ? 'page' : undefined" :variant="test2 ? 'text' : 'tonal'">test1</v-btn>
+        <v-btn :to="versionLocation(true)" :aria-current="test2 ? 'page' : undefined" :variant="test2 ? 'tonal' : 'text'">test2</v-btn>
+        <span v-if="!test2" class="version-caption">기본 대시보드</span>
+      </nav>
+
+      <header v-if="test2" class="workspace-heading">
+        <div><h1 ref="workspaceTitle" tabindex="-1">{{ currentSection.label }}</h1><p>{{ currentSection.description }}</p></div>
+        <small v-if="lastUpdated && ['overview', 'analytics', 'price-health'].includes(activeAdminTab)">불러온 시각 {{ lastUpdated }}</small>
+      </header>
+      <p v-if="test2 && isOfflinePreview && ['overview', 'analytics', 'operations', 'price-health', 'control', 'editorial', 'pages'].includes(activeAdminTab)" class="workspace-demo-note">
+        {{ ['editorial', 'pages'].includes(activeAdminTab) ? '격리 시연에 저장합니다. 실제 서비스의 게시물과 메뉴에는 반영되지 않습니다.' : '시연용 운영 집계입니다. 회원·추천·가격 지표는 예시이며, 기기 목록의 공개 자료 사본과 집계 범위가 다릅니다.' }}
+      </p>
       <!-- Centered Pill Tab Bar (Overview | Analytics | Moderation | Control) -->
-      <nav class="admin-v2-pillbar-wrap" aria-label="관리자 대시보드 섹션 전환">
+      <nav v-if="!test2" class="admin-v2-pillbar-wrap" aria-label="관리자 대시보드 섹션 전환">
         <div class="admin-v2-pillbar" role="tablist">
           <button
             v-for="tab in adminTabs"
@@ -61,11 +96,48 @@
       <v-alert v-if="actionMessage" type="success" variant="tonal" role="status" class="mb-4">
         {{ actionMessage }}
       </v-alert>
+      <v-alert v-if="overviewError" type="warning" variant="tonal" role="status" class="mb-4">{{ overviewError }} <button type="button" @click="loadOverview">다시 불러오기</button></v-alert>
+      <AdminPriceHealth
+        v-if="test2 && activeAdminTab === 'price-health'"
+        :categories="overview?.catalog?.by_category"
+        :generated-at="overview?.generated_at"
+      />
+      <AdminEditorial v-if="test2 && activeAdminTab === 'editorial'" @announcements-updated="refreshAnnouncementViews" />
+      <AdminWorkspaceSignals
+        v-if="test2 && ['overview', 'analytics'].includes(activeAdminTab)"
+        :key="activeAdminTab"
+        :section="activeAdminTab"
+        :overview="overview"
+        :summary="summary"
+        :initial-outcome="workspaceOutcome"
+        @open="openWorkspaceTask"
+      />
+      <AdminReviewDesk
+        v-if="test2 && activeAdminTab === 'moderation'"
+        v-model:reason="reviewReason"
+        :summary="summary"
+        :checked-at="reportCheckedAt"
+        :items="candidates"
+        :total="filteredTotal"
+        :filters="filters"
+        :selected="selectedCandidate"
+        :loading="loading"
+        :saving="submitting || registering"
+        :offline="isOfflinePreview"
+        :can-mutate="canMutate"
+        :can-approve="canApproveSelected"
+        :can-register="canRegisterSelected"
+        @filter="filterWorkspaceCandidates"
+        @page="changePage"
+        @select="selectCandidate"
+        @decide="submitAction"
+        @register="executeRegistration"
+      />
 
       <!-- =========================================================
            TAB 1: OVERVIEW (한눈에 보는 서비스 통합 현황)
            ========================================================= -->
-      <div v-show="activeAdminTab === 'overview'" class="admin-v2-panel">
+      <div v-if="!test2" v-show="activeAdminTab === 'overview'" class="admin-v2-panel">
         <div class="admin-kpi-grid" aria-label="서비스 핵심 지표">
           <v-card class="member-card admin-kpi-card admin-v2-kpi">
             <div class="kpi-head">
@@ -218,7 +290,7 @@
             <p v-else class="muted-note">아직 실행된 AI 추천 기록이 없습니다.</p>
           </v-card>
 
-          <v-card class="member-card admin-v2-card">
+        <v-card v-if="!test2" class="member-card admin-v2-card">
             <div class="v2-card-head">
               <div>
                 <h2>관리자 빠른 실행 & 공지</h2>
@@ -250,7 +322,18 @@
       <!-- =========================================================
            TAB 2: ANALYTICS (추천 알고리즘 · 예산 · 가격 수집 통계)
            ========================================================= -->
-      <div v-show="activeAdminTab === 'analytics'" class="admin-v2-panel">
+      <div v-show="activeAdminTab === 'analytics' || activeAdminTab === 'operations'" class="admin-v2-panel">
+        <v-card v-if="test2 && activeAdminTab === 'operations'" class="member-card admin-v2-card operations-card">
+          <h2>기간별 운영 추이</h2>
+          <label>조회 기간 <select v-model.number="days" @change="loadActivity"><option v-for="n in [7,14,30]" :key="n" :value="n">최근 {{ n }}일</option></select></label>
+          <p v-if="activityStatus" role="status">{{ activityStatus }}</p>
+          <table v-else class="activity-table"><caption>일별 신규 가입 및 추천 생성 · 한국 시간</caption>
+            <thead><tr><th>날짜</th><th>신규 가입</th><th>추천 생성</th></tr></thead>
+            <tbody><tr v-for="row in activity" :key="row.date"><th>{{ row.date }}</th>
+              <td v-for="key in ['signups','recommendations']" :key="key"><meter :aria-label="`${row.date} ${key === 'signups' ? '신규 가입' : '추천 생성'}`" :value="row[key]" :max="activityMax"></meter> {{ row[key] }}</td>
+            </tr></tbody></table>
+        </v-card>
+        <div v-if="!test2" v-show="activeAdminTab === 'analytics'">
         <div class="admin-v2-grid-2">
           <v-card class="member-card admin-v2-card">
             <div class="v2-card-head">
@@ -333,8 +416,8 @@
                   <th>카테고리</th>
                   <th>공개 모델</th>
                   <th>공개 SKU</th>
-                  <th>가격 스냅샷 수</th>
-                  <th>빠른 기록</th>
+                  <th>{{ test2 ? '가격 관측 건수' : '가격 스냅샷 수' }}</th>
+                  <th v-if="!test2">빠른 기록</th>
                 </tr>
               </thead>
               <tbody>
@@ -343,7 +426,7 @@
                   <td>{{ formatNum(cat.models) }}개</td>
                   <td>{{ formatNum(cat.skus) }}개</td>
                   <td><strong>{{ formatNum(cat.price_points) }}건</strong></td>
-                  <td>
+                  <td v-if="!test2">
                     <button type="button" class="v2-inline-btn" @click="openPriceSnapshotForCategory(cat.code)">
                       가격 추가
                     </button>
@@ -355,11 +438,12 @@
         </v-card>
       </div>
 
+      </div>
       <!-- =========================================================
            TAB 3: MODERATION (기존 스마트폰 후보 검수 · DB 등록)
            Note: v-show preserves DOM & existing SSR contract tests
            ========================================================= -->
-      <div v-show="activeAdminTab === 'moderation'" class="admin-v2-panel">
+      <div v-if="!test2" v-show="activeAdminTab === 'moderation'" class="admin-v2-panel">
         <div class="moderation-subhead mb-4">
           <div>
             <span class="eyebrow">ADMIN CANDIDATE REVIEW · PHASE 3</span>
@@ -699,14 +783,23 @@
       <!-- =========================================================
            TAB 4: CONTROL (관리자 전용 기능: 공지 · 수동 가격 스냅샷 · 회원 정리)
            ========================================================= -->
+      <v-card v-if="adminSession && (activeAdminTab === 'pages' || (!test2 && activeAdminTab === 'control'))" class="member-card admin-v2-card">
+        <h2>사용자 메뉴 설정</h2>
+        <p v-if="test2">추천·비교·업그레이드·조립 PC 링크의 표시 여부를 설정합니다. 숨긴 링크의 주소로는 계속 접속할 수 있습니다.</p>
+        <p v-else>저장한 메뉴는 두 관리자 버전과 사용자 상단 메뉴에 함께 적용됩니다. 메뉴 숨김은 접근 권한을 변경하지 않습니다.</p>
+        <label v-for="item in menuOptions" :key="item.to" class="menu-choice"><input type="checkbox" v-model="menuDraft" :value="item.to" :disabled="!menuReady || savingMenu"> {{ item.label }}<small v-if="test2 && item.badge">({{ item.badge }})</small></label>
+        <v-btn :disabled="!menuReady || savingMenu || !menuDirty" @click="persistMenu">{{ savingMenu ? '저장 중…' : '메뉴 저장' }}</v-btn>
+        <small role="status">{{ !menuReady ? '설정을 불러오는 중입니다.' : menuDirty ? '저장하지 않은 변경 사항이 있습니다.' : '저장된 설정과 같습니다.' }}</small>
+      </v-card>
       <div v-show="activeAdminTab === 'control'" class="admin-v2-panel">
-        <div class="admin-v2-grid-2">
+        <div v-if="!test2" class="admin-v2-grid-2">
           <!-- 4A. Site Announcements Manager -->
           <v-card id="admin-control-announcement" class="member-card admin-v2-card">
             <div class="v2-card-head">
               <div>
                 <h2>사이트 공지사항 관리 (Announcements)</h2>
                 <p>활성화된 최상단 공지는 모든 사용자 페이지 상단 배너에 즉시 표시됩니다.</p>
+                <router-link class="editorial-admin-link" to="/admin/test2?tab=editorial">콘텐츠 발행 도구 열기 →</router-link>
               </div>
               <span class="v2-meta-pill">활성 {{ activeAnnouncementsCount }}건</span>
             </div>
@@ -880,7 +973,7 @@
         <v-card id="admin-control-users" class="member-card admin-v2-card mt-4">
           <div class="v2-card-head">
             <div>
-              <h2>회원 · 테스트 계정 관리</h2>
+              <h2>{{ test2 ? '회원 디렉터리' : '회원 · 테스트 계정 관리' }}</h2>
               <p>가입 회원 목록과 추천·보유기기 활동을 확인하고, 불필요한 일반/테스트 계정을 안전하게 정리합니다. 관리자 계정은 삭제할 수 없습니다.</p>
             </div>
             <form class="v2-user-search" @submit.prevent="loadAdminUsers">
@@ -946,7 +1039,8 @@
                     </template>
                   </td>
                 </tr>
-                <tr v-if="!adminUsers.length">
+                <tr v-if="test2 && loadingUsers"><td colspan="8" class="muted-note" role="status">회원 목록을 불러오는 중입니다.</td></tr>
+                <tr v-else-if="!adminUsers.length">
                   <td colspan="8" class="muted-note">조회된 회원이 없습니다.</td>
                 </tr>
               </tbody>
@@ -954,16 +1048,28 @@
           </div>
         </v-card>
       </div>
+      </div>
+      </div>
     </template>
+    <StatusPanel v-else-if="error" error title="관리자 화면을 불러오지 못했습니다" :description="error" />
   </section>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { useStore } from 'vuex';
+import { useHomeTheme } from '../composables/useHomeTheme';
+import { authMessage } from '../api/messages';
 import AppButton from '../components/AppButton.vue';
 import StatusPanel from '../components/StatusPanel.vue';
+import AdminPriceHealth from '../components/AdminPriceHealth.vue';
+import AdminEditorial from '../components/AdminEditorial.vue';
+import AdminWorkspaceSignals from '../components/AdminWorkspaceSignals.vue';
+import AdminReviewDesk from '../components/AdminReviewDesk.vue';
 import {
   fetchAdminSession,
+  fetchMenu, saveMenu, fetchActivity, menuOptions,
   fetchAdminCandidates,
   fetchAdminCandidateDetail,
   submitCandidateReview,
@@ -980,6 +1086,7 @@ import {
 } from '../api/admin';
 
 const props = defineProps({
+  test2: { type: Boolean, default: false },
   initialSession: { type: Object, default: null },
   initialData: { type: Object, default: null },
   initialSelected: { type: Object, default: null },
@@ -987,6 +1094,11 @@ const props = defineProps({
 });
 
 const activeAdminTab = ref('overview');
+const route = useRoute();
+const router = useRouter();
+const store = useStore();
+const themeStore = useHomeTheme();
+const loggingOut = ref(false);
 const loading = ref(false);
 const refreshingAll = ref(false);
 const initialized = ref(Boolean(props.initialData || props.initialAccessDenied));
@@ -1000,6 +1112,93 @@ const reviewReason = ref('');
 
 const adminSession = ref(props.initialSession);
 const overview = ref(null);
+const overviewError = ref('');
+const lastUpdated = ref('');
+const workspaceOutcome = ref('');
+const isOfflinePreview = typeof document !== 'undefined' && Boolean(document.querySelector('meta[name="offline-admin-preview"]'));
+const mobileOpen = ref(false);
+const workspaceTitle = ref(null);
+const sideItems = [
+  { id: 'overview', label: '운영 홈', icon: 'mdi-view-dashboard-outline', description: '검수 대기와 추천 결과에서 먼저 볼 항목을 확인하세요.' },
+  { id: 'editorial', label: '콘텐츠 발행', icon: 'mdi-file-document-edit-outline', description: '휴대폰 이야기, IT 뉴스, 공지사항을 작성하고 공개 상태를 관리하세요.' },
+  { id: 'operations', label: '이용 추이', icon: 'mdi-chart-timeline-variant', description: '기간별 가입과 추천 요청 수를 확인하세요.' },
+  { id: 'analytics', label: '추천 결과 점검', icon: 'mdi-chart-bar', description: '기기를 추천한 경우와 조건에 맞는 기기를 찾지 못한 경우를 구분해 보세요.' },
+  { id: 'price-health', label: '가격 수집 상태', icon: 'mdi-database-search-outline', description: '제품군별 마지막 수집 시각과 확인이 필요한 항목을 봅니다.' },
+  { id: 'moderation', label: '기기목록 검수 작업함', icon: 'mdi-clipboard-check-outline', description: '보고서에서 후보를 찾고 근거와 검수 결정을 확인하세요.' },
+  { id: 'control', label: '회원 운영', icon: 'mdi-account-cog-outline', description: '계정과 회원 활동을 확인하세요.' },
+  { id: 'pages', label: '메뉴 편집', icon: 'mdi-menu', description: '사용자 상단 메뉴의 서비스 링크를 편집하세요.' }
+];
+const currentSection = computed(() => sideItems.find(item => item.id === activeAdminTab.value) || sideItems[0]);
+function normalizedTab(tab, isTest2 = props.test2) {
+  if (!sideItems.some(item => item.id === tab)) return 'overview';
+  if (isTest2) return tab;
+  if (tab === 'pages' || tab === 'editorial') return 'control';
+  if (tab === 'operations' || tab === 'price-health') return 'analytics';
+  return tab;
+}
+async function logoutAdmin() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  error.value = '';
+  try {
+    await store.dispatch('logout');
+    adminSession.value = null;
+    await router.replace('/login');
+  } catch (err) {
+    error.value = authMessage(err);
+  } finally {
+    loggingOut.value = false;
+  }
+}
+function versionLocation(isTest2) {
+  const tab = normalizedTab(activeAdminTab.value, isTest2);
+  return { path: isTest2 ? '/admin/test2' : '/admin', query: tab === 'overview' ? {} : { tab } };
+}
+function handleAccessLost(event) {
+  if (event.detail === 401) {
+    router.replace({ path: '/login', query: { next: route.fullPath, expired: '1' } });
+  } else {
+    accessDenied.value = true;
+  }
+  adminSession.value = null;
+}
+const days = ref(7);
+const activity = ref([]);
+const activityStatus = ref('');
+const activityMax = computed(() => Math.max(1, ...activity.value.flatMap(row => [row.signups, row.recommendations])));
+let activityRequest = 0;
+async function loadActivity() {
+  const current = ++activityRequest;
+  activityStatus.value = '추이를 불러오는 중입니다.';
+  try {
+    const result = await fetchActivity(days.value);
+    if (current === activityRequest) {
+      activity.value = result.data;
+      activityStatus.value = '';
+    }
+  } catch {
+    if (current === activityRequest) activityStatus.value = '운영 추이를 불러오지 못했습니다.';
+  }
+}
+const menuDraft = ref([]);
+const menuReady = ref(false);
+const savedMenu = ref([]);
+const menuDirty = computed(() => JSON.stringify([...menuDraft.value].sort()) !== JSON.stringify([...savedMenu.value].sort()));
+const savingMenu = ref(false);
+async function persistMenu() {
+  if (!menuReady.value || savingMenu.value || !menuDirty.value) return;
+  savingMenu.value = true;
+  error.value = '';
+  actionMessage.value = '';
+  try {
+    const result = await saveMenu(menuDraft.value);
+    menuDraft.value = [...result.data];
+    savedMenu.value = [...result.data];
+    window.dispatchEvent(new CustomEvent('admin-navigation-saved', {detail: result.data}));
+    actionMessage.value = '사용자 메뉴를 저장했습니다.';
+  } catch { error.value = '사용자 메뉴 저장에 실패했습니다.'; }
+  finally { savingMenu.value = false; }
+}
 const adminUsers = ref([]);
 const userSearchQuery = ref('');
 const loadingUsers = ref(false);
@@ -1026,9 +1225,11 @@ const snapshotForm = ref({
 });
 
 const summary = ref(props.initialData?.overall_summary || null);
+const reportCheckedAt = ref(props.initialData?.checked_at || '');
 const filteredTotal = ref(props.initialData?.filtered_total || 0);
 const candidates = ref(props.initialData?.items || []);
 const selectedCandidate = ref(props.initialSelected || props.initialData?.items?.[0] || null);
+let candidateRequest = 0;
 
 const filters = ref({
   kind: 'all',
@@ -1048,7 +1249,7 @@ const kindTabs = [
   { value: 'db_pending', label: 'DB 승인 대기 제품' },
 ];
 
-const adminDisplayName = computed(() => adminSession.value?.admin_user?.email || 'mjc');
+const adminDisplayName = computed(() => adminSession.value?.user?.email || adminSession.value?.admin_user?.email || '관리자');
 const activeAnnouncementsCount = computed(() => announcements.value.filter((a) => a.active).length);
 
 const adminTabs = computed(() => [
@@ -1217,13 +1418,20 @@ function notifyAnnouncementChange() {
   }
 }
 
+function refreshAnnouncementViews() {
+  loadAnnouncements();
+  notifyAnnouncementChange();
+}
+
 async function loadOverview() {
   if (typeof fetchAdminOverview !== 'function') return;
   try {
     const res = await fetchAdminOverview();
     overview.value = res?.data || null;
+    overviewError.value = '';
+    lastUpdated.value = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }).format(new Date());
   } catch {
-    // Keep partial view functional even if overview fails
+    overviewError.value = '통합 지표를 갱신하지 못했습니다. 표시된 값은 마지막 조회 결과일 수 있습니다.';
   }
 }
 
@@ -1251,7 +1459,7 @@ async function loadAnnouncements() {
 }
 
 async function loadSnapshotTargets() {
-  if (typeof fetchSnapshotTargets !== 'function') return;
+  if (props.test2 || typeof fetchSnapshotTargets !== 'function') return;
   try {
     snapshotTargets.value = await fetchSnapshotTargets(snapshotForm.value.category);
     if (snapshotTargets.value.length && !snapshotTargets.value.some((t) => t.id === snapshotForm.value.targetId)) {
@@ -1273,16 +1481,42 @@ function onSelectSnapshotTarget() {
 }
 
 async function switchAdminTab(tabId) {
-  activeAdminTab.value = tabId;
+  activeAdminTab.value = normalizedTab(tabId);
+  const queryTab = activeAdminTab.value === 'overview' ? undefined : activeAdminTab.value;
+  if (route && route.query.tab !== queryTab) {
+    router.replace({ query: { ...route.query, tab: queryTab } });
+  }
+  if (props.test2 && tabId === 'operations') loadActivity();
   error.value = '';
   actionMessage.value = '';
   if (tabId === 'control') {
     await Promise.all([
       adminUsers.value.length ? null : loadAdminUsers(),
-      announcements.value.length ? null : loadAnnouncements(),
-      snapshotTargets.value.length ? null : loadSnapshotTargets(),
+      !props.test2 && !announcements.value.length ? loadAnnouncements() : null,
+      !props.test2 && !snapshotTargets.value.length ? loadSnapshotTargets() : null,
     ]);
   }
+}
+
+async function selectWorkspaceSection(tabId) {
+  const collapsed = mobileOpen.value;
+  mobileOpen.value = false;
+  workspaceOutcome.value = '';
+  switchAdminTab(tabId);
+  if (collapsed) {
+    await nextTick();
+    workspaceTitle.value?.focus({ preventScroll: true });
+  }
+}
+
+async function openWorkspaceTask(destination, task = {}) {
+  workspaceOutcome.value = task.outcome || '';
+  switchAdminTab(destination);
+  if (destination === 'moderation' && task.filter) {
+    filterWorkspaceCandidates({ kind: 'all', brand: 'all', verification_status: 'all', admin_status: 'all', q: '', ...task.filter });
+  }
+  await nextTick();
+  workspaceTitle.value?.focus();
 }
 
 async function jumpToControl(section) {
@@ -1299,6 +1533,7 @@ async function jumpToControl(section) {
 }
 
 async function openPriceSnapshotForCategory(catCode) {
+  if (props.test2) return;
   snapshotForm.value.category = catCode;
   snapshotForm.value.targetId = '';
   await switchAdminTab('control');
@@ -1416,12 +1651,15 @@ async function handleDeleteUser(user) {
 }
 
 async function loadCandidates() {
+  const current = props.test2 ? ++candidateRequest : candidateRequest;
   loading.value = true;
   error.value = '';
   try {
     const res = await fetchAdminCandidates(filters.value);
+    if (current !== candidateRequest) return;
     const data = res?.data || {};
     summary.value = data.overall_summary || null;
+    if (props.test2) reportCheckedAt.value = data.checked_at || '';
     filteredTotal.value = data.filtered_total || 0;
     candidates.value = data.items || [];
     if (selectedCandidate.value) {
@@ -1431,10 +1669,12 @@ async function loadCandidates() {
       selectedCandidate.value = candidates.value[0];
     }
   } catch (e) {
-    error.value = e.message || '후보 목록을 불러오지 못했습니다.';
+    if (current === candidateRequest) error.value = e.message || '후보 목록을 불러오지 못했습니다.';
   } finally {
-    loading.value = false;
-    initialized.value = true;
+    if (current === candidateRequest) {
+      loading.value = false;
+      initialized.value = true;
+    }
   }
 }
 
@@ -1449,6 +1689,13 @@ async function applyFilters() {
   await loadCandidates();
 }
 
+async function filterWorkspaceCandidates(fields) {
+  Object.assign(filters.value, fields, { offset: 0 });
+  selectedCandidate.value = null;
+  reviewReason.value = '';
+  await loadCandidates();
+}
+
 async function changePage(direction) {
   const nextOffset = Math.max(0, filters.value.offset + direction * filters.value.limit);
   filters.value.offset = nextOffset;
@@ -1457,10 +1704,12 @@ async function changePage(direction) {
 
 async function selectCandidate(item) {
   selectedCandidate.value = item;
+  if (props.test2) reviewReason.value = '';
   actionMessage.value = '';
   error.value = '';
   try {
     const res = await fetchAdminCandidateDetail(item.candidate_id);
+    if (props.test2 && selectedCandidate.value?.candidate_id !== item.candidate_id) return;
     if (res?.data?.candidate) {
       selectedCandidate.value = res.data.candidate;
     }
@@ -1485,7 +1734,9 @@ async function submitAction(action) {
       selectedCandidate.value = res.data.candidate;
     }
     reviewReason.value = '';
-    actionMessage.value = `후보 검수 상태가 '${adminStatusLabel(res?.data?.candidate?.admin_review?.admin_status)}'(으)로 기록되었습니다. (운영 DB 미반영)`;
+    actionMessage.value = props.test2
+      ? '검수 결정을 기록했습니다.'
+      : `후보 검수 상태가 '${adminStatusLabel(res?.data?.candidate?.admin_review?.admin_status)}'(으)로 기록되었습니다. (운영 DB 미반영)`;
     await Promise.all([loadCandidates(), loadOverview()]);
   } catch (e) {
     error.value = e.message || '검수 상태 저장에 실패했습니다.';
@@ -1496,13 +1747,16 @@ async function submitAction(action) {
 
 async function executeRegistration() {
   if (!selectedCandidate.value || !canRegisterSelected.value) return;
+  if (props.test2 && (isOfflinePreview || !canMutate.value)) return;
   registering.value = true;
   error.value = '';
   actionMessage.value = '';
   try {
     const res = await registerAdminCandidate(selectedCandidate.value.candidate_id);
     const data = res?.data || {};
-    actionMessage.value = `후보가 DB(${data.target_table || 'smartphones'})에 성공적으로 비공개 등록되었습니다 (ID: #${data.inserted_id}).`;
+    actionMessage.value = props.test2
+      ? '후보를 비공개로 등록했습니다.'
+      : `후보가 DB(${data.target_table || 'smartphones'})에 성공적으로 비공개 등록되었습니다 (ID: #${data.inserted_id}).`;
     await Promise.all([loadCandidates(), loadOverview()]);
     if (data.candidate) {
       selectedCandidate.value = data.candidate;
@@ -1522,6 +1776,7 @@ async function refreshAll() {
       loadCandidates(),
       loadAnnouncements(),
       activeAdminTab.value === 'control' ? loadAdminUsers() : null,
+      props.test2 && activeAdminTab.value === 'operations' ? loadActivity() : null,
     ]);
   } finally {
     refreshingAll.value = false;
@@ -1529,20 +1784,29 @@ async function refreshAll() {
 }
 
 onMounted(async () => {
+  window.addEventListener('admin-access-lost', handleAccessLost);
   if (props.initialData || props.initialAccessDenied) return;
   loading.value = true;
   try {
     const sessionRes = await fetchAdminSession();
     adminSession.value = sessionRes?.data || null;
+    fetchMenu().then(result => {
+      menuDraft.value = result.data;
+      savedMenu.value = [...result.data];
+      menuReady.value = true;
+    }).catch(() => { error.value = '사용자 메뉴 설정을 불러오지 못했습니다.'; });
     await Promise.all([
       loadOverview(),
       loadCandidates(),
       loadAnnouncements(),
     ]);
+    await switchAdminTab(normalizedTab(route?.query.tab));
   } catch (e) {
     initialized.value = true;
     loading.value = false;
-    if (e.status === 401 || e.status === 403 || e.code === 'ADMIN_REQUIRED') {
+    if (e.status === 401) {
+      handleAccessLost({ detail: 401 });
+    } else if (e.status === 403 || e.code === 'ADMIN_REQUIRED') {
       accessDenied.value = true;
       accessDeniedMessage.value = e.message || accessDeniedMessage.value;
     } else {
@@ -1550,9 +1814,66 @@ onMounted(async () => {
     }
   }
 });
+watch(() => [props.test2, route?.query.tab], () => {
+  const tab = normalizedTab(route?.query.tab);
+  if (adminSession.value && tab !== activeAdminTab.value) switchAdminTab(tab);
+});
+onBeforeUnmount(() => window.removeEventListener('admin-access-lost', handleAccessLost));
 </script>
 
 <style scoped>
+.version-nav { display:flex; gap:.4rem; margin:1rem 0 1.5rem; align-items:center; }
+.version-nav [aria-current] { background:var(--acc,#0077ff); color:white; }
+.version-caption { margin-left:10px; font-size:12px; color:var(--mute,var(--muted)); }
+.admin-workspace { min-height:100dvh; }
+.admin-workspace > .loading-status { padding:32px; }
+.workspace-grid { display:grid; grid-template-columns:clamp(208px, 20%, 320px) minmax(0, 1fr); min-height:100dvh; align-items:start; }
+.workspace-content { min-width:0; }
+.workspace-grid > .workspace-content { padding:0 clamp(22px,3vw,56px) 48px; }
+.workspace-side {
+  display:flex; flex-direction:column; position:sticky; top:0; height:100dvh; overflow-y:auto;
+  padding:0 clamp(16px,2vw,30px) 24px; border-right:1px solid var(--divider,var(--line)); background:var(--panel-solid,var(--panel));
+}
+.workspace-brand { display:flex; align-items:center; gap:12px; min-height:77px; margin-bottom:20px; border-bottom:1px solid var(--divider,var(--line)); }
+.workspace-brand strong { display:block; font-size:17px; letter-spacing:-.035em; }
+.workspace-mark { display:grid; place-items:center; width:38px; height:38px; border-radius:10px; background:var(--acc,#0077ff); color:white; font-size:21px; font-weight:800; }
+.workspace-account { margin-top:auto; padding-top:20px; }
+.workspace-account-name { border-top:1px solid var(--divider,var(--line)); padding:16px 8px 8px; overflow-wrap:anywhere; }
+.workspace-account-name small,.workspace-account-name strong { display:block; }
+.workspace-account-name small { color:var(--mute,var(--muted)); font-size:11px; }
+.workspace-account-name strong { font-size:13px; margin-top:4px; }
+.workspace-home { display:flex; justify-content:space-between; padding:10px 8px; font-size:13px; }
+.workspace-toolbar { min-height:77px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--divider,var(--line)); }
+.workspace-toolbar-label { color:var(--mute,var(--muted)); font-size:13px; font-weight:650; }
+.workspace-toolbar-actions { display:flex; align-items:center; gap:8px; }
+.workspace-heading { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:12px; margin:28px 0 22px; }
+.workspace-heading h1 { font-size:clamp(28px,3vw,40px); margin:5px 0; letter-spacing:-.05em; }
+.workspace-heading p,.workspace-heading>small { font-size:13px; color:var(--mute,var(--muted)); }
+.workspace-demo-note { margin:0 0 14px; padding:8px 12px; border-inline-start:3px solid #e5ad32; background:color-mix(in srgb,#e5ad32 11%,transparent); color:var(--text,var(--ink)); font-size:13px; }
+.editorial-admin-link { color:var(--acc,#0077ff); display:inline-block; margin-top:8px; font-size:13px; }
+.workspace-side nav { display:grid; gap:4px; }
+.workspace-side button { display:flex; align-items:center; gap:12px; text-align:left; padding:10px 12px; border-radius:9px; font-size:14px; min-height:44px; }
+.workspace-side button:hover { background:color-mix(in srgb,var(--acc) 10%,transparent); }
+.workspace-side button[aria-current] { background:color-mix(in srgb,var(--acc) 17%,transparent); box-shadow:inset 3px 0 var(--acc); font-weight:700; }
+.workspace-side .mobile-toggle { display:none; }
+.menu-choice { display:inline-flex; align-items:center; gap:6px; margin:12px; }
+.activity-table { width:100%; border-spacing:0 5px; font-variant-numeric:tabular-nums; }
+.activity-table meter { width:min(9vw,110px); }
+.operations-card select { color:var(--text,var(--ink)); background:var(--panel,#fff); border:1px solid var(--divider,var(--line)); border-radius:8px; padding:8px 12px; margin:0 0 18px 8px; }
+.operations-card option { color:#111; background:#fff; }
+.activity-table caption { font-size:12px; color:var(--mute,var(--muted)); margin-bottom:12px; }
+.activity-table th,.activity-table td { padding:8px 4px; text-align:left; font-size:12px; }
+@media(max-width:760px) {
+  .workspace-grid { grid-template-columns:1fr; }
+  .workspace-grid > .workspace-content { padding:0 18px 36px; }
+  .workspace-side { position:static; height:auto; padding:8px 16px; border-right:0; border-bottom:1px solid var(--divider,var(--line)); }
+  .workspace-side .mobile-toggle { display:flex; justify-content:space-between; width:100%; }
+  .workspace-brand,.workspace-account:not(.expanded),.workspace-side nav:not(.expanded) { display:none; }
+  .workspace-toolbar { min-height:60px; }
+  .workspace-toolbar-actions { gap:4px; }
+  .workspace-heading { margin-top:20px; }
+  .version-caption { font-size:11px; }
+}
 .admin-v2-hero {
   display: flex;
   justify-content: space-between;

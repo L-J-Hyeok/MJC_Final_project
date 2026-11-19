@@ -7,13 +7,41 @@ const { requireAdmin } = require('../auth/admin');
 const { createCandidateReviewStore } = require('../services/smartphone-candidate-review-store');
 const discovery = require('../services/smartphone-candidate-discovery');
 const adminDash = require('../services/admin-dashboard');
+const { createEditorialStore } = require('../services/editorial-store');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const menuFile = path.join(__dirname, '../data/admin-navigation.local.json');
+const menuPaths = ['/recommend', '/compare', '/upgrade', '/pc'];
+const editorial = createEditorialStore();
+
+async function readMenu(file = menuFile) {
+  try {
+    const value = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (!Array.isArray(value) || !value.every(item => menuPaths.includes(item))) throw new Error('INVALID_NAVIGATION_SETTINGS');
+    return menuPaths.filter(item => value.includes(item));
+  } catch (err) {
+    if (err.code === 'ENOENT') return menuPaths;
+    throw err;
+  }
+}
 
 function createPublicAnnouncementsRouter(options = {}) {
   const getDb = options.getDatabase || (() => connection.getDatabase());
   const router = express.Router();
+  const posts = options.editorialStore || editorial;
+  router.get('/navigation-settings', wrap(async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ data: await readMenu(options.menuFile) });
+  }));
   router.get('/announcements', wrap(async (_req, res) => {
     const items = await adminDash.listAnnouncements(getDb(), { onlyActive: true });
     res.json({ data: items });
+  }));
+  router.get('/editorial/:channel', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ data: await posts.list(req.params.channel) });
+  }));
+  router.get('/editorial/:channel/:id', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ data: await posts.detail(req.params.channel, req.params.id) });
   }));
   return router;
 }
@@ -23,8 +51,56 @@ function createAdminDashboardRouter(options = {}) {
   const getEnv = options.getEnv || (() => process.env);
   const getDb = options.getDatabase || (() => connection.getDatabase());
   const reviewStore = options.reviewStore || createCandidateReviewStore(options);
+  const settingsFile = options.menuFile || menuFile;
+  const posts = options.editorialStore || editorial;
 
   router.use(requireAdmin({ getDatabase: getDb, getEnv }));
+  router.get('/editorial/:channel', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store').json({ data: await posts.list(req.params.channel, { admin: true }) });
+  }));
+  router.post('/editorial/:channel', wrap(async (req, res) => {
+    const row = await posts.save(req.params.channel, req.body);
+    res.status(201).json({ data: row });
+  }));
+  router.put('/editorial/:channel/:id', wrap(async (req, res) => {
+    res.json({ data: await posts.save(req.params.channel, req.body, req.params.id) });
+  }));
+  router.delete('/editorial/:channel/:id', wrap(async (req, res) => {
+    res.json({ data: await posts.remove(req.params.channel, req.params.id) });
+  }));
+
+  router.put('/navigation-settings', wrap(async (req, res) => {
+    const visible = req.body?.visible;
+    if (!Array.isArray(visible) || !visible.every(item => menuPaths.includes(item))) {
+      return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
+    }
+    const selection = menuPaths.filter(item => visible.includes(item));
+    const temp = settingsFile + '.' + randomUUID();
+    try {
+      await fs.writeFile(temp, JSON.stringify(selection));
+      await fs.rename(temp, settingsFile);
+    } finally {
+      await fs.rm(temp, { force: true });
+    }
+    res.json({ data: selection });
+  }));
+
+  router.get('/activity', wrap(async (req, res) => {
+    const days = Number(req.query.days || 7);
+    if (![7,14,30].includes(days)) return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
+    const [rows] = await getDb().query(`
+      WITH dates AS (
+        SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date - i AS day
+        FROM generate_series(0, :days - 1) AS i
+      )
+      SELECT to_char(day, 'YYYY-MM-DD') AS date,
+        (SELECT count(*)::integer FROM users WHERE created_at >= (day::timestamp AT TIME ZONE 'Asia/Seoul')
+          AND created_at < ((day+1)::timestamp AT TIME ZONE 'Asia/Seoul')) AS signups,
+        (SELECT count(*)::integer FROM recommendations WHERE created_at >= (day::timestamp AT TIME ZONE 'Asia/Seoul')
+          AND created_at < ((day+1)::timestamp AT TIME ZONE 'Asia/Seoul')) AS recommendations
+      FROM dates ORDER BY day`, { replacements: { days } });
+    res.json({ data: rows });
+  }));
 
   router.get('/overview', wrap(async (_req, res) => {
     const db = getDb();
@@ -74,6 +150,9 @@ function createAdminDashboardRouter(options = {}) {
   router.patch('/announcements/:id', wrap(async (req, res) => {
     const item = await adminDash.toggleAnnouncement(getDb(), req.params.id, req.body?.active);
     res.json({ data: item });
+  }));
+  router.put('/announcements/:id', wrap(async (req, res) => {
+    res.json({ data: await adminDash.updateAnnouncement(getDb(), req.params.id, req.body) });
   }));
 
   router.delete('/announcements/:id', wrap(async (req, res) => {

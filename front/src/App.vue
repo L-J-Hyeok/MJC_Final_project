@@ -3,6 +3,7 @@
     <a href="#main-content" class="skip-link">본문으로 건너뛰기</a>
 
     <header
+      v-if="!isAdminWorkspace"
       class="site-header is-home-shell"
       :class="{ 'is-full-bleed-header': isFullBleed }"
       :data-home-theme="themeStore.current"
@@ -70,6 +71,17 @@
           >
             <span>{{ n.label }}</span>
             <span v-if="n.badge" class="nav-badge">{{ n.badge }}</span>
+          </router-link>
+          <router-link
+            v-for="board in readingLinks"
+            :key="board.path"
+            :to="board.path"
+            class="desktop-nav__link"
+            :class="{ 'is-board-active': isBoardActive(board.path) }"
+          >{{ board.title }}</router-link>
+          <router-link :to="boards.notices.path" class="desktop-nav__link desktop-nav__link--notices">
+            <v-icon icon="mdi-bullhorn-outline" size="17" aria-hidden="true" />
+            {{ boards.notices.title }}
           </router-link>
         </nav>
 
@@ -239,6 +251,10 @@
         aria-label="모바일 메뉴"
         @keydown.esc="closeMenu"
       >
+        <router-link :to="boards.notices.path" class="mobile-nav__notices" @click="closeMenu">
+          <v-icon icon="mdi-bullhorn-outline" size="18" aria-hidden="true" />
+          {{ boards.notices.title }}
+        </router-link>
         <div class="mobile-nav__group">
           <small class="mobile-nav__heading">카테고리별 전체 모델</small>
           <router-link
@@ -260,6 +276,10 @@
           </router-link>
         </div>
         <div class="mobile-nav__group">
+          <small class="mobile-nav__heading">읽을거리</small>
+          <router-link v-for="board in readingLinks" :key="board.path" :to="board.path" @click="closeMenu">{{ board.title }}</router-link>
+        </div>
+        <div class="mobile-nav__group">
           <small class="mobile-nav__heading">계정 · 시작</small>
           <router-link to="/recommend">AI 추천 시작하기</router-link>
           <template v-if="!store.state.user">
@@ -278,7 +298,7 @@
 
     <v-main>
       <div
-        v-if="!isFullBleed && activeAnnouncement && !announcementDismissed"
+        v-if="!isFullBleed && !isAdminWorkspace && route.path !== boards.notices.path && activeAnnouncement && !announcementDismissed"
         class="site-announcement-bar"
         :class="`is-${activeAnnouncement.level || 'info'}`"
         role="status"
@@ -287,6 +307,7 @@
           <span class="site-announcement-bar__badge">{{ announcementLevelLabel(activeAnnouncement.level) }}</span>
           <strong class="site-announcement-bar__title">{{ activeAnnouncement.title }}</strong>
           <span class="site-announcement-bar__body">{{ activeAnnouncement.body }}</span>
+          <router-link to="/notices" class="announcement-link">공지사항</router-link>
           <button
             type="button"
             class="site-announcement-bar__close"
@@ -309,22 +330,35 @@
       </div>
     </v-main>
 
-    <footer v-if="!isFullBleed" class="site-footer">
-      <div>
-        <router-link to="/" class="brand">기기로운</router-link>
-        <p>더 많은 선택보다, 나에게 맞는 선택.</p>
+    <footer v-if="!isFullBleed && !isAdminWorkspace" class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__brand">
+          <router-link to="/" class="brand">기기로운</router-link>
+          <p>더 많은 선택보다, 나에게 맞는 선택.</p>
+        </div>
+        <nav class="site-footer__nav" aria-label="하단 메뉴">
+          <div>
+            <h2>서비스</h2>
+            <ul>
+              <li><router-link to="/products">전체 기기 탐색</router-link></li>
+              <li><router-link to="/compare">제품 스펙 비교</router-link></li>
+              <li><router-link to="/profile">마이페이지 · 보유 기기</router-link></li>
+              <li><router-link to="/history">추천 이력</router-link></li>
+              <li><router-link to="/pc">조립 PC · 예정</router-link></li>
+            </ul>
+          </div>
+          <div>
+            <h2>소식</h2>
+            <ul>
+              <li v-for="board in boards" :key="board.path"><router-link :to="board.path">{{ board.title }}</router-link></li>
+            </ul>
+          </div>
+        </nav>
+        <small class="site-footer__caption">스마트폰 AI 추천 · 6대 제품군 스펙 비교 플랫폼</small>
       </div>
-      <div class="footer-links">
-        <router-link to="/products">전체 기기 탐색</router-link>
-        <router-link to="/compare">제품 스펙 비교</router-link>
-        <router-link to="/profile">마이페이지 · 보유 기기</router-link>
-        <router-link to="/history">추천 이력</router-link>
-        <router-link to="/pc">조립 PC · 예정</router-link>
-      </div>
-      <small>스마트폰 AI 추천 · 6대 제품군 스펙 비교 플랫폼</small>
     </footer>
 
-    <CompareTray />
+    <CompareTray v-if="!isAdminWorkspace" />
   </v-app>
 </template>
 
@@ -333,7 +367,8 @@ import { computed, ref, watch, onErrorCaptured, nextTick, onMounted, onBeforeUnm
 import { useStore } from 'vuex'
 import { useRouter, useRoute } from 'vue-router'
 import { authMessage } from './api/messages'
-import { fetchPublicAnnouncements } from './api/admin'
+import { fetchPublicAnnouncements, fetchMenu, menuOptions } from './api/admin'
+import { boards } from './data/editorial'
 import { useHomeTheme } from './composables/useHomeTheme.js'
 import StatusPanel from './components/StatusPanel.vue'
 import CompareTray from './components/layout/CompareTray.vue'
@@ -376,6 +411,12 @@ async function loadPublicAnnouncement() {
 }
 
 const isFullBleed = computed(() => Boolean(route.meta?.fullBleed))
+const isAdminWorkspace = computed(() => Boolean(route.meta?.adminWorkspace))
+const readingLinks = [boards.community, boards.news]
+
+function isBoardActive(path) {
+  return route.path === path || route.path.startsWith(path + '/')
+}
 
 const catalogCategories = [
   { key: '', to: '/products', label: '전체 기기 보기', sub: '6개 제품군 통합' },
@@ -395,12 +436,14 @@ function isCatalogCatActive(catKey) {
   return qCat === catKey
 }
 
-const navigation = [
-  { to: '/recommend', label: 'AI 제품 추천' },
-  { to: '/compare', label: '제품 스펙 비교' },
-  { to: '/upgrade', label: '업그레이드' },
-  { to: '/pc', label: '조립 PC · PC-FIT', badge: '준비 중' },
-]
+const visibleMenu = ref(menuOptions.map(item => item.to))
+const navigation = computed(() => menuOptions.filter(item => visibleMenu.value.includes(item.to)))
+function updateMenu(event) { visibleMenu.value = event.detail }
+onMounted(async () => {
+  window.addEventListener('admin-navigation-saved', updateMenu)
+  try { visibleMenu.value = (await fetchMenu()).data } catch { /* Keep default links while offline. */ }
+})
+onBeforeUnmount(() => window.removeEventListener('admin-navigation-saved', updateMenu))
 
 async function logout() {
   if (loggingOut.value) return
@@ -582,12 +625,14 @@ onErrorCaptured(() => {
 
 .site-header.is-home-shell .desktop-nav a:hover,
 .site-header.is-home-shell .desktop-nav .router-link-active,
+.site-header.is-home-shell .desktop-nav .is-board-active,
 .site-header.is-home-shell .nav-dropdown__trigger.is-nav-active {
   color: var(--text);
   font-weight: 600;
 }
 
 .site-header.is-home-shell .desktop-nav .router-link-active,
+.site-header.is-home-shell .desktop-nav .is-board-active,
 .site-header.is-home-shell .nav-dropdown__trigger.is-nav-active {
   box-shadow: inset 0 -2px 0 var(--acc);
 }
@@ -601,16 +646,31 @@ onErrorCaptured(() => {
 .desktop-nav {
   display: flex;
   align-items: center;
-  gap: 20px;
-  font-size: 15px;
+  gap: clamp(12px, 1.35vw, 20px);
+  font-size: 14px;
   white-space: nowrap;
 }
+.announcement-link { white-space:nowrap; text-decoration:underline; font-size:12px; }
 
 .desktop-nav__link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 38px;
   white-space: nowrap;
+}
+
+.desktop-nav__link--notices {
+  position: relative;
+  padding-inline-start: 12px;
+}
+
+.desktop-nav__link--notices::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  height: 16px;
+  border-inline-start: 1px solid var(--divider, var(--line));
 }
 
 .nav-badge {
@@ -640,6 +700,7 @@ onErrorCaptured(() => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 38px;
   font-weight: 700;
   padding: 6px 4px;
   white-space: nowrap;
@@ -994,6 +1055,18 @@ onErrorCaptured(() => {
   background: var(--bg);
   border-top-color: var(--line);
   color: var(--text);
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+}
+
+.mobile-nav__notices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: 8px;
+  background: var(--a10);
+  font-weight: 650;
 }
 
 .mobile-nav__group {
@@ -1021,10 +1094,32 @@ onErrorCaptured(() => {
   cursor: pointer;
 }
 
-@media (max-width: 1080px) {
+@media (min-width: 1281px) and (max-width: 1400px) {
+  .header-inner {
+    gap: 12px;
+    padding-inline: 18px;
+  }
+  .desktop-nav {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .account-dropdown__trigger {
+    max-width: 154px;
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+  .header-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 1280px) {
   .desktop-nav,
   .account-dropdown {
     display: none !important;
+  }
+  .header-actions {
+    margin-inline-start: auto;
   }
   .menu-toggle {
     display: inline-flex !important;
@@ -1084,5 +1179,95 @@ onErrorCaptured(() => {
   cursor: pointer;
   padding: 2px 6px;
   font-size: 12px;
+}
+
+.site-footer {
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.site-footer__inner {
+  width: min(100%, 1240px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 28px 32px;
+  margin-inline: auto;
+  padding: 36px 32px 24px;
+}
+
+.site-footer__brand .brand {
+  width: fit-content;
+  color: var(--text, var(--ink));
+}
+
+.site-footer__nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 24px;
+}
+
+.site-footer__nav h2 {
+  color: var(--text, var(--ink));
+  font-size: 13px;
+  font-weight: 750;
+  margin-bottom: 8px;
+}
+
+.site-footer__nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer__nav a {
+  display: block;
+  width: fit-content;
+  padding-block: 5px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.site-footer__nav a:hover,
+.site-footer__nav .router-link-exact-active {
+  color: var(--acc, var(--blue));
+}
+
+.site-footer .site-footer__caption {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider, var(--line));
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .site-announcement-bar__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: 7px;
+  }
+
+  .site-announcement-bar__title {
+    overflow-wrap: anywhere;
+  }
+
+  .site-announcement-bar__body {
+    display: none;
+  }
+
+  .site-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px 22px 20px;
+  }
+
+  .site-footer__nav a {
+    padding-block: 8px;
+  }
 }
 </style>

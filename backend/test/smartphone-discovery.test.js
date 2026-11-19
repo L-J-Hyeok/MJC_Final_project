@@ -261,9 +261,10 @@ test('discover-smartphone-candidates CLI rejects DB write flags', () => {
   assert.throws(() => cli.parseCliArgs(['--apply']), { code: 'PHASE2_READ_ONLY_VIOLATION' });
   assert.throws(() => cli.parseCliArgs(['--write-db']), { code: 'PHASE2_READ_ONLY_VIOLATION' });
 
-  const parsed = cli.parseCliArgs(['--date', '2026-11-12', '--out', '/tmp/test-out.json']);
+  const outputPath = path.resolve(__dirname, '../../.tmp/test-out.json');
+  const parsed = cli.parseCliArgs(['--date', '2026-11-12', '--out', outputPath]);
   assert.equal(parsed.referenceDate, '2026-11-12');
-  assert.equal(parsed.outputPath, '/tmp/test-out.json');
+  assert.equal(parsed.outputPath, outputPath);
 });
 
 test('generated Phase 2 candidate JSON file passes read-only & schema integrity checks', () => {

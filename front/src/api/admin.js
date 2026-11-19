@@ -1,4 +1,14 @@
-import { request } from './client';
+import { request as apiRequest } from './client';
+
+async function request(path, options) {
+  try { return await apiRequest(path, options); }
+  catch (error) {
+    if (path.startsWith('/api/admin/') && (error.status === 401 || error.code === 'ADMIN_REQUIRED') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('admin-access-lost', { detail: error.status }));
+    }
+    throw error;
+  }
+}
 
 function buildQuery(params = {}) {
   const qs = new URLSearchParams();
@@ -51,8 +61,8 @@ export async function deleteAdminUser(userId) {
   });
 }
 
-export async function fetchAdminAnnouncements() {
-  return request('/api/admin/announcements');
+export async function fetchAdminAnnouncements(signal) {
+  return request('/api/admin/announcements', { signal });
 }
 
 export async function createAdminAnnouncement(payload) {
@@ -69,6 +79,21 @@ export async function toggleAdminAnnouncement(announcementId, active) {
   });
 }
 
+export function updateAdminAnnouncement(id, body) {
+  return request(`/api/admin/announcements/${encodeURIComponent(id)}`, { method: 'PUT', body });
+}
+
+function editorialPath(channel, id) {
+  return '/editorial/' + encodeURIComponent(channel) + (id ? '/' + encodeURIComponent(id) : '');
+}
+
+export const fetchEditorial = (channel, id, signal) => request('/api' + editorialPath(channel, id), { signal });
+export const fetchAdminEditorial = (channel, signal) => request('/api/admin' + editorialPath(channel), { signal });
+export const saveAdminEditorial = (channel, body, id) => request('/api/admin' + editorialPath(channel, id), {
+  method: id ? 'PUT' : 'POST', body,
+});
+export const deleteAdminEditorial = (channel, id) => request('/api/admin' + editorialPath(channel, id), { method: 'DELETE' });
+
 export async function deleteAdminAnnouncement(announcementId) {
   return request(`/api/admin/announcements/${encodeURIComponent(announcementId)}`, {
     method: 'DELETE',
@@ -82,11 +107,20 @@ export async function recordAdminPriceSnapshot(payload) {
   });
 }
 
-export async function fetchPublicAnnouncements() {
-  return request('/api/announcements');
+export async function fetchPublicAnnouncements(signal) {
+  return request('/api/announcements', { signal });
 }
 
 export async function fetchSnapshotTargets(category) {
   const res = await request(`/api/admin/price-targets?category=${encodeURIComponent(category)}`);
   return Array.isArray(res?.data) ? res.data : [];
 }
+export const fetchMenu = () => request('/api/navigation-settings')
+export const saveMenu = visible => request('/api/admin/navigation-settings', { method: 'PUT', body: { visible } })
+export const fetchActivity = days => request('/api/admin/activity?days=' + days)
+export const menuOptions = [
+  { to: '/recommend', label: 'AI 제품 추천' },
+  { to: '/compare', label: '제품 스펙 비교' },
+  { to: '/upgrade', label: '업그레이드' },
+  { to: '/pc', label: '조립 PC · PC-FIT', badge: '준비 중' }
+]
