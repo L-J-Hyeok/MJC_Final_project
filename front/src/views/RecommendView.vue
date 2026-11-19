@@ -518,8 +518,12 @@ const brandsByCategory = {
     { value: 'apple', label: '애플', sub: 'MacBook 시리즈' },
     { value: 'samsung', label: '삼성', sub: '갤럭시북 시리즈' },
     { value: 'lg', label: 'LG', sub: '그램 시리즈' },
-    { value: 'asus', label: 'ASUS', sub: '젠북·비보북 시리즈' },
-    { value: 'lenovo', label: '레노버', sub: '씽크패드 시리즈' }
+    { value: 'asus', label: 'ASUS', sub: '젠북·비보북·ROG 시리즈' },
+    { value: 'lenovo', label: '레노버', sub: '씽크패드·요가 시리즈' },
+    { value: 'hp', label: 'HP', sub: 'OMEN·빅터스·스펙터' },
+    { value: 'dell', label: 'Dell', sub: 'XPS·인스피론 시리즈' },
+    { value: 'acer', label: 'Acer', sub: '스위프트·프레데터' },
+    { value: 'msi', label: 'MSI', sub: '프레스티지·게이밍' }
   ],
   smartwatch: [
     { value: 'samsung', label: '삼성', sub: '갤럭시 워치' },
@@ -530,10 +534,15 @@ const brandsByCategory = {
     { value: 'samsung', label: '삼성', sub: '갤럭시 버즈 시리즈' },
     { value: 'sony', label: '소니', sub: 'WF 시리즈' },
     { value: 'bose', label: '보스', sub: 'QC 시리즈' },
-    { value: 'sennheiser', label: '젠하이저', sub: '모멘텀 시리즈' }
+    { value: 'sennheiser', label: '젠하이저', sub: '모멘텀 시리즈' },
+    { value: 'jbl', label: 'JBL', sub: '투어·라이브 시리즈' },
+    { value: 'lg', label: 'LG', sub: '톤프리 시리즈' }
   ],
   speaker: [
-    { value: 'jbl', label: 'JBL', sub: '블루투스 스피커' }
+    { value: 'jbl', label: 'JBL', sub: '블루투스 스피커' },
+    { value: 'lg', label: 'LG', sub: '엑스붐 시리즈' },
+    { value: 'harman kardon', label: 'Harman Kardon', sub: '오닉스·고플레이 시리즈' },
+    { value: 'sony', label: '소니', sub: 'ULT·SRS 시리즈' }
   ]
 }
 
@@ -568,10 +577,15 @@ const brandSummaryText = computed(() => {
     lg: 'LG',
     asus: 'ASUS',
     lenovo: '레노버',
+    hp: 'HP',
+    dell: 'Dell',
+    acer: 'Acer',
+    msi: 'MSI',
     sony: '소니',
     bose: '보스',
     sennheiser: '젠하이저',
-    jbl: 'JBL'
+    jbl: 'JBL',
+    'harman kardon': 'Harman Kardon'
   }
   return form.brands.map(b => brandMap[b] || b).join(', ')
 })
@@ -755,6 +769,8 @@ async function startConversation() {
     if (!ready.value) throw { code: 'PROFILE_INCOMPLETE' }
 
     let draft = {}
+    let analysisQuestions = []
+    let analysisUncertainties = []
     try {
       const analysisRes = await api.analyze({
         purpose: 'purchase',
@@ -762,71 +778,72 @@ async function startConversation() {
         category: activeCategory.value
       }, controller.signal)
       draft = analysisRes.data?.draft || {}
+      analysisQuestions = Array.isArray(analysisRes.data?.questions) ? analysisRes.data.questions : []
+      analysisUncertainties = Array.isArray(analysisRes.data?.uncertainties) ? analysisRes.data.uncertainties : []
     } catch (_) {
       // If AI analysis times out or falls back, continue with user inputs
     }
 
-    // Merge analyzed conditions into form state for multi-step wizard / subsequent turns
-    if (draft.hard) {
-      if (draft.hard.budget_max_krw) form.budget = draft.hard.budget_max_krw
-      if (Array.isArray(draft.hard.usages) && draft.hard.usages.length) form.usages = [...draft.hard.usages]
-      if (draft.hard.required_os) form.os = draft.hard.required_os
-      if (draft.hard.compatible_os) form.compatible_os = draft.hard.compatible_os
-      if (draft.hard.min_storage_gb) form.min_storage_gb = draft.hard.min_storage_gb
-      if (draft.hard.min_ram_gb) form.min_ram_gb = draft.hard.min_ram_gb
-      if (draft.hard.max_weight_g) form.max_weight_g = draft.hard.max_weight_g
-      if (draft.hard.min_refresh_hz) form.min_refresh_hz = draft.hard.min_refresh_hz
-      if (draft.hard.require_pen !== undefined) form.require_pen = Boolean(draft.hard.require_pen)
-      if (draft.hard.require_keyboard !== undefined) form.require_keyboard = Boolean(draft.hard.require_keyboard)
-      if (draft.hard.require_cellular !== undefined) form.require_cellular = Boolean(draft.hard.require_cellular)
-      if (draft.hard.require_anc !== undefined) form.require_anc = Boolean(draft.hard.require_anc)
-      if (draft.hard.require_water_resistance !== undefined) form.require_water_resistance = Boolean(draft.hard.require_water_resistance)
-      if (draft.hard.require_discrete_gpu !== undefined) form.require_discrete_gpu = Boolean(draft.hard.require_discrete_gpu)
-      if (draft.hard.require_gps !== undefined) form.require_gps = Boolean(draft.hard.require_gps)
-      if (draft.hard.require_wireless_charging !== undefined) form.require_wireless_charging = Boolean(draft.hard.require_wireless_charging)
-      if (Array.isArray(draft.hard.allowed_brands)) form.allowed_brands = [...draft.hard.allowed_brands]
-      if (Array.isArray(draft.hard.unsupported_requirements)) form.unsupported_requirements = [...draft.hard.unsupported_requirements]
+    // 이전 자연어 상담의 임시 필터 상태가 다음 상담으로 누수되지 않도록 초기화 후 이번 draft 기준으로 반영
+    if (draft.hard?.budget_max_krw) form.budget = draft.hard.budget_max_krw
+    if (Array.isArray(draft.hard?.usages) && draft.hard.usages.length) form.usages = [...draft.hard.usages]
+    if (Array.isArray(draft.soft?.preferred_brands) && draft.soft.preferred_brands.length) {
+      form.brands = [...draft.soft.preferred_brands]
     }
-    if (draft.soft) {
-      if (Array.isArray(draft.soft.preferred_brands) && draft.soft.preferred_brands.length) {
-        form.brands = [...draft.soft.preferred_brands]
+    if (Array.isArray(draft.soft?.priorities) && draft.soft.priorities.length) {
+      form.priorities = [...draft.soft.priorities]
+    }
+
+    const isBudgetUnlimited = draft.hard?.budget_unlimited === true
+    const resolvedBudget = isBudgetUnlimited
+      ? null
+      : (draft.hard?.budget_max_krw || (Number(form.budget) > 0 ? Number(form.budget) : null))
+
+    // 예산 미입력(무제한 아님) 또는 분석 단계에서 충돌·확인 질문이 발생한 경우 임의 예산(200만원)으로 강행하지 않고 clarify로 안내
+    if (!isBudgetUnlimited && !resolvedBudget && !(isUpgradeRoute.value && form.deviceId)) {
+      result.value = {
+        status: 'clarify',
+        category: activeCategory.value,
+        items: [],
+        questions: analysisQuestions.length ? analysisQuestions : ['이번 구매의 최대 예산(원)을 알려주세요.'],
+        uncertainties: analysisUncertainties
       }
-      if (Array.isArray(draft.soft.priorities) && draft.soft.priorities.length) {
-        form.priorities = [...draft.soft.priorities]
-      }
-      if (draft.soft.preferred_os) form.os = draft.soft.preferred_os
+      return
     }
 
     const hard = {
-      budget_max_krw: draft.hard?.budget_max_krw || Number(form.budget) || 2000000,
+      ...(isBudgetUnlimited ? { budget_unlimited: true } : (resolvedBudget ? { budget_max_krw: resolvedBudget } : {})),
       usages: (draft.hard?.usages && draft.hard.usages.length) ? draft.hard.usages : (form.usages.length ? form.usages : ['video']),
-      ...(draft.hard?.required_os ? { required_os: draft.hard.required_os } : (form.os ? { required_os: form.os } : {})),
-      ...(draft.hard?.compatible_os ? { compatible_os: draft.hard.compatible_os } : (form.compatible_os ? { compatible_os: form.compatible_os } : {})),
-      ...(draft.hard?.allowed_brands ? { allowed_brands: draft.hard.allowed_brands } : (form.allowed_brands?.length ? { allowed_brands: form.allowed_brands } : {})),
-      ...(draft.hard?.min_storage_gb || form.min_storage_gb ? { min_storage_gb: draft.hard?.min_storage_gb || form.min_storage_gb } : {}),
-      ...(draft.hard?.min_ram_gb || form.min_ram_gb ? { min_ram_gb: draft.hard?.min_ram_gb || form.min_ram_gb } : {}),
-      ...(draft.hard?.max_weight_g || form.max_weight_g ? { max_weight_g: draft.hard?.max_weight_g || form.max_weight_g } : {}),
-      ...(draft.hard?.min_refresh_hz || form.min_refresh_hz ? { min_refresh_hz: draft.hard?.min_refresh_hz || form.min_refresh_hz } : {}),
-      ...(draft.hard?.require_pen || form.require_pen ? { require_pen: true } : {}),
-      ...(draft.hard?.require_keyboard || form.require_keyboard ? { require_keyboard: true } : {}),
-      ...(draft.hard?.require_cellular || form.require_cellular ? { require_cellular: true } : {}),
-      ...(draft.hard?.require_anc || form.require_anc ? { require_anc: true } : {}),
-      ...(draft.hard?.require_water_resistance || form.require_water_resistance ? { require_water_resistance: true } : {}),
-      ...(draft.hard?.require_discrete_gpu || form.require_discrete_gpu ? { require_discrete_gpu: true } : {}),
-      ...(draft.hard?.require_gps || form.require_gps ? { require_gps: true } : {}),
-      ...(draft.hard?.require_wireless_charging || form.require_wireless_charging ? { require_wireless_charging: true } : {}),
-      ...(draft.hard?.unsupported_requirements ? { unsupported_requirements: draft.hard.unsupported_requirements } : (form.unsupported_requirements?.length ? { unsupported_requirements: form.unsupported_requirements } : {}))
+      ...(draft.hard?.required_os ? { required_os: draft.hard.required_os } : {}),
+      ...(draft.hard?.compatible_os ? { compatible_os: draft.hard.compatible_os } : {}),
+      ...(Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length ? { allowed_brands: draft.hard.allowed_brands } : {}),
+      ...(draft.hard?.min_storage_gb ? { min_storage_gb: draft.hard.min_storage_gb } : {}),
+      ...(draft.hard?.min_ram_gb ? { min_ram_gb: draft.hard.min_ram_gb } : {}),
+      ...(draft.hard?.max_weight_g ? { max_weight_g: draft.hard.max_weight_g } : {}),
+      ...(draft.hard?.min_refresh_hz ? { min_refresh_hz: draft.hard.min_refresh_hz } : {}),
+      ...(draft.hard?.require_pen ? { require_pen: true } : {}),
+      ...(draft.hard?.require_keyboard ? { require_keyboard: true } : {}),
+      ...(draft.hard?.require_cellular ? { require_cellular: true } : {}),
+      ...(draft.hard?.require_anc ? { require_anc: true } : {}),
+      ...(draft.hard?.require_water_resistance ? { require_water_resistance: true } : {}),
+      ...(draft.hard?.require_discrete_gpu ? { require_discrete_gpu: true } : {}),
+      ...(draft.hard?.require_gps ? { require_gps: true } : {}),
+      ...(draft.hard?.require_wireless_charging ? { require_wireless_charging: true } : {}),
+      ...(Array.isArray(draft.hard?.unsupported_requirements) && draft.hard.unsupported_requirements.length ? { unsupported_requirements: draft.hard.unsupported_requirements } : {})
     }
 
     const soft = {
-      preferred_brands: draft.soft?.preferred_brands || form.brands || [],
-      priorities: draft.soft?.priorities || form.priorities || [],
-      preferred_os: draft.soft?.preferred_os || form.os || null
+      preferred_brands: Array.isArray(draft.soft?.preferred_brands) ? draft.soft.preferred_brands : (form.brands || []),
+      priorities: Array.isArray(draft.soft?.priorities) ? draft.soft.priorities : (form.priorities || []),
+      preferred_os: draft.soft?.preferred_os || null,
+      ...(draft.soft?.spending_intent ? { spending_intent: draft.soft.spending_intent } : {}),
+      ...(draft.soft?.value_focus ? { value_focus: draft.soft.value_focus } : {})
     }
 
     const recBody = {
       category: activeCategory.value,
       expected_profile_version: profile.value.version,
+      purchase_reason: conversationText.value.trim().slice(0, 300),
       hard,
       soft
     }

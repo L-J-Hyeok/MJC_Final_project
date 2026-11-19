@@ -1004,3 +1004,96 @@ test('Stage 6-A/B/C: Past purchase price separation, casual gaming concession, K
   });
   assert.notEqual(tabUpgradeClarify.upgrade_decision, 'REPLACE');
 });
+
+test('Audit regression guards: budget_limit_met, budget_unlimited, Korean numeral bounds, Gemini value_focus, band intent, Radeon RX, and 5 new brands', async () => {
+  const ai = require('../services/ai-adapter');
+  const validator = require('../services/recommendation-validator');
+  const ranker = require('../services/recommendation-ranker');
+  const catalogEngine = require('../services/catalog-recommendation-engine');
+  const { rankSmartphones } = require('../services/smartphone-ranking');
+  const adapter = ai.createAiAdapter();
+  const env = { AI_PROVIDER: 'mock' };
+
+  // 1. budget_limit_met exact boundary validation & fallback
+  assert.ok(validator.ALLOWED_REASON_CODES.includes('budget_limit_met'));
+  const exactCand = {
+    variant_id: '101', smartphone_id: '10', brand: 'samsung', model_name: 'Galaxy S25 FE',
+    domestic_model_number: 'SM-S731N', os: 'android', storage_gb: 256, ram_gb: 8,
+    screen_inches: 6.7, refresh_hz: 120, battery_mah: 4700, weight_g: 213, released_on_kr: '2025-10-01',
+    price: { observation_id: 500, total_krw: 1000000, budget_basis_krw: 1000000, amount_krw: 1000000, price_source: 'danawa_reference', eligible: true },
+    eligible_reasons: [{ code: 'budget_limit_met', field: 'budget_basis_krw', value: 1000000 }]
+  };
+  const exactCtx = {
+    category: 'smartphone',
+    profile_snapshot: { common: { usages: ['video'] } },
+    purchase_conditions: { hard: { budget_max_krw: 1000000, budget_unlimited: false, usages: ['video'] }, soft: {} },
+    candidates_snapshot: [exactCand],
+    server_ranking: [{ variant_id: '101', rank: 1 }]
+  };
+  const fbOut = ranker.buildFallbackRecommendationOutput({
+    top_candidates: [{ candidate: exactCand, effective_price_krw: 1000000, rank: 1, insufficient_info_notes: [], price_caution: null }]
+  }, exactCtx);
+  const fbCheck = validator.validateRecommendationOutput(fbOut, exactCtx);
+  assert.equal(fbCheck.valid, true);
+  assert.ok(fbCheck.result.items[0].explanation.includes('예산 상한과 정확히 일치합니다'));
+
+  // 2. smartphone-ranking budget_unlimited support
+  const unlimRank = rankSmartphones({
+    candidates: [
+      { variant_id: '1', smartphone_id: '1', brand: 'samsung', os: 'android', ram_gb: 8, storage_gb: 256, battery_mah: 4500, refresh_hz: 120, weight_g: 180, price: { total_krw: 800000, eligible: true } },
+      { variant_id: '2', smartphone_id: '2', brand: 'samsung', os: 'android', ram_gb: 16, storage_gb: 512, battery_mah: 5000, refresh_hz: 120, weight_g: 220, price: { total_krw: 1800000, eligible: true } }
+    ],
+    hard: { budget_max_krw: null, budget_unlimited: true, usages: ['gaming'] },
+    soft: { spending_intent: 'premium' },
+    spendingStyle: 'premium',
+    measurements: new Map(),
+    ownedModels: []
+  });
+  assert.deepEqual(unlimRank.selectedIds, ['2', '1']);
+
+  // 3. Korean numeral false-positive guards & band spending_intent guard
+  assert.equal(ai.parseBudgetRangeKrw('화면이 만족스러운 스마트폰 추천해줘').maxKrw, null);
+  assert.equal(ai.parseBudgetRangeKrw('아이만 쓸 태블릿 추천해줘').maxKrw, null);
+  assert.equal(ai.parseBudgetRangeKrw('백오십만원 이하 노트북').maxKrw, 1500000);
+  assert.equal(ai.detectSpendingIntent('60만원대 스마트폰 추천해줘'), null);
+  assert.equal(ai.detectSpendingIntent('80만원 초반 노트북 추천해줘'), null);
+
+  // 4. Gemini spending_intent:'value' + value_focus:'performance' preservation
+  const vVal = validator.validateAnalysisOutput('purchase', {
+    draft: { hard: { budget_max_krw: 1000000, usages: ['gaming'] }, soft: { spending_intent: 'value', value_focus: 'performance' } },
+    questions: [], uncertainties: []
+  }, '100만원 이하 성능 가성비 폰 추천해줘', 'smartphone');
+  assert.equal(vVal.draft.soft.spending_intent, 'value');
+  assert.equal(vVal.draft.soft.value_focus, 'performance');
+
+  // 5. New 5 brands (HP, Dell, Acer, MSI, Harman Kardon) + negation + '인맥에서' guard + Radeon RX
+  const hpRes = await adapter.analyze({ purpose: 'purchase', text: '150만원 이하 무조건 HP만 게이밍 노트북 추천해줘', category: 'laptop' }, env);
+  assert.deepEqual(validator.validateAnalysisOutput('purchase', hpRes.output, '150만원 이하 무조건 HP만 게이밍 노트북 추천해줘', 'laptop').draft.hard.allowed_brands, ['hp']);
+  const hkRes = await adapter.analyze({ purpose: 'purchase', text: '40만원 이하 하만카돈 스피커 추천해줘', category: 'speaker' }, env);
+  assert.deepEqual(validator.validateAnalysisOutput('purchase', hkRes.output, '40만원 이하 하만카돈 스피커 추천해줘', 'speaker').draft.soft.preferred_brands, ['harman kardon']);
+  const noAppleRes = await adapter.analyze({ purpose: 'purchase', text: '150만원 이하 인맥에서 추천받은 업무용 노트북', category: 'laptop' }, env);
+  assert.equal(noAppleRes.output.draft.soft.preferred_brands, undefined);
+
+  const validBrands = catalogEngine.validateCatalogRecommendationInput({
+    expected_profile_version: 1,
+    hard: { budget_max_krw: 2000000, usages: ['gaming'], allowed_brands: ['hp', 'dell', 'acer', 'msi'] },
+    soft: { preferred_brands: ['hp'], spending_intent: 'budget_saver' }
+  }, 'laptop');
+  assert.deepEqual(validBrands.hard.allowed_brands, ['hp', 'dell', 'acer', 'msi']);
+
+  const amdLap = {
+    category: 'laptop', model_id: '1', sku_id: '1', brand: 'HP', brand_lower: 'hp',
+    model_name: 'HP Victus 16', model_number: 'HP-V16', released_on: '2026-01-10',
+    storage_gb: 512, ram_gb: 16, screen_inches: 16, refresh_hz: 144, battery_wh: 70, weight_g: 2300,
+    specifications: { os: 'Windows 11', gpu: 'AMD Radeon RX 7600S', screen_inches: 16, refresh_hz: 144, battery_wh: 70 },
+    options: { cpu: 'Ryzen 7' },
+    price: { amount_krw: 1100000, price_source: 'danawa_reference' }
+  };
+  const amdRank = catalogEngine.rankCatalogCandidates({
+    category: 'laptop',
+    candidates: [amdLap],
+    purchaseConditions: { hard: { budget_max_krw: 1500000, usages: ['gaming'] }, soft: {} }
+  });
+  assert.equal(amdRank.top_candidates[0]._internal_metric_scores.cpu_gpu, 1.0);
+  assert.ok(amdRank.top_candidates[0].candidate.eligible_reasons.some(r => r.code === 'discrete_gpu_equipped'));
+});

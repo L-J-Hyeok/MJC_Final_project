@@ -121,6 +121,10 @@ function prepare(state) {
     hard.min_storage_gb = Math.max(hard.min_storage_gb || 0, a.used_storage);
   }
   const body = { expected_profile_version: state.version, hard, soft: state.soft };
+  if (!state.upgrade && state.text && (!catalog.requiresFlagship(state.text) || unresolved.length)) {
+    const trimmedReason = [...String(state.text).trim()].slice(0, 300).join('');
+    if (trimmedReason) body.purchase_reason = trimmedReason;
+  }
   if (state.upgrade) {
     body.replacement_device_id = state.deviceId;
     body.purchase_reason = (reason && (!unresolved.length && catalog.requiresFlagship(reason) && state.hard.unsupported_requirements?.some(catalog.requiresFlagship) ? '사용자가 교체 조건을 수정했습니다.' : reason)) || (happy ? '현재 기기 사용에 특별한 불편이 없습니다.' : null);

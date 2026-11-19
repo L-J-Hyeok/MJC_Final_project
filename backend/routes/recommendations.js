@@ -520,7 +520,6 @@ async function runRecommendation(uid, body, send, { conversational = false } = {
           } : {})
         } : {}),
         representative_variant_id: String(candidate.variant_id),
-        recommendation_score: Number((entry._internal_score * 100).toFixed(2)),
         color_options: [...colors.values()]
       };
     });
@@ -805,7 +804,7 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
       purchase_conditions: purchaseConditions,
       candidates: [],
       ranking_result: rankingResult,
-      questions: catalogEngine.buildCatalogRelaxationQuestions(input.category, input.hard),
+      questions: catalogEngine.buildCatalogRelaxationQuestions(input.category, input.hard, rankingResult.excluded_candidates),
       price_availability: priceAvailability
     };
   }

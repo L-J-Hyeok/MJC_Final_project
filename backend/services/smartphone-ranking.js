@@ -1,5 +1,8 @@
 'use strict';
 
+// Legacy standalone ranking helper kept for unit-test compatibility.
+// Production smartphone recommendation ranking is unified on ./recommendation-ranker.js.
+
 const { effectiveBudgetPriceKrw } = require('./smartphone-catalog');
 const officialCatalog = require('../data/smartphone-official-specs-2026-11-16.json');
 
@@ -114,12 +117,15 @@ function rankSmartphones({ candidates, hard, soft, spendingStyle, measurements, 
   const isPremium = effectiveStyle === 'premium' && !soft?.value_focus;
   const isBudgetSaver = effectiveStyle === 'budget_saver' && !soft?.value_focus;
   const valueOriented = !isPremium && (Boolean(soft?.value_focus) || effectiveStyle === 'value' || isBudgetSaver);
+  const hasBudgetLimit = !hard?.budget_unlimited && Number.isFinite(hard?.budget_max_krw) && hard.budget_max_krw > 0;
   const entries = candidates.flatMap(candidate => {
     const price = effectiveBudgetPriceKrw({ ...candidate.price, eligible: candidate.price?.eligible !== false });
-    return price !== null && price <= hard.budget_max_krw
+    return price !== null && (!hasBudgetLimit || price <= hard.budget_max_krw)
       ? [{ id: String(candidate.variant_id), candidate, price }]
       : [];
   });
+  const maxObservedPrice = entries.length > 0 ? Math.max(...entries.map(entry => entry.price)) : 0;
+  const budgetCeiling = hasBudgetLimit ? hard.budget_max_krw : (maxObservedPrice > 0 ? maxObservedPrice : 1);
   const priorities = effectivePriorities(hard, soft);
   const dimensions = priorities.map(key => makeDimension(key, entries, measurements, valueOriented));
   const primary = priorities[0];
@@ -140,7 +146,7 @@ function rankSmartphones({ candidates, hard, soft, spendingStyle, measurements, 
     );
     let priceComponent;
     if (isBudgetSaver) {
-      priceComponent = (1 - price / hard.budget_max_krw) * 120;
+      priceComponent = (1 - price / budgetCeiling) * 120;
     } else if (isPremium) {
       // 프리미엄 모드는 가격 자체가 아닌 실제 플래그십 하드웨어 스펙(RAM·저장용량·배터리·주사율)으로 우위를 판정
       priceComponent = ((candidate.ram_gb || 0) / 16) * 10 +
@@ -148,7 +154,7 @@ function rankSmartphones({ candidates, hard, soft, spendingStyle, measurements, 
         ((candidate.battery_mah || 0) / 5000) * 5 +
         ((candidate.refresh_hz || 60) / 120) * 4;
     } else {
-      priceComponent = (1 - price / hard.budget_max_krw) * (valueOriented ? 16 : 8);
+      priceComponent = (1 - price / budgetCeiling) * (valueOriented ? 16 : 8);
     }
     entry.score = priceComponent +
       (brandMatch ? 5 : 0) + (osMatch ? 4 : 0) + (ownedMatch ? 1 : 0);

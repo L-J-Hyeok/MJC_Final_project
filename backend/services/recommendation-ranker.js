@@ -678,6 +678,7 @@ function buildFallbackItemText(entry, soft = {}) {
   else if (soft?.value_focus === 'camera') pros.push('가격 대비 카메라 우수');
   for (const r of (cand.eligible_reasons || []).slice(0, 3)) {
     if (r.code === 'budget_headroom') pros.push(`예산 대비 ${Number(r.value).toLocaleString('ko-KR')}원 여유`);
+    else if (r.code === 'budget_limit_met') pros.push(`예산 상한(${Number(r.value).toLocaleString('ko-KR')}원)에 딱 맞는 구성`);
     else if (r.code === 'storage_meets_requirement') pros.push(`저장 용량 ${r.value}GB 조건 충족`);
     else if (r.code === 'preferred_brand_match') pros.push(`선호 제조사(${r.value}) 일치`);
     else if (r.code === 'preferred_os_match') pros.push(`선호 운영체제(${r.value}) 일치`);

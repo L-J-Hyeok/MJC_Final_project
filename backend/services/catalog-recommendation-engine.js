@@ -3,10 +3,11 @@
 const { QueryTypes } = require('sequelize');
 const catalog = require('./smartphone-catalog');
 const { categories } = require('./catalog-validation');
+const { resolveProductImages } = require('./product-image-resolver');
 
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
 const ALL_CATEGORIES = ['smartphone', ...COMMON_CATEGORIES];
-const COMMON_BRANDS = ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'sony', 'bose', 'sennheiser', 'jbl'];
+const COMMON_BRANDS = ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'];
 const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
 const PRIORITIES = ['battery', 'camera', 'performance', 'portability', 'display'];
 const MAX_RECOMMENDED_ITEMS = 3;
@@ -25,10 +26,15 @@ const BRAND_DISPLAY_NAMES = Object.freeze({
   lg: 'LG전자',
   lenovo: 'Lenovo',
   asus: 'ASUS',
+  hp: 'HP',
+  dell: 'Dell',
+  acer: 'Acer',
+  msi: 'MSI',
   sony: 'Sony',
   bose: 'Bose',
   sennheiser: 'Sennheiser',
-  jbl: 'JBL'
+  jbl: 'JBL',
+  'harman kardon': 'Harman Kardon'
 });
 
 const ALLOWED_CATALOG_REASON_CODES = Object.freeze([
@@ -215,7 +221,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
 
   let allowed_brands = null;
   if (h.allowed_brands !== undefined && h.allowed_brands !== null) {
-    if (!Array.isArray(h.allowed_brands) || h.allowed_brands.length < 1 || h.allowed_brands.length > 9) {
+    if (!Array.isArray(h.allowed_brands) || h.allowed_brands.length < 1 || h.allowed_brands.length > COMMON_BRANDS.length) {
       throw catalog.fail('INVALID_INPUT', 422);
     }
     const normalized = h.allowed_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : '');
@@ -290,7 +296,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
 
   let preferred_brands = [];
   if (rawSoft.preferred_brands !== undefined && rawSoft.preferred_brands !== null) {
-    if (!Array.isArray(rawSoft.preferred_brands) || rawSoft.preferred_brands.length > 9) {
+    if (!Array.isArray(rawSoft.preferred_brands) || rawSoft.preferred_brands.length > COMMON_BRANDS.length) {
       throw catalog.fail('INVALID_INPUT', 422);
     }
     const normPref = rawSoft.preferred_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : '');
@@ -741,7 +747,7 @@ function buildEligibleReasonsForCatalog(cand, hard = {}, soft = {}) {
   }
   if (cand.category === 'laptop') {
     const gpuStr = String(opts.gpu || specs.gpu || '');
-    if (/NVIDIA|RTX|GeForce/i.test(gpuStr)) {
+    if (/NVIDIA|RTX|GeForce|Radeon\s+RX/i.test(gpuStr)) {
       reasons.push({ code: 'discrete_gpu_equipped', field: 'gpu', value: gpuStr });
     }
     if (cand.refresh_hz != null && cand.refresh_hz >= 120) {
@@ -928,7 +934,7 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
       : (ramNorm ?? storageNorm);
 
     const gpuStr = String(opts.gpu || specs.gpu || '');
-    const hasDiscreteGpu = /NVIDIA|RTX|GeForce/i.test(gpuStr);
+    const hasDiscreteGpu = /NVIDIA|RTX|GeForce|Radeon\s+RX/i.test(gpuStr);
     const hasIntegratedGpu = Boolean(gpuStr);
     metricScores.cpu_gpu = hasDiscreteGpu ? 1.0 : (hasIntegratedGpu ? 0.72 : 0.60);
     notes.push('CPU·GPU 명칭으로 임의 벤치마크 점수를 생성하지 않고 확인된 코어·외장그래픽 구성과 RAM·SSD 용량을 반영했습니다.');
@@ -1115,7 +1121,7 @@ function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}) {
   }
 
   const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
-  if (effectiveStyle === 'budget_saver') weights.budget_fit += 0.35;
+  if (effectiveStyle === 'budget_saver') weights.budget_fit += 1.50;
   else if (effectiveStyle === 'value') weights.budget_fit += 0.14;
   else if (effectiveStyle === 'premium') {
     weights.budget_fit = 0.04;
@@ -1598,6 +1604,7 @@ function validateCatalogRecommendationOutput(aiOutput, aiContext, rankingResult 
         specifications: cand.specifications,
         options: cand.options,
         objective_summary: buildCatalogObjectiveSummary(cand),
+        ...resolveProductImages(cand),
         sources: cand.sources
       },
       price: { ...cand.price },

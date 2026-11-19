@@ -127,7 +127,7 @@
                 <template v-else-if="item.category === 'smartwatch'">
                   <div class="stat-tile">
                     <dt>호환 OS</dt>
-                    <dd>{{ item.product?.specifications?.os_compatibility || item.specifications?.os_compatibility || (item.product?.brand === 'Apple' ? 'iOS' : 'Android') }}</dd>
+                    <dd>{{ formatCompatibleOs(item) }}</dd>
                   </div>
                   <div class="stat-tile">
                     <dt>연결</dt>
@@ -406,6 +406,21 @@ function priceAmount(p) {
   if (isDanawaRef(p)) return valid(p.amount_krw) ? p.amount_krw : null
   if (development(p)) return valid(p.budget_basis_krw) ? p.budget_basis_krw : (valid(p.amount_krw) ? p.amount_krw : null)
   return isVerifiedPrice(p) && valid(p.total_krw) ? p.total_krw : null
+}
+
+function formatCompatibleOs(item) {
+  const raw = item.product?.specifications?.compatible_os
+    ?? item.specifications?.compatible_os
+    ?? item.product?.specifications?.os_compatibility
+    ?? item.specifications?.os_compatibility
+  if (Array.isArray(raw)) {
+    const joined = raw.map(v => String(v || '').trim()).filter(Boolean).join(' / ')
+    if (joined) return joined
+  } else if (typeof raw === 'string' && raw.trim()) {
+    return raw.trim()
+  }
+  const brand = String(item.product?.brand || '').toLowerCase()
+  return brand === 'apple' ? 'iOS' : 'Android'
 }
 
 function priceLabel(p) {

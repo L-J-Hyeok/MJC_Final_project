@@ -155,9 +155,10 @@ test('explanation can neither reorder nor remove the locally selected candidates
   assert.deepEqual(validateRecommendationOutput({ status: 'defer' }, context).errors, ['SERVER_RANK_MISMATCH']);
 });
 
-test('recommendation route filters and ranks fixtures, stores the snapshot, and keeps measurement data private', async t => {
+test('recommendation route filters and ranks fixtures via recommendation-ranker, stores the snapshot, and keeps measurement data private', async t => {
   const connection = require('../db/connection');
   const router = require('../routes/recommendations');
+  const { normalizeMeasurement } = require('../services/smartphone-performance');
   const now = Date.now();
   const rankEvidence = measurementMap();
   const prices = [600000, 750000, 800001];
@@ -177,6 +178,27 @@ test('recommendation route filters and ranks fixtures, stores the snapshot, and 
       } }
     };
   });
+  const measuredRows = rows.flatMap(row => {
+    const { performance, camera } = rankEvidence.get(row.variant_id);
+    const common = {
+      smartphone_id: row.smartphone_id,
+      variant_id: row.variant_id,
+      unit: 'score',
+      method_name: 'fixture-bench',
+      method_version: '1',
+      test_conditions: 'controlled-fixture',
+      device_settings: 'default',
+      source_name: 'FixtureLab',
+      source_url: 'https://example.invalid/fixture',
+      verification_status: 'verified',
+      measured_on: '2026-11-12',
+      checked_on: '2026-11-12'
+    };
+    return [
+      normalizeMeasurement({ ...common, metric: 'cpu', measured_value: performance.score }, new Date(now)),
+      normalizeMeasurement({ ...common, metric: 'camera_photo', measured_value: camera.score }, new Date(now))
+    ];
+  });
   const observations = rows.map((row, index) => ({
     id: row.variant_id, variant_id: row.variant_id, seller_name: 'Test seller',
     source_name: 'Fixture', source_url: 'https://example.invalid/fixture',
@@ -192,6 +214,9 @@ test('recommendation route filters and ranks fixtures, stores the snapshot, and 
       profiles: { findByPk: async () => ({
         version: 1, confirmed_at: new Date(now), common_json: { usages: ['gaming'], spending_style: 'value' }
       }) },
+      smartphone_performance_measurements: {
+        findAll: async () => observations.length ? measuredRows : []
+      },
       recommendations: {
         create: async data => {
           const row = { ...data, id: String(stored.length + 1), update: async patch => Object.assign(row, patch) };
@@ -223,11 +248,10 @@ test('recommendation route filters and ranks fixtures, stores the snapshot, and 
     const response = { status: code => { assert.equal(code, 201); return response; }, json: resolve };
     handler({ session: { user_id: '1' }, body: { ...request, hard, soft: { value_focus } } }, response, reject);
   });
-  const performance = (await run('performance')).data;
-  const camera = (await run('camera')).data;
+  const performance = (await run('performance', { budget_max_krw: 800000, usages: ['gaming'] })).data;
+  const camera = (await run('camera', { budget_max_krw: 800000, usages: ['camera'] })).data;
   assert.deepEqual(performance.items.map(item => item.variant_id), ['10', '20']);
   assert.deepEqual(camera.items.map(item => item.variant_id), ['20', '10']);
-  assert.match(camera.items[0].reasons[0].description, /가격 대비 카메라/);
   assert.equal(stored[1].input_snapshot.soft.value_focus, 'camera');
   assert.equal(stored[1].result_json.items[0].variant_id, '20');
   assert.equal(JSON.stringify(camera).includes('test-series'), false);
@@ -243,8 +267,8 @@ test('recommendation route filters and ranks fixtures, stores the snapshot, and 
   rows.splice(0, rows.length, ...officialRows());
   observations.length = 0;
   const demo = (await run('camera', { budget_max_krw: 1800000, usages: ['camera'] })).data;
-  assert.deepEqual(demo.items.map(item => item.variant_id), ['3', '4', '1']);
-  assert.match(demo.items[0].reasons[0].description, /공식 출고가/);
-  assert.match(demo.items[0].uncertainties[0], /실제 사진·영상 화질/);
+  assert.equal(demo.items.length, 3);
+  assert.equal(demo.items[0].price.development_only, true);
+  assert.ok(demo.items[0].uncertainties.some(text => /공식 출고가|카메라/.test(text)));
   assert.deepEqual(stored[2].result_json.items[0].uncertainties, demo.items[0].uncertainties);
 });

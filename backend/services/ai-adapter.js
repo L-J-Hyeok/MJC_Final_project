@@ -132,9 +132,12 @@ function parseBudgetRangeKrw(text) {
   if (wonMatch) return { minKrw: null, maxKrw: Number(wonMatch[1].replace(/,/g, '')) };
 
   // 6. 한글 수사 금액 표현 ("백오십만원", "백만원", "팔십만원", "이백만원")
-  const korManMatch = t.match(/((?:(?:일|이|삼|사|오|육|칠|팔|구)?백)?\s*(?:(?:일|이|삼|사|오|육|칠|팔|구)?십)?\s*(?:일|이|삼|사|오|육|칠|팔|구)?)\s*만\s*원?/);
-  if (korManMatch && korManMatch[1] && korManMatch[1].trim()) {
-    const manCount = parseKoreanWordManCount(korManMatch[1].replace(/\s+/g, ''));
+  // 일반 문장("화면이 만족스러운", "아이만 쓸")의 "이+만" 오매칭을 막기 위해 앞뒤 한글 경계를 검사하고,
+  // 1~9 단독 수사는 반드시 "원"이 뒤따를 때만 금액으로 인식한다.
+  const korManMatch = t.match(/(?<![가-힣])((?:(?:일|이|삼|사|오|육|칠|팔|구)?백(?:\s*(?:(?:일|이|삼|사|오|육|칠|팔|구)?십)?(?:\s*(?:일|이|삼|사|오|육|칠|팔|구))?)?|(?:일|이|삼|사|오|육|칠|팔|구)?십(?:\s*(?:일|이|삼|사|오|육|칠|팔|구))?)\s*만(?:\s*원)?|(?:일|이|삼|사|오|육|칠|팔|구)\s*만\s*원)(?![가-힣])/);
+  if (korManMatch && korManMatch[1]) {
+    const numPart = korManMatch[1].replace(/\s*만(?:\s*원)?\s*$/, '').replace(/\s+/g, '');
+    const manCount = parseKoreanWordManCount(numPart);
     if (manCount !== null) return { minKrw: null, maxKrw: manCount * 10000 };
   }
 
@@ -189,10 +192,15 @@ function detectNegations(text) {
     ['lg', new RegExp(String.raw`(?:\bLG\b|엘지|그램|울트라기어)` + negSuffix, 'i')],
     ['lenovo', new RegExp(String.raw`(?:레노버|씽크패드|아이디어패드|요가\s*슬림|리전)` + negSuffix, 'i')],
     ['asus', new RegExp(String.raw`(?:아수스|에이수스|\bASUS\b|젠북|비보북|제피러스)` + negSuffix, 'i')],
+    ['hp', new RegExp(String.raw`(?:\bHP\b|에이치피|오멘|\bOMEN\b|빅터스|\bVictus\b|스펙터|파빌리온|엔비)` + negSuffix, 'i')],
+    ['dell', new RegExp(String.raw`(?:\bDell\b|델|\bXPS\b|인스피론|래티튜드|에일리언웨어)` + negSuffix, 'i')],
+    ['acer', new RegExp(String.raw`(?:\bAcer\b|에이서|스위프트|프레데터|니트로)` + negSuffix, 'i')],
+    ['msi', new RegExp(String.raw`(?:\bMSI\b|엠에스아이|스텔스|프레스티지|카타나|사이보그)` + negSuffix, 'i')],
     ['sony', new RegExp(String.raw`(?:소니|\bSONY\b|링크버즈|wf-1000)` + negSuffix, 'i')],
     ['bose', new RegExp(String.raw`(?:보스|\bBOSE\b|qc\s*ultra)` + negSuffix, 'i')],
     ['sennheiser', new RegExp(String.raw`(?:젠하이저|모멘텀)` + negSuffix, 'i')],
-    ['jbl', new RegExp(String.raw`(?:\bJBL\b|플립\s*7|\bflip\s*7\b)` + negSuffix, 'i')]
+    ['jbl', new RegExp(String.raw`(?:\bJBL\b|플립\s*7|\bflip\s*7\b)` + negSuffix, 'i')],
+    ['harman kardon', new RegExp(String.raw`(?:하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱)` + negSuffix, 'i')]
   ];
   for (const [brand, rx] of brandNegPatterns) {
     if (rx.test(t)) negatedBrands.add(brand);
@@ -265,7 +273,7 @@ function detectLogicalConflicts({ category = 'smartphone', hard = {}, soft = {} 
     if (brands.length === 1 && brands[0] === 'apple' && os === 'android') brandOsConflict = true;
   } else if (category === 'laptop') {
     if (brands.length === 1 && brands[0] === 'apple' && os === 'windows') brandOsConflict = true;
-    if (brands.length > 0 && brands.every(b => ['samsung', 'lg', 'lenovo', 'asus'].includes(b)) && os === 'macos') brandOsConflict = true;
+    if (brands.length > 0 && brands.every(b => ['samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi'].includes(b)) && os === 'macos') brandOsConflict = true;
   } else if (category === 'smartwatch') {
     if (brands.length === 1 && brands[0] === 'apple' && hard.compatible_os === 'android') brandOsConflict = true;
     if (brands.length === 1 && brands[0] === 'samsung' && hard.compatible_os === 'ios') brandOsConflict = true;
@@ -296,7 +304,9 @@ function detectSpendingIntent(text) {
   const budgetSaverPattern = /무조건\s*(?:제일\s*|가장\s*)?(?:싼|저렴한)|(?:제일|가장)\s*(?:싼|저렴한)\s*(?:거|걸로|폰|모델|노트북|태블릿|기기)|최저가\s*(?:위주|우선|로|만)|돈\s*(?:최대한\s*)?아끼|최대한\s*(?:싸게|저렴하게)|일단\s*싼\s*(?:거|걸로)/i;
 
   const range = parseBudgetRangeKrw(text);
+  const isBandOnly = /\d{1,4}\s*만\s*원?\s*(?:초반|중반|후반|대)/.test(t) && !/(?:이상|부터|~|-|에서)\s*\d/.test(t);
   const budgetTierMinTriggered = Boolean(
+    !isBandOnly &&
     range.minKrw !== null &&
     range.maxKrw !== null &&
     range.minKrw >= 500000 &&
@@ -468,14 +478,19 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
 
   const brandPatterns = [
     { brand: 'samsung', strict: /삼성만|갤럭시만|갤탭만|갤북만|버즈만|갤워치만|무조건\s*(?:삼성|갤럭시)/i, soft: /삼성|갤럭시|갤탭|갤북|버즈|갤워치/i },
-    { brand: 'apple', strict: /애플만|아이패드만|아패만|맥북만|맥프만|맥에만|애플\s*워치만|에어팟만|무조건\s*(?:애플|아이패드|맥북|애플\s*워치|에어팟)/i, soft: /애플|아이패드|아패|맥북|맥프|맥에|애플\s*워치|에어팟|\bipad\b|\bmacbook\b|\bairpods\b/i },
+    { brand: 'apple', strict: /애플만|아이패드만|아패만|맥북만|맥프만|(?<![가-힣])맥에만|애플\s*워치만|에어팟만|무조건\s*(?:애플|아이패드|맥북|애플\s*워치|에어팟)/i, soft: /애플|아이패드|아패|맥북|맥프|(?<![가-힣])맥에|애플\s*워치|에어팟|\bipad\b|\bmacbook\b|\bairpods\b/i },
     { brand: 'lg', strict: /LG만|엘지만|그램만|무조건\s*(?:LG|엘지|그램)/i, soft: /\bLG\b|엘지|그램|울트라기어/i },
     { brand: 'lenovo', strict: /레노버만|씽크패드만|무조건\s*(?:레노버|씽크패드)/i, soft: /레노버|씽크패드|아이디어패드|요가\s*슬림|리전/i },
     { brand: 'asus', strict: /아수스만|에이수스만|ASUS만|젠북만|무조건\s*(?:아수스|에이수스|ASUS)/i, soft: /아수스|에이수스|\bASUS\b|젠북|비보북|제피러스/i },
+    { brand: 'hp', strict: /\bHP만|에이치피만|오멘만|\bOMEN만|빅터스만|무조건\s*(?:HP|에이치피|오멘|빅터스)/i, soft: /\bHP\b|에이치피|오멘|\bOMEN\b|빅터스|\bVictus\b|스펙터|파빌리온|엔비/i },
+    { brand: 'dell', strict: /\bDell만|델만|\bXPS만|무조건\s*(?:Dell|델|XPS)/i, soft: /\bDell\b|(?<![가-힣])델(?![가-힣])|\bXPS\b|인스피론|래티튜드|에일리언웨어/i },
+    { brand: 'acer', strict: /\bAcer만|에이서만|스위프트만|무조건\s*(?:Acer|에이서)/i, soft: /\bAcer\b|에이서|스위프트|프레데터|니트로/i },
+    { brand: 'msi', strict: /\bMSI만|엠에스아이만|무조건\s*(?:MSI|엠에스아이)/i, soft: /\bMSI\b|엠에스아이|스텔스|프레스티지|카타나|사이보그/i },
     { brand: 'sony', strict: /소니만|SONY만|무조건\s*(?:소니|SONY)/i, soft: /소니|\bSONY\b|링크버즈|wf-1000/i },
     { brand: 'bose', strict: /보스만|BOSE만|무조건\s*(?:보스|BOSE)/i, soft: /보스|\bBOSE\b|qc\s*ultra/i },
     { brand: 'sennheiser', strict: /젠하이저만|무조건\s*젠하이저/i, soft: /젠하이저|모멘텀/i },
-    { brand: 'jbl', strict: /JBL만|무조건\s*JBL/i, soft: /\bJBL\b|플립\s*7|\bflip\s*7\b/i }
+    { brand: 'jbl', strict: /JBL만|무조건\s*JBL/i, soft: /\bJBL\b|플립\s*7|\bflip\s*7\b/i },
+    { brand: 'harman kardon', strict: /하만\s*카돈만|Harman\s*Kardon만|무조건\s*(?:하만\s*카돈|Harman\s*Kardon)/i, soft: /하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱/i }
   ];
 
   const allowed_brands = [];
@@ -543,7 +558,7 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
   const require_cellular = (category === 'tablet' || category === 'smartwatch') && /셀룰러|LTE|5G\s*개통|단독\s*개통/i.test(t) ? true : null;
   const require_water_resistance = ['smartwatch', 'earbuds', 'speaker'].includes(category) && (implicit.inferredFlags.require_water_resistance || /방수|방진|IP[0-9X]{2}|수영|우천/i.test(t)) ? true : null;
   const require_gps = category === 'smartwatch' && (implicit.inferredFlags.require_gps || /GPS\s*필수|단독\s*GPS/i.test(t)) ? true : null;
-  const require_discrete_gpu = category === 'laptop' && /외장\s*그래픽|외장\s*GPU|RTX|지포스/i.test(t) ? true : null;
+  const require_discrete_gpu = category === 'laptop' && /외장\s*그래픽|외장\s*GPU|RTX|지포스|Radeon\s*RX|라데온\s*RX/i.test(t) ? true : null;
   if (category === 'earbuds' && /오픈형|커널형|인이어|귀\s*(?:안\s*아픈|아픈|답답)/i.test(t)) {
     uncertainties.push('착용 형태(오픈형 vs 커널형 인이어)는 정형 사양 필터에 포함되지 않으므로 추천 결과에서 상세 구성을 확인해 주세요.');
   }
@@ -1211,7 +1226,7 @@ const SYSTEM_ANALYSIS_INSTRUCTION = [
   '- spending_intent: budget_saver, value, balanced, premium',
   '- mobility: low, medium, high',
   '- ecosystem: none, android, apple, mixed',
-  '- brands: samsung, apple, lg, lenovo, asus, sony, bose, sennheiser, jbl (소문자)',
+  '- brands: samsung, apple, lg, lenovo, asus, hp, dell, acer, msi, sony, bose, sennheiser, jbl, harman kardon (소문자)',
   '- os: android, ios, macos, windows',
   '- compatible_os: android, ios',
   '- priorities: battery, camera, performance, portability, display',

@@ -17,6 +17,7 @@ const ALLOWED_REASON_CODES = [
   'storage_meets_requirement',
   'lighter_than_owned',
   'budget_headroom',
+  'budget_limit_met',
   'eligible_price',
   'preferred_brand_match',
   'preferred_os_match',
@@ -217,7 +218,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     const normalizedAllowedBrands = Array.isArray(rawHard.allowed_brands)
       ? rawHard.allowed_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b)
       : rawHard.allowed_brands;
-    const allowedBrands = (cleanEnumArray(normalizedAllowedBrands, catalogEngine.COMMON_BRANDS, 9) || []).filter(b => !neg.negatedBrands.has(b));
+    const allowedBrands = (cleanEnumArray(normalizedAllowedBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []).filter(b => !neg.negatedBrands.has(b));
     if (allowedBrands.length) hard.allowed_brands = allowedBrands;
 
     const reqOs = cleanOptionalEnum(
@@ -282,7 +283,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     const normalizedPrefBrands = Array.isArray(rawSoft.preferred_brands)
       ? rawSoft.preferred_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b)
       : rawSoft.preferred_brands;
-    const prefBrands = (cleanEnumArray(normalizedPrefBrands, catalogEngine.COMMON_BRANDS, 9) || []).filter(b => !neg.negatedBrands.has(b));
+    const prefBrands = (cleanEnumArray(normalizedPrefBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []).filter(b => !neg.negatedBrands.has(b));
     if (prefBrands.length) soft.preferred_brands = prefBrands;
 
     const priorities = cleanEnumArray(rawSoft.priorities, PRIORITIES, 5) || [];
@@ -304,7 +305,8 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     if (spendIntent) {
       soft.spending_intent = spendIntent;
     }
-    if (focus !== undefined && !spendIntent && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
+    const blocksValueFocus = spendIntent === 'budget_saver' || spendIntent === 'premium';
+    if (focus !== undefined && !blocksValueFocus && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
       soft.value_focus = focus;
     }
 
@@ -386,7 +388,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   const minStorage = cleanOptionalInt(rawHard.min_storage_gb, 1, 4096);
   if (minStorage !== undefined) hard.min_storage_gb = minStorage;
   const maxWeight = cleanOptionalInt(rawHard.max_weight_g, 1, 2000);
-  const statedWeight = Array.from(text.matchAll(/(\d{1,4})\s*(?:g|그램)\s*이하/gi), match => Number(match[1]))
+  const statedWeight = Array.from(text.matchAll(/(\d{1,4})\s*(?:g|그램)\s*(?:이하|미만)/gi), match => Number(match[1]))
     .filter(weight => weight >= 1 && weight <= 2000);
   if (statedWeight.length || maxWeight !== undefined) hard.max_weight_g = Math.min(maxWeight ?? 2000, ...statedWeight);
   const minRefresh = cleanOptionalInt(rawHard.min_refresh_hz, 1, 1000);
@@ -414,7 +416,8 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   if (spendIntent) {
     soft.spending_intent = spendIntent;
   }
-  if (focus !== undefined && !spendIntent && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
+  const blocksValueFocus = spendIntent === 'budget_saver' || spendIntent === 'premium';
+  if (focus !== undefined && !blocksValueFocus && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
     soft.value_focus = focus;
   }
 
@@ -470,6 +473,22 @@ function renderReasonTemplate(reason, candidate, hard, replacementDevice) {
         return `${label}: ${basisPrice.toLocaleString('ko-KR')}원)이 예산 상한 대비 ${headroom.toLocaleString('ko-KR')}원 여유가 있습니다.`;
       }
       return `수집 당시 배송비 포함 가격(${basisPrice.toLocaleString('ko-KR')}원)가 예산 상한 대비 ${headroom.toLocaleString('ko-KR')}원 여유가 있습니다.`;
+    }
+    case 'budget_limit_met': {
+      const price = candidate.price || {};
+      const basisPrice = Number.isSafeInteger(price.total_krw) && price.total_krw > 0
+        ? price.total_krw
+        : (Number.isSafeInteger(price.budget_basis_krw) && price.budget_basis_krw > 0 ? price.budget_basis_krw : price.amount_krw);
+      if (price.development_only === true || (price.price_source && price.price_source !== 'verified_sale')) {
+        let label = '개발용 국내 공식 출고가 폴백(현재 실제 판매가 아님';
+        if (price.price_source === 'danawa_reference') {
+          label = '다나와 수집 당시 참고 가격(구매 조건 미검증';
+        } else if (price.price_source === 'reference_sale') {
+          label = '개발용 참고 판매가(배송비·실시간 재고 미검증';
+        }
+        return `${label}: ${basisPrice.toLocaleString('ko-KR')}원)이 설정하신 예산 상한과 정확히 일치합니다.`;
+      }
+      return `수집 당시 배송비 포함 가격(${basisPrice.toLocaleString('ko-KR')}원)이 설정하신 예산 상한과 정확히 일치합니다.`;
     }
     case 'preferred_brand_match':
       return `선호하시는 제조사(${candidate.brand === 'samsung' ? '삼성전자' : '애플'}) 제품입니다.`;

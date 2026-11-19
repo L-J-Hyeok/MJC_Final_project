@@ -1,7 +1,7 @@
 import { request } from './client'
 const usages = ['communication', 'video', 'coding', 'gaming', 'camera', 'work']
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker']
-const COMMON_BRANDS = ['samsung', 'apple', 'lg', 'lenovo', 'asus', 'sony', 'bose', 'sennheiser', 'jbl']
+const COMMON_BRANDS = ['samsung', 'apple', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon']
 
 export function buildRecommendationRequest(form, version, category = 'smartphone') {
   const normCategory = (form.category || category || 'smartphone').trim().toLowerCase()
