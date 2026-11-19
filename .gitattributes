@@ -1,0 +1,6 @@
+# These public catalog evidence files have byte-level integrity hashes.
+# Preserve their canonical LF bytes on Windows as well as macOS/Linux.
+backend/data/normalized-smartphones.json text eol=lf
+backend/data/smartphone-expansion-2026-11-10.json text eol=lf
+backend/data/smartphone-priority-verification-2026-11-11.json text eol=lf
+backend/data/smartphone-import-candidates-2026-11-11.json text eol=lf

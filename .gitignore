@@ -68,3 +68,8 @@ temp/
 .agents/skills/design-taste-frontend/**/*.mjs
 .agents/skills/design-taste-frontend/**/*.js
 
+
+# Local editorial/navigation data and isolated review state
+backend/data/admin-navigation.local.json*
+backend/data/editorial.local.json*
+backend/data/candidate-review-state.json*

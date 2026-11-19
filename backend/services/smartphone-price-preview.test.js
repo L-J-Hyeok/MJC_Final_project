@@ -5,7 +5,7 @@ const candidate={variant_id:'1',phone_verified:true,variant_verified:true,storag
 const ref={variant_id:'1',mapping_verified:true,storage_gb:256,ram_gb:12,color:'블랙',amount_krw:100,shipping_krw:null,research_date:'2026-11-11'};
 const launch={variant_id:'1',mapping_verified:true,verified:true,amount_krw:200};
 const args={candidate,references:[ref],launch,environment:'development',allowDevelopmentPrices:true,now:new Date('2026-11-11T12:00:00Z')};
-const sale={id:'1',variant_id:'1',amount_krw:90,shipping_krw:10,observed_at:'2026-11-11T11:00:00Z',expires_at:'2026-11-12T11:00:00Z',in_stock:true,is_new:true,is_unlocked:true,unconditional:true,source_name:'fixture',seller_name:'fixture'};
+const sale={id:'1',variant_id:'1',amount_krw:90,shipping_krw:10,observed_at:'2026-11-11T11:00:00Z',expires_at:'2026-11-12T11:00:00Z',in_stock:true,is_new:true,is_unlocked:true,unconditional:true,source_name:'fixture',source_url:'https://example.invalid/fixture-sale',seller_name:'fixture'};
 test('verified sale precedes references',()=>assert.equal(selectPrice({...args,observations:[sale]}).price_source,'verified_sale'));
 test('reference precedes launch with explicit warning and unknown shipping',()=>{const p=selectPrice(args);assert.equal(p.price_source,'reference_sale');assert.equal(p.total_krw,null);assert.ok(p.warning);assert.equal(p.purchase_verified,false)});
 test('launch fallback and no price',()=>{assert.equal(selectPrice({...args,references:[]}).price_source,'official_launch');assert.equal(selectPrice({...args,references:[],launch:null}).price_source,null)});

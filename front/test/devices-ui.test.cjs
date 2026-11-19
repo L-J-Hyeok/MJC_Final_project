@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 const {parse,compileScript}=require('@vue/compiler-sfc'),{transformSync}=require('@babel/core'),vue=require('vue'),{renderToString}=require('@vue/server-renderer')
-const source=fs.readFileSync(path.resolve(__dirname,'../src/components/profile/MyDevicesSection.vue'),'utf8')
+const source=fs.readFileSync(path.resolve(__dirname,'../src/components/profile/MyDevicesSection.vue'),'utf8').replace(/\r\n/g,'\n')
 async function render(devices=[],offer=null){
  const seeded=source.replace('const devices = ref([])\nconst offer = ref(null)\nconst loaded = ref(false)',`const devices = ref(${JSON.stringify(devices)})\nconst offer = ref(${JSON.stringify(offer)})\nconst loaded = ref(true)`)
  const js=compileScript(parse(seeded).descriptor,{id:'devices-test',inlineTemplate:true}).content

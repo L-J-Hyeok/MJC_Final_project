@@ -1,8 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import store from '../store'
 import HomeView from '../views/HomeView.vue'
+import { boards } from '../data/editorial'
 const placeholder=()=>import('../views/PlaceholderView.vue')
+const editorial=()=>import('../views/EditorialView.vue')
 const routes=[
+  {path:'/admin/test2',component:()=>import('../views/AdminCandidatesView.vue'),props:{test2:true},meta:{title:'관리자 대시보드',requiresAuth:true,themedShell:true,adminWorkspace:true}},
+  ...Object.entries(boards).flatMap(([channel, board]) => {
+    const route = { component: editorial, props: { channel }, meta: { title: board.title, themedShell: true } }
+    const list = { ...route, path: board.path }
+    return channel === 'notices' ? [list] : [list, { ...route, path: board.path + '/:id' }]
+  }),
   {path:'/products',name:'catalog',component:()=>import('../views/CatalogView.vue'),meta:{title:'전체 기기 탐색',themedShell:true}},
   {path:'/devices',redirect:'/profile#my-devices'},
   ...Object.entries({'/register':'회원가입','/login':'로그인','/profile':'내 프로필','/recommend':'AI 제품 추천','/recommendations/:id':'추천 결과','/history':'추천 이력','/upgrade':'업그레이드 추천','/pc':'조립 PC 추천'}).map(([path,title])=>({path,component:['/register','/login'].includes(path)?()=>import('../views/AuthView.vue'):path==='/profile'?()=>import('../views/ProfileView.vue'):['/recommend','/upgrade'].includes(path)?()=>import('../views/RecommendView.vue'):path==='/history'?()=>import('../views/HistoryView.vue'):path==='/recommendations/:id'?()=>import('../views/RecommendationDetailView.vue'):placeholder,meta:{title,themedShell:true,requiresAuth:['/profile','/recommend','/recommendations/:id','/history','/upgrade'].includes(path),description:path==='/pc'?'조립 PC 추천은 향후 확장 기능입니다. 현재는 제공하지 않습니다.':undefined}})),

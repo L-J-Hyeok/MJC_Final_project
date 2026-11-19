@@ -48,7 +48,7 @@ async function listAnnouncements(db, { onlyActive = false } = {}) {
   });
 }
 
-async function createAnnouncement(db, { title, body, level = 'info', active = true }, adminUser) {
+function announcementFields({ title, body, level = 'info', active = true } = {}) {
   const cleanTitle = typeof title === 'string' ? title.trim() : '';
   const cleanBody = typeof body === 'string' ? body.trim() : '';
   const rawLevel = level === undefined || level === null || level === '' ? 'info' : level;
@@ -56,12 +56,18 @@ async function createAnnouncement(db, { title, body, level = 'info', active = tr
       !['info', 'notice', 'maintenance'].includes(rawLevel)) {
     throw catalog.fail('INVALID_INPUT', 422);
   }
-  const entry = {
-    id: crypto.randomUUID(),
+  return {
     title: cleanTitle,
     body: cleanBody,
     level: rawLevel,
     active: Boolean(active),
+  };
+}
+
+async function createAnnouncement(db, input, adminUser) {
+  const entry = {
+    ...announcementFields(input),
+    id: crypto.randomUUID(),
     created_by: adminUser?.email || 'admin',
     created_at: new Date().toISOString()
   };
@@ -73,6 +79,19 @@ async function createAnnouncement(db, { title, body, level = 'info', active = tr
   return entry;
 }
 
+async function updateAnnouncement(db, id, input) {
+  if (typeof input?.active !== 'boolean') throw catalog.fail('INVALID_INPUT', 422);
+  const fields = announcementFields(input);
+  const rows = await db.query(
+    `UPDATE admin_announcements
+     SET title = :title, body = :body, level = :level, active = :active, updated_at = :updatedAt
+     WHERE id = :id
+     RETURNING id, title, body, level, active, created_by, created_at, updated_at`,
+    { replacements: { ...fields, id: String(id), updatedAt: new Date().toISOString() }, type: QueryTypes.SELECT }
+  );
+  if (!rows.length) throw catalog.fail('NOT_FOUND', 404);
+  return { ...rows[0], active: Boolean(rows[0].active) };
+}
 async function toggleAnnouncement(db, id, active) {
   if (typeof active !== 'boolean') {
     throw catalog.fail('INVALID_INPUT', 422);
@@ -213,7 +232,8 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
         label,
         models: Number(spCountRow?.models || 0),
         skus: Number(spCountRow?.skus || 0),
-        price_points: Number(spPriceRow?.cnt || 0)
+        price_points: Number(spPriceRow?.cnt || 0),
+        latest_observed_at: spPriceRow?.latest_at || null
       };
     }
     return {
@@ -221,7 +241,8 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
       label,
       models: modelMap.get(code) || 0,
       skus: skuMap.get(code) || 0,
-      price_points: priceMap.get(code)?.cnt || 0
+      price_points: priceMap.get(code)?.cnt || 0,
+      latest_observed_at: priceMap.get(code)?.latest_at || null
     };
   });
 
@@ -508,6 +529,7 @@ module.exports = {
   recordAdminPriceSnapshot,
   listAnnouncements,
   createAnnouncement,
+  updateAnnouncement,
   toggleAnnouncement,
   deleteAnnouncement
 };
