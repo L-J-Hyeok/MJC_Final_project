@@ -4,6 +4,9 @@ const { QueryTypes } = require('sequelize');
 const catalog = require('./smartphone-catalog');
 const { categories } = require('./catalog-validation');
 const { resolveProductImages } = require('./product-image-resolver');
+const catalogPerformance = require('./catalog-performance');
+const gameReqService = require('./game-requirements');
+const { isGiftQuery } = require('./nl-parser');
 
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
 const ALL_CATEGORIES = ['smartphone', ...COMMON_CATEGORIES];
@@ -40,6 +43,7 @@ const BRAND_DISPLAY_NAMES = Object.freeze({
 const ALLOWED_CATALOG_REASON_CODES = Object.freeze([
   'eligible_price',
   'budget_headroom',
+  'budget_limit_met',
   'storage_meets_requirement',
   'ram_meets_requirement',
   'preferred_brand_match',
@@ -162,6 +166,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
     'budget_unlimited',
     'usages',
     'allowed_brands',
+    'excluded_brands',
     'required_os',
     'compatible_os',
     'min_storage_gb',
@@ -231,6 +236,18 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
     allowed_brands = normalized;
   }
 
+  let excluded_brands = null;
+  if (h.excluded_brands !== undefined && h.excluded_brands !== null) {
+    if (!Array.isArray(h.excluded_brands) || h.excluded_brands.length > COMMON_BRANDS.length) {
+      throw catalog.fail('INVALID_INPUT', 422);
+    }
+    const normalizedEx = h.excluded_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : '');
+    if (new Set(normalizedEx).size !== normalizedEx.length || normalizedEx.some(b => !COMMON_BRANDS.includes(b))) {
+      throw catalog.fail('INVALID_INPUT', 422);
+    }
+    if (normalizedEx.length > 0) excluded_brands = normalizedEx;
+  }
+
   const validOsValues = ['android', 'ios', 'macos', 'windows'];
   let required_os = null;
   if (h.required_os !== undefined && h.required_os !== null) {
@@ -292,7 +309,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
   // Validate soft preferences
   const rawSoft = body.soft === undefined || body.soft === null ? {} : body.soft;
   if (!isPlainObject(rawSoft)) throw catalog.fail('INVALID_INPUT', 422);
-  catalog.object(rawSoft, ['preferred_brands', 'priorities', 'preferred_os', 'value_focus', 'spending_intent']);
+  catalog.object(rawSoft, ['preferred_brands', 'priorities', 'preferred_os', 'value_focus', 'spending_intent', 'target_games', 'game_tier']);
 
   let preferred_brands = [];
   if (rawSoft.preferred_brands !== undefined && rawSoft.preferred_brands !== null) {
@@ -331,6 +348,21 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
   if (rawSoft.spending_intent !== undefined && rawSoft.spending_intent !== null) {
     if (!['budget_saver', 'value', 'balanced', 'premium'].includes(rawSoft.spending_intent)) throw catalog.fail('INVALID_INPUT', 422);
     spending_intent = rawSoft.spending_intent;
+  }
+
+  let target_games;
+  if (rawSoft.target_games !== undefined && rawSoft.target_games !== null) {
+    if (!Array.isArray(rawSoft.target_games) || rawSoft.target_games.length > 5 ||
+        rawSoft.target_games.some(s => typeof s !== 'string' || !gameReqService.SLUG_REGEX.test(s))) {
+      throw catalog.fail('INVALID_INPUT', 422);
+    }
+    if (rawSoft.target_games.length > 0) target_games = [...new Set(rawSoft.target_games)];
+  }
+
+  let game_tier;
+  if (rawSoft.game_tier !== undefined && rawSoft.game_tier !== null) {
+    if (!gameReqService.TIERS.includes(rawSoft.game_tier)) throw catalog.fail('INVALID_INPUT', 422);
+    game_tier = rawSoft.game_tier;
   }
 
   const replacement_device_id = body.replacement_device_id === undefined || body.replacement_device_id === null
@@ -375,6 +407,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
       ...(budget_unlimited ? { budget_unlimited: true } : {}),
       usages,
       allowed_brands,
+      ...(excluded_brands ? { excluded_brands } : {}),
       required_os,
       compatible_os,
       min_storage_gb,
@@ -396,7 +429,9 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
       priorities,
       preferred_os,
       ...(value_focus ? { value_focus } : {}),
-      ...(spending_intent ? { spending_intent } : {})
+      ...(spending_intent ? { spending_intent } : {}),
+      ...(target_games ? { target_games } : {}),
+      ...(game_tier ? { game_tier } : {})
     },
     replacement_device_id,
     upgrade_context,
@@ -606,6 +641,11 @@ function checkHardEligibility(cand, hard = {}) {
       return { eligible: false, reason: 'BRAND_MISMATCH' };
     }
   }
+  if (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) {
+    if (hard.excluded_brands.includes(cand.brand_lower)) {
+      return { eligible: false, reason: 'BRAND_EXCLUDED' };
+    }
+  }
 
   // 3. Storage & RAM check
   if (hard.min_storage_gb != null) {
@@ -705,6 +745,12 @@ function buildEligibleReasonsForCatalog(cand, hard = {}, soft = {}) {
       field: 'price',
       value: hard.budget_max_krw - priceKrw
     });
+  } else if (hard.budget_max_krw != null && priceKrw === hard.budget_max_krw) {
+    reasons.push({
+      code: 'budget_limit_met',
+      field: 'price',
+      value: priceKrw
+    });
   } else if (priceKrw != null) {
     reasons.push({
       code: 'eligible_price',
@@ -772,6 +818,8 @@ function renderCatalogReasonDescription(reason, cand, hard) {
   switch (reason.code) {
     case 'budget_headroom':
       return `다나와 수집 당시 참고 가격(${Number(cand.price.amount_krw).toLocaleString('ko-KR')}원)이 예산 상한 대비 ${Number(reason.value).toLocaleString('ko-KR')}원 여유가 있습니다.`;
+    case 'budget_limit_met':
+      return `다나와 수집 당시 참고 가격(${Number(cand.price.amount_krw).toLocaleString('ko-KR')}원)이 설정하신 예산 상한과 정확히 일치합니다.`;
     case 'eligible_price':
       return `다나와 수집 당시 참고 가격(${Number(cand.price.amount_krw).toLocaleString('ko-KR')}원)이 확인된 구매 가능 구성입니다.`;
     case 'storage_meets_requirement':
@@ -805,21 +853,18 @@ function renderCatalogReasonDescription(reason, cand, hard) {
   }
 }
 
-function computeBudgetFitScore(priceKrw, hard, spendingStyle, maxObservedPrice) {
+function computeBudgetFitScore(priceKrw, hard, spendingStyle, maxObservedPrice, valueFocus = null) {
   if (priceKrw === null || priceKrw <= 0) return null;
   const ceiling = !hard.budget_unlimited && hard.budget_max_krw !== null && hard.budget_max_krw > 0
     ? hard.budget_max_krw
     : (maxObservedPrice && maxObservedPrice > 0 ? maxObservedPrice * 1.1 : priceKrw);
   const ratio = clamp01(priceKrw / ceiling);
   const headroom = clamp01(1 - ratio);
-  if (spendingStyle === 'budget_saver') return clamp01(0.15 + 0.85 * headroom);
-  if (spendingStyle === 'value') return clamp01(0.45 + 0.55 * headroom);
-  // 프리미엄 모드: 가격 상승 자체에 가점을 주지 않고, 순수 사양 점수가 순위를 주도하며 동일 사양일 때만 합리적 가격 우선
-  if (spendingStyle === 'premium') return clamp01(0.88 + 0.12 * headroom);
+  if (spendingStyle === 'budget_saver' && !valueFocus) return clamp01(0.15 + 0.85 * headroom);
+  if (spendingStyle === 'premium' && !valueFocus) return clamp01(0.88 + 0.12 * headroom);
+  if (spendingStyle === 'value' || valueFocus) return clamp01(0.45 + 0.55 * headroom);
   return clamp01(0.50 + 0.50 * headroom);
 }
-
-const GIFT_RECIPIENT_REGEX = /부모님|효도|어르신|할머니|할아버지|어머니|아버지|엄마|아빠|남편|아내|와이프|친구|조카|아이\s*(?:선물|쓸)|입학\s*선물|선물용/i;
 
 function normalizeOutlierScale(value, maxVal) {
   if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(maxVal) || maxVal <= 0) return null;
@@ -837,7 +882,7 @@ function isModelOlderThanYears(releasedOn, years = 3, now = new Date()) {
 
 function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, purchaseReason = null) {
   const common = profile?.common || {};
-  const isGiftQuery = Boolean(purchaseReason && GIFT_RECIPIENT_REGEX.test(purchaseReason));
+  const giftRequest = isGiftQuery(purchaseReason);
   const spendingStyle = soft?.spending_intent || common.spending_style || 'balanced';
   const usages = Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (common.usages || []);
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
@@ -848,14 +893,14 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
   const missingMetrics = [];
   const notes = [];
 
-  metricScores.budget_fit = computeBudgetFitScore(priceKrw, hard, spendingStyle, stats.maxPrice);
+  metricScores.budget_fit = computeBudgetFitScore(priceKrw, hard, spendingStyle, stats.maxPrice, soft?.value_focus || null);
 
   const prefSignals = [];
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) {
     prefSignals.push(soft.preferred_brands.includes(cand.brand_lower) ? 1.0 : 0.20);
-  } else if (!isGiftQuery && common.ecosystem === 'apple') {
+  } else if (!giftRequest && common.ecosystem === 'apple') {
     prefSignals.push(cand.brand_lower === 'apple' ? 0.95 : 0.45);
-  } else if (!isGiftQuery && common.ecosystem === 'android') {
+  } else if (!giftRequest && common.ecosystem === 'android') {
     prefSignals.push(cand.brand_lower === 'samsung' ? 0.95 : 0.50);
   }
   if (soft.preferred_os && (cand.category === 'laptop' || cand.category === 'tablet')) {
@@ -864,7 +909,7 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
   }
   const prefScore = prefSignals.length > 0
     ? prefSignals.reduce((a, b) => a + b, 0) / prefSignals.length
-    : 0.5;
+    : null;
   metricScores.feature_preference = prefScore;
 
   if (isModelOlderThanYears(cand.released_on_kr || cand.released_on, 3)) {
@@ -955,7 +1000,7 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
       : (batScore ?? weightScore);
   } else if (cand.category === 'smartwatch') {
     const supportedOs = inferSmartwatchCompatibleOs(cand, specs);
-    const activeEco = !isGiftQuery && !hard.compatible_os && ['apple', 'android'].includes(common.ecosystem)
+    const activeEco = !giftRequest && !hard.compatible_os && ['apple', 'android'].includes(common.ecosystem)
       ? (common.ecosystem === 'apple' ? 'ios' : 'android')
       : null;
     if (supportedOs.size > 0 && activeEco && !supportedOs.has(activeEco)) {
@@ -1050,10 +1095,11 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
   };
 }
 
-function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}) {
+function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}, purchaseReason = null) {
   const common = profile?.common || {};
   const usages = Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (common.usages || []);
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
+  const giftRequest = isGiftQuery(purchaseReason);
 
   let weights;
   if (category === 'tablet') {
@@ -1121,9 +1167,24 @@ function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}) {
   }
 
   const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
-  if (effectiveStyle === 'budget_saver') weights.budget_fit += 1.50;
+  const wantsPortability = priorities.includes('portability') || common.mobility === 'high';
+
+  // Value focus adjustments (가성비 성능·카메라 집중 요청 반영)
+  if (soft.value_focus === 'performance' && effectiveStyle !== 'budget_saver' && effectiveStyle !== 'premium') {
+    weights.budget_fit += 0.14;
+    if (weights.cpu_gpu !== undefined) weights.cpu_gpu += 0.12;
+    if (weights.memory_storage !== undefined) weights.memory_storage += 0.10;
+    if (weights.power_output !== undefined) weights.power_output += 0.10;
+    if (weights.connectivity_codecs !== undefined) weights.connectivity_codecs += 0.08;
+  } else if (soft.value_focus === 'camera' && effectiveStyle !== 'budget_saver' && effectiveStyle !== 'premium') {
+    weights.budget_fit += 0.14;
+    if (weights.display !== undefined) weights.display += 0.08;
+    if (weights.memory_storage !== undefined) weights.memory_storage += 0.08;
+  }
+
+  if (effectiveStyle === 'budget_saver' && !soft.value_focus) weights.budget_fit += 1.50;
   else if (effectiveStyle === 'value') weights.budget_fit += 0.14;
-  else if (effectiveStyle === 'premium') {
+  else if (effectiveStyle === 'premium' && !soft.value_focus) {
     weights.budget_fit = 0.04;
     if (weights.memory_storage !== undefined) weights.memory_storage += 0.14;
     if (weights.cpu_gpu !== undefined) weights.cpu_gpu += 0.14;
@@ -1133,26 +1194,49 @@ function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}) {
     if (weights.power_output !== undefined) weights.power_output += 0.14;
     if (weights.gps_sensors !== undefined) weights.gps_sensors += 0.12;
     if (weights.battery !== undefined) weights.battery += 0.08;
+    if (!wantsPortability && weights.battery_portability !== undefined) {
+      weights.battery_portability = Math.max(0.06, weights.battery_portability - 0.08);
+    }
   }
 
-  if (priorities.includes('portability') || common.mobility === 'high') {
-    if (weights.battery_portability !== undefined) weights.battery_portability += 0.12;
-    if (weights.size_portability !== undefined) weights.size_portability += 0.12;
-    if (weights.portability !== undefined) weights.portability += 0.12;
-  }
-  if (priorities.includes('battery')) {
+  // 우선순위 순서별 차등 가중치 ([1순위 1.0, 2순위 0.72, 3순위 0.48, ...])
+  const prioScale = [1.0, 0.72, 0.48, 0.35, 0.25];
+  priorities.forEach((prio, idx) => {
+    const mult = prioScale[idx] ?? 0.25;
+    if (prio === 'portability') {
+      if (weights.battery_portability !== undefined) weights.battery_portability += 0.14 * mult;
+      if (weights.size_portability !== undefined) weights.size_portability += 0.14 * mult;
+      if (weights.portability !== undefined) weights.portability += 0.14 * mult;
+    } else if (prio === 'battery') {
+      if (weights.battery_portability !== undefined) weights.battery_portability += 0.12 * mult;
+      if (weights.battery !== undefined) weights.battery += 0.14 * mult;
+      if (weights.battery_durability !== undefined) weights.battery_durability += 0.14 * mult;
+    } else if (prio === 'performance') {
+      if (weights.memory_storage !== undefined) weights.memory_storage += 0.12 * mult;
+      if (weights.cpu_gpu !== undefined) weights.cpu_gpu += 0.12 * mult;
+      if (weights.connectivity_codecs !== undefined) weights.connectivity_codecs += 0.14 * mult;
+      if (weights.power_output !== undefined) weights.power_output += 0.16 * mult;
+    } else if (prio === 'display' && weights.display !== undefined) {
+      weights.display += 0.12 * mult;
+    } else if (prio === 'camera') {
+      if (weights.display !== undefined) weights.display += 0.06 * mult;
+      if (weights.memory_storage !== undefined) weights.memory_storage += 0.06 * mult;
+    }
+  });
+  if (common.mobility === 'high' && !priorities.includes('portability')) {
     if (weights.battery_portability !== undefined) weights.battery_portability += 0.10;
-    if (weights.battery !== undefined) weights.battery += 0.12;
-    if (weights.battery_durability !== undefined) weights.battery_durability += 0.12;
+    if (weights.size_portability !== undefined) weights.size_portability += 0.10;
+    if (weights.portability !== undefined) weights.portability += 0.10;
   }
-  if (priorities.includes('performance')) {
-    if (weights.memory_storage !== undefined) weights.memory_storage += 0.10;
-    if (weights.cpu_gpu !== undefined) weights.cpu_gpu += 0.10;
-    if (weights.connectivity_codecs !== undefined) weights.connectivity_codecs += 0.12;
-    if (weights.power_output !== undefined) weights.power_output += 0.14;
-  }
-  if (priorities.includes('display') && weights.display !== undefined) {
-    weights.display += 0.10;
+
+  // 선호 브랜드·OS·생태계가 없으면 feature_preference 가중치를 0으로 비워 스펙 변별력 희석 방지
+  const hasBrandPref = Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0;
+  const hasOsPref = Boolean(soft.preferred_os && (category === 'laptop' || category === 'tablet'));
+  const hasEcoPref = !giftRequest && (common.ecosystem === 'apple' || common.ecosystem === 'android');
+  if (!hasBrandPref && !hasOsPref && !hasEcoPref) {
+    weights.feature_preference = 0;
+  } else {
+    weights.feature_preference += 0.08;
   }
 
   let total = 0;
@@ -1188,10 +1272,21 @@ function computeWeightedScore(metricScores, weights) {
   return Number((rawAvg * (0.78 + 0.22 * coverageRatio)).toFixed(6));
 }
 
-function rankCatalogCandidates({ category, candidates = [], profile = {}, purchaseConditions = {}, hard: directHard, soft: directSoft }) {
+function rankCatalogCandidates({
+  category,
+  candidates = [],
+  profile = {},
+  purchaseConditions = {},
+  hard: directHard,
+  soft: directSoft,
+  performanceMeasurements = [],
+  gameRequirements = []
+}) {
   const hard = directHard || purchaseConditions?.hard || {};
   const soft = directSoft || purchaseConditions?.soft || {};
-  const weights = computeCategoryWeights(category, profile, hard, soft);
+  const activeGameReqs = Array.isArray(gameRequirements) ? gameRequirements : [];
+  const desiredGameTier = soft.game_tier || 'recommended';
+  const weights = computeCategoryWeights(category, profile, hard, soft, purchaseConditions?.purchase_reason || null);
   const eligibleEntries = [];
   const excludedCandidates = [];
 
@@ -1206,10 +1301,27 @@ function rankCatalogCandidates({ category, candidates = [], profile = {}, purcha
       });
       continue;
     }
+    const gameEval = activeGameReqs.length
+      ? gameReqService.evaluateDeviceForGames(cand, category, activeGameReqs, desiredGameTier)
+      : null;
+    if (gameEval?.has_unsupported_platform) {
+      excludedCandidates.push({
+        sku_id: String(cand.sku_id),
+        model_id: String(cand.model_id),
+        model_name: cand.model_name,
+        reason: 'GAME_PLATFORM_UNSUPPORTED'
+      });
+      continue;
+    }
     const eligibleReasons = buildEligibleReasonsForCatalog(cand, hard, soft);
     eligibleEntries.push({
-      cand: { ...cand, eligible_reasons: eligibleReasons },
-      priceKrw: check.priceKrw
+      cand: {
+        ...cand,
+        eligible_reasons: eligibleReasons,
+        ...(gameEval?.results?.length ? { game_compatibility: gameEval.results } : {})
+      },
+      priceKrw: check.priceKrw,
+      gameEval
     });
   }
 
@@ -1234,9 +1346,79 @@ function rankCatalogCandidates({ category, candidates = [], profile = {}, purcha
     maxPowerW: Math.max(0, ...eligibleEntries.map(e => e.cand.power_w || 0))
   };
 
-  const scored = eligibleEntries.map(({ cand, priceKrw }) => {
+  const products = eligibleEntries.map(e => e.cand);
+  const perfMetrics = (category === 'laptop' || category === 'tablet')
+    ? ['cpu', 'cpu_single', 'cpu_multi', 'gpu', 'sustained']
+    : [];
+  const perfScores = catalogPerformance.comparableScores(performanceMeasurements, products, perfMetrics);
+  const batteryRuntimeScores = catalogPerformance.comparableScores(performanceMeasurements, products, ['battery_runtime']);
+  const ancMeasuredScores = category === 'earbuds'
+    ? catalogPerformance.comparableScores(performanceMeasurements, products, ['anc_attenuation'])
+    : new Map();
+  const partialPerfAdj = perfScores.size
+    ? new Map()
+    : catalogPerformance.partialScoreAdjustments(performanceMeasurements, products, perfMetrics);
+  const partialBatteryAdj = batteryRuntimeScores.size
+    ? new Map()
+    : catalogPerformance.partialScoreAdjustments(performanceMeasurements, products, ['battery_runtime']);
+
+  const hasGameFit = eligibleEntries.some(e => e.gameEval && e.gameEval.game_fit_score !== null);
+  if (hasGameFit) {
+    for (const k of Object.keys(weights)) weights[k] *= 0.76;
+    weights.game_fit = 0.24;
+  }
+
+  const scored = eligibleEntries.map(({ cand, priceKrw, gameEval }) => {
     const ev = evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, purchaseConditions?.purchase_reason || null);
-    const internalScore = clamp01(computeWeightedScore(ev.metric_scores, weights));
+    const skuKey = String(cand.sku_id);
+
+    if (gameEval) {
+      if (gameEval.game_fit_score !== null) {
+        ev.metric_scores.game_fit = gameEval.game_fit_score;
+      }
+      for (const note of gameEval.cautions) {
+        if (!ev.insufficient_info_notes.includes(note)) ev.insufficient_info_notes.push(note);
+      }
+    }
+
+    if (perfScores.has(skuKey)) {
+      const measuredPerf = perfScores.get(skuKey);
+      if (category === 'laptop' && ev.metric_scores.cpu_gpu != null) {
+        ev.metric_scores.cpu_gpu = clamp01(0.35 * ev.metric_scores.cpu_gpu + 0.65 * measuredPerf);
+        ev.insufficient_info_notes = ev.insufficient_info_notes.filter(n => !n.startsWith('CPU·GPU 명칭으로'));
+        ev.insufficient_info_notes.push('동일 기준의 검증된 CPU·GPU 실측 성능 지표를 반영했습니다.');
+      } else if (category === 'tablet') {
+        ev.metric_scores.memory_storage = ev.metric_scores.memory_storage != null
+          ? clamp01(0.5 * ev.metric_scores.memory_storage + 0.5 * measuredPerf)
+          : clamp01(measuredPerf);
+        ev.insufficient_info_notes = ev.insufficient_info_notes.filter(n => !n.startsWith('칩셋 이름만으로'));
+        ev.insufficient_info_notes.push('동일 기준의 검증된 칩셋·GPU 실측 성능 지표를 반영했습니다.');
+      }
+    } else if (partialPerfAdj.has(skuKey)) {
+      ev.insufficient_info_notes.push('같은 시험으로 비교할 수 있는 일부 제품의 CPU·GPU 성능 자료를 제한적으로 반영했습니다.');
+    }
+
+    if (batteryRuntimeScores.has(skuKey)) {
+      const measuredBat = batteryRuntimeScores.get(skuKey);
+      if (ev.metric_scores.battery_portability != null) {
+        ev.metric_scores.battery_portability = clamp01(0.5 * ev.metric_scores.battery_portability + 0.5 * measuredBat);
+      } else if (ev.metric_scores.battery != null) {
+        ev.metric_scores.battery = clamp01(0.5 * ev.metric_scores.battery + 0.5 * measuredBat);
+      } else if (ev.metric_scores.battery_durability != null) {
+        ev.metric_scores.battery_durability = clamp01(0.5 * ev.metric_scores.battery_durability + 0.5 * measuredBat);
+      }
+    }
+
+    if (ancMeasuredScores.has(skuKey) && ev.metric_scores.anc != null) {
+      ev.metric_scores.anc = clamp01(0.5 * ev.metric_scores.anc + 0.5 * ancMeasuredScores.get(skuKey));
+    }
+
+    const perfWeight = weights.cpu_gpu ?? weights.memory_storage ?? 0;
+    const batWeight = weights.battery_portability ?? weights.battery ?? weights.battery_durability ?? 0;
+    const rawDelta = (partialPerfAdj.get(skuKey) ?? 0) * perfWeight * 0.5 +
+      (partialBatteryAdj.get(skuKey) ?? 0) * batWeight * 0.5;
+    const correction = Math.max(-0.025, Math.min(0.025, rawDelta));
+    const internalScore = clamp01(computeWeightedScore(ev.metric_scores, weights) + correction);
     return {
       candidate: cand,
       effective_price_krw: priceKrw,
@@ -1244,7 +1426,7 @@ function rankCatalogCandidates({ category, candidates = [], profile = {}, purcha
       released_on: cand.released_on,
       missing_metrics: ev.missing_metrics,
       insufficient_info: ev.insufficient_info,
-      insufficient_info_notes: ev.insufficient_info_notes,
+      insufficient_info_notes: [...new Set(ev.insufficient_info_notes)],
       price_caution: ev.price_caution,
       _internal_metric_scores: ev.metric_scores,
       _internal_score: internalScore
@@ -1339,6 +1521,13 @@ function buildCatalogProsAndCons(entry, hard) {
   const specs = cand.specifications || {};
   const opts = cand.options || {};
   const pros = [];
+  if (Array.isArray(cand.game_compatibility)) {
+    for (const g of cand.game_compatibility) {
+      if (['meets_target_tier', 'meets_recommended', 'meets_minimum'].includes(g.status) && g.summary_note && !pros.includes(g.summary_note)) {
+        pros.push(g.summary_note);
+      }
+    }
+  }
 
   for (const r of (cand.eligible_reasons || []).slice(0, 4)) {
     const desc = renderCatalogReasonDescription(r, cand, hard);
@@ -1352,6 +1541,13 @@ function buildCatalogProsAndCons(entry, hard) {
   if (cand.weight_g != null && pros.length < 4) pros.push(`무게 ${cand.weight_g}g`);
 
   const cons = [...(entry.insufficient_info_notes || [])];
+  if (Array.isArray(cand.game_compatibility)) {
+    for (const g of cand.game_compatibility) {
+      if (g.status === 'below_minimum' && g.summary_note && !cons.includes(g.summary_note)) {
+        cons.push(g.summary_note);
+      }
+    }
+  }
   if (entry.price_caution && !cons.includes(entry.price_caution)) {
     cons.push(entry.price_caution);
   }
@@ -1404,6 +1600,8 @@ function buildCatalogFallbackRecommendationOutput(arg1, arg2 = null) {
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length) profileRefs.push('soft.preferred_brands');
   if (soft.preferred_os) profileRefs.push('soft.preferred_os');
   if (Array.isArray(soft.priorities) && soft.priorities.length) profileRefs.push('soft.priorities');
+  if (soft.value_focus) profileRefs.push('soft.value_focus');
+  if (soft.spending_intent) profileRefs.push('soft.spending_intent');
   if (!profileRefs.length) profileRefs.push('common.usages');
 
   const items = topEntries.map(entry => {
@@ -1617,6 +1815,9 @@ function validateCatalogRecommendationOutput(aiOutput, aiContext, rankingResult 
         limitations: cand.comparison_with_owned.tradeoffs || [],
         cost_analysis: cand.comparison_with_owned.cost_analysis || null
       } : {}),
+      ...(Array.isArray(cand.game_compatibility) && cand.game_compatibility.length ? {
+        game_compatibility: cand.game_compatibility
+      } : {}),
       cautions: uncertainties,
       uncertainties,
       explanation,
@@ -1661,6 +1862,8 @@ function buildCatalogRelaxationQuestions(category, hard, excludedCandidates = []
     ['WATER_RESISTANCE_UNVERIFIED', '방수 미지원'],
     ['GPS_UNVERIFIED', '단독 GPS 미지원'],
     ['BRAND_MISMATCH', '제조사 제한'],
+    ['BRAND_EXCLUDED', '제외 제조사 조건'],
+    ['GAME_PLATFORM_UNSUPPORTED', '요청 게임 OS 미지원'],
     ['OS_INCOMPATIBLE', '호환 OS 불일치'],
     ['OS_MISMATCH', '운영체제 불일치'],
     ['MISSING_PRICE', '가격 정보 없음']
@@ -1757,6 +1960,12 @@ function buildCatalogRelaxationQuestions(category, hard, excludedCandidates = []
     candidatePrompts.push({
       count: counts.get('BRAND_MISMATCH') || 0,
       text: '제조사 제한 범위를 넓힐 수 있나요?'
+    });
+  }
+  if (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) {
+    candidatePrompts.push({
+      count: counts.get('BRAND_EXCLUDED') || 0,
+      text: `제외한 제조사(${hard.excluded_brands.join(', ')}) 조건을 완화할 수 있나요?`
     });
   }
 

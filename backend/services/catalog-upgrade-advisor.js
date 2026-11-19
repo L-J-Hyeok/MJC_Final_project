@@ -2,6 +2,8 @@
 
 const catalog = require('./smartphone-catalog');
 const catalogEngine = require('./catalog-recommendation-engine');
+const catalogPerformance = require('./catalog-performance');
+const { parseWaterResistanceRank: parseWaterRankNullable } = require('./nl-parser');
 const memberRouter = require('../routes/member');
 
 const UPGRADE_DECISION_MAP = {
@@ -39,13 +41,7 @@ function isPlainObject(x) {
 }
 
 function parseWaterResistanceRank(ratingStr) {
-  if (typeof ratingStr !== 'string' || !ratingStr.trim()) return 0;
-  const s = ratingStr.trim().toUpperCase();
-  if (/IP68|5ATM.*IP68|10ATM|EN13319/.test(s)) return 5;
-  if (/IP67|5ATM/.test(s)) return 4;
-  if (/IP57|IP55|IP54|IPX7/.test(s)) return 3;
-  if (/IPX5|IPX4/.test(s)) return 2;
-  return 1;
+  return parseWaterRankNullable(ratingStr) ?? 0;
 }
 
 function validateCatalogUpgradeContextInput(rawContext) {
@@ -338,7 +334,7 @@ function isSameModelOrSku(ownedProduct, candidate) {
   return false;
 }
 
-function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDeviceView = null) {
+function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDeviceView = null, performanceMeasurements = []) {
   const fields = {};
   const improvements = [];
   const improvedNeeds = new Set();
@@ -622,6 +618,57 @@ function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDe
     }
   }
 
+  // 동일 프로토콜의 검증된 하드웨어 성능 실측 비교 반영 (데이터가 존재할 때만 적용, 임의 추정 금지)
+  let performanceComparison = null;
+  if (Array.isArray(performanceMeasurements) && performanceMeasurements.length > 0) {
+    performanceComparison = catalogPerformance.compareMeasurements(performanceMeasurements, ownedProd, candidate);
+    const metricToNeed = {
+      cpu: 'performance',
+      cpu_single: 'performance',
+      cpu_multi: 'performance',
+      sustained: 'performance',
+      gpu: 'gpu',
+      battery_runtime: 'battery',
+      anc_attenuation: 'anc'
+    };
+    const devicePairsByNeed = new Map();
+    let hasChipsetRef = false;
+    for (const pair of performanceComparison.comparisons) {
+      const need = metricToNeed[pair.metric];
+      if (!need) continue;
+      const isChipsetRef = (pair.owned?.evidence_kind || 'device_measured') === 'chipset_reference' ||
+        (pair.candidate?.evidence_kind || 'device_measured') === 'chipset_reference';
+      if (isChipsetRef) {
+        hasChipsetRef = true;
+        continue;
+      }
+      comparedNeeds.add(need);
+      const list = devicePairsByNeed.get(need) || [];
+      list.push(pair);
+      devicePairsByNeed.set(need, list);
+    }
+    if (hasChipsetRef) {
+      cautions.push('동일 시험의 칩셋 참고 자료는 기본 성능 참고값이며, 실기기의 발열·전력 설계에 따른 지속 성능 개선은 기기별 실측으로 확인합니다.');
+    }
+    for (const [need, pairs] of devicePairsByNeed.entries()) {
+      const hasGain = pairs.some(p => p.change_percent >= 10);
+      const noRegression = pairs.every(p => p.change_percent >= 0);
+      if (hasGain && noRegression) {
+        improvedNeeds.add(need);
+        if (need === 'gpu') improvedNeeds.add('performance');
+        const bestPair = pairs.reduce((a, b) => (b.change_percent > a.change_percent ? b : a));
+        improvements.push(
+          `검증된 실측(${bestPair.method_name} ${bestPair.method_version}, ${bestPair.metric}): ${Number(bestPair.owned.measured_value)} → ${Number(bestPair.candidate.measured_value)} ${bestPair.unit} (+${bestPair.change_percent}%)`
+        );
+      } else if (pairs.some(p => p.change_percent <= -10)) {
+        const worstPair = pairs.reduce((a, b) => (b.change_percent < a.change_percent ? b : a));
+        tradeoffs.push(
+          `검증된 실측(${worstPair.method_name} ${worstPair.method_version}, ${worstPair.metric}): ${Number(worstPair.owned.measured_value)} → ${Number(worstPair.candidate.measured_value)} ${worstPair.unit} (${worstPair.change_percent}%)`
+        );
+      }
+    }
+  }
+
   const candPriceKrw = candidate.price?.amount_krw ?? null;
   const ownedPurchasePriceKrw = ownedDeviceView?.purchase_info?.purchase_price_krw ?? null;
   const ownedCurrentRefPriceKrw = ownedProd.current_reference_price?.amount_krw ?? null;
@@ -648,6 +695,7 @@ function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDe
     tradeoffs,
     cautions,
     insufficient_data_fields: insufficientFields,
+    ...(performanceComparison ? { performance_comparison: performanceComparison } : {}),
     cost_analysis: costAnalysis
   }, 'compared_needs', { value: [...comparedNeeds] });
 }
@@ -700,7 +748,8 @@ function evaluateCatalogUpgradeDecision({
   hard = {},
   soft = {},
   rankedCandidates = [],
-  excludedCandidates = []
+  excludedCandidates = [],
+  performanceMeasurements = []
 }) {
   if (!ownedResolution) return null;
 
@@ -852,7 +901,13 @@ function evaluateCatalogUpgradeDecision({
   // 5. Evaluate comparisons for all distinct priced candidates
   const comparisonsBySkuId = new Map();
   for (const entry of distinctCandidates) {
-    const comp = compareCatalogOwnedAndCandidate(category, ownedProd, entry.candidate, ownedResolution.owned_device);
+    const comp = compareCatalogOwnedAndCandidate(
+      category,
+      ownedProd,
+      entry.candidate,
+      ownedResolution.owned_device,
+      performanceMeasurements
+    );
     comparisonsBySkuId.set(String(entry.candidate.sku_id), comp);
   }
 

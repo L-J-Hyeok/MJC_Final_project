@@ -344,9 +344,20 @@
                     <div class="spec-label-wrap">
                       <span class="spec-label-text">{{ field.label }}</span>
                       <span v-if="differs(field)" class="difference-label">값 다름</span>
+                      <span
+                        v-if="fieldVerdict(field)"
+                        :class="['verdict-badge', `verdict-${verdictTone(fieldVerdict(field))}`]"
+                        :title="fieldVerdict(field).basis"
+                      >
+                        {{ verdictText(fieldVerdict(field)) }}
+                      </span>
                     </div>
                   </th>
-                  <td v-for="(product, i) in slots" :key="'td-' + field.key + '-' + i" class="spec-value-cell">
+                  <td
+                    v-for="(product, i) in slots"
+                    :key="'td-' + field.key + '-' + i"
+                    :class="['spec-value-cell', { 'spec-cell-lead': isSlotLeader(field, i) }]"
+                  >
                     <template v-if="product">
                       <div class="spec-value-wrap">
                         <a
@@ -361,6 +372,7 @@
                         <span v-else :class="{ 'is-unknown': isUnknown(field.format(product)) }">
                           {{ field.format(product) }}
                         </span>
+                        <span v-if="isSlotLeader(field, i)" class="cell-lead-tag">우세</span>
                       </div>
                     </template>
                     <template v-else>
@@ -750,6 +762,7 @@ function formatTelephoto(d) {
   if (Array.isArray(d.telephoto_cameras) && d.telephoto_cameras.length) {
     const items = d.telephoto_cameras
       .map(cam => {
+        if (typeof cam === 'string' && cam.trim()) return cam.trim()
         if (!cam || typeof cam !== 'object') return null
         const parts = []
         if (cam.mp) parts.push(`${cam.mp}MP`)
@@ -758,6 +771,9 @@ function formatTelephoto(d) {
       })
       .filter(Boolean)
     if (items.length) return items.join(', ')
+  }
+  if (typeof d.telephoto_cameras === 'string' && d.telephoto_cameras.trim()) {
+    return d.telephoto_cameras.trim()
   }
   if (d.optical_zoom) return `광학 ${d.optical_zoom}배`
   if (d.optical_quality_zoom) return `광학급 ${d.optical_quality_zoom}배`
@@ -1196,6 +1212,102 @@ function differs(f) {
   if (selectedProducts.value.length < 2) return false
   const values = selectedProducts.value.map(p => f.format(p))
   return new Set(values).size > 1
+}
+
+function parseIpRank(val) {
+  if (typeof val !== 'string' || !val.trim()) return null
+  const s = val.trim().toUpperCase()
+  if (/10ATM|EN13319/.test(s)) return 6
+  if (/IP68/.test(s)) return 5
+  if (/IP67|5ATM/.test(s)) return 4
+  if (/IP57|IP55|IP54|IPX7/.test(s)) return 3
+  if (/IPX5|IPX4/.test(s)) return 2
+  if (/IP[0-9X]{2}/.test(s)) return 1
+  return null
+}
+
+function parseBtNum(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val
+  if (typeof val !== 'string') return null
+  const m = val.match(/(\d+(?:\.\d+)?)/)
+  return m ? Number(m[1]) : null
+}
+
+const SMARTPHONE_VERDICT_SPECS = {
+  refresh_hz: { type: 'num', higher: true, get: p => refreshHzVal(p), basis: '최대 화면 주사율(Hz) 수치 기준' },
+  ram_gb: { type: 'num', higher: true, get: p => (p?.ram_gb != null ? Number(p.ram_gb) : null), basis: '정형 메모리(RAM, GB) 수치 기준' },
+  storage_gb: { type: 'num', higher: true, get: p => (p?.storage_gb != null ? Number(p.storage_gb) : null), basis: '정형 저장 용량(GB) 수치 기준' },
+  battery_mah: { type: 'num', higher: true, get: p => batteryMahVal(p), basis: '배터리 정격 용량(mAh) 기준 (실사용 시간과 다를 수 있음)' },
+  wired_charging: { type: 'num', higher: true, get: p => (detailsOf(p).wired_charging_w != null ? Number(detailsOf(p).wired_charging_w) : null), basis: '최대 유선 충전 출력(W) 기준' },
+  weight_g: { type: 'num', higher: false, get: p => weightGVal(p), basis: '가벼운 무게(g) 기준' },
+  wireless_charging: { type: 'bool', get: p => wirelessChargingVal(p), basis: '무선 충전 지원 여부 기준' },
+  reverse_wireless: { type: 'bool', get: p => (typeof detailsOf(p).reverse_wireless === 'boolean' ? detailsOf(p).reverse_wireless : null), basis: '무선 배터리 공유 지원 여부 기준' },
+  supports_5g: { type: 'bool', get: p => supports5gVal(p), basis: '5G 네트워크 지원 여부 기준' },
+  nfc: { type: 'bool', get: p => (typeof detailsOf(p).nfc === 'boolean' ? detailsOf(p).nfc : null), basis: 'NFC 지원 여부 기준' },
+  waterproof: { type: 'num', higher: true, get: p => parseIpRank(detailsOf(p).ip_rating), basis: '공식 방수·방진(IP) 등급 기준' },
+  bluetooth: { type: 'num', higher: true, get: p => parseBtNum(detailsOf(p).bluetooth), basis: 'Bluetooth 규격 버전 기준' },
+  chipset: { type: 'none', basis: '칩셋 명칭만으로 우열을 단정하지 않으며 동일 기준 실측 자료가 필요합니다.' },
+  rear_camera: { type: 'none', basis: '화소 수만으로 종합 카메라 화질 우열을 판정하지 않습니다.' },
+  ultrawide_camera: { type: 'none', basis: '화소 수만으로 종합 카메라 화질 우열을 판정하지 않습니다.' },
+  telephoto_camera: { type: 'none', basis: '렌즈 구성 차이만 표시하며 종합 화질 우열은 실측 자료가 필요합니다.' },
+  front_camera: { type: 'none', basis: '화소 수만으로 종합 카메라 화질 우열을 판정하지 않습니다.' },
+  screen_inches: { type: 'none', basis: '화면 크기는 휴대성·시인성 선호에 따라 달라 우열을 단정하지 않습니다.' }
+}
+
+function fieldVerdict(f) {
+  if (props.category !== 'smartphone') return null
+  const activeEntries = slots.value.map((p, idx) => ({ p, idx })).filter(x => Boolean(x.p))
+  if (activeEntries.length < 2) return null
+  const rule = SMARTPHONE_VERDICT_SPECS[f.key]
+  if (!rule) return null
+  if (rule.type === 'none') {
+    return { status: 'not_comparable', leader_indices: [], basis: rule.basis }
+  }
+  const rawVals = activeEntries.map(x => rule.get(x.p))
+  if (rule.type === 'bool') {
+    if (rawVals.some(v => typeof v !== 'boolean')) {
+      return { status: 'not_comparable', leader_indices: [], basis: '지원 여부가 확인되지 않은 기기가 있어 비교할 수 없습니다.' }
+    }
+    if (!rawVals.includes(true) || !rawVals.includes(false)) {
+      return { status: 'tie', leader_indices: [], basis: '비교 대상의 지원 여부가 동등합니다.' }
+    }
+    const leaders = activeEntries.filter((_, i) => rawVals[i] === true).map(x => x.idx)
+    const status = activeEntries.length === 2 && leaders.length === 1 ? (leaders[0] === activeEntries[0].idx ? 'a_leads' : 'b_leads') : 'leader'
+    return { status, leader_indices: leaders, basis: rule.basis }
+  }
+  if (rawVals.some(v => v == null || !Number.isFinite(v))) {
+    return { status: 'not_comparable', leader_indices: [], basis: '일부 기기의 사양 정보가 없어 비교할 수 없습니다.' }
+  }
+  const maxVal = Math.max(...rawVals)
+  const minVal = Math.min(...rawVals)
+  if (maxVal === minVal) {
+    return { status: 'tie', leader_indices: [], basis: '비교 대상의 수치가 동등합니다.' }
+  }
+  const target = rule.higher ? maxVal : minVal
+  const leaders = activeEntries.filter((_, i) => rawVals[i] === target).map(x => x.idx)
+  const status = activeEntries.length === 2 && leaders.length === 1 ? (leaders[0] === activeEntries[0].idx ? 'a_leads' : 'b_leads') : 'leader'
+  return { status, leader_indices: leaders, basis: rule.basis }
+}
+
+function verdictTone(v) {
+  if (!v) return 'muted'
+  if (['a_leads', 'b_leads', 'leader'].includes(v.status)) return 'lead'
+  if (v.status === 'tie') return 'tie'
+  return 'muted'
+}
+
+function verdictText(v) {
+  if (!v) return ''
+  if (v.status === 'a_leads') return `기기 ${v.leader_indices[0] + 1} 우세`
+  if (v.status === 'b_leads') return `기기 ${v.leader_indices[0] + 1} 우세`
+  if (v.status === 'leader') return v.leader_indices.length === 1 ? `기기 ${v.leader_indices[0] + 1} 우세` : '공동 우세'
+  if (v.status === 'tie') return '동등'
+  return '비교 불가'
+}
+
+function isSlotLeader(f, slotIdx) {
+  const v = fieldVerdict(f)
+  return Boolean(v && Array.isArray(v.leader_indices) && v.leader_indices.includes(slotIdx))
 }
 
 const visibleCategories = computed(() => {
@@ -1934,6 +2046,51 @@ const visibleCategories = computed(() => {
   line-height: 1.4;
   letter-spacing: -0.01em;
   flex-shrink: 0;
+}
+
+.verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.verdict-lead {
+  color: var(--sem-ok-ink, #0f766e);
+  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
+}
+
+.verdict-tie {
+  color: var(--text2, #52525b);
+  background: var(--fill2, #f2f2f5);
+}
+
+.verdict-muted {
+  color: var(--mute, #71717a);
+  border: 1px solid var(--line, #e5e5e7);
+  background: transparent;
+}
+
+.spec-cell-lead {
+  font-weight: 700;
+  background: var(--fill2, #f5f5f7);
+}
+
+.cell-lead-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--sem-ok-ink, #0f766e);
+  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
 }
 
 @media (max-width: 800px) {

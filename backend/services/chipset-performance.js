@@ -2,6 +2,7 @@
 
 // Include only names with known equivalent CPU and GPU configurations.
 const aliases = new Map([
+  // Smartphones
   ['apple a16 bionic (6코어 cpu, 5코어 gpu)', 'apple a16 bionic'],
   ['apple a16 bionic (6코어 cpu, 5코어 gpu, 16코어 neural engine)', 'apple a16 bionic'],
   ['samsung exynos 2400 (데카코어)', 'exynos 2400'],
@@ -10,7 +11,23 @@ const aliases = new Map([
   ['samsung exynos 2400e (10코어)', 'exynos 2400e'],
   ['samsung exynos 2400e', 'exynos 2400e'],
   ['apple a17 pro (6코어 cpu, 6코어 gpu, 16코어 neural engine)', 'apple a17 pro (6-core gpu)'],
-  ['apple a18 (6코어 cpu, 5코어 gpu, 16코어 neural engine)', 'apple a18 (5-core gpu)']
+  ['apple a18 (6코어 cpu, 5코어 gpu, 16코어 neural engine)', 'apple a18 (5-core gpu)'],
+  // Tablets & Laptops (normalized processor/chipset labels with identical architecture)
+  ['apple m2 칩', 'apple m2'],
+  ['apple m3 칩', 'apple m3'],
+  ['apple m4 칩', 'apple m4'],
+  ['apple m5 칩', 'apple m5'],
+  ['인텔 코어 울트라 5 125h', 'intel core ultra 5 125h'],
+  ['인텔 코어 울트라 7 155h', 'intel core ultra 7 155h'],
+  ['인텔 코어 울트라 7 258v', 'intel core ultra 7 258v'],
+  ['인텔 코어 울트라 9 185h', 'intel core ultra 9 185h'],
+  ['인텔 코어 울트라 9 285h', 'intel core ultra 9 285h'],
+  ['스냅드래곤 8 gen 3', 'snapdragon 8 gen 3'],
+  ['qualcomm snapdragon 8 gen 3', 'snapdragon 8 gen 3'],
+  ['스냅드래곤 8 엘리트', 'snapdragon 8 elite'],
+  ['qualcomm snapdragon 8 elite', 'snapdragon 8 elite'],
+  ['qualcomm snapdragon x elite', 'snapdragon x elite'],
+  ['qualcomm snapdragon x plus', 'snapdragon x plus']
 ]);
 
 const ambiguousAppleChips = new Map([

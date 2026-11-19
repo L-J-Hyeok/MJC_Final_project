@@ -677,3 +677,38 @@ test('deviceImages Plus-model name lookup does not collide with non-Plus base mo
   assert.equal(deviceImages.resolveDeviceImage(s10PlusByName), '/images/official/variants/tablet/sm-x820/moonstone-gray.png')
   assert.equal(deviceImages.isOfficialRender(s10PlusByName), true)
 })
+
+test('SpecComparison renders objective verdict badges inside detailed panel and handles string telephoto specs', async () => {
+  const phoneWithStrTele = {
+    ...mockSamsungPhone,
+    details_json: {
+      main_camera_mp: 50,
+      telephoto_cameras: '10MP 광학 3배 줌'
+    }
+  }
+  const html = await renderTable({
+    products: [phoneWithStrTele, mockApplePhone],
+    count: 2,
+    category: 'smartphone',
+    defaultExpanded: true
+  })
+
+  assert.ok(html.includes('10MP 광학 3배 줌'))
+  const beforePanel = html.slice(0, html.indexOf('id="detailed-spec-panel"'))
+  const afterPanel = html.slice(html.indexOf('id="detailed-spec-panel"'))
+  assert.ok(!beforePanel.includes('verdict-badge'))
+  assert.ok(afterPanel.includes('기기 1 우세'))
+  assert.ok(afterPanel.includes('동등'))
+  assert.ok(afterPanel.includes('비교 불가'))
+  assert.ok(afterPanel.includes('spec-cell-lead'))
+})
+
+test('CatalogComparison compiles cleanly and exposes verdict & performance comparison markup', () => {
+  const source = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8')
+  const compiled = compileScript(parse(source).descriptor, { id: 'test-catalog-compare', inlineTemplate: true }).content
+  assert.ok(compiled.includes('하드웨어 실측 성능 비교 (동일 프로토콜)'))
+  assert.ok(compiled.includes('객관적 사양 비교 · 개인화 미적용'))
+  assert.ok(compiled.includes('verdict-badge'))
+  assert.ok(compiled.includes('cell-lead-tag'))
+  assert.ok(compiled.includes('performanceComparisons'))
+})

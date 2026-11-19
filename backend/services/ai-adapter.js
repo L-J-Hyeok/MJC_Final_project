@@ -2,6 +2,21 @@
 
 const ranker = require('./recommendation-ranker');
 const catalogEngine = require('./catalog-recommendation-engine');
+const {
+  EXPLICIT_UNLIMITED_BUDGET_REGEX,
+  parseBudgetRangeKrw,
+  parseKoreanBudgetKrw,
+  parseRamGb,
+  parseStorageGb,
+  parseMaxWeightG,
+  parseMinRefreshHz,
+  detectNegations,
+  detectUnsupportedRequirements,
+  detectLogicalConflicts,
+  detectSpendingIntent,
+  detectImplicitPersonaScenarios,
+  extractTargetGames
+} = require('./nl-parser');
 
 // AI 어댑터 계층: Mock AI(자동 테스트·오프라인 개발용)와 Gemini AI(실제 자연어 분석 및 추천 이유 설명용) 분리
 const PROMPT_VERSION = 'mvp-smartphone-v2';
@@ -54,410 +69,7 @@ function estimateUsage(model, usageMetadata) {
   };
 }
 
-// --- Mock AI 구현 (결정론적·오프라인 자동 테스트용, 외부 통신 0) ---
-
-const KOREAN_DIGIT_MAP = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9 };
-
-function parseKoreanWordManCount(word) {
-  let total = 0;
-  const baekMatch = word.match(/(일|이|삼|사|오|육|칠|팔|구)?백/);
-  if (baekMatch) {
-    total += (baekMatch[1] ? KOREAN_DIGIT_MAP[baekMatch[1]] : 1) * 100;
-  }
-  const sipMatch = word.match(/(일|이|삼|사|오|육|칠|팔|구)?십/);
-  if (sipMatch) {
-    total += (sipMatch[1] ? KOREAN_DIGIT_MAP[sipMatch[1]] : 1) * 10;
-  }
-  const rem = word.replace(/(?:일|이|삼|사|오|육|칠|팔|구)?백/g, '').replace(/(?:일|이|삼|사|오|육|칠|팔|구)?십/g, '').trim();
-  if (rem && KOREAN_DIGIT_MAP[rem]) {
-    total += KOREAN_DIGIT_MAP[rem];
-  }
-  return total > 0 ? total : null;
-}
-
-function parseBudgetRangeKrw(text) {
-  const raw = String(text || '');
-  // 과거 기기 구매 금액("2년 전에 80만원 주고 산 폰인데...")을 현재 목표 예산으로 오인하지 않도록 과거 구매 문구 제거
-  const t = raw.replace(/(?:작년|재작년|예전|옛날|기존|원래|\d+\s*년\s*전)에?\s*(?:약\s*)?(?:\d{1,4}(?:\.\d+)?\s*만\s*원?|\d[\d,]*\s*원)(?:에|으로|쯤|정도)?\s*(?:주고\s*산|구매한|샀던|산|쓰던|쓰는)/gi, ' ');
-
-  // 1a. 명시적 최소~최대 문구 ("80만원 이상 130만원 이하", "최소 80만원 최대 130만원")
-  const minMaxManMatch = t.match(/(?:최소\s*)?(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이상|부터)[\s,]*(?:최대\s*)?(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이하|미만|까지|안쪽|내외|선|정도)?/);
-  if (minMaxManMatch) {
-    const a = Math.round(Number(minMaxManMatch[1]) * 10000);
-    const b = Math.round(Number(minMaxManMatch[2]) * 10000);
-    return { minKrw: Math.min(a, b), maxKrw: Math.max(a, b) };
-  }
-
-  // 1b. 기호/조사 범위 표현 ("100~150만원", "120에서 150만 원", "100만~150만")
-  const rangeManMatch = t.match(/(\d{1,4}(?:\.\d+)?)\s*(?:만\s*원?\s*)?(?:~|-|에서|부터)\s*(\d{1,4}(?:\.\d+)?)\s*만\s*원?/);
-  if (rangeManMatch) {
-    const a = Math.round(Number(rangeManMatch[1]) * 10000);
-    const b = Math.round(Number(rangeManMatch[2]) * 10000);
-    return { minKrw: Math.min(a, b), maxKrw: Math.max(a, b) };
-  }
-
-  // 1c. 원화 범위 표현 ("1,000,000~1,500,000원")
-  const rangeWonMatch = t.match(/(\d{1,3}(?:,\d{3})+|\d{5,8})\s*(?:원\s*)?(?:~|-|에서|부터)\s*(\d{1,3}(?:,\d{3})+|\d{5,8})\s*원/);
-  if (rangeWonMatch) {
-    const a = Number(rangeWonMatch[1].replace(/,/g, ''));
-    const b = Number(rangeWonMatch[2].replace(/,/g, ''));
-    return { minKrw: Math.min(a, b), maxKrw: Math.max(a, b) };
-  }
-
-  // 2. 만원 + 천원 복합 표현 ("120만 5천원", "85만 5천 원")
-  const manCheonMatch = t.match(/(\d{1,4})\s*만\s*(\d)\s*천\s*원?/);
-  if (manCheonMatch) {
-    return { minKrw: null, maxKrw: Number(manCheonMatch[1]) * 10000 + Number(manCheonMatch[2]) * 1000 };
-  }
-
-  // 3. 만원대 / 초반 / 중반 / 후반 표현 ("80만원대", "100만원 초반", "100만원 중반", "100만원 후반")
-  const bandManMatch = t.match(/(\d{1,4})\s*만\s*원?\s*(초반|중반|후반|대)/);
-  if (bandManMatch) {
-    const base = Number(bandManMatch[1]);
-    const mod = bandManMatch[2];
-    const unit = (base >= 100 && base % 100 === 0) ? 10 : 1;
-    let maxKrw = base * 10000;
-    if (mod === '초반') maxKrw = (base + unit * 3) * 10000;
-    else if (mod === '중반') maxKrw = (base + unit * 6) * 10000;
-    else if (mod === '후반' || mod === '대') maxKrw = (base + unit * 9) * 10000;
-    return { minKrw: base * 10000, maxKrw };
-  }
-
-  // 4. 일반 만원 표현 ("150만원", "150만 원", "120.5만원", "150만원 안팎/전후/선/정도/까지/언더")
-  const eokManMatch = t.match(/(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:안팎|전후|내외|선|정도|까지|언더|밑으로)?/);
-  if (eokManMatch) return { minKrw: null, maxKrw: Math.round(Number(eokManMatch[1]) * 10000) };
-
-  // 5. 쉼표 포함 또는 5~8자리 원화 표현 ("1,500,000원", "850,000원", "1500000원")
-  const wonMatch = t.match(/(\d{1,2}(?:,\d{3}){2}|\d{3},\d{3}|\d{5,8})\s*원/);
-  if (wonMatch) return { minKrw: null, maxKrw: Number(wonMatch[1].replace(/,/g, '')) };
-
-  // 6. 한글 수사 금액 표현 ("백오십만원", "백만원", "팔십만원", "이백만원")
-  // 일반 문장("화면이 만족스러운", "아이만 쓸")의 "이+만" 오매칭을 막기 위해 앞뒤 한글 경계를 검사하고,
-  // 1~9 단독 수사는 반드시 "원"이 뒤따를 때만 금액으로 인식한다.
-  const korManMatch = t.match(/(?<![가-힣])((?:(?:일|이|삼|사|오|육|칠|팔|구)?백(?:\s*(?:(?:일|이|삼|사|오|육|칠|팔|구)?십)?(?:\s*(?:일|이|삼|사|오|육|칠|팔|구))?)?|(?:일|이|삼|사|오|육|칠|팔|구)?십(?:\s*(?:일|이|삼|사|오|육|칠|팔|구))?)\s*만(?:\s*원)?|(?:일|이|삼|사|오|육|칠|팔|구)\s*만\s*원)(?![가-힣])/);
-  if (korManMatch && korManMatch[1]) {
-    const numPart = korManMatch[1].replace(/\s*만(?:\s*원)?\s*$/, '').replace(/\s+/g, '');
-    const manCount = parseKoreanWordManCount(numPart);
-    if (manCount !== null) return { minKrw: null, maxKrw: manCount * 10000 };
-  }
-
-  return { minKrw: null, maxKrw: null };
-}
-
-function parseKoreanBudgetKrw(text) {
-  return parseBudgetRangeKrw(text).maxKrw;
-}
-
-function parseRamGb(text) {
-  const t = String(text || '');
-  const ramMatch = t.match(/(?:RAM|램|메모리)\s*(?:은|는|이|가)?\s*(?:최소\s*)?(8|12|16|18|24|32|36|48|64)\s*(?:GB|기가바이트|기가|G)?|(8|12|16|18|24|32|36|48|64)\s*(?:GB|기가바이트|기가)\s*(?:RAM|램|메모리)/i);
-  return ramMatch ? Number(ramMatch[1] || ramMatch[2]) : null;
-}
-
-function parseStorageGb(text) {
-  const t = String(text || '');
-  // RAM 표현을 먼저 제거하여 "램 64GB" 등이 저장 용량으로 오인되지 않도록 분리
-  const withoutRam = t.replace(/(?:RAM|램|메모리)\s*(?:은|는|이|가)?\s*(?:최소\s*)?(?:8|12|16|18|24|32|36|48|64)\s*(?:GB|기가바이트|기가|G)?|(?:8|12|16|18|24|32|36|48|64)\s*(?:GB|기가바이트|기가)\s*(?:RAM|램|메모리)/gi, ' ');
-  const tbMatches = [...withoutRam.matchAll(/(1|2|4)\s*(?:TB|테라바이트|테라)/gi)].map(m => Number(m[1]) * 1024);
-  const gbMatches = [...withoutRam.matchAll(/(64|128|256|512|1024)\s*(?:GB|기가바이트|기가)/gi)].map(m => Number(m[1]));
-  const all = [...tbMatches, ...gbMatches];
-  return all.length ? Math.max(...all) : null;
-}
-
-function parseMaxWeightG(text) {
-  const t = String(text || '');
-  const weightGMatch = t.match(/([1-9][0-9]{1,3})\s*(?:g|그램)\s*(?:이하|미만|안쪽|내외|넘지\s*않)/i);
-  if (weightGMatch) return Number(weightGMatch[1]);
-  const weightKgMatch = t.match(/(\d+(?:\.\d+)?)\s*(?:kg|킬로그램|킬로|키로)\s*(?:이하|미만|안쪽|내외|넘지\s*않)/i);
-  if (weightKgMatch) return Math.round(Number(weightKgMatch[1]) * 1000);
-  return null;
-}
-
-function parseMinRefreshHz(text) {
-  const t = String(text || '');
-  const hzMatch = t.match(/(60|90|120|144|165|240)\s*(?:Hz|헤르츠)|주사율\s*(?:은|는|이|가)?\s*(60|90|120|144|165|240)/i);
-  return hzMatch ? Number(hzMatch[1] || hzMatch[2]) : null;
-}
-
-function detectNegations(text) {
-  const t = String(text || '');
-  const negatedBrands = new Set();
-  const negatedOs = new Set();
-  const negatedUsages = new Set();
-
-  const negSuffix = String.raw`(?:\s*(?:워치|탭|북|버즈|폰|시리즈|프로|에어|울트라|맥스|플러스|모델|기기|제품))?(?:은|는|이|가|을|를|만)?\s*(?:빼고|말고|제외|싫|비선호|별로|아닌|아니고|안\s*(?:쓰|써|사|살|좋|선호)|피하|거르고)`;
-  const brandNegPatterns = [
-    ['samsung', new RegExp(String.raw`(?:삼성|갤럭시|갤탭|갤북|버즈)` + negSuffix, 'i')],
-    ['apple', new RegExp(String.raw`(?:애플|아이폰|아이패드|맥북|애플\s*워치|에어팟|\bapple\b|\biphone\b|\bipad\b|\bmacbook\b|\bairpods\b)` + negSuffix, 'i')],
-    ['lg', new RegExp(String.raw`(?:\bLG\b|엘지|그램|울트라기어)` + negSuffix, 'i')],
-    ['lenovo', new RegExp(String.raw`(?:레노버|씽크패드|아이디어패드|요가\s*슬림|리전)` + negSuffix, 'i')],
-    ['asus', new RegExp(String.raw`(?:아수스|에이수스|\bASUS\b|젠북|비보북|제피러스)` + negSuffix, 'i')],
-    ['hp', new RegExp(String.raw`(?:\bHP\b|에이치피|오멘|\bOMEN\b|빅터스|\bVictus\b|스펙터|파빌리온|엔비)` + negSuffix, 'i')],
-    ['dell', new RegExp(String.raw`(?:\bDell\b|델|\bXPS\b|인스피론|래티튜드|에일리언웨어)` + negSuffix, 'i')],
-    ['acer', new RegExp(String.raw`(?:\bAcer\b|에이서|스위프트|프레데터|니트로)` + negSuffix, 'i')],
-    ['msi', new RegExp(String.raw`(?:\bMSI\b|엠에스아이|스텔스|프레스티지|카타나|사이보그)` + negSuffix, 'i')],
-    ['sony', new RegExp(String.raw`(?:소니|\bSONY\b|링크버즈|wf-1000)` + negSuffix, 'i')],
-    ['bose', new RegExp(String.raw`(?:보스|\bBOSE\b|qc\s*ultra)` + negSuffix, 'i')],
-    ['sennheiser', new RegExp(String.raw`(?:젠하이저|모멘텀)` + negSuffix, 'i')],
-    ['jbl', new RegExp(String.raw`(?:\bJBL\b|플립\s*7|\bflip\s*7\b)` + negSuffix, 'i')],
-    ['harman kardon', new RegExp(String.raw`(?:하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱)` + negSuffix, 'i')]
-  ];
-  for (const [brand, rx] of brandNegPatterns) {
-    if (rx.test(t)) negatedBrands.add(brand);
-  }
-  if (/중국\s*(?:브랜드|폰|회사|기업|제품|모델|기기)?(?:은|는|이|가|을|를)?\s*(?:빼고|말고|제외|싫|비선호|별로|안\s*(?:쓰|써|사|살|좋)|피하|거르고)/i.test(t)) {
-    negatedBrands.add('lenovo');
-  }
-
-  const osNegPatterns = [
-    ['android', /(?:안드로이드|\bandroid\b)(?:은|는|이|가|만)?\s*(?:빼고|말고|제외|싫|별로|아닌|아니고|안\s*(?:쓰|써|좋))/i],
-    ['ios', /(?:iOS|아이오에스|iPadOS|아이패드OS)(?:은|는|이|가|만)?\s*(?:빼고|말고|제외|싫|별로|아닌|아니고|안\s*(?:쓰|써|좋))/i],
-    ['windows', /(?:윈도우|\bwindows\b)(?:은|는|이|가|만)?\s*(?:빼고|말고|제외|싫|별로|아닌|아니고|안\s*(?:쓰|써|좋))/i],
-    ['macos', /(?:맥OS|\bmacos\b)(?:은|는|이|가|만)?\s*(?:빼고|말고|제외|싫|별로|아닌|아니고|안\s*(?:쓰|써|좋))/i]
-  ];
-  for (const [os, rx] of osNegPatterns) {
-    if (rx.test(t)) negatedOs.add(os);
-  }
-
-  const usageNegPatterns = [
-    ['gaming', /(?:게임|게이밍|고사양\s*게임)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:해|함|하|돌리|즐기|중요)|하지\s*않|말고|제외|필요\s*없|관심\s*없)/i],
-    ['camera', /(?:카메라|사진|촬영)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:찍|쓰|써|중요|해|함|하)|찍지\s*않|하지\s*않|말고|제외|필요\s*없|관심\s*없)/i],
-    ['coding', /(?:코딩|개발|프로그래밍)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:해|함|하|중요)|하지\s*않|말고|제외|필요\s*없)/i],
-    ['video', /(?:유튜브|영상|동영상|넷플릭스|OTT)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:보|봐|봄|해|함|하)|보지\s*않|말고|제외|필요\s*없)/i],
-    ['work', /(?:업무|문서\s*작업|회사\s*일)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:해|함|하)|하지\s*않|말고|제외|필요\s*없)/i]
-  ];
-  for (const [u, rx] of usageNegPatterns) {
-    if (rx.test(t)) negatedUsages.add(u);
-  }
-
-  const dislikesHeavy = /무거운\s*(?:건|거|폰|기기|노트북|태블릿)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰\s*(?:싫|말고|제외)|손목\s*아픈\s*(?:건|거)?\s*싫/i.test(t);
-  const excludesBudgetTier = /(?:보급형|보급기|엔트리급?|저가형|저가폰|A\s*시리즈|FE\s*(?:모델|시리즈)?)(?:은|는|이|가|을|를)?\s*(?:말고|제외|빼고|싫|거르고|아닌)/i.test(t);
-  const excludesFoldable = /(?:폴더블|플립|폴드|접히는\s*(?:폰|스마트폰|모델))(?:은|는|이|가|을|를)?\s*(?:말고|제외|빼고|싫|거르고|아닌)/i.test(t);
-
-  return { negatedBrands, negatedOs, negatedUsages, dislikesHeavy, excludesBudgetTier, excludesFoldable };
-}
-
-function detectUnsupportedRequirements(text, category = 'smartphone') {
-  const t = String(text || '');
-  const out = [];
-  if (/(?:SD\s*카드|외장\s*메모리|마이크로\s*SD)(?:.{0,12})(?:필수|반드시|무조건|있어야|지원)|(?:필수|반드시|무조건)(?:.{0,12})(?:SD\s*카드|외장\s*메모리|마이크로\s*SD)/i.test(t)) {
-    out.push('외장 메모리(SD카드) 슬롯 필수');
-  }
-  if (/(?:3\.5\s*mm|유선\s*이어폰\s*단자|이어폰\s*잭)(?:.{0,12})(?:필수|반드시|무조건|있어야|지원)|(?:필수|반드시|무조건)(?:.{0,12})(?:3\.5\s*mm|유선\s*이어폰\s*단자|이어폰\s*잭)/i.test(t)) {
-    out.push('3.5mm 이어폰 단자 필수');
-  }
-  if (/(?:착탈식\s*배터리|배터리\s*교체형|탈착식\s*배터리)/i.test(t)) {
-    out.push('착탈식 배터리 필수');
-  }
-  if (/(?:적외선\s*리모컨|IR\s*블래스터)(?:.{0,12})(?:필수|반드시|무조건|있어야|지원)|(?:필수|반드시|무조건)(?:.{0,12})(?:적외선\s*리모컨|IR\s*블래스터)/i.test(t)) {
-    out.push('적외선(IR) 리모컨 기능 필수');
-  }
-  if (/(?:물리\s*듀얼\s*(?:심|유심|SIM)|듀얼\s*물리\s*(?:심|유심|SIM))(?:.{0,12})(?:필수|반드시|무조건|있어야|지원)/i.test(t)) {
-    out.push('물리 듀얼 SIM 필수');
-  }
-  return out;
-}
-
-function detectLogicalConflicts({ category = 'smartphone', hard = {}, soft = {} }) {
-  const conflictUncertainties = [];
-  const conflictQuestions = [];
-
-  const brands = Array.isArray(hard.allowed_brands) && hard.allowed_brands.length
-    ? hard.allowed_brands
-    : (Array.isArray(soft.preferred_brands) ? soft.preferred_brands : []);
-  const os = hard.required_os || soft.preferred_os || null;
-
-  let brandOsConflict = false;
-  if (category === 'smartphone' || category === 'tablet') {
-    if (brands.length > 0 && brands.every(b => ['samsung', 'lenovo'].includes(b)) && os === 'ios') brandOsConflict = true;
-    if (brands.length === 1 && brands[0] === 'apple' && os === 'android') brandOsConflict = true;
-  } else if (category === 'laptop') {
-    if (brands.length === 1 && brands[0] === 'apple' && os === 'windows') brandOsConflict = true;
-    if (brands.length > 0 && brands.every(b => ['samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi'].includes(b)) && os === 'macos') brandOsConflict = true;
-  } else if (category === 'smartwatch') {
-    if (brands.length === 1 && brands[0] === 'apple' && hard.compatible_os === 'android') brandOsConflict = true;
-    if (brands.length === 1 && brands[0] === 'samsung' && hard.compatible_os === 'ios') brandOsConflict = true;
-  }
-
-  if (brandOsConflict) {
-    conflictUncertainties.push('선택하신 제조사와 운영체제(OS) 조건이 서로 호환되지 않습니다.');
-    conflictQuestions.push('제조사 조건과 운영체제(OS) 조건이 서로 충돌합니다. 제조사와 운영체제 중 어느 조건을 우선할까요?');
-  }
-
-  const minFloor = { smartphone: 150000, tablet: 150000, laptop: 300000, smartwatch: 50000, earbuds: 20000, speaker: 20000 }[category] || 100000;
-  const budget = hard.budget_max_krw;
-  if (Number.isInteger(budget) && (
-    budget < minFloor ||
-    (category === 'laptop' && hard.require_discrete_gpu && budget < 800000) ||
-    (Number.isInteger(hard.min_storage_gb) && hard.min_storage_gb >= 1024 && budget < 600000)
-  )) {
-    conflictUncertainties.push('입력하신 예산 상한이 요청하신 기기 또는 필수 사양의 일반적인 가격대보다 매우 낮습니다.');
-    conflictQuestions.push('입력하신 예산으로는 조건을 만족하는 기기를 찾기 어려울 수 있습니다. 최대 예산을 조정하시겠어요?');
-  }
-
-  return { conflictUncertainties, conflictQuestions };
-}
-
-function detectSpendingIntent(text) {
-  const t = String(text || '');
-  const premiumPattern = /(?:돈|가격|비용)(?:을|이|은)?\s*(?:좀\s*|조금\s*)?(?:더|많이)\s*(?:주더라도|쓰더라도|내더라도|들더라도|들이더라도)|가격(?:이|은)?\s*(?:좀\s*)?(?:비싸더라도|나가더라도|높더라도)|비싸도\s*(?:되니|좋으니|상관없|괜찮)|비싼\s*(?:거|걸로|폰|모델|노트북|태블릿|워치|이어폰|스피커|기기)|가성비\s*(?:말고|보단|보다는|아닌|필요\s*없)|예산\s*(?:안에서\s*)?(?:꽉\s*채워|최대한\s*써서)|최고급|최상급|하이엔드|끝판왕|타협\s*없|제일\s*좋은\s*(?:거|걸로|폰|모델|기기)|가장\s*좋은\s*(?:거|걸로|폰|모델|기기)/i;
-  const budgetSaverPattern = /무조건\s*(?:제일\s*|가장\s*)?(?:싼|저렴한)|(?:제일|가장)\s*(?:싼|저렴한)\s*(?:거|걸로|폰|모델|노트북|태블릿|기기)|최저가\s*(?:위주|우선|로|만)|돈\s*(?:최대한\s*)?아끼|최대한\s*(?:싸게|저렴하게)|일단\s*싼\s*(?:거|걸로)/i;
-
-  const range = parseBudgetRangeKrw(text);
-  const isBandOnly = /\d{1,4}\s*만\s*원?\s*(?:초반|중반|후반|대)/.test(t) && !/(?:이상|부터|~|-|에서)\s*\d/.test(t);
-  const budgetTierMinTriggered = Boolean(
-    !isBandOnly &&
-    range.minKrw !== null &&
-    range.maxKrw !== null &&
-    range.minKrw >= 500000 &&
-    range.minKrw >= range.maxKrw * 0.55 &&
-    !/가성비|저렴|최저가|싼|실속|아끼/i.test(t)
-  );
-  const excludesBudget = detectNegations(t).excludesBudgetTier;
-
-  if (premiumPattern.test(t) && !budgetSaverPattern.test(t)) return 'premium';
-  if (budgetSaverPattern.test(t) && !premiumPattern.test(t)) return 'budget_saver';
-  if ((excludesBudget || budgetTierMinTriggered) && !/가성비|저렴|실속|아끼/i.test(t)) return 'premium';
-  return null;
-}
-
-function detectImplicitPersonaScenarios(text, category = 'smartphone', neg = null) {
-  const t = String(text || '');
-  const n = neg || detectNegations(t);
-  const inferredUsages = [];
-  const fallbackUsages = [];
-  const inferredPriorities = [];
-  const inferredFlags = {};
-
-  const addUsage = u => {
-    if (!n.negatedUsages.has(u) && !inferredUsages.includes(u)) inferredUsages.push(u);
-  };
-  const addFallbackUsage = u => {
-    if (!n.negatedUsages.has(u) && !fallbackUsages.includes(u)) fallbackUsages.push(u);
-  };
-  const addPriority = p => {
-    if (p === 'camera' && n.negatedUsages.has('camera')) return;
-    if (!inferredPriorities.includes(p)) inferredPriorities.push(p);
-  };
-
-  // 1. 부모님 효도폰 / 어르신 / 큰 글씨
-  if (/효도폰|부모님\s*(?:드릴|선물|폰|거|쓸|쓰실)|어르신|할머니|할아버지|글씨\s*큰|큰\s*글씨/i.test(t)) {
-    addUsage('communication');
-    addUsage('video');
-    addPriority('display');
-    addPriority('battery');
-  }
-
-  // 2. 콘서트 직캠 / 아이·반려동물 사진 / 여행 브이로그 / 인스타 감성
-  if (/콘서트|직캠|아이\s*사진|아기\s*사진|강아지\s*사진|고양이\s*사진|반려동물|여행\s*(?:가서|용|사진|영상)|브이로그|인스타\s*감성|셀카|야간\s*촬영|줌\s*잘/i.test(t)) {
-    addUsage('camera');
-    addPriority('camera');
-    addPriority('battery');
-  }
-
-  // 3. 구체적 게임 타이틀 (원신, 배그, 붕괴, 롤체 등)
-  if (/원신|배그|배틀그라운드|붕괴|스타레일|명조|젠레스|로블록스|롤체|와일드리프트|오버워치|발로란트|스팀\s*게임|디아블로|사이버펑크|몬헌/i.test(t)) {
-    addUsage('gaming');
-    addPriority('performance');
-    addPriority('display');
-  }
-
-  // 4. 배달 라이더 / 내비게이션 / 운전·외근·현장 업무
-  if (/배달|라이더|내비게이션|네비게이션|티맵|카카오내비|운전\s*할\s*때|택시|외근|현장\s*업무/i.test(t)) {
-    addUsage('work');
-    addUsage('communication');
-    addPriority('battery');
-    addPriority('display');
-  }
-
-  // 5. 출퇴근 지하철 / 독서실·도서관·스터디카페 / 비행기·출장
-  if (/출퇴근|지하철|대중교통|통학|독서실|도서관|스터디카페|비행기|기내|출장/i.test(t)) {
-    if (/독서실|도서관|스터디카페|출장/i.test(t)) addFallbackUsage('work');
-    else addFallbackUsage('video');
-    addPriority('portability');
-    addPriority('battery');
-    if (category === 'earbuds' && /지하철|대중교통|독서실|도서관|스터디카페|비행기|기내/i.test(t)) {
-      inferredFlags.require_anc = true;
-    }
-  }
-
-  // 6. 대학생 새내기 / 학업·레포트·논문 / 수험생·공시생
-  if (/대학생|새내기|입학\s*선물|학업|레포트|리포트|논문|조별\s*과제|공시생|수험생|자격증\s*공부/i.test(t)) {
-    if (/대학생|새내기|입학\s*선물/i.test(t)) {
-      addUsage('work');
-      addUsage('video');
-    } else {
-      addFallbackUsage('work');
-      addFallbackUsage('video');
-    }
-    addPriority('portability');
-    addPriority('battery');
-  }
-
-  // 7. 전문 창작·디자인·영상편집·강의 필기 툴 (프리미어, 포토샵, 프로크리에이트, 굿노트 등)
-  if (/프리미어|애프터이펙트|다빈치\s*리졸브|파이널컷|포토샵|라이트룸|프로크리에이트|클립스튜디오|블렌더|오토캐드|\bCAD\b|웹툰\s*작가|굿노트|삼성노트|노타빌리티|PDF\s*필기|강의\s*필기|수업\s*필기|필기용|필기하려/i.test(t)) {
-    if (/프리미어|애프터이펙트|다빈치\s*리졸브|파이널컷|포토샵|라이트룸|프로크리에이트|클립스튜디오|블렌더|오토캐드|\bCAD\b|웹툰\s*작가/i.test(t)) {
-      addUsage('camera');
-      addPriority('performance');
-      addPriority('display');
-    }
-    addUsage('work');
-    if (category === 'tablet' && /프로크리에이트|클립스튜디오|웹툰\s*작가|굿노트|삼성노트|노타빌리티|PDF\s*필기|강의\s*필기|수업\s*필기|필기용|필기하려/i.test(t)) {
-      inferredFlags.require_pen = true;
-    }
-  }
-
-  // 7b. 러닝·마라톤·등산·수영·헬스·캠핑·샤워 실외/방수 시나리오
-  if (category === 'smartwatch') {
-    if (/마라톤|러닝|조깅|트레일\s*런|등산|하이킹|야외\s*운동|단독\s*측정/i.test(t)) {
-      addUsage('communication');
-      addPriority('battery');
-      inferredFlags.require_gps = true;
-    }
-    if (/수영|수영장|워터파크|물놀이/i.test(t)) {
-      addUsage('communication');
-      inferredFlags.require_water_resistance = true;
-    }
-  } else if (category === 'earbuds') {
-    if (/헬스장?|러닝|조깅|운동\s*(?:할|용|시)|땀|비\s*(?:오는|맞)/i.test(t)) {
-      addUsage('communication');
-      inferredFlags.require_water_resistance = true;
-    }
-  } else if (category === 'speaker') {
-    if (/캠핑|바닷가|해변|물놀이|계곡|샤워|욕실|욕조|우천|비\s*맞/i.test(t)) {
-      addUsage('communication');
-      addPriority('battery');
-      addPriority('portability');
-      inferredFlags.require_water_resistance = true;
-    } else if (/거실|인테리어|매장|카페|파티|홈\s*스피커/i.test(t)) {
-      addUsage('video');
-      addPriority('performance');
-    }
-  }
-
-  // 8. 개발자 툴·AI/머신러닝 환경 (도커, 안드로이드 스튜디오, Xcode, 딥러닝 등)
-  if (/도커|\bdocker\b|쿠버네티스|안드로이드\s*스튜디오|\bxcode\b|인텔리제이|\bvscode\b|가상머신|백엔드|프론트엔드|AI\s*학습|딥러닝/i.test(t)) {
-    addUsage('coding');
-    addUsage('work');
-    addPriority('performance');
-  }
-
-  // 9. 화면 크기·손목 사이즈·컴팩트/대화면 방향성
-  if (
-    (category === 'smartwatch' && /(?:여자\s*손목|얇은\s*손목|가는\s*손목|작은\s*워치|40\s*mm|41\s*mm)/i.test(t)) ||
-    ((category === 'laptop' || category === 'tablet') && /(?:13\s*인치|14\s*인치\s*(?:이하|대|노트북|가벼운)|휴대용\s*(?:13|14)\s*인치)/i.test(t)) ||
-    (category === 'smartphone' && /(?:한\s*손|한손|작은\s*폰|미니\s*폰|컴팩트\s*(?:폰|스마트폰)?)/i.test(t))
-  ) {
-    addPriority('portability');
-  } else if (
-    (category === 'smartwatch' && /(?:남자\s*손목|큰\s*워치|넓은\s*화면\s*워치|44\s*mm|45\s*mm|46\s*mm|47\s*mm)/i.test(t)) ||
-    /(?:16\s*인치|17\s*인치|대화면|큰\s*화면|화면\s*큰|화면\s*넓은)/i.test(t)
-  ) {
-    addPriority('display');
-  }
-
-  return { inferredUsages, fallbackUsages, inferredPriorities, inferredFlags };
-}
+// --- Mock AI 구현 (결정론적·오프라인 자동 테스트용, 외부 통신 0; 순수 파서는 ./nl-parser.js) ---
 
 function mockAnalyzeCatalogPurchase({ category, text }) {
   const t = String(text || '');
@@ -571,6 +183,8 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
   if (budget_max_krw !== null) hard.budget_max_krw = budget_max_krw;
   if (usages.length) hard.usages = usages;
   if (allowed_brands.length) hard.allowed_brands = allowed_brands;
+  const excluded_brands = [...neg.negatedBrands].filter(b => catalogEngine.COMMON_BRANDS.includes(b) && !allowed_brands.includes(b));
+  if (excluded_brands.length) hard.excluded_brands = excluded_brands;
   if (required_os) hard.required_os = required_os;
   if (compatible_os) hard.compatible_os = compatible_os;
   if (min_storage_gb !== null) hard.min_storage_gb = min_storage_gb;
@@ -592,6 +206,13 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
   if (preferred_brands.length) soft.preferred_brands = preferred_brands;
   if (priorities.length) soft.priorities = priorities;
   if (preferred_os) soft.preferred_os = preferred_os;
+  if (!neg.negatedUsages.has('gaming')) {
+    const gameIntent = extractTargetGames(t, category);
+    if (gameIntent.target_games.length) {
+      soft.target_games = gameIntent.target_games;
+      if (gameIntent.game_tier) soft.game_tier = gameIntent.game_tier;
+    }
+  }
 
   const { conflictUncertainties, conflictQuestions } = detectLogicalConflicts({ category, hard, soft });
   uncertainties.push(...conflictUncertainties);
@@ -783,6 +404,7 @@ function mockAnalyze({ purpose, text, category = null, existingProfile, upgrade 
   if (min_refresh_hz !== null) hard.min_refresh_hz = min_refresh_hz;
   if (require_5g !== null) hard.require_5g = require_5g;
   if (require_wireless_charging !== null) hard.require_wireless_charging = require_wireless_charging;
+  if (neg.excludesFoldable) hard.exclude_foldable = true;
 
   const unsupported_reqs = detectUnsupportedRequirements(t, 'smartphone');
   if (unsupported_reqs.length) hard.unsupported_requirements = unsupported_reqs;
@@ -791,6 +413,13 @@ function mockAnalyze({ purpose, text, category = null, existingProfile, upgrade 
   if (preferred_brands.length) soft.preferred_brands = preferred_brands;
   if (priorities.length) soft.priorities = priorities;
   if (preferred_os) soft.preferred_os = preferred_os;
+  if (!neg.negatedUsages.has('gaming')) {
+    const gameIntent = extractTargetGames(t, 'smartphone');
+    if (gameIntent.target_games.length) {
+      soft.target_games = gameIntent.target_games;
+      if (gameIntent.game_tier) soft.game_tier = gameIntent.game_tier;
+    }
+  }
 
   const { conflictUncertainties, conflictQuestions } = detectLogicalConflicts({ category: 'smartphone', hard, soft });
   uncertainties.push(...conflictUncertainties);
@@ -816,7 +445,9 @@ function mockAnalyze({ purpose, text, category = null, existingProfile, upgrade 
     }
   }
 
-  if (budget_max_krw === null) questions.push('이번 구매의 최대 예산(원)을 확인해 주세요.');
+  if (budget_max_krw === null && !EXPLICIT_UNLIMITED_BUDGET_REGEX.test(t)) {
+    questions.push('이번 구매의 최대 예산(원)을 확인해 주세요.');
+  }
   if (!usages.length) questions.push('주요 사용 목적을 확인해 주세요.');
 
   return {
@@ -900,6 +531,7 @@ function mockRecommend({ aiContext }) {
   if (soft.preferred_os) profileRefs.push('soft.preferred_os');
   if (Array.isArray(soft.priorities) && soft.priorities.length) profileRefs.push('soft.priorities');
   if (soft.value_focus) profileRefs.push('soft.value_focus');
+  if (soft.spending_intent) profileRefs.push('soft.spending_intent');
   if (!profileRefs.length) profileRefs.push('common.usages');
 
   const items = ranked.map(({ cand, sr }, i) => {
@@ -1122,6 +754,8 @@ const ANALYSIS_PURCHASE_SCHEMA = {
             budget_unlimited: { type: 'BOOLEAN', nullable: true },
             usages: { type: 'ARRAY', items: { type: 'STRING' } },
             allowed_brands: { type: 'ARRAY', items: { type: 'STRING' } },
+            excluded_brands: { type: 'ARRAY', items: { type: 'STRING' } },
+            exclude_foldable: { type: 'BOOLEAN', nullable: true },
             required_os: { type: 'STRING', nullable: true },
             compatible_os: { type: 'STRING', nullable: true },
             min_storage_gb: { type: 'INTEGER', nullable: true },
@@ -1146,7 +780,9 @@ const ANALYSIS_PURCHASE_SCHEMA = {
             priorities: { type: 'ARRAY', items: { type: 'STRING' } },
             preferred_os: { type: 'STRING', nullable: true },
             value_focus: { type: 'STRING', enum: ['performance', 'camera'], nullable: true },
-            spending_intent: { type: 'STRING', enum: ['budget_saver', 'value', 'balanced', 'premium'], nullable: true }
+            spending_intent: { type: 'STRING', enum: ['budget_saver', 'value', 'balanced', 'premium'], nullable: true },
+            target_games: { type: 'ARRAY', items: { type: 'STRING' } },
+            game_tier: { type: 'STRING', enum: ['minimum', 'recommended', 'high', 'ultra'], nullable: true }
           }
         },
         upgrade: {

@@ -10,6 +10,8 @@ const { buildCandidatePriceObject } = require('../services/smartphone-price-prev
 const phones = require('./smartphones');
 const { priceAvailability } = require('../services/catalog-price-availability');
 const comparisonService = require('../services/catalog-comparison');
+const smartphonePerformance = require('../services/smartphone-performance');
+const catalogPerformance = require('../services/catalog-performance');
 const priceHistory = require('../services/price-history');
 const { resolveProductImageUrl, resolveProductImages } = require('../services/product-image-resolver');
 
@@ -315,7 +317,17 @@ router.get('/:category/compare', wrap(async (req, res) => {
     if (!result.data[0]) throw fail('NOT_FOUND', 404);
     items.push({ model, sku: result.data[0] });
   }
-  res.json({ data: comparisonService.compare(category, items) });
+  const performanceMeasurements = category === 'smartphone'
+    ? await smartphonePerformance.loadVerified(
+        db,
+        items.map(({ model, sku }) => ({ smartphone_id: model.model_id, variant_id: sku.sku_id }))
+      )
+    : await catalogPerformance.loadVerified(
+        db,
+        category,
+        items.map(({ model, sku }) => ({ model_id: model.model_id, sku_id: sku.sku_id }))
+      );
+  res.json({ data: comparisonService.compare(category, items, { performanceMeasurements }) });
 }));
 
 module.exports = router;

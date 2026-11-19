@@ -3,6 +3,7 @@
 // AI 출력 스키마·사실성·근거(evidence & reason_code) 검증기 및 객관 설명 템플릿 생성기
 const catalog = require('./smartphone-catalog');
 const catalogEngine = require('./catalog-recommendation-engine');
+const nlParser = require('./nl-parser');
 
 const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
 const SPENDING_STYLES = ['value', 'balanced', 'premium'];
@@ -121,11 +122,13 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   const questions = cleanStringArray(aiOutput.questions || [], 10, 300);
   const uncertainties = cleanStringArray(aiOutput.uncertainties || [], 10, 300);
 
-  const neg = sourceText ? require('./ai-adapter').detectNegations(sourceText) : {
+  const neg = sourceText ? nlParser.detectNegations(sourceText) : {
     negatedBrands: new Set(),
     negatedOs: new Set(),
     negatedUsages: new Set(),
-    dislikesHeavy: false
+    dislikesHeavy: false,
+    excludesBudgetTier: false,
+    excludesFoldable: false
   };
 
   if (purpose === 'profile') {
@@ -181,7 +184,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     const hard = {};
     const unsupported = cleanStringArray(rawHard.unsupported_requirements ?? [], 10, 200);
     if (sourceText) {
-      const detectedUnsup = require('./ai-adapter').detectUnsupportedRequirements(sourceText, detectedCategory);
+      const detectedUnsup = nlParser.detectUnsupportedRequirements(sourceText, detectedCategory);
       for (const req of detectedUnsup) {
         if (!unsupported.includes(req)) unsupported.push(req);
       }
@@ -201,7 +204,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     else if (budget !== undefined) hard.budget_max_krw = budget;
 
     const persona = sourceText
-      ? require('./ai-adapter').detectImplicitPersonaScenarios(sourceText, detectedCategory, neg)
+      ? nlParser.detectImplicitPersonaScenarios(sourceText, detectedCategory, neg)
       : { inferredUsages: [], fallbackUsages: [], inferredPriorities: [], inferredFlags: {} };
 
     const usages = (cleanEnumArray(rawHard.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
@@ -220,6 +223,17 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
       : rawHard.allowed_brands;
     const allowedBrands = (cleanEnumArray(normalizedAllowedBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []).filter(b => !neg.negatedBrands.has(b));
     if (allowedBrands.length) hard.allowed_brands = allowedBrands;
+
+    const normalizedExcludedBrands = Array.isArray(rawHard.excluded_brands)
+      ? rawHard.excluded_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b)
+      : rawHard.excluded_brands;
+    const excludedBrands = [
+      ...new Set([
+        ...(cleanEnumArray(normalizedExcludedBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []),
+        ...[...neg.negatedBrands].filter(b => catalogEngine.COMMON_BRANDS.includes(b))
+      ])
+    ].filter(b => !allowedBrands.includes(b));
+    if (excludedBrands.length) hard.excluded_brands = excludedBrands;
 
     const reqOs = cleanOptionalEnum(
       typeof rawHard.required_os === 'string' ? rawHard.required_os.trim().toLowerCase() : rawHard.required_os,
@@ -300,7 +314,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     if (prefOs !== undefined && !neg.negatedOs.has(prefOs)) soft.preferred_os = prefOs;
     const focus = cleanOptionalEnum(rawSoft.value_focus, ['performance', 'camera']);
     const spendIntent = cleanOptionalEnum(rawSoft.spending_intent, ['budget_saver', 'value', 'balanced', 'premium'])
-      || (sourceText ? require('./ai-adapter').detectSpendingIntent(sourceText) : undefined)
+      || (sourceText ? nlParser.detectSpendingIntent(sourceText) : undefined)
       || undefined;
     if (spendIntent) {
       soft.spending_intent = spendIntent;
@@ -308,6 +322,18 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     const blocksValueFocus = spendIntent === 'budget_saver' || spendIntent === 'premium';
     if (focus !== undefined && !blocksValueFocus && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
       soft.value_focus = focus;
+    }
+    if (!neg.negatedUsages.has('gaming')) {
+      const extractedGames = sourceText ? nlParser.extractTargetGames(sourceText, detectedCategory) : { target_games: [], game_tier: null };
+      const rawGames = Array.isArray(rawSoft.target_games)
+        ? rawSoft.target_games.map(s => (typeof s === 'string' ? s.trim().toLowerCase() : '')).filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))
+        : [];
+      const mergedGames = [...new Set([...rawGames, ...extractedGames.target_games])].slice(0, 5);
+      if (mergedGames.length) {
+        soft.target_games = mergedGames;
+        const gTier = cleanOptionalEnum(rawSoft.game_tier, ['minimum', 'recommended', 'high', 'ultra']) || extractedGames.game_tier;
+        if (gTier) soft.game_tier = gTier;
+      }
     }
 
     const rawUpgrade = aiOutput.draft.upgrade;
@@ -321,7 +347,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
       upgrade = { replacement_intent, pain_points, reason };
     }
 
-    const { conflictUncertainties, conflictQuestions } = require('./ai-adapter').detectLogicalConflicts({
+    const { conflictUncertainties, conflictQuestions } = nlParser.detectLogicalConflicts({
       category: detectedCategory,
       hard,
       soft
@@ -346,7 +372,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     unsupported.unshift('플래그십 필수');
   }
   if (sourceText) {
-    const detectedUnsup = require('./ai-adapter').detectUnsupportedRequirements(sourceText, 'smartphone');
+    const detectedUnsup = nlParser.detectUnsupportedRequirements(sourceText, 'smartphone');
     for (const req of detectedUnsup) {
       if (!unsupported.includes(req)) unsupported.push(req);
     }
@@ -364,7 +390,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   if (explicitlyUnlimited && !/\d[\d,.]*\s*(?:만\s*원|원)/.test(text)) hard.budget_unlimited = true;
   else if (budget !== undefined) hard.budget_max_krw = budget;
   const persona = sourceText
-    ? require('./ai-adapter').detectImplicitPersonaScenarios(sourceText, 'smartphone', neg)
+    ? nlParser.detectImplicitPersonaScenarios(sourceText, 'smartphone', neg)
     : { inferredUsages: [], fallbackUsages: [], inferredPriorities: [], inferredFlags: {} };
   const usages = (cleanEnumArray(rawHard.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
   for (const u of persona.inferredUsages) {
@@ -397,6 +423,8 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   if (req5g !== undefined) hard.require_5g = req5g;
   const reqWireless = cleanOptionalBool(rawHard.require_wireless_charging);
   if (reqWireless !== undefined) hard.require_wireless_charging = reqWireless;
+  const excludeFoldable = cleanOptionalBool(rawHard.exclude_foldable);
+  if (excludeFoldable === true || neg.excludesFoldable) hard.exclude_foldable = true;
 
   const soft = {};
   const prefBrands = (cleanEnumArray(rawSoft.preferred_brands, BRANDS, 2) || []).filter(b => !neg.negatedBrands.has(b));
@@ -411,7 +439,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   if (prefOs !== undefined && !neg.negatedOs.has(prefOs)) soft.preferred_os = prefOs;
   const focus = cleanOptionalEnum(rawSoft.value_focus, ['performance', 'camera']);
   const spendIntent = cleanOptionalEnum(rawSoft.spending_intent, ['budget_saver', 'value', 'balanced', 'premium'])
-    || (sourceText ? require('./ai-adapter').detectSpendingIntent(sourceText) : undefined)
+    || (sourceText ? nlParser.detectSpendingIntent(sourceText) : undefined)
     || undefined;
   if (spendIntent) {
     soft.spending_intent = spendIntent;
@@ -419,6 +447,18 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   const blocksValueFocus = spendIntent === 'budget_saver' || spendIntent === 'premium';
   if (focus !== undefined && !blocksValueFocus && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
     soft.value_focus = focus;
+  }
+  if (!neg.negatedUsages.has('gaming')) {
+    const extractedGames = sourceText ? nlParser.extractTargetGames(sourceText, 'smartphone') : { target_games: [], game_tier: null };
+    const rawGames = Array.isArray(rawSoft.target_games)
+      ? rawSoft.target_games.map(s => (typeof s === 'string' ? s.trim().toLowerCase() : '')).filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))
+      : [];
+    const mergedGames = [...new Set([...rawGames, ...extractedGames.target_games])].slice(0, 5);
+    if (mergedGames.length) {
+      soft.target_games = mergedGames;
+      const gTier = cleanOptionalEnum(rawSoft.game_tier, ['minimum', 'recommended', 'high', 'ultra']) || extractedGames.game_tier;
+      if (gTier) soft.game_tier = gTier;
+    }
   }
 
   const rawUpgrade = aiOutput.draft.upgrade;
@@ -431,7 +471,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     upgrade = { replacement_intent, pain_points, reason };
   }
 
-  const { conflictUncertainties, conflictQuestions } = require('./ai-adapter').detectLogicalConflicts({
+  const { conflictUncertainties, conflictQuestions } = nlParser.detectLogicalConflicts({
     category: 'smartphone',
     hard,
     soft

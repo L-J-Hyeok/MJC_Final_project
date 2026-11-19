@@ -817,6 +817,7 @@ async function startConversation() {
       ...(draft.hard?.required_os ? { required_os: draft.hard.required_os } : {}),
       ...(draft.hard?.compatible_os ? { compatible_os: draft.hard.compatible_os } : {}),
       ...(Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length ? { allowed_brands: draft.hard.allowed_brands } : {}),
+      ...(Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length ? { excluded_brands: draft.hard.excluded_brands } : {}),
       ...(draft.hard?.min_storage_gb ? { min_storage_gb: draft.hard.min_storage_gb } : {}),
       ...(draft.hard?.min_ram_gb ? { min_ram_gb: draft.hard.min_ram_gb } : {}),
       ...(draft.hard?.max_weight_g ? { max_weight_g: draft.hard.max_weight_g } : {}),
@@ -837,7 +838,9 @@ async function startConversation() {
       priorities: Array.isArray(draft.soft?.priorities) ? draft.soft.priorities : (form.priorities || []),
       preferred_os: draft.soft?.preferred_os || null,
       ...(draft.soft?.spending_intent ? { spending_intent: draft.soft.spending_intent } : {}),
-      ...(draft.soft?.value_focus ? { value_focus: draft.soft.value_focus } : {})
+      ...(draft.soft?.value_focus ? { value_focus: draft.soft.value_focus } : {}),
+      ...(Array.isArray(draft.soft?.target_games) && draft.soft.target_games.length ? { target_games: draft.soft.target_games } : {}),
+      ...(draft.soft?.game_tier ? { game_tier: draft.soft.game_tier } : {})
     }
 
     const recBody = {

@@ -246,18 +246,86 @@
         </button>
       </div>
       <div v-if="detailsOpen" id="catalog-detail" class="comparison-table" tabindex="0" role="region" :aria-label="label + ' 상세 사양 비교'">
+        <div class="compare-objective-bar">
+          <span class="objective-pill">객관적 사양 비교 · 개인화 미적용</span>
+          <small>동일 기준의 정형 수치·기능 지원 여부만 우세를 판정하며, 사용 목적에 따라 선호가 갈리는 항목은 비교 불가로 표시합니다.</small>
+        </div>
         <table>
           <thead><tr><th scope="col">비교 항목</th>
-            <th v-for="{ model, sku } in result.items" :key="sku.sku_id" scope="col">
+            <th v-for="({ model, sku }, idx) in result.items" :key="sku.sku_id" scope="col">
+              <span class="th-slot-index">기기 {{ idx + 1 }}</span>
               {{ model.model_name }}<small>{{ sku.color }}</small>
             </th>
           </tr></thead>
           <tbody v-for="group in detailGroups" :key="group.label">
             <tr class="group-heading"><th scope="colgroup" :colspan="result.items.length + 1">{{ group.label }}</th></tr>
             <tr v-for="field in group.fields" :key="field.key">
-              <th scope="row">{{ fieldLabels[field.key] }}</th>
+              <th scope="row">
+                <div class="row-label-wrap">
+                  <span>{{ fieldLabels[field.key] }}</span>
+                  <span
+                    v-if="field.verdict"
+                    :class="['verdict-badge', `verdict-${verdictTone(field.verdict)}`]"
+                    :title="field.verdict.basis"
+                  >
+                    {{ verdictText(field.verdict) }}
+                  </span>
+                </div>
+              </th>
               <td v-for="(value, index) in field.values" :key="index" :class="{ higher: isHigher(field, index) }">
-                {{ formatField(field, value, index) }}
+                <span class="cell-val-wrap">
+                  <span>{{ formatField(field, value, index) }}</span>
+                  <span v-if="isHigher(field, index)" class="cell-lead-tag">우세</span>
+                </span>
+              </td>
+            </tr>
+          </tbody>
+          <tbody>
+            <tr class="group-heading">
+              <th scope="colgroup" :colspan="result.items.length + 1">하드웨어 실측 성능 비교 (동일 프로토콜)</th>
+            </tr>
+            <template v-if="performanceComparisons.length">
+              <tr v-for="perf in performanceComparisons" :key="perf.protocol_key">
+                <th scope="row">
+                  <div class="row-label-wrap">
+                    <span>{{ metricLabel(perf.metric) }}</span>
+                    <span
+                      :class="['verdict-badge', `verdict-${verdictTone(perf.verdict)}`]"
+                      :title="perf.verdict.basis"
+                    >
+                      {{ verdictText(perf.verdict) }}
+                    </span>
+                  </div>
+                  <small class="perf-method-meta">
+                    {{ perf.method_name }} {{ perf.method_version }}
+                    <template v-if="perf.graphics_api"> · {{ perf.graphics_api.toUpperCase() }}</template>
+                    · {{ perf.evidence_kind === 'chipset_reference' ? '칩셋 참고' : '실기기 실측' }}
+                  </small>
+                </th>
+                <td
+                  v-for="(val, index) in perf.values"
+                  :key="perf.protocol_key + '-' + index"
+                  :class="{ higher: isPerfLeader(perf, index) }"
+                >
+                  <span class="cell-val-wrap">
+                    <span>{{ formatPerfValue(val, perf.unit) }}</span>
+                    <span v-if="isPerfLeader(perf, index)" class="cell-lead-tag">우세</span>
+                  </span>
+                  <a
+                    v-if="safeLink(perf.sources?.[index]?.source_url)"
+                    :href="safeLink(perf.sources[index].source_url)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="perf-source-link"
+                  >
+                    {{ perf.sources[index].source_name }}
+                  </a>
+                </td>
+              </tr>
+            </template>
+            <tr v-else>
+              <td :colspan="result.items.length + 1" class="perf-empty-cell">
+                동일 측정 기준의 검증된 하드웨어 실측 성능 데이터가 아직 등록되지 않아 비교 불가 상태입니다. (CPU·GPU 명칭만으로 임의 점수를 생성하지 않습니다.)
               </td>
             </tr>
           </tbody>
@@ -535,6 +603,55 @@ function formatField(field, value, index) {
 
 function isHigher(field, index) {
   return field.higher_sku_ids?.includes(result.value.items[index].sku.sku_id)
+}
+
+const performanceComparisons = computed(() => Array.isArray(result.value?.performance_comparisons) ? result.value.performance_comparisons : [])
+
+const metricLabels = {
+  cpu: 'CPU 종합',
+  cpu_single: 'CPU 싱글코어',
+  cpu_multi: 'CPU 멀티코어',
+  gpu: 'GPU 그래픽',
+  sustained: '지속 성능',
+  battery_runtime: '실측 배터리 시간',
+  anc_attenuation: 'ANC 소음 감쇄',
+  camera_photo: '카메라 사진 실측',
+  camera_video: '카메라 영상 실측'
+}
+
+function metricLabel(metric) {
+  return metricLabels[metric] || metric
+}
+
+function verdictTone(verdict) {
+  if (!verdict) return 'muted'
+  if (['a_leads', 'b_leads', 'leader'].includes(verdict.status)) return 'lead'
+  if (verdict.status === 'tie') return 'tie'
+  return 'muted'
+}
+
+function verdictText(verdict) {
+  if (!verdict) return '비교 불가'
+  if (verdict.status === 'a_leads') return '기기 1 우세'
+  if (verdict.status === 'b_leads') return '기기 2 우세'
+  if (verdict.status === 'leader') {
+    const indices = Array.isArray(verdict.leader_indices) ? verdict.leader_indices : []
+    if (indices.length === 1) return `기기 ${indices[0] + 1} 우세`
+    return '공동 우세'
+  }
+  if (verdict.status === 'tie') return '동등'
+  return '비교 불가'
+}
+
+function isPerfLeader(perf, index) {
+  return Array.isArray(perf?.verdict?.leader_indices) && perf.verdict.leader_indices.includes(index)
+}
+
+function formatPerfValue(val, unit) {
+  if (val == null || !Number.isFinite(Number(val))) return '측정값 없음'
+  const num = Number(val)
+  const unitLabel = { score: '점', fps: 'FPS', minutes: '분', db: 'dB' }[unit] || unit
+  return `${num.toLocaleString('ko-KR')} ${unitLabel}`
 }
 
 const resultColumns = computed(() => visibleSlots.value.map(slot =>
@@ -828,6 +945,96 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 .spec-headline-val, .spec-sub-caption { overflow-wrap: anywhere; }
 .spec-leading { text-decoration: underline; text-decoration-color: #a1a1aa; text-underline-offset: 4px; }
 .higher { font-weight: 700; background: var(--fill2, #f2f2f5); }
+.compare-objective-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line, #e5e5e7);
+  background: var(--fill, #f8fafc);
+}
+.objective-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text, #111111);
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line2, #d4d4d8);
+}
+.th-slot-index {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mute, #71717a);
+  margin-bottom: 2px;
+}
+.row-label-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.verdict-lead {
+  color: var(--sem-ok-ink, #0f766e);
+  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
+}
+.verdict-tie {
+  color: var(--text2, #52525b);
+  background: var(--fill2, #f2f2f5);
+}
+.verdict-muted {
+  color: var(--mute, #71717a);
+  border: 1px solid var(--line, #e5e5e7);
+  background: transparent;
+}
+.cell-val-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cell-lead-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--sem-ok-ink, #0f766e);
+  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
+}
+.perf-method-meta {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--mute, #71717a);
+  font-weight: 400;
+}
+.perf-source-link {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--mute, #71717a);
+}
+.perf-empty-cell {
+  font-size: 12.5px;
+  color: var(--mute, #71717a);
+  text-align: center;
+  padding: 16px 12px;
+}
 @media (max-width: 800px) {
   .device-grid { column-gap: var(--tablet-gap); }
   .specs-matrix { row-gap: var(--tablet-row-gap); }

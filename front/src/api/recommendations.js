@@ -48,6 +48,9 @@ export function buildRecommendationRequest(form, version, category = 'smartphone
   const cleanAllowedBrands = Array.isArray(form.allowed_brands)
     ? form.allowed_brands.map(b => String(b).trim().toLowerCase()).filter(b => COMMON_BRANDS.includes(b))
     : []
+  const cleanExcludedBrands = Array.isArray(form.excluded_brands)
+    ? form.excluded_brands.map(b => String(b).trim().toLowerCase()).filter(b => COMMON_BRANDS.includes(b))
+    : []
 
   const hard = {
     budget_max_krw: budget,
@@ -55,6 +58,9 @@ export function buildRecommendationRequest(form, version, category = 'smartphone
   }
   if (cleanAllowedBrands.length) {
     hard.allowed_brands = [...new Set(cleanAllowedBrands)]
+  }
+  if (cleanExcludedBrands.length) {
+    hard.excluded_brands = [...new Set(cleanExcludedBrands)]
   }
 
   // OS requirements

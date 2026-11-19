@@ -1,6 +1,8 @@
 'use strict';
 
 const catalog = require('./smartphone-catalog');
+const { isGiftQuery, isFoldableModel } = require('./nl-parser');
+const gameReqService = require('./game-requirements');
 const { performanceDimensions } = require('./chipset-performance');
 const { comparableScores, partialScoreAdjustments } = require('./smartphone-performance');
 
@@ -147,13 +149,18 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
     else if (prio === 'battery') weights.battery += boost;
     else if (prio === 'display') weights.display += boost;
     else if (prio === 'performance') weights.memory_spec += boost * 0.5;
+    else if (prio === 'camera') {
+      weights.storage += boost * 0.4;
+      weights.display += boost * 0.35;
+      weights.battery += boost * 0.25;
+    }
   });
 
   // 5. Feature/brand/OS preferences (타인 선물용 요청 시 본인 개인 생태계 간섭 차단)
-  const isGiftQuery = Boolean(purchaseConditions?.purchase_reason && /부모님|효도|어르신|할머니|할아버지|어머니|아버지|엄마|아빠|남편|아내|와이프|친구|조카|아이\s*(?:선물|쓸)|입학\s*선물|선물용/i.test(purchaseConditions.purchase_reason));
+  const giftRequest = isGiftQuery(purchaseConditions?.purchase_reason);
   const hasBrandPref = Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0;
   const hasOsPref = Boolean(soft.preferred_os);
-  const hasEcoPref = !isGiftQuery && (common.ecosystem === 'apple' || common.ecosystem === 'android');
+  const hasEcoPref = !giftRequest && (common.ecosystem === 'apple' || common.ecosystem === 'android');
   if (!hasBrandPref && !hasOsPref && !hasEcoPref) {
     weights.feature_preference = 0;
   } else {
@@ -220,6 +227,9 @@ function validateCandidateEligibility(cand, hard = {}, upgradeDecision = null, n
   }
   if (hard.require_wireless_charging && cand.wireless_charging !== true && cand.wireless_charging !== 1) {
     return { eligible: false, reason: 'MISSING_WIRELESS_CHARGING' };
+  }
+  if (hard.exclude_foldable && isFoldableModel(cand.model_name)) {
+    return { eligible: false, reason: 'FOLDABLE_EXCLUDED' };
   }
 
   const rawPriceKrw = getEffectivePriceKrw(cand.price);
@@ -390,7 +400,7 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   }
 
   // 7. Feature / brand / OS / ecosystem preferences (타인 선물용 요청 시 본인 개인 생태계 간섭 차단)
-  const isGiftQuery = Boolean(purchaseConditions?.purchase_reason && /부모님|효도|어르신|할머니|할아버지|어머니|아버지|엄마|아빠|남편|아내|와이프|친구|조카|아이\s*(?:선물|쓸)|입학\s*선물|선물용/i.test(purchaseConditions.purchase_reason));
+  const giftRequest = isGiftQuery(purchaseConditions?.purchase_reason);
   const prefChecks = [];
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) {
     prefChecks.push(soft.preferred_brands.includes(cand.brand) ? 1 : 0);
@@ -398,9 +408,9 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   if (soft.preferred_os) {
     prefChecks.push(cand.os === soft.preferred_os ? 1 : 0);
   }
-  if (!isGiftQuery && common.ecosystem === 'apple') {
+  if (!giftRequest && common.ecosystem === 'apple') {
     prefChecks.push(cand.os === 'ios' ? 1 : 0);
-  } else if (!isGiftQuery && common.ecosystem === 'android') {
+  } else if (!giftRequest && common.ecosystem === 'android') {
     prefChecks.push(cand.os === 'android' ? 1 : 0);
   }
   const feature_preference = prefChecks.length > 0
@@ -497,11 +507,15 @@ function rankSmartphoneCandidates({
   purchaseConditions = {},
   upgradeDecision = null,
   performanceMeasurements = [],
+  gameRequirements = [],
   now = new Date(),
   skipPriceExpiryCheck = false,
   trustPreFilteredCandidates = false
 }) {
   const hard = purchaseConditions?.hard || {};
+  const softForGame = purchaseConditions?.soft || {};
+  const activeGameReqs = Array.isArray(gameRequirements) ? gameRequirements : [];
+  const desiredGameTier = softForGame.game_tier || 'recommended';
   const weights = computeUserMetricWeights(profile, purchaseConditions);
 
   const eligibleEntries = [];
@@ -519,7 +533,17 @@ function rankSmartphoneCandidates({
       });
       continue;
     }
-    eligibleEntries.push({ cand, priceKrw: check.priceKrw, priceExpired: Boolean(check.priceExpired) });
+    const gameEval = activeGameReqs.length
+      ? gameReqService.evaluateDeviceForGames(cand, 'smartphone', activeGameReqs, desiredGameTier)
+      : null;
+    if (gameEval?.has_unsupported_platform) {
+      excludedCandidates.push({
+        variant_id: cand?.variant_id ? String(cand.variant_id) : null,
+        reason: 'GAME_PLATFORM_UNSUPPORTED'
+      });
+      continue;
+    }
+    eligibleEntries.push({ cand, priceKrw: check.priceKrw, priceExpired: Boolean(check.priceExpired), gameEval });
   }
 
   if (eligibleEntries.length === 0) {
@@ -572,9 +596,23 @@ function rankSmartphoneCandidates({
     weights.camera_quality = soft.value_focus === 'camera' ? 0.40 : 0.15;
   }
 
-  const prepared = eligibleEntries.map(({ cand, priceKrw, priceExpired }) => {
+  const hasGameFit = eligibleEntries.some(entry => entry.gameEval && entry.gameEval.game_fit_score !== null);
+  if (hasGameFit) {
+    for (const metric of Object.keys(weights)) weights[metric] *= 0.78;
+    weights.game_fit = 0.22;
+  }
+
+  const prepared = eligibleEntries.map(({ cand, priceKrw, priceExpired, gameEval }) => {
     const evaluation = evaluateCandidateMetrics(cand, priceKrw, profile, purchaseConditions, maxObservedPrice, priceExpired);
     const scores = evaluation.metric_scores;
+    if (gameEval) {
+      if (gameEval.game_fit_score !== null) {
+        scores.game_fit = gameEval.game_fit_score;
+      }
+      for (const note of gameEval.cautions) {
+        if (!evaluation.insufficient_info_notes.includes(note)) evaluation.insufficient_info_notes.push(note);
+      }
+    }
     const id = String(cand.variant_id);
     const mId = String(cand.smartphone_id);
     const blend = (spec, measured) => spec == null ? measured : (spec + measured) / 2;
@@ -599,7 +637,7 @@ function rankSmartphoneCandidates({
     if (compact && scores.portability != null) {
       scores.portability = 0.8 * scores.portability + 0.2 * minVolume / capacity(cand.dimensions_mm);
     }
-    return { cand, priceKrw, evaluation };
+    return { cand, priceKrw, evaluation, gameEval };
   });
 
   const hasComparableMeasurements = Boolean(performanceScores.size || photoScores.size || batteryScores.size);
@@ -608,7 +646,7 @@ function rankSmartphoneCandidates({
     ? prepared.map(row => computeWeightedScore(row.evaluation.metric_scores, nonPriceWeights) / row.priceKrw)
     : [];
   const bestValue = values.length ? Math.max(...values) : 0;
-  const scored = prepared.map(({ cand, priceKrw, evaluation: evalResult }, index) => {
+  const scored = prepared.map(({ cand, priceKrw, evaluation: evalResult, gameEval }, index) => {
     if (bestValue > 0 && evalResult.metric_scores.budget_fit != null) {
       evalResult.metric_scores.budget_fit = 0.75 * evalResult.metric_scores.budget_fit + 0.25 * values[index] / bestValue;
     }
@@ -619,7 +657,7 @@ function rankSmartphoneCandidates({
     const correction = Math.max(-0.025, Math.min(0.025, measuredDelta));
     const internalScore = clamp01(computeWeightedScore(evalResult.metric_scores, weights) + correction);
     return {
-      candidate: cand,
+      candidate: gameEval?.results?.length ? { ...cand, game_compatibility: gameEval.results } : cand,
       effective_price_krw: priceKrw,
       price_source: priceKrw !== null ? (cand.price?.price_source || 'verified_sale') : null,
       released_on_kr: cand.released_on_kr,
@@ -627,6 +665,7 @@ function rankSmartphoneCandidates({
       insufficient_info: evalResult.insufficient_info,
       insufficient_info_notes: evalResult.insufficient_info_notes,
       price_caution: evalResult.price_caution,
+      ...(gameEval?.results?.length ? { game_compatibility: gameEval.results } : {}),
       _internal_metric_scores: evalResult.metric_scores,
       _internal_score: internalScore
     };
@@ -674,6 +713,13 @@ function buildFallbackItemText(entry, soft = {}) {
   if (cand.weight_g != null) specParts.push(`${cand.weight_g}g`);
 
   const pros = [];
+  if (Array.isArray(cand.game_compatibility)) {
+    for (const g of cand.game_compatibility) {
+      if (['meets_target_tier', 'meets_recommended', 'meets_minimum'].includes(g.status) && g.summary_note) {
+        pros.push(g.summary_note);
+      }
+    }
+  }
   if (soft?.value_focus === 'performance') pros.push('가격 대비 성능 우수');
   else if (soft?.value_focus === 'camera') pros.push('가격 대비 카메라 우수');
   for (const r of (cand.eligible_reasons || []).slice(0, 3)) {
@@ -690,6 +736,13 @@ function buildFallbackItemText(entry, soft = {}) {
   }
 
   const cons = [...entry.insufficient_info_notes];
+  if (Array.isArray(cand.game_compatibility)) {
+    for (const g of cand.game_compatibility) {
+      if (g.status === 'below_minimum' && g.summary_note && !cons.includes(g.summary_note)) {
+        cons.push(g.summary_note);
+      }
+    }
+  }
   if (entry.price_caution) cons.push(entry.price_caution);
 
   const explanation = `${entry.rank}순위 추천: ${cand.model_name} (${specParts.join(', ')}) — 확인된 가격 ${priceText} 기준으로 요청 조건과 성향 가중치에 가장 잘 부합합니다.`;
@@ -708,6 +761,7 @@ function buildFallbackRecommendationOutput(rankingResult, aiContext) {
   if (soft.preferred_os) profileRefs.push('soft.preferred_os');
   if (Array.isArray(soft.priorities) && soft.priorities.length) profileRefs.push('soft.priorities');
   if (soft.value_focus) profileRefs.push('soft.value_focus');
+  if (soft.spending_intent) profileRefs.push('soft.spending_intent');
   if (!profileRefs.length) profileRefs.push('common.usages');
 
   const items = (rankingResult?.top_candidates || []).map(entry => {

@@ -52,11 +52,25 @@ module.exports = function defineCatalogModels(db, D) {
     id: id(), actor_user_id: big(true), model_id: big(), sku_id: big(true), action: str(40),
     changes_json: column(json), created_at: column(D.DATE(3), false, { defaultValue: D.NOW })
   });
+  const Performance = define('catalog_performance_measurements', {
+    id: id(), category_code: str(16), model_id: big(), sku_id: big(true),
+    metric: str(24),
+    evidence_kind: column(D.STRING(24), false, { defaultValue: 'device_measured' }),
+    graphics_api: str(16, true),
+    method_name: str(120), method_version: str(80),
+    test_conditions: str(500), device_settings: str(500),
+    measured_value: column(D.DECIMAL(16, 6)), unit: str(16),
+    source_name: str(120), source_url: str(2048),
+    measured_on: column(D.DATEONLY), checked_on: column(D.DATEONLY),
+    verification_status: column(D.STRING(12), false, { defaultValue: 'pending' }),
+    protocol_key: str(64), observation_key: str(64)
+  });
   // Read associations only. Composite relationships are declared in migration 007.
   Model.belongsTo(Category, { foreignKey: 'category_code', constraints: false });
-  for (const entity of [Group, Sku, Price, Event]) entity.belongsTo(Model, { foreignKey: 'model_id', constraints: false });
+  for (const entity of [Group, Sku, Price, Event, Performance]) entity.belongsTo(Model, { foreignKey: 'model_id', constraints: false });
   Sku.belongsTo(Group, { foreignKey: 'price_group_id', constraints: false });
   Price.belongsTo(Sku, { foreignKey: 'sku_id', constraints: false });
   Price.belongsTo(Group, { foreignKey: 'price_group_id', constraints: false });
+  Performance.belongsTo(Sku, { foreignKey: 'sku_id', constraints: false });
   Event.belongsTo(db.models.users, { foreignKey: 'actor_user_id', constraints: false });
 };

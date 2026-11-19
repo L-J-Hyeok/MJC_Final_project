@@ -1,5 +1,7 @@
 'use strict';
 
+const { isFoldableModel } = require('./nl-parser');
+
 function fail(code = 'INVALID_INPUT', status = 422) {
   return Object.assign(new Error(code), { code, status });
 }
@@ -293,7 +295,8 @@ function validateCandidateInput(body, profileSmartphone = {}) {
     'max_weight_g',
     'min_refresh_hz',
     'require_5g',
-    'require_wireless_charging'
+    'require_wireless_charging',
+    'exclude_foldable'
   ]);
 
   const h = body.hard;
@@ -325,6 +328,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
   const min_refresh_hz = h.min_refresh_hz === undefined || h.min_refresh_hz === null ? null : integer(h.min_refresh_hz, 1, 1000);
   const require_5g = boolOption(h.require_5g) === true;
   const require_wireless_charging = boolOption(h.require_wireless_charging) === true;
+  const exclude_foldable = boolOption(h.exclude_foldable) === true;
 
   // Check contradictory hard conditions (e.g., Samsung only + iOS, or Apple only + Android)
   if (required_os) {
@@ -336,7 +340,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
 
   let softInput = {};
   if (body.soft !== undefined && body.soft !== null) {
-    object(body.soft, ['preferred_brands', 'priorities', 'preferred_os', 'value_focus', 'spending_intent']);
+    object(body.soft, ['preferred_brands', 'priorities', 'preferred_os', 'value_focus', 'spending_intent', 'target_games', 'game_tier']);
     softInput = body.soft;
   }
 
@@ -356,6 +360,16 @@ function validateCandidateInput(body, profileSmartphone = {}) {
   }
   if (softInput.spending_intent !== undefined) {
     mergedSoft.spending_intent = option(softInput.spending_intent, ['budget_saver', 'value', 'balanced', 'premium']);
+  }
+  if (softInput.target_games !== undefined && softInput.target_games !== null) {
+    if (!Array.isArray(softInput.target_games) || softInput.target_games.length > 5 ||
+        softInput.target_games.some(s => typeof s !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))) {
+      throw fail();
+    }
+    if (softInput.target_games.length > 0) mergedSoft.target_games = [...new Set(softInput.target_games)];
+  }
+  if (softInput.game_tier !== undefined && softInput.game_tier !== null) {
+    mergedSoft.game_tier = option(softInput.game_tier, ['minimum', 'recommended', 'high', 'ultra']);
   }
 
   const replacement_device_id = body.replacement_device_id === undefined || body.replacement_device_id === null
@@ -393,7 +407,8 @@ function validateCandidateInput(body, profileSmartphone = {}) {
       max_weight_g,
       min_refresh_hz,
       require_5g,
-      require_wireless_charging
+      require_wireless_charging,
+      ...(exclude_foldable ? { exclude_foldable: true } : {})
     },
     soft: mergedSoft,
     replacement_device_id,
@@ -441,6 +456,7 @@ function matchesHardConditions(candidate, hard, nowInput = new Date()) {
   }
   if (hard.require_5g && candidate.supports_5g !== true && candidate.supports_5g !== 1) return false;
   if (hard.require_wireless_charging && candidate.wireless_charging !== true && candidate.wireless_charging !== 1) return false;
+  if (hard.exclude_foldable && isFoldableModel(candidate.model_name)) return false;
   const basisPrice = effectiveBudgetPriceKrw(candidate.price, nowInput);
   if (basisPrice === null) return false;
   if (hard.budget_max_krw !== null && basisPrice > hard.budget_max_krw) return false;
@@ -507,6 +523,9 @@ function buildRelaxationQuestions(hard) {
   }
   if (hard.allowed_brands.length === 1 || hard.required_os !== null) {
     questions.push('제조사 또는 운영체제(OS) 범위를 넓힐 수 있나요?');
+  }
+  if (hard.exclude_foldable) {
+    questions.push('폴더블(플립·폴드) 제외 조건을 완화할 수 있나요?');
   }
   return questions;
 }

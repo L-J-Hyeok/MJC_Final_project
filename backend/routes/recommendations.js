@@ -17,6 +17,8 @@ const aiModule = require('../services/ai-adapter');
 const smartphonesRouter = require('./smartphones');
 const conversation = require('../services/recommendation-conversation');
 const catalogEngine = require('../services/catalog-recommendation-engine');
+const catalogPerformance = require('../services/catalog-performance');
+const gameReqService = require('../services/game-requirements');
 const catalogUpgradeAdvisor = require('../services/catalog-upgrade-advisor');
 
 const router = express.Router();
@@ -230,13 +232,32 @@ async function runRecommendation(uid, body, send, { conversational = false } = {
     purchase_reason: searchResult.input.purchase_reason
   };
 
-  const buildSmartphoneAlternatives = () => {
+  let cachedSmartphoneGameReqs = null;
+  const getSmartphoneGameReqs = async () => {
+    if (cachedSmartphoneGameReqs !== null) return cachedSmartphoneGameReqs;
+    const targetGames = searchResult.input?.soft?.target_games
+      || searchResult.ai_context?.purchase_conditions?.soft?.target_games
+      || [];
+    cachedSmartphoneGameReqs = targetGames.length
+      ? await gameReqService.loadCurrentGameRequirements(db(), { slugs: targetGames })
+      : [];
+    return cachedSmartphoneGameReqs;
+  };
+
+  const buildSmartphoneAlternatives = async () => {
     const context = searchResult.budgetAlternativeContext;
     if (!context) return {};
+    const gameRequirements = await getSmartphoneGameReqs();
     return budgetAlternatives.build({
       candidates: context.alternativeCandidates, hard: context.alternativeHard,
       conditions: context.conditions, profile: context.profile,
-      rank: ranker.rankSmartphoneCandidates, explain: ranker.buildFallbackRecommendationOutput,
+      rank: args => ranker.rankSmartphoneCandidates({
+        ...args,
+        performanceMeasurements: rankingMeasurements,
+        gameRequirements,
+        now: asOf
+      }),
+      explain: ranker.buildFallbackRecommendationOutput,
       verify: (candidates, hard) => verifySnapshotFreshness(candidates, hard, new Date()),
       priceOf: candidate => catalog.effectiveBudgetPriceKrw(candidate.price, asOf)
     });
@@ -295,12 +316,14 @@ async function runRecommendation(uid, body, send, { conversational = false } = {
   }
 
   // 3. 전체 적격 후보: 로컬 가중치 엔진으로 최종 순위 확정 후 AI 설명 생성 (실패 시 서버 폴백 설명)
+  const smartphoneGameReqs = await getSmartphoneGameReqs();
   const rankingResult = ranker.rankSmartphoneCandidates({
     candidates: searchResult.candidates,
     profile: searchResult.ai_context.profile_snapshot,
     purchaseConditions: searchResult.ai_context.purchase_conditions,
     upgradeDecision,
     performanceMeasurements: rankingMeasurements,
+    gameRequirements: smartphoneGameReqs,
     now: asOf
   });
 
@@ -519,6 +542,9 @@ async function runRecommendation(uid, body, send, { conversational = false } = {
             performance_comparison: performance.compareMeasurements(evidence, ownedProduct, candidate)
           } : {})
         } : {}),
+        ...(Array.isArray(candidate.game_compatibility) && candidate.game_compatibility.length ? {
+          game_compatibility: candidate.game_compatibility
+        } : {}),
         representative_variant_id: String(candidate.variant_id),
         color_options: [...colors.values()]
       };
@@ -724,11 +750,23 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
     purchase_reason: input.purchase_reason,
     upgrade_context: input.upgrade_context
   };
+  const perfTargets = [
+    ...allCandidates,
+    ...(ownedResolution?.product?.model_id ? [ownedResolution.product] : [])
+  ];
+  const catalogMeasurements = await catalogPerformance.loadVerified(db(), input.category, perfTargets);
+  const catalogTargetGames = input.soft?.target_games || [];
+  const catalogGameReqs = catalogTargetGames.length
+    ? await gameReqService.loadCurrentGameRequirements(db(), { slugs: catalogTargetGames })
+    : [];
+
   let rankingResult = catalogEngine.rankCatalogCandidates({
     category: input.category,
     candidates: allCandidates,
     profile: profileSnapshot,
-    purchaseConditions
+    purchaseConditions,
+    performanceMeasurements: catalogMeasurements,
+    gameRequirements: catalogGameReqs
   });
 
   if (ownedResolution) {
@@ -740,7 +778,8 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
       hard: input.hard,
       soft: input.soft,
       rankedCandidates: rankingResult.ranked_candidates,
-      excludedCandidates: rankingResult.excluded_candidates
+      excludedCandidates: rankingResult.excluded_candidates,
+      performanceMeasurements: catalogMeasurements
     });
 
     if (upgradeDecision.status !== 'recommend') {
@@ -772,7 +811,9 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
       category: input.category,
       candidates: improvingCandidates,
       profile: profileSnapshot,
-      purchaseConditions
+      purchaseConditions,
+      performanceMeasurements: catalogMeasurements,
+      gameRequirements: catalogGameReqs
     });
 
     return {
@@ -786,6 +827,7 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
       profile_snapshot: profileSnapshot,
       purchase_conditions: purchaseConditions,
       all_candidates: allCandidates,
+      performance_measurements: catalogMeasurements,
       candidates: rankingResult.ranked_candidates.map(e => e.candidate),
       ranking_result: rankingResult,
       questions: [],
@@ -802,6 +844,8 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
       all_candidates: allCandidates,
       profile_snapshot: profileSnapshot,
       purchase_conditions: purchaseConditions,
+      performance_measurements: catalogMeasurements,
+      game_requirements: catalogGameReqs,
       candidates: [],
       ranking_result: rankingResult,
       questions: catalogEngine.buildCatalogRelaxationQuestions(input.category, input.hard, rankingResult.excluded_candidates),
@@ -817,6 +861,7 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
     profile_snapshot: profileSnapshot,
     purchase_conditions: purchaseConditions,
     all_candidates: allCandidates,
+    performance_measurements: catalogMeasurements,
     candidates: rankingResult.ranked_candidates.map(e => e.candidate),
     ranking_result: rankingResult,
     questions: [],
@@ -846,7 +891,12 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
       ? await budgetAlternatives.build({
           candidates: searchResult.all_candidates, conditions: searchResult.purchase_conditions,
           profile: searchResult.profile_snapshot, hard: budgetAlternatives.alternativeHard(searchResult.input.hard),
-          rank: args => catalogEngine.rankCatalogCandidates({ ...args, category: searchResult.category }),
+          rank: args => catalogEngine.rankCatalogCandidates({
+            ...args,
+            category: searchResult.category,
+            performanceMeasurements: searchResult.performance_measurements || [],
+            gameRequirements: searchResult.game_requirements || []
+          }),
           explain: catalogEngine.buildCatalogFallbackRecommendationOutput,
           verify: (candidates, hard) => verifyCatalogSnapshotFreshness(candidates, searchResult.category, hard),
           priceOf: candidate => candidate.price?.amount_krw
@@ -1030,10 +1080,22 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
       throw catalog.fail('CANDIDATES_CHANGED', 409);
     }
 
-    const items = catalogEngine.attachColorOptionsToCatalogItems(
+    const catalogMeasurements = Array.isArray(searchResult.performance_measurements)
+      ? searchResult.performance_measurements
+      : [];
+    const baseItems = catalogEngine.attachColorOptionsToCatalogItems(
       check.result.items,
       searchResult.all_candidates
     );
+    const items = catalogMeasurements.length
+      ? baseItems.map(item => ({
+          ...item,
+          performance_evidence: catalogPerformance.summarizeMeasurements(catalogMeasurements, {
+            model_id: item.model_id,
+            sku_id: item.sku_id
+          })
+        }))
+      : baseItems;
 
     const upgradeDecisionCode = searchResult.upgrade_decision || null;
     const decisionReasons = searchResult.upgrade_result?.reasons || [];
