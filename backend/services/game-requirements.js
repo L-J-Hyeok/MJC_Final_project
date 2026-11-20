@@ -22,7 +22,7 @@ const GAME_ALIAS_RULES = [
   { slug: 'honkai-star-rail', pcSlug: 'honkai-star-rail', mobileSlug: 'honkai-star-rail', rx: /붕괴\s*[:·]?\s*스타레일|스타레일|붕괴|honkai\s*star\s*rail/i },
   { slug: 'wuthering-waves', pcSlug: 'wuthering-waves', mobileSlug: 'wuthering-waves', rx: /(?<![가-힣])명조(?![가-힣])|wuthering\s*waves/i },
   { slug: 'zenless-zone-zero', pcSlug: 'zenless-zone-zero', mobileSlug: 'zenless-zone-zero', rx: /젠레스(?:\s*존\s*제로)?|zenless\s*zone\s*zero/i },
-  { slug: 'overwatch-2', pcSlug: 'overwatch-2', mobileSlug: null, rx: /오버워치(?:\s*2)?|옵치|overwatch(?:\s*2)?/i },
+  { slug: 'overwatch', pcSlug: 'overwatch', mobileSlug: null, rx: /오버워치(?:\s*2)?|옵치|overwatch(?:\s*2)?/i },
   { slug: 'diablo-4', pcSlug: 'diablo-4', mobileSlug: null, rx: /디아블로(?:\s*4|IV)?|\bdiablo\b/i },
   { slug: 'monster-hunter-wilds', pcSlug: 'monster-hunter-wilds', mobileSlug: null, rx: /몬스터\s*헌터|몬헌|monster\s*hunter/i },
   { slug: 'lost-ark', pcSlug: 'lost-ark', mobileSlug: null, rx: /로스트\s*아크|(?<![가-힣])로아(?:\s*(?:하|할|돌리|용|게임|권장|최소))|lost\s*ark/i },
@@ -33,7 +33,16 @@ const GAME_ALIAS_RULES = [
   { slug: 'elden-ring', pcSlug: 'elden-ring', mobileSlug: null, rx: /엘든\s*링|elden\s*ring/i },
   { slug: 'baldurs-gate-3', pcSlug: 'baldurs-gate-3', mobileSlug: null, rx: /발더스\s*게이트(?:\s*3)?|baldur'?s\s*gate/i },
   { slug: 'gta-5', pcSlug: 'gta-5', mobileSlug: null, rx: /GTA\s*5|그타\s*5|grand\s*theft\s*auto\s*(?:v|5)/i },
+  { slug: 'grand-theft-auto-vi', pcSlug: 'grand-theft-auto-vi', mobileSlug: 'grand-theft-auto-vi', rx: /GTA\s*(?:6|VI)|그타\s*6|grand\s*theft\s*auto\s*(?:vi|6)/i },
+  { slug: 'crimson-desert', pcSlug: 'crimson-desert', mobileSlug: null, rx: /붉은\s*사막|crimson\s*desert/i },
+  { slug: 'dokkaebi-world', pcSlug: 'dokkaebi-world', mobileSlug: 'dokkaebi-world', rx: /도깨비|dokkaebi/i },
+  { slug: 'call-of-duty-modern-warfare-4', pcSlug: 'call-of-duty-modern-warfare-4', mobileSlug: null, rx: /콜\s*오브\s*듀티|모던\s*워페어|call\s*of\s*duty/i },
+  { slug: 'starcraft-remastered', pcSlug: 'starcraft-remastered', mobileSlug: null, rx: /스타크래프트|(?<![가-힣])스타\s*(?:리마스터|크래프트|돌리|할|하)|starcraft/i },
+  { slug: 'sudden-attack', pcSlug: 'sudden-attack', mobileSlug: null, rx: /서든어택|(?<![가-힣])서든(?![가-힣])|sudden\s*attack/i },
+  { slug: 'goddess-of-victory-nikke', pcSlug: null, mobileSlug: 'goddess-of-victory-nikke', rx: /승리의\s*여신\s*[:·]?\s*니케|(?<![가-힣])니케(?![가-힣])|nikke/i },
   { slug: 'brawl-stars', pcSlug: null, mobileSlug: 'brawl-stars', rx: /브롤\s*스타즈|브롤/i },
+  { slug: 'block-blast', pcSlug: null, mobileSlug: 'block-blast', rx: /블록\s*블라스트|block\s*blast/i },
+  { slug: 'royal-match', pcSlug: null, mobileSlug: 'royal-match', rx: /로얄\s*매치|royal\s*match/i },
   { slug: 'cookie-run-kingdom', pcSlug: null, mobileSlug: 'cookie-run-kingdom', rx: /쿠키런\s*킹덤|쿠키런/i },
   { slug: 'pokemon-go', pcSlug: null, mobileSlug: 'pokemon-go', rx: /포켓몬\s*고|pokemon\s*go/i }
 ];
@@ -98,6 +107,12 @@ function groupRequirementRows(rows) {
       };
       bySlug.set(slug, bundle);
     }
+    if (row.os_family && row.platform_is_supported !== false) {
+      const osNorm = String(row.os_family).trim().toLowerCase();
+      if (osNorm && !bundle.platforms_supported.includes(osNorm)) {
+        bundle.platforms_supported.push(osNorm);
+      }
+    }
     if (row.os_family && row.tier) {
       bundle.requirements.push({
         os_family: String(row.os_family).trim().toLowerCase(),
@@ -149,9 +164,9 @@ async function loadCurrentGameRequirements(db, { slugs = [] } = {}) {
         g.official_title,
         g.title_ko,
         g.release_status,
-        g.platforms_supported,
         g.verification_status AS game_verification_status,
         gp.os_family,
+        gp.is_supported AS platform_is_supported,
         gp.distribution_channel,
         gr.tier,
         gr.spec_version,
@@ -240,15 +255,41 @@ function deviceHasDiscreteGpu(device) {
   return /\b(?:NVIDIA|RTX|GTX|GeForce|Radeon\s*RX|Arc\s*A\d{3})\b/i.test(gpuStr);
 }
 
+function parseMobileChipTier(normChip) {
+  const appleM = normChip.match(/apple\s+m(\d+)/i);
+  if (appleM) return { family: 'apple', rank: 100 + Number(appleM[1]) };
+  const appleA = normChip.match(/apple\s+a(\d+)/i);
+  if (appleA) return { family: 'apple', rank: Number(appleA[1]) };
+  const sdElite = normChip.match(/snapdragon\s+8\s+elite(?:\s+gen\s*(\d+))?/i);
+  if (sdElite) return { family: 'snapdragon8', rank: 895 + (sdElite[1] ? Number(sdElite[1]) : 0) };
+  const sdGen = normChip.match(/snapdragon\s+8(\s*s|\+)?\s+gen\s*(\d+)(\+)?/i);
+  if (sdGen) {
+    const plusBonus = (sdGen[1]?.includes('+') || sdGen[3]) ? 0.5 : 0;
+    const sPenalty = /s/i.test(sdGen[1] || '') ? -0.5 : 0;
+    return { family: 'snapdragon8', rank: 890 + Number(sdGen[2]) + plusBonus + sPenalty };
+  }
+  const sdNum = normChip.match(/snapdragon\s+(8\d{2}|7\d{2}|6\d{2})/i);
+  if (sdNum) return { family: 'snapdragon8', rank: Number(sdNum[1]) };
+  const dim = normChip.match(/dimensity\s+(\d{3,4})/i);
+  if (dim) return { family: 'dimensity', rank: Number(dim[1]) };
+  return null;
+}
+
 function checkChipsetListMatch(device, supportedChipsets) {
   if (!Array.isArray(supportedChipsets) || supportedChipsets.length === 0) return 'not_applicable';
   const rawChip = device?.chipset || device?.specifications?.chipset || device?.specifications?.cpu || null;
   if (!rawChip) return 'unknown';
   const normDevice = (chipsetKey(rawChip, device) || String(rawChip)).toLowerCase();
+  const deviceTier = parseMobileChipTier(normDevice);
   const matched = supportedChipsets.some(entry => {
     if (typeof entry !== 'string' || !entry.trim()) return false;
     const normEntry = (chipsetKey(entry) || entry).toLowerCase();
-    return normDevice === normEntry || normDevice.includes(normEntry) || normEntry.includes(normDevice);
+    if (normDevice === normEntry || normDevice.includes(normEntry) || normEntry.includes(normDevice)) return true;
+    if (deviceTier) {
+      const entryTier = parseMobileChipTier(normEntry);
+      if (entryTier && entryTier.family === deviceTier.family && deviceTier.rank >= entryTier.rank) return true;
+    }
+    return false;
   });
   return matched ? 'matched' : 'unmatched';
 }

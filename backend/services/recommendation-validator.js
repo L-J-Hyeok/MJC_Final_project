@@ -191,7 +191,9 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     }
     const explicitLimit = /필수|반드시|무조건|절대|이하|미만|이상|초과|아니면|만\s*(가능|원해|추천)/;
     const optionalPortability = /가볍|작은|작고|휴대성|가벼/;
+    const supportedEarbudsCodecRx = /\b(?:LDAC|aptX|SSC|LC3)\b|고음질|오디오\s*코덱|블루투스\s*코덱|무손실/i;
     const requirements = unsupported.filter(condition =>
+      !(detectedCategory === 'earbuds' && supportedEarbudsCodecRx.test(condition)) &&
       !(optionalPortability.test(condition) && !explicitLimit.test(condition) &&
         !/(?:가볍|작은|작고|휴대성|가벼).{0,18}(?:필수|반드시|무조건|조건|이어야)|(?:반드시|무조건).{0,18}(?:가볍|작은|작고|휴대성|가벼)/.test(sourceText || '')));
     if (requirements.length) hard.unsupported_requirements = [...new Set(requirements)].slice(0, 10);

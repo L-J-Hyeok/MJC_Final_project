@@ -24,13 +24,54 @@ function isFoldableModel(modelName) {
 function parseWaterResistanceRank(ratingStr) {
   if (typeof ratingStr !== 'string' || !ratingStr.trim()) return null;
   const s = ratingStr.trim().toUpperCase();
-  if (/10ATM|EN13319/.test(s)) return 6;
-  if (/IP68|5ATM.*IP68|IP68.*5ATM/.test(s)) return 5;
-  if (/IP67|5ATM/.test(s)) return 4;
-  if (/IP57|IP55|IP54|IPX7/.test(s)) return 3;
-  if (/IPX5|IPX4/.test(s)) return 2;
-  if (/IP[0-9X]{2}|\d+ATM/.test(s)) return 1;
-  return null;
+
+  let ipDust = 0;
+  let ipWater = 0;
+  let matched = false;
+
+  for (const m of s.matchAll(/IP([0-6X])([0-9X])/g)) {
+    matched = true;
+    if (m[1] !== 'X') ipDust = Math.max(ipDust, Number(m[1]));
+    if (m[2] !== 'X') ipWater = Math.max(ipWater, Number(m[2]));
+  }
+
+  let atmWater = 0;
+  const atmMatch = s.match(/(\d+(?:\.\d+)?)\s*ATM/);
+  if (atmMatch) {
+    matched = true;
+    const atm = Number(atmMatch[1]);
+    if (atm >= 10) atmWater = 10;
+    else if (atm >= 5) atmWater = 9;
+    else if (atm >= 3) atmWater = 6;
+    else if (atm > 0) atmWater = 4;
+  }
+
+  let meterWater = 0;
+  const meterMatch = s.match(/(?:^|\b)(\d{2,3})\s*M(?![A-Z0-9])/);
+  if (meterMatch) {
+    const meters = Number(meterMatch[1]);
+    if (meters >= 100) {
+      matched = true;
+      meterWater = 10;
+    } else if (meters >= 50) {
+      matched = true;
+      meterWater = 9;
+    } else if (meters >= 30) {
+      matched = true;
+      meterWater = 6;
+    }
+  }
+
+  if (/EN13319/.test(s)) {
+    matched = true;
+    atmWater = Math.max(atmWater, 10);
+  }
+
+  if (!matched) return null;
+  const waterLevel = Math.max(ipWater, atmWater, meterWater);
+  if (waterLevel === 0 && ipDust === 0) return null;
+  // Compare primary water resistance first while preserving verified dust level differences (e.g. IP57 > IP55 > IP54 > IPX4).
+  return waterLevel * 10 + ipDust;
 }
 
 function parseKoreanWordManCount(word) {
@@ -386,6 +427,10 @@ function detectImplicitPersonaScenarios(text, category = 'smartphone', neg = nul
     if (/헬스장?|러닝|조깅|운동\s*(?:할|용|시)|땀|비\s*(?:오는|맞)/i.test(t)) {
       addUsage('communication');
       inferredFlags.require_water_resistance = true;
+    }
+    if (/\bLDAC\b|\baptX\b|\bSSC\b|\bLC3\b|고음질|음질|무손실|음악|노래/i.test(t)) {
+      addFallbackUsage('video');
+      addPriority('performance');
     }
   } else if (category === 'speaker') {
     if (/캠핑|바닷가|해변|물놀이|계곡|샤워|욕실|욕조|우천|비\s*맞/i.test(t)) {

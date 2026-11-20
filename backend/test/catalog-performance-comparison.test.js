@@ -415,3 +415,55 @@ test('5. Algorithm audit fixes & upgrades: excluded_brands, exclude_foldable, ca
   assert.equal(noFoldRank.top_candidates[0].candidate.model_name, 'Galaxy S25');
   assert.equal(noFoldRank.excluded_candidates[0].reason, 'FOLDABLE_EXCLUDED');
 });
+
+test('6. Water resistance rank comparison distinguishes IP54 vs IP55 vs IP57, dust digits, and ATM/50m formats', () => {
+  const { parseWaterResistanceRank } = require('../services/nl-parser');
+
+  assert.ok(parseWaterResistanceRank('IP54') > parseWaterResistanceRank('IPX4'));
+  assert.ok(parseWaterResistanceRank('IP55') > parseWaterResistanceRank('IP54'));
+  assert.ok(parseWaterResistanceRank('IP57') > parseWaterResistanceRank('IP55'));
+  assert.ok(parseWaterResistanceRank('IP57') > parseWaterResistanceRank('IP54'));
+  assert.ok(parseWaterResistanceRank('IP67') > parseWaterResistanceRank('IP57'));
+  assert.ok(parseWaterResistanceRank('IP68') > parseWaterResistanceRank('IP67'));
+  assert.ok(parseWaterResistanceRank('10 ATM / IP68') > parseWaterResistanceRank('5 ATM / IP68'));
+  assert.ok(parseWaterResistanceRank('50m 방수 / IP6X') > parseWaterResistanceRank('IP68'));
+
+  const ipCompare = comparison.compare('earbuds', [
+    {
+      sku: { sku_id: '101', sku_code: 'AP2', options: {} },
+      model: { model_id: '10', brand: 'Apple', model_name: 'AirPods Pro 2', model_number: 'A2968', weight_g: 5.3, specifications: { anc: true, battery_hours: 6, battery_condition: 'ANC ON', bluetooth_version: '5.3', water_resistance: 'IP54' } }
+    },
+    {
+      sku: { sku_id: '102', sku_code: 'AP3', options: {} },
+      model: { model_id: '11', brand: 'Apple', model_name: 'AirPods Pro 3', model_number: 'A3000', weight_g: 5.55, specifications: { anc: true, battery_hours: 8, battery_condition: 'ANC ON', bluetooth_version: '5.4', water_resistance: 'IP57' } }
+    }
+  ]);
+  const waterField = ipCompare.fields.find(f => f.key === 'water_resistance');
+  assert.equal(waterField.verdict.status, 'b_leads');
+  assert.deepEqual(waterField.verdict.leader_sku_ids, ['102']);
+
+  // Smartwatch with null battery_mah still uses verified battery_runtime measurement
+  const watchApple = {
+    category: 'smartwatch', model_id: '70', sku_id: '701', model_name: 'Watch Ultra 2', model_number: 'A2986',
+    brand: 'Apple', brand_lower: 'apple', released_on: '2024-09-01', weight_g: 61.4,
+    case_size_mm: 49, battery_mah: null, specifications: { gps: true, water_resistance: '100m 방수 / IP6X', compatible_os: ['ios'] },
+    options: { case_size_mm: 49 }, price: { amount_krw: 1100000, price_source: 'danawa_reference' }
+  };
+  const watchSamsung = {
+    ...watchApple, model_id: '71', sku_id: '702', model_name: 'Galaxy Watch Ultra', model_number: 'SM-L705N',
+    brand: 'Samsung', brand_lower: 'samsung', battery_mah: 590, specifications: { gps: true, water_resistance: '10 ATM / IP68', compatible_os: ['android'] }
+  };
+  const watchRank = catalogEngine.rankCatalogCandidates({
+    category: 'smartwatch',
+    candidates: [watchApple, watchSamsung],
+    profile: { common: { usages: ['communication'], spending_style: 'premium' } },
+    purchaseConditions: { hard: { budget_max_krw: 1200000, usages: ['communication'] }, soft: { priorities: ['battery'] } },
+    performanceMeasurements: [
+      catalogPerf.normalizeMeasurement({ ...baseSample, category_code: 'smartwatch', model_id: '70', sku_id: '701', model_number: 'A2986', metric: 'battery_runtime', unit: 'minutes', method_name: 'Notebookcheck Runtime', measured_value: 3600 }),
+      catalogPerf.normalizeMeasurement({ ...baseSample, category_code: 'smartwatch', model_id: '71', sku_id: '702', model_number: 'SM-L705N', metric: 'battery_runtime', unit: 'minutes', method_name: 'Notebookcheck Runtime', measured_value: 2880 })
+    ]
+  });
+  const appleEntry = watchRank.ranked_candidates.find(e => e.candidate.sku_id === '701');
+  assert.ok(Number.isFinite(appleEntry._internal_metric_scores.battery));
+  assert.ok(appleEntry.insufficient_info_notes.some(n => n.includes('실측 배터리 사용 시간')));
+});

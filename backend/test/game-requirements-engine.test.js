@@ -554,3 +554,105 @@ test('입력 검증기(smartphone-catalog, catalog-recommendation-engine)가 tar
     soft: { target_games: ['INVALID SLUG!'] }
   }, 'laptop'), { code: 'INVALID_INPUT' });
 });
+
+test('003-game-requirements.sql 실제 스키마(gp.is_supported 기반 플랫폼), DB 25종 게임 slug 및 신형 칩셋 세대 호환을 지원한다', async () => {
+  // 1. SQL에 존재하지 않는 g.platforms_supported를 조회하지 않고 gp.os_family/platform_is_supported로 플랫폼 집계
+  let capturedSql = '';
+  const schemaDb = {
+    async query(sql) {
+      capturedSql = sql;
+      return [
+        {
+          slug: 'overwatch',
+          official_title: 'Overwatch',
+          title_ko: '오버워치',
+          release_status: 'released',
+          game_verification_status: 'verified',
+          os_family: 'windows',
+          platform_is_supported: true,
+          tier: 'recommended',
+          verification_status: 'verified',
+          ram_mb: 8192,
+          source_name: 'Blizzard Support',
+          source_url: 'https://us.battle.net/support/',
+          checked_on: '2026-11-19'
+        },
+        {
+          slug: 'overwatch',
+          official_title: 'Overwatch',
+          title_ko: '오버워치',
+          release_status: 'released',
+          game_verification_status: 'verified',
+          os_family: 'macos',
+          platform_is_supported: false,
+          tier: null
+        }
+      ];
+    }
+  };
+  const ow = await gameReq.loadCurrentGameRequirements(schemaDb, { slugs: ['overwatch'] });
+  assert.equal(capturedSql.includes('g.platforms_supported'), false);
+  assert.deepEqual(ow[0].platforms_supported, ['windows']);
+
+  // 2. DB 25종 기준 신규/교정 게임 slug 추출
+  assert.deepEqual(gameReq.extractTargetGames('오버워치 144fps 노트북', 'laptop').target_games, ['overwatch']);
+  assert.deepEqual(gameReq.extractTargetGames('붉은사막 권장 사양 노트북', 'laptop').target_games, ['crimson-desert']);
+  assert.deepEqual(gameReq.extractTargetGames('스타크래프트 리마스터 노트북', 'laptop').target_games, ['starcraft-remastered']);
+  assert.deepEqual(gameReq.extractTargetGames('승리의 여신 니케 폰 추천', 'smartphone').target_games, ['goddess-of-victory-nikke']);
+  assert.deepEqual(gameReq.extractTargetGames('GTA 6 노트북', 'laptop').target_games, ['grand-theft-auto-vi']);
+
+  // 3. 최소 기준 칩셋(Snapdragon 855, Apple A13) 대비 최신 세대(8 Elite, Apple A19) 통과 검증
+  const s26Eval = gameReq.evaluateDeviceAgainstGame(
+    makeSmartphoneCandidate({ os: 'android', brand: 'samsung', ram_gb: 12, storage_gb: 256, chipset: 'Snapdragon 8 Elite' }),
+    'smartphone',
+    {
+      ...GENSHIN_MOBILE_BUNDLE,
+      requirements: [
+        { os_family: 'android', tier: 'recommended', verification_status: 'verified', ram_mb: 6144, storage_mb: 40960, supported_chipsets: ['Qualcomm Snapdragon 855'], source_name: 'HoYoverse', source_url: 'https://genshin.hoyoverse.com/', checked_on: '2026-11-19' }
+      ]
+    },
+    'recommended'
+  );
+  assert.equal(s26Eval.checks.chipset.status, 'matched');
+
+  const iphone17Eval = gameReq.evaluateDeviceAgainstGame(
+    makeSmartphoneCandidate({ os: 'ios', brand: 'apple', ram_gb: null, storage_gb: 256, chipset: 'Apple A19' }),
+    'smartphone',
+    {
+      ...GENSHIN_MOBILE_BUNDLE,
+      requirements: [
+        { os_family: 'ios', tier: 'recommended', verification_status: 'verified', ram_mb: 4096, storage_mb: 40960, supported_chipsets: ['Apple A13'], source_name: 'HoYoverse', source_url: 'https://genshin.hoyoverse.com/', checked_on: '2026-11-19' }
+      ]
+    },
+    'recommended'
+  );
+  assert.equal(iphone17Eval.checks.chipset.status, 'matched');
+
+  const y700Eval = gameReq.evaluateDeviceAgainstGame(
+    { brand: 'lenovo', model_name: 'Legion Tab Y700', storage_gb: 256, ram_gb: 12, specifications: { os: 'Android 14', chipset: 'Snapdragon 8+ Gen 1 (4nm)' } },
+    'tablet',
+    {
+      ...GENSHIN_MOBILE_BUNDLE,
+      slug: 'wuthering-waves',
+      requirements: [
+        { os_family: 'android', tier: 'recommended', verification_status: 'verified', storage_mb: 12288, supported_chipsets: ['Qualcomm Snapdragon 8 Gen 1+', 'Qualcomm Snapdragon 8 Gen 2'], source_name: 'Kuro Games', source_url: 'https://wutheringwaves.kurogames.com/', checked_on: '2026-11-19' }
+      ]
+    },
+    'recommended'
+  );
+  assert.equal(y700Eval.checks.chipset.status, 'matched');
+
+  const s26UltraEval = gameReq.evaluateDeviceAgainstGame(
+    makeSmartphoneCandidate({ os: 'android', brand: 'samsung', ram_gb: 12, storage_gb: 256, chipset: 'Snapdragon 8 Elite Gen 5 for Galaxy' }),
+    'smartphone',
+    {
+      ...GENSHIN_MOBILE_BUNDLE,
+      slug: 'wuthering-waves',
+      requirements: [
+        { os_family: 'android', tier: 'recommended', verification_status: 'verified', storage_mb: 12288, supported_chipsets: ['Qualcomm Snapdragon 8 Gen 3'], source_name: 'Kuro Games', source_url: 'https://wutheringwaves.kurogames.com/', checked_on: '2026-11-19' }
+      ]
+    },
+    'recommended'
+  );
+  assert.equal(s26UltraEval.checks.chipset.status, 'matched');
+});

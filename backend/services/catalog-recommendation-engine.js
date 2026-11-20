@@ -1399,13 +1399,21 @@ function rankCatalogCandidates({
     }
 
     if (batteryRuntimeScores.has(skuKey)) {
-      const measuredBat = batteryRuntimeScores.get(skuKey);
-      if (ev.metric_scores.battery_portability != null) {
-        ev.metric_scores.battery_portability = clamp01(0.5 * ev.metric_scores.battery_portability + 0.5 * measuredBat);
-      } else if (ev.metric_scores.battery != null) {
-        ev.metric_scores.battery = clamp01(0.5 * ev.metric_scores.battery + 0.5 * measuredBat);
-      } else if (ev.metric_scores.battery_durability != null) {
-        ev.metric_scores.battery_durability = clamp01(0.5 * ev.metric_scores.battery_durability + 0.5 * measuredBat);
+      const measuredBat = clamp01(batteryRuntimeScores.get(skuKey));
+      if (category === 'laptop' || category === 'tablet') {
+        ev.metric_scores.battery_portability = ev.metric_scores.battery_portability != null
+          ? clamp01(0.5 * ev.metric_scores.battery_portability + 0.5 * measuredBat)
+          : measuredBat;
+      } else if (category === 'smartwatch') {
+        ev.metric_scores.battery = ev.metric_scores.battery != null
+          ? clamp01(0.5 * ev.metric_scores.battery + 0.5 * measuredBat)
+          : measuredBat;
+        ev.insufficient_info_notes = ev.insufficient_info_notes.filter(n => !n.startsWith('제조사 공식 사양에 배터리 용량(mAh)이'));
+        ev.insufficient_info_notes.push('동일 기준의 검증된 실측 배터리 사용 시간을 반영했습니다.');
+      } else if (category === 'earbuds' || category === 'speaker') {
+        ev.metric_scores.battery_durability = ev.metric_scores.battery_durability != null
+          ? clamp01(0.5 * ev.metric_scores.battery_durability + 0.5 * measuredBat)
+          : measuredBat;
       }
     }
 
@@ -1704,7 +1712,8 @@ function validateCatalogRecommendationOutput(aiOutput, aiContext, rankingResult 
     const verifiedEvidence = [];
     for (const ev of actual.evidence) {
       if (!isPlainObject(ev) || String(ev.variant_id) !== String(cand.sku_id) || !ALLOWED_CATALOG_EVIDENCE_FIELDS.includes(ev.field)) {
-        errors.push(`INVALID_EVIDENCE_ENTRY:${cand.sku_id}`);
+        const badField = isPlainObject(ev) && typeof ev.field === 'string' && ev.field ? `:${ev.field}` : '';
+        errors.push(`INVALID_EVIDENCE_ENTRY:${cand.sku_id}${badField}`);
         continue;
       }
       if (ev.field === 'price') {

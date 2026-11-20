@@ -1,6 +1,6 @@
 # 기기로움 (Kikirowum) — 추천·성능·비교·게임 사양 알고리즘 개발 현황 및 인계 문서
 
-> 최종 갱신: 2026-11-19  
+> 최종 갱신: 2026-11-20  
 > 대상: 백엔드 AI 자연어 분석·추천·업그레이드·기기 비교 알고리즘 및 프론트엔드 연동
 
 ---
@@ -8,20 +8,18 @@
 ## 0. 한눈에 보는 현재 상태
 
 > [!TIP]
-> **알고리즘·API·비교 UI 코드 작업은 모두 완료되었습니다.**  
-> 현재 남아 있는 작업은 **팀 협의 후 공용 DB 테이블 2개 생성**과 **데이터 담당 조원의 실측/게임 사양 데이터 적재**입니다.  
-> 두 테이블 모두 미존재 시 안전 폴백(`[]`)이 적용되어 있어, 테이블 생성 전에도 기존 추천·업그레이드·비교 기능은 오류 없이 정상 동작합니다.
+> **공용 DB 테이블(`003`/`004`) 생성, 실측 성능·게임 요구사양 데이터 적재(`ea3746d`), 그리고 실 DB 연동 보정까지 완료되었습니다.**  
+> `ea3746d` 커밋으로 공용 Supabase DB에 `games`(25건)·`game_platforms`(43건)·`game_requirements`(65건)·`catalog_performance_measurements`(231건)·`smartphone_performance_measurements`(167건)가 적재되었고, 실 DB 스키마·slug·신형 모바일 칩셋 세대 비교 불일치(`game-requirements.js`)까지 수정 및 검증을 마쳤습니다.
 
 | 구분 | 항목 | 상태 | 비고 |
 |---|---|---|---|
 | **완료** | 자연어 파싱·부정어·충돌·4단계 소비 성향·한국형 페르소나 | 완료 | [nl-parser.js](../backend/services/nl-parser.js), [ai-adapter.js](../backend/services/ai-adapter.js), [recommendation-validator.js](../backend/services/recommendation-validator.js) |
-| **완료** | 6개 전 제품군 실측 성능 평가 & 업그레이드(`REPLACE`) 연동 | 완료 | [catalog-performance.js](../backend/services/catalog-performance.js), [PERFORMANCE_DATA_SPEC.md](PERFORMANCE_DATA_SPEC.md) |
+| **완료** | 6개 전 제품군 실측 성능 평가 & 업그레이드(`REPLACE`) 연동 | 완료 | [catalog-performance.js](../backend/services/catalog-performance.js), [PERFORMANCE_DATA_SPEC.md](PERFORMANCE_DATA_SPEC.md) · 실 DB 적재 완료 |
 | **완료** | 개인화 배제 4분류 객관적 기기 비교 API 및 `/compare` UI | 완료 | `기기 1 우세 / 기기 2 우세 / 동등 / 비교 불가` 배지 + 실측 비교 표 ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) 유지) |
 | **완료** | 알고리즘 전 구간 심층 점검(버그 수정·품질 개선·리팩토링) | 완료 | `excluded_brands`, `exclude_foldable`, `value_focus`, `nl-parser.js` 순환참조 제거 등 |
-| **완료** | 게임 최소·권장·상급 사양 평가 및 추천·예산 초과 대안 연동 | 완료 | [game-requirements.js](../backend/services/game-requirements.js), [GAME_REQUIREMENTS_GUIDE.md](GAME_REQUIREMENTS_GUIDE.md) 기준 |
-| **대기** | 공용 Supabase DB 신규 테이블 2개 생성 (팀 협의 후 1회 실행) | 보류 | `003-game-requirements.sql` *(병합 대기)*, [004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql) |
-| **대기** | 실제 성능 실측 점수 & 게임 공식 사양 데이터 DB 등록 | 조원 작업 | DB 적재 완료 시 별도 코드 수정 없이 즉시 추천·업그레이드·비교에 반영 |
-| **대기** | 격리 DB(`RUN_ISOLATED_DB_TESTS=1`) 실 통합 검증 | 배포 전 | 위 테이블·데이터 준비 후 1회 실행 |
+| **완료** | 게임 최소·권장·상급 사양 평가·실 DB 연동 보정 & 랭킹·대안 연결 | 완료 | [game-requirements.js](../backend/services/game-requirements.js), [003-game-requirements.sql](../backend/db/migrations/postgres/003-game-requirements.sql) 기준 |
+| **완료** | 공용 Supabase DB 신규 테이블 생성 & 실측/게임 사양 데이터 적재 | 완료 (`ea3746d`) | `games` 25 / `game_platforms` 43 / `game_requirements` 65 / `catalog_performance_measurements` 231 / `smartphone_performance_measurements` 167 ([PERFORMANCE_DB_STATUS_2026_11_19.md](PERFORMANCE_DB_STATUS_2026_11_19.md)) |
+| **운영** | 스마트폰 `purchase_verified` 24h 가격 갱신(선택) & 배포 전 격리 DB(`RUN_ISOLATED_DB_TESTS=1`) 통합 검증 | 운영/배포 전 | `retained_observation: true`로 42종(95옵션) 추천은 정상 동작; `purchase_verified` 갱신·격리 DB `POST` 3건·`/compare` 다크모드 표 가독성 참고 |
 
 ---
 
@@ -79,17 +77,25 @@ flowchart TD
 - **리팩토링**:
   - 순수 자연어 파서·부정어·충돌·성향·페르소나 및 공통 유틸(`isGiftQuery`, `isFoldableModel`, `parseWaterResistanceRank`)을 [nl-parser.js](../backend/services/nl-parser.js)로 분리해 `recommendation-validator.js`의 런타임 순환 `require('./ai-adapter')` 9곳과 중복 정규식 제거 (`ai-adapter.js` re-export로 호환 100% 유지)
 
-### 2.4 게임 최소·권장·상급 사양(Game Requirements) 추천 연동
-- **평가 엔진 신설** ([game-requirements.js](../backend/services/game-requirements.js)):
-  - 자연어에서 게임 타이틀 24종(최대 5개 표준 `slug`)과 목표 등급(`minimum`/`recommended`/`high`/`ultra`) 추출 (`배그`→PC `pubg-battlegrounds` / 모바일 `pubg-mobile` 자동 분기, `롤체`↔`롤` 오탐 방지)
-  - `public.games` + `game_platforms` + `game_requirements(is_current = TRUE)` 조회 및 테이블 미존재(`42P01`/`ER_NO_SUCH_TABLE`/`42703`) 시 `[]` 폴백
+### 2.4 게임 최소·권장·상급 사양(Game Requirements) 추천 연동 및 실 DB 정렬(`2026-11-20`)
+- **평가 엔진 신설 및 실 DB 스키마·데이터 정렬** ([game-requirements.js](../backend/services/game-requirements.js)):
+  - 자연어에서 DB 등록 게임 타이틀(25종 기반 + 모바일 분기 별칭)과 목표 등급(`minimum`/`recommended`/`high`/`ultra`) 추출 (`배그`→PC `pubg-battlegrounds` / 모바일 `pubg-mobile`, `롤체`↔`롤` 오탐 방지)
+  - `ea3746d` 실 DB 반영 후 확인된 3가지 불일치를 수정:
+    1. `003-game-requirements.sql`의 `public.games` 테이블에 없는 `g.platforms_supported` 컬럼 조회로 `42703` 폴백(`[]`)이 발생하던 SQL을 제거하고, `game_platforms.is_supported` 조인 집계(`platforms_supported`)로 전환
+    2. `GAME_ALIAS_RULES`를 실 DB `slug`에 맞춰 보정(`overwatch-2` → `overwatch`, 신규 9종 `crimson-desert`, `dokkaebi-world`, `call-of-duty-modern-warfare-4`, `starcraft-remastered`, `sudden-attack`, `goddess-of-victory-nikke`, `block-blast`, `royal-match`, `grand-theft-auto-vi` 추가)
+    3. 모바일 칩셋 요구사양 비교(`checkChipsetListMatch`)에 세대 점수 비교(`parseMobileChipTier`: Apple A/M 시리즈, Snapdragon 6xx/7xx/8xx/8+ Gen/8s Gen/Elite/Elite Gen N, Dimensity)를 추가해 신형 SoC(`Snapdragon 8 Elite`, `8 Elite Gen 5`, `8+ Gen 1`, `Apple A19` 등)가 구형 기준 칩셋을 충족하도록 보정
   - `verified`/`partial` 사양만 정량 평가하고 `unverified`/`unpublished`는 추정 금지(`score: null`), Apple 비공개 RAM(`ram_gb === null`)은 `unknown` 보존, `console_only`·미지원 OS는 `unsupported_platform` 처리
 - **추천·업그레이드·예산 초과 대안 전 경로 연결**:
   - 자연어 게임 언급 시 `gaming` 페르소나 자동 활성화 및 `soft.target_games`/`soft.game_tier` 검증·전달 (`nl-parser.js`, `ai-adapter.js`, `recommendation-validator.js`, `smartphone-catalog.js`, `RecommendView.vue`)
   - 미지원 OS 후보는 `GAME_PLATFORM_UNSUPPORTED`로 제외(예: 발로란트 요청 시 macOS 제외)하고 완화 질문에 안내 포함
   - 검증된 게임 적합도(`game_fit`)를 랭킹 가중치(스마트폰 `0.22`, 공통 카탈로그 `0.24`)에 블렌딩하고 응답에 `game_compatibility` 및 장·단점 요약 문구 반영
   - `no_match` 발생 시 **예산 초과 대안(`budget_alternatives`)** 경로([recommendations.js](../backend/routes/recommendations.js))에도 `gameRequirements`와 실측 성능을 전달해 미지원 OS 기기 유입 차단
-- **마이그레이션 번호 정리**: 가이드의 `003-game-requirements.sql`과 충돌하지 않도록 성능 테이블 마이그레이션을 [004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql)로 번호 재정렬
+  - **추가 정밀 수정 (`2026-11-20` 전체 알고리즘 점검)**:
+    - [nl-parser.js](../backend/services/nl-parser.js) `parseWaterResistanceRank()`를 물·먼지 등급 분리 계산(`waterLevel * 10 + ipDust`)으로 개선해 `IP54` < `IP55` < `IP57`, `IPX4` < `IP54`, `5 ATM / IP68` < `10 ATM / IP68`, `50m 방수 / IP6X`를 정확히 구분 (`catalog-comparison.js`·`catalog-upgrade-advisor.js` 공용 재사용)
+    - [ai-adapter.js](../backend/services/ai-adapter.js) `getRecommendResponseSchema()`에서 카탈로그/스마트폰별 `evidence[].field` 허용 목록(`enum`)을 검증기([catalog-recommendation-engine.js](../backend/services/catalog-recommendation-engine.js))와 일치시켜 `anc`·`codecs` 등으로 인한 `INVALID_EVIDENCE_ENTRY` 차단 및 진단 메시지(`INVALID_EVIDENCE_ENTRY:<sku>:<field>`) 개선
+    - [recommendation-validator.js](../backend/services/recommendation-validator.js)·[nl-parser.js](../backend/services/nl-parser.js)·[ai-adapter.js](../backend/services/ai-adapter.js)에서 무선이어폰 `LDAC`/`aptX`/`SSC`/고음질 코덱이 `unsupported_requirements`로 오분류되지 않도록 차단하고 음악 감상 기본 용도(`video`)·음질 우선순위(`performance`) 보완
+    - [catalog-recommendation-engine.js](../backend/services/catalog-recommendation-engine.js)에서 공식 배터리 사양(`battery_mah`/`battery_hours`)이 `null`인 모델(예: `Apple Watch Ultra 2` 3600분)도 검증된 `battery_runtime` 실측 점수를 직접 반영하도록 보정
+- **마이그레이션 번호 정리**: 가이드의 [003-game-requirements.sql](../backend/db/migrations/postgres/003-game-requirements.sql)과 충돌하지 않도록 성능 테이블 마이그레이션을 [004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql)로 번호 재정렬
 
 ---
 
@@ -106,7 +112,7 @@ flowchart TD
 | | [recommendations.js](../backend/routes/recommendations.js), [catalog.js](../backend/routes/catalog.js), [catalog-models.js](../backend/db/catalog-models.js) | 추천·업그레이드·예산 초과 대안·비교 API 라우트 및 Sequelize 모델 |
 | **프론트엔드** | [RecommendView.vue](../front/src/views/RecommendView.vue), [recommendations.js](../front/src/api/recommendations.js) | `spending_intent`/`value_focus`/`excluded_brands`/`target_games`/`game_tier` 전달 |
 | | [CatalogComparison.vue](../front/src/components/CatalogComparison.vue), [SpecComparison.vue](../front/src/components/SpecComparison.vue) | 4분류 객관 우세 배지 및 동일 프로토콜 실측 성능 비교 표 |
-| **마이그레이션·문서** | [004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql) | 공통 카탈로그 실측 성능 테이블 DDL *(공용 DB 적용 보류)* |
+| **마이그레이션·문서** | [003-game-requirements.sql](../backend/db/migrations/postgres/003-game-requirements.sql), [004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql) | 게임 요구사양·공통 카탈로그 실측 성능 테이블 DDL *(공용 DB 적용 완료)* |
 | | [PERFORMANCE_DATA_SPEC.md](PERFORMANCE_DATA_SPEC.md) | 데이터 담당 조원용 전 제품군 성능 수집·등록 규격서 |
 | **신규 테스트** | [catalog-performance-comparison.test.js](../backend/test/catalog-performance-comparison.test.js), [game-requirements-engine.test.js](../backend/test/game-requirements-engine.test.js) | 실측 성능·객관 비교·알고리즘 점검·게임 요구 사양 단위 테스트 |
 
@@ -114,21 +120,28 @@ flowchart TD
 
 ## 4. 검증 결과 및 테스트 실행 명령어
 
-### 4.1 최신 자동화 검증 결과 (2026-11-19 기준)
-- **백엔드 영향 범위 전체 테스트 (10개 파일)**: **73/73 통과** *(실패 0, 격리 DB 전용 2건 정책 SKIP)*
-- **프론트엔드 영향 범위 테스트 (3개 파일)**: **39/39 통과** *(실패 0, Python Pillow 미설치 1건 SKIP)*
+### 4.1 최신 자동화·실서버·Gemini 검증 결과 (2026-11-20 기준)
+- **백엔드 알고리즘 핵심 테스트 (13개 파일)**: **100/100 실행 케이스 통과** *(총 103건 중 실패 0, 격리 DB 전용 3건 정책 SKIP; 마지막 수정 이후 재실행 확인)*
+- **프론트엔드 영향 범위 테스트 (3개 파일)**: **39/39 실행 케이스 통과** *(총 40건 중 실패 0, Python Pillow 미설치 1건 SKIP)*
 - **라우트·서비스 모듈 로딩 스모크 체크**: **통과 (`ROUTES_OK`)**
+- **공용 Supabase 읽기 전용 실 DB & 가격 정책 검증**:
+  - 적재 확인: `games` 25건, `game_platforms` 43건, `game_requirements` 65건, `catalog_performance_measurements` 231건, `smartphone_performance_measurements` 167건
+  - 실 DB 게임 질의 연동: `cyberpunk-2077`(`req_rows=4`, `meets_recommended`), `valorant`(`dbLoaded=1`, `meets_target_tier`), `overwatch`+`starcraft-remastered`(`dbLoaded=2`, `meets_recommended`), `crimson-desert`(`dbLoaded=1`, `meets_recommended`), 태블릿 `genshin-impact`(`dbLoaded=1`, `meets_recommended`)
+  - 스마트폰 가격 유지 정책(`retained_observation: true`): 공용 DB 329개 승인 변형 중 **42개 모델(95개 옵션)** 이 현재 그대로 `effectiveBudgetPriceKrw()`를 통과해 추천 가능 확인 (`collect-live-danawa-prices.js --colors SM-S931N` 드라이런 `exit 0` 확인)
+- **실제 Gemini API (`gemini-3.5-flash-lite`) 6개 제품군 스모크 체크**: `analyze`(earbuds·smartphone) 및 `recommend`(earbuds·smartwatch·laptop·tablet·speaker·smartphone) 전건 `valid=true` (`0 failure`) *(이후 `catalog-recommendation-engine.js`의 `battery_runtime` `null` 폴백 3줄 추가는 100/100 단위 테스트로 회귀 검증)*
+- **실서버 HTTP(`3000` + `8080`) 브라우저 조회·비교 점검**:
+  - 전 6개 카테고리 조회(`/products`), `/compare?category=earbuds` (`AirPods Pro 2 IP54` vs `AirPods Pro 3 IP57` → `기기 2 우세` · 실측 배터리 `343분 vs 522분`), `/recommend` 비로그인 리다이렉트 정상 확인
 
 ### 4.2 테스트 실행 명령어
 ```powershell
-# 1. 백엔드 추천·랭킹·성능·비교·업그레이드·게임 사양 전체 단위 테스트 (73/73)
+# 1. 백엔드 추천·랭킹·성능·비교·업그레이드·게임 사양 전체 단위 테스트 (100 pass, 3 skip)
 cd backend
-node --test test/game-requirements-engine.test.js test/catalog-performance-comparison.test.js test/recommendation.test.js test/smartphone-ranking.test.js test/catalog-recommendation.test.js test/budget-alternatives.test.js test/upgrade.test.js test/upgrade-flow.test.js test/smartphone-performance.test.js test/external-performance.test.js
+node --test test/game-requirements-engine.test.js test/catalog-performance-comparison.test.js test/catalog-recommendation.test.js test/catalog-upgrade.test.js test/recommendation.test.js test/smartphone-ranking.test.js test/budget-alternatives.test.js test/upgrade.test.js test/upgrade-flow.test.js test/cross-verification.test.js test/hybrid-recommendation.test.js test/smartphone-performance.test.js test/external-performance.test.js
 
 # 2. 백엔드 라우트 로딩 체크
 node -e "require('./routes/recommendations'); require('./routes/catalog'); require('./services/game-requirements'); console.log('ROUTES_OK');"
 
-# 3. 프론트엔드 추천·비교·통합 카탈로그 UI 테스트 (39/39)
+# 3. 프론트엔드 추천·비교·통합 카탈로그 UI 테스트 (39 pass, 1 skip)
 cd ../front
 node --test test/recommendation-ui.test.cjs test/compare-ui.test.cjs test/unified-catalog.test.cjs
 ```
@@ -152,28 +165,19 @@ node --test test/recommendation-ui.test.cjs test/compare-ui.test.cjs test/unifie
 
 ## 5. 앞으로 남은 작업 (체크리스트 & 팀 인계 사항)
 
-### 5.1 [팀 협의 필요] 공용 Supabase DB 신규 테이블 생성 (2건)
-> [!IMPORTANT]
-> `AGENTS.md §4.4~4.5`에 따라 공용 Supabase DB에는 신규 테이블 마이그레이션을 아직 실행하지 않고 보류해 두었습니다.
+### 5.1 완료된 DB 구축 및 데이터 적재 (`ea3746d` 반영)
+- [x] **게임 요구 사양 테이블([003-game-requirements.sql](../backend/db/migrations/postgres/003-game-requirements.sql)) 생성 & 데이터 적재**
+  - `games` 25건, `game_platforms` 43건, `game_requirements` 65건 적재 완료 ([import-game-requirements.js](../backend/scripts/import-game-requirements.js))
+- [x] **공통 카탈로그·스마트폰 실측 성능 테이블([004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql)) 생성 & 데이터 적재**
+  - `catalog_performance_measurements` 231건([import-catalog-performance.js](../backend/scripts/import-catalog-performance.js)), `smartphone_performance_measurements` 167건([import-smartphone-performance.js](../backend/scripts/import-smartphone-performance.js)) 적재 완료
 
-- [ ] **게임 요구 사양 테이블 (`003-game-requirements.sql`)**
-  1. 담당 조원이 작성한 `003-game-requirements.sql` 및 `import-game-requirements.js`를 저장소에 병합
-  2. 팀 합의 후 공용 Supabase PostgreSQL에 1회 적용 (`games`, `game_platforms`, `game_requirements`)
-- [ ] **공통 카탈로그 실측 성능 테이블 ([004-catalog-performance-measurements.sql](../backend/db/migrations/postgres/004-catalog-performance-measurements.sql))**
-  1. 팀원과 `catalog_performance_measurements` 테이블 추가 최종 합의
-  2. 공용 Supabase PostgreSQL에 1회 적용 *(Sequelize 모델은 [catalog-models.js](../backend/db/catalog-models.js)에 이미 반영됨)*
+### 5.2 운영·배포 전 확인 항목
+- [ ] **스마트폰 24시간 실시간 실구매가(`purchase_verified`) 갱신 (선택/운영)** ([PRICE_POLICY.md](PRICE_POLICY.md) · [PERFORMANCE_DB_STATUS_2026_11_19.md](PERFORMANCE_DB_STATUS_2026_11_19.md))
+  - 현재도 `retained_observation: true` 정책으로 42종(95옵션) 추천이 정상 동작하나, 24시간 내 최신 `purchase_verified` 배지가 필요할 때는 격리 DB 쓰기 검증 후 [collect-live-danawa-prices.js](../backend/scripts/collect-live-danawa-prices.js) 실행
+- [ ] **배포 전 격리 DB 실 통합 테스트(`RUN_ISOLATED_DB_TESTS=1`) & 로그인 E2E**
+  - 격리 테스트 PostgreSQL 환경에서 DB 쓰기 포함 통합 테스트 3건(`recommendation.test.js`, `catalog-recommendation.test.js`, `catalog-upgrade.test.js`) 실행 및 로그인 후 브라우저 추천 저장 확인
+- [ ] **[프론트 담당 인계 참고] `/compare` 다크모드 상세 표 글자 대비 점검**
+  - 브라우저 점검 시 다크모드 `/compare`의 `상세 사양 비교` 표 좌측 항목명·그룹 헤더 대비 저하 확인 (`DESIGN_SYSTEM.md` 보존 원칙에 따라 백엔드 수정 범위에서 제외)
 
-### 5.2 [데이터 담당 조원 몫] 실제 데이터 수집 및 DB 등록 (2종)
-- [ ] **하드웨어 실측 성능 점수 수집·등록** *(현재 DB 0건)*
-  - [PERFORMANCE_DATA_SPEC.md](PERFORMANCE_DATA_SPEC.md) 규격(출처 URL, 모델번호·SKU 일치, 동일 `protocol_key`, `verification_status = 'verified'`)에 맞춰 벤치마크·배터리·ANC 실측 점수 등록
-  - 등록 완료 시 별도 코드 수정 없이 추천 랭킹·업그레이드 판정·`/compare` 실측 비교 섹션에 자동 반영
-- [ ] **게임 공식 요구 사양 데이터 검증·임포트**
-  - [GAME_REQUIREMENTS_GUIDE.md](GAME_REQUIREMENTS_GUIDE.md) 규격에 맞춰 게임별 최소·권장·상급 사양 JSON을 검증(`--dry-run`) 후 DB에 적재
-  - 적재 완료 시 별도 코드 수정 없이 게임별 OS 차단·사양 적합도 랭킹·`game_compatibility` 응답이 자동 활성화
-
-### 5.3 [배포 전 최종 확인] 격리 DB 실 통합 테스트
-- [ ] 위 테이블 생성 및 데이터 적재 완료 후, 팀 공용 DB가 아닌 격리 테스트 PostgreSQL 환경(`RUN_ISOLATED_DB_TESTS=1`)에서 실 DB 조회 통합 테스트 1회 실행
-
-### 5.4 의도적으로 제외한 선택 항목 (진행 안 함)
-- 성능 점수 일괄 등록 CLI 스크립트(Importer): 현재는 서비스 함수(`storeMeasurement()`)만 유지
+### 5.3 의도적으로 제외한 선택 항목 (진행 안 함)
 - 스마트폰 `/compare`(`SpecComparison.vue`)의 별도 실측 성능 표 API 연결: 백엔드 `/api/catalog/smartphone/compare` 연동 및 화면 4분류 정형 사양 배지만 유지

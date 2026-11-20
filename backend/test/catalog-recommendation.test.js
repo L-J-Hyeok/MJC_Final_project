@@ -431,6 +431,91 @@ test('3. End-to-end API route integration (POST /api/recommendations & POST /api
   }
 });
 
+test('Earbuds AI recommend schema constrains evidence.field and validator reports diagnostic field on invalid evidence', () => {
+  const catalogSchema = aiModule.getRecommendResponseSchema({ category: 'earbuds' });
+  const fieldSchema = catalogSchema.properties.items.items.properties.evidence.items.properties.field;
+  assert.deepEqual(fieldSchema.enum, [...catalogEngine.ALLOWED_CATALOG_EVIDENCE_FIELDS]);
+  assert.equal(fieldSchema.enum.includes('anc'), false);
+  assert.equal(fieldSchema.enum.includes('codecs'), false);
+
+  const cand = {
+    category: 'earbuds',
+    model_id: '200',
+    sku_id: '2001',
+    sku_code: 'XM5-BLK',
+    brand: 'Sony',
+    brand_lower: 'sony',
+    model_name: 'WF-1000XM5',
+    model_number: 'YY2963',
+    released_on: '2023-09-01',
+    weight_g: 5.9,
+    battery_hours: 8,
+    specifications: { anc: true, codecs: ['LDAC', 'LC3'], water_resistance: 'IPX4' },
+    options: {},
+    price: { observation_id: '9001', amount_krw: 259000, price_source: 'danawa_reference' }
+  };
+  const ranked = catalogEngine.rankCatalogCandidates({
+    category: 'earbuds',
+    candidates: [cand],
+    profile: { common: { usages: ['video'], spending_style: 'balanced' } },
+    purchaseConditions: { hard: { budget_max_krw: 350000, usages: ['video'], require_anc: true }, soft: {} }
+  });
+  const snap = ranked.top_candidates[0].candidate;
+  const aiCtx = {
+    category: 'earbuds',
+    candidates_snapshot: [snap],
+    server_ranking: { items: ranked.public_ranking }
+  };
+
+  // Valid output: ANC & codec live in reason_codes, numeric/price live in evidence
+  const okRes = catalogEngine.validateCatalogRecommendationOutput({
+    status: 'recommend',
+    items: [{
+      variant_id: '2001',
+      rank: 1,
+      profile_refs: ['common.usages'],
+      reason_codes: ['anc_support_verified', 'high_res_audio_codec'],
+      evidence: [
+        { variant_id: '2001', field: 'price', price_observation_id: '9001', total_krw: 259000 },
+        { variant_id: '2001', field: 'battery_hours', value: 8 }
+      ],
+      uncertainties: []
+    }],
+    questions: []
+  }, aiCtx, ranked);
+  assert.equal(okRes.valid, true);
+
+  // Invalid non-numeric evidence (e.g. anc/codecs) reports explicit field name for diagnostics
+  const badRes = catalogEngine.validateCatalogRecommendationOutput({
+    status: 'recommend',
+    items: [{
+      variant_id: '2001',
+      rank: 1,
+      profile_refs: ['common.usages'],
+      reason_codes: ['anc_support_verified'],
+      evidence: [{ variant_id: '2001', field: 'anc', value: 1 }],
+      uncertainties: []
+    }],
+    questions: []
+  }, aiCtx, ranked);
+  assert.equal(badRes.valid, false);
+  assert.ok(badRes.errors.includes('INVALID_EVIDENCE_ENTRY:2001:anc'));
+
+  const validator = require('../services/recommendation-validator');
+  const codecText = '30만원 이하 노이즈캔슬링 잘 되고 LDAC 고음질 지원 무선이어폰';
+  const earbudsAnalysis = validator.validateAnalysisOutput('purchase', {
+    draft: {
+      category: 'earbuds',
+      hard: { budget_max_krw: 300000, require_anc: true, unsupported_requirements: ['LDAC 고음질 지원'] },
+      soft: {}
+    },
+    questions: [],
+    uncertainties: []
+  }, codecText, 'earbuds');
+  assert.equal(earbudsAnalysis.draft.hard.unsupported_requirements, undefined);
+  assert.deepEqual(earbudsAnalysis.draft.hard.usages, ['video']);
+});
+
 test.after(async () => {
   await connection.close();
 });
