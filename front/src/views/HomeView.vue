@@ -74,7 +74,7 @@ const DB_CATS = [
   {
     slug: 'earbuds',
     ico: '#ico-audio',
-    lb: '이어버드',
+    lb: '이어폰',
     fallbackCnt: 30,
     sample: 'AirPods Pro 3 · Galaxy Buds4 Pro · WF-1000XM6',
   },
@@ -163,14 +163,14 @@ const AI_PRESETS = [
     fallbackRouteB: { path: '/compare', query: { category: 'tablet' } },
   },
   {
-    label: '🎧 노이즈캔슬링 (이어버드)',
-    prompt: '출퇴근용 노이즈캔슬링 무선 이어버드 비교해줘',
+    label: '🎧 노이즈캔슬링 (이어폰)',
+    prompt: '출퇴근용 노이즈캔슬링 무선 이어폰 비교해줘',
     objective: 'value',
     cat: 'earbuds',
     fallbackNameA: 'AirPods Pro 2',
     fallbackNameB: 'Galaxy Buds3 Pro',
-    fallbackSubA: '이어버드 · 적응형 노이즈 캔슬링',
-    fallbackSubB: '이어버드 · 듀얼 앰프 하이파이',
+    fallbackSubA: '이어폰 · 적응형 노이즈 캔슬링',
+    fallbackSubB: '이어폰 · 듀얼 앰프 하이파이',
     fallbackRouteA: { path: '/compare', query: { category: 'earbuds' } },
     fallbackRouteB: { path: '/compare', query: { category: 'earbuds' } },
   },
@@ -258,7 +258,7 @@ const aiAnalysis = computed(() => {
     smartphone: '스마트폰 (실제 AI 추천 지원)',
     laptop: '노트북 (스펙 비교 연동)',
     tablet: '태블릿 (스펙 비교 연동)',
-    earbuds: '이어버드 (스펙 비교 연동)',
+    earbuds: '이어폰 (스펙 비교 연동)',
     smartwatch: '스마트워치 (스펙 비교 연동)',
     speaker: '스피커 (스펙 비교 연동)',
   }
@@ -314,7 +314,7 @@ const activePlanIdx = computed(() => (budget.value <= 60 ? 0 : budget.value <= 1
 
 const BUDGET_REC = [
   {
-    name: '이어버드 · 스마트워치 엔트리',
+    name: '이어폰 · 스마트워치 엔트리',
     pair: 'Buds3 Pro ↔ AirPods Pro 2',
     sub: '실속형',
     route: { path: '/compare', query: { category: 'earbuds' } },
@@ -336,7 +336,7 @@ const currentRec = computed(() => BUDGET_REC[activePlanIdx.value] ?? BUDGET_REC[
 
 const PLANS = [
   {
-    name: '이어버드 · 워치',
+    name: '이어폰 · 워치',
     price: '₩20~60만',
     cap: '실속 · 웨어러블',
     features: [
@@ -344,7 +344,7 @@ const PLANS = [
       'Apple Watch ↔ Galaxy Watch 비교',
       '다나와·네이버·쿠팡 가격 검색 연동',
     ],
-    cta: '이어버드 비교',
+    cta: '이어폰 비교',
     route: { path: '/compare', query: { category: 'earbuds' } },
   },
   {
@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
               <em>한 화면에서 끝납니다.</em>
             </h1>
             <p class="sub">
-              스마트폰 AI 맞춤 추천부터 태블릿 · 노트북 · 스마트워치 · 이어버드 · 스피커 상세 스펙 비교(2~3대 동시 비교 · 차이 항목 하이라이트 · 차이만 보기)까지 한곳에 모았습니다.
+              스마트폰 AI 맞춤 추천부터 태블릿 · 노트북 · 스마트워치 · 이어폰 · 스피커 상세 스펙 비교(2~3대 동시 비교 · 차이 항목 하이라이트 · 차이만 보기)까지 한곳에 모았습니다.
             </p>
             <div class="ctas">
               <router-link to="/recommend" class="btn btn-acc">

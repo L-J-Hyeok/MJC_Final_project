@@ -627,11 +627,21 @@ function isAiItemActive(path) {
 
 const isAiNavActive = computed(() => aiNavigation.value.some((item) => isAiItemActive(item.to)))
 function updateMenu(event) { visibleMenu.value = event.detail }
+async function refreshMenu() {
+  if (document.visibilityState === 'hidden') return
+  try { visibleMenu.value = (await fetchMenu()).data } catch { /* Preserve last known menu on transient failure. */ }
+}
 onMounted(async () => {
   window.addEventListener('admin-navigation-saved', updateMenu)
+  window.addEventListener('focus', refreshMenu)
+  document.addEventListener('visibilitychange', refreshMenu)
   try { visibleMenu.value = (await fetchMenu()).data } catch { /* Keep default links while offline. */ }
 })
-onBeforeUnmount(() => window.removeEventListener('admin-navigation-saved', updateMenu))
+onBeforeUnmount(() => {
+  window.removeEventListener('admin-navigation-saved', updateMenu)
+  window.removeEventListener('focus', refreshMenu)
+  document.removeEventListener('visibilitychange', refreshMenu)
+})
 
 async function logout() {
   if (loggingOut.value) return

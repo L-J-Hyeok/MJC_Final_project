@@ -49,13 +49,13 @@ function createAdminCandidatesRouter(options = {}) {
 
   router.get('/session', wrap(async (req, res) => {
     const env = getEnv();
-    const persistenceEnabled = isIsolatedReviewPersistenceEnabled(env, options);
+    const persistenceEnabled = store.storageMode === 'supabase_postgres' || isIsolatedReviewPersistenceEnabled(env, options);
     res.json({
       data: {
         admin: true,
         user: req.adminUser,
         review_persistence_enabled: persistenceEnabled,
-        review_persistence_mode: persistenceEnabled ? 'isolated_json_store' : 'read_only_disabled',
+        review_persistence_mode: store.storageMode || (persistenceEnabled ? 'isolated_json_store' : 'read_only_disabled'),
         mysql_catalog_write_enabled: false,
       },
     });
@@ -117,7 +117,7 @@ function createAdminCandidatesRouter(options = {}) {
 
   router.post('/candidates/:candidateId/review', wrap(async (req, res) => {
     const env = getEnv();
-    if (!isIsolatedReviewPersistenceEnabled(env, options)) {
+    if (store.storageMode !== 'supabase_postgres' && !isIsolatedReviewPersistenceEnabled(env, options)) {
       throw fail(
         403,
         'ADMIN_REVIEW_DISABLED',

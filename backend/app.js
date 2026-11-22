@@ -28,6 +28,7 @@ app.use('/', indexRouter);
 app.use('/users', usersRouter);
 app.get('/api/health/db', require('./routes/db-health'));
 app.use('/api', require('./auth/middleware')(authConfig));
+app.use('/api', require('./routes/community')());
 app.use('/api', require('./routes/member'));
 app.use('/api', require('./routes/smartphones'));
 app.use('/api/catalog', require('./routes/catalog'));
@@ -53,6 +54,7 @@ app.use(function(err, req, res, next) {
       CONVERSATION_CHANGED: 409, CONVERSATION_EXPIRED: 409, PROFILE_CHANGED: 409, PROFILE_INCOMPLETE: 409, CANDIDATES_CHANGED: 409, DEVICE_LIMIT: 409,
       NOT_FOUND: 404, VERSION_EXHAUSTED: 409, EDITORIAL_LIMIT: 409,
       AI_INVALID_RESULT: 502, AI_RESPONSE_PARSE_FAILED: 502, AI_RESPONSE_EMPTY: 502, AI_OUTPUT_TRUNCATED: 502, AI_UNAVAILABLE: 502, AI_TIMEOUT: 504, AI_KEY_MISSING: 503, AI_CONFIG_INVALID: 503, AI_MODEL_NOT_ALLOWED: 503 };
+    Object.assign(codes, { CONTENT_BLOCKED: 422, FORBIDDEN: 403, DEVICE_UNAVAILABLE: 422, EDITORIAL_UPGRADE_REQUIRED: 503, SELF_RECOMMENDATION: 403 });
     var status = codes[err.code] || (err.type === 'entity.parse.failed' ? 400 : err.type === 'entity.too.large' ? 413 : err.status === 404 ? 404 : 503);
     var code = codes[err.code] ? err.code : status === 400 ? 'INVALID_JSON' : status === 413 ? 'BODY_TOO_LARGE' : status === 404 ? 'NOT_FOUND' : 'SERVICE_UNAVAILABLE';
     var adminMessages = {

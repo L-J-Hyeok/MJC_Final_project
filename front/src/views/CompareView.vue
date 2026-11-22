@@ -17,7 +17,7 @@
           :aria-selected="activeCategory === category.code"
           @click="switchCategory(category.code)"
         >
-          {{ category.label }}<span v-if="categoryCount(category) != null"> ({{ categoryCount(category) }})</span>
+          <span class="cat-tab-label">{{ category.label }}</span><span v-if="categoryCount(category) != null">({{ categoryCount(category) }})</span>
         </button>
       </div>
     </div>
@@ -674,27 +674,36 @@ onBeforeUnmount(() => {
 .section-heading > div:first-child {
   flex: 0 0 auto;
 }
+.compare-page .section-heading { flex-wrap: wrap; }
 .category-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex: 0 1 620px;
+  min-width: 0;
+  width: 100%;
   margin-left: auto;
   margin-top: 12px;
+  align-items: stretch;
 }
 @media (max-width: 800px) {
-  .section-heading {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-  }
-  .category-tabs {
-    justify-content: flex-start;
-    margin-left: 0;
-  }
+  .section-heading { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .category-tabs { flex: none; width: 100%; margin-left: 0; }
+}
+@media (max-width: 600px) {
+  .category-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .cat-tab-btn {
-  padding: 9px 20px;
+  min-height: 44px;
+  min-width: 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  line-height: 1.4;
+  white-space: nowrap;
+  padding: 9px 12px;
   font-size: 14px;
   font-weight: 600;
   border-radius: 9999px;

@@ -14,6 +14,7 @@ const { randomUUID } = require('node:crypto');
 const menuFile = path.join(__dirname, '../data/admin-navigation.local.json');
 const menuPaths = ['/recommend', '/compare', '/upgrade', '/pc'];
 const editorial = createEditorialStore();
+const { createStorage } = require('../services/admin-storage-postgres');
 
 async function readMenu(file = menuFile) {
   try {
@@ -30,18 +31,22 @@ function createPublicAnnouncementsRouter(options = {}) {
   const getDb = options.getDatabase || (() => connection.getDatabase());
   const router = express.Router();
   const posts = options.editorialStore || editorial;
+  const storage = createStorage(getDb);
+  const details = require('../services/community-details').createDetails(getDb);
   router.get('/navigation-settings', wrap(async (_req, res) => {
-    res.set('Cache-Control', 'no-store').json({ data: await readMenu(options.menuFile) });
+    res.set('Cache-Control', 'no-store').json({ data: options.menuFile ? await readMenu(options.menuFile) : await storage.readMenu() });
   }));
   router.get('/announcements', wrap(async (_req, res) => {
     const items = await adminDash.listAnnouncements(getDb(), { onlyActive: true });
     res.json({ data: items });
   }));
   router.get('/editorial/:channel', wrap(async (req, res) => {
-    res.set('Cache-Control', 'no-store').json({ data: await posts.list(req.params.channel) });
+    const rows = await posts.list(req.params.channel);
+    res.set('Cache-Control', 'no-store').json({ data: req.params.channel === 'community' && !options.editorialStore ? await details.decorate(rows,req.session?.user_id) : rows });
   }));
   router.get('/editorial/:channel/:id', wrap(async (req, res) => {
-    res.set('Cache-Control', 'no-store').json({ data: await posts.detail(req.params.channel, req.params.id) });
+    const row = await posts.detail(req.params.channel, req.params.id);
+    res.set('Cache-Control', 'no-store').json({ data: req.params.channel === 'community' && !options.editorialStore ? (await details.decorate([row],req.session?.user_id))[0] : row });
   }));
   return router;
 }
@@ -53,13 +58,14 @@ function createAdminDashboardRouter(options = {}) {
   const reviewStore = options.reviewStore || createCandidateReviewStore(options);
   const settingsFile = options.menuFile || menuFile;
   const posts = options.editorialStore || editorial;
+  const storage = createStorage(getDb);
 
   router.use(requireAdmin({ getDatabase: getDb, getEnv }));
   router.get('/editorial/:channel', wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store').json({ data: await posts.list(req.params.channel, { admin: true }) });
   }));
   router.post('/editorial/:channel', wrap(async (req, res) => {
-    const row = await posts.save(req.params.channel, req.body);
+    const row = await posts.save(req.params.channel, req.body, undefined, String(req.session.user_id));
     res.status(201).json({ data: row });
   }));
   router.put('/editorial/:channel/:id', wrap(async (req, res) => {
@@ -75,6 +81,10 @@ function createAdminDashboardRouter(options = {}) {
       return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
     }
     const selection = menuPaths.filter(item => visible.includes(item));
+    if (!options.menuFile) {
+      await storage.saveMenu(selection);
+      return res.json({ data: selection });
+    }
     const temp = settingsFile + '.' + randomUUID();
     try {
       await fs.writeFile(temp, JSON.stringify(selection));

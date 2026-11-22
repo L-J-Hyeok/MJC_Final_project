@@ -1,3 +1,5 @@
+> 2026-11-22: 소식·댓글·관리자 메뉴·후보 검수 저장을 Supabase에 적용했습니다. 적용 결과·이전·검증 한계는 [CONTENT_STORAGE.md](docs/CONTENT_STORAGE.md)를 확인하세요.
+
 # 기기로움 (Kikirowum)
 
 관리자 대시보드·휴대폰 이야기·IT 뉴스·공지사항 통합 범위, Supabase와 파일 저장 경계, 실행·검증 결과는 [관리자·콘텐츠 통합 기록](docs/ADMIN_CONTENT_INTEGRATION.md)을 참고하세요.

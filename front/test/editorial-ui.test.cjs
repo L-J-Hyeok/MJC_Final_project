@@ -40,15 +40,25 @@ async function render(component, props = {}) {
   for (const name of ['v-card', 'v-btn', 'v-icon', 'router-link']) app.component(name, button)
   return renderToString(app)
 }
+const presentation=load('utils/communityPresentation.js')
+const editor=load('components/CommunityEditor.vue',{
+ vue:renderingVue,vuex:{useStore:()=>({state:{user:{id:'5'}}})},'vue-router':{useRouter:()=>({push:async()=>{}})},
+ '../api/client':{request:async()=>({data:[{id:'comment',body:'댓글 본문',author_name:'익명 1',created_at:'2026-11-19T00:00:00Z',can_edit:false}]})},
+ '../utils/communityPresentation':presentation,
+ './CommunityDevicePicker.vue':{__esModule:true,default:{render:()=>null}}
+}).default
+const engagement={__esModule:true,default:{render:()=>vue.h('button','도움됐어요')}}
+const deviceCard={__esModule:true,default:{render:()=>null}}
 function publicView(api, id = '') {
   return load('views/EditorialView.vue', {
     vue: renderingVue, 'vue-router': { useRoute: () => ({ params: { id } }) },
     '../api/admin': api, '../data/editorial': data,
-    '../components/CommunityComments.vue': { __esModule: true, default: comments }
+    '../components/CommunityComments.vue': { __esModule: true, default: comments },
+    '../components/CommunityEditor.vue': {__esModule:true,default:editor},'../components/CommunityEngagement.vue':engagement,'../components/CommunityDeviceCard.vue':deviceCard,'../utils/communityPresentation':presentation
   }).default
 }
 const post = { id: 'test-post', title: '테스트 발행물', category: 'buying',
-  body: '<script>alert("test")</script>', excerpt: '목록 요약', published_at: '2026-11-19T00:00:00Z' }
+  author_id:'5',created_at:'2026-11-19T00:00:00Z',body: '<script>alert("test")</script>', excerpt: '목록 요약', published_at: '2026-11-19T00:00:00Z' }
 
 test('public story, news and notice screens use the corresponding API and render published content', async () => {
   for (const channel of ['community', 'news', 'notices']) {
@@ -65,15 +75,17 @@ test('public story, news and notice screens use the corresponding API and render
   }
 })
 
-test('story detail escapes stored text and makes the unavailable comment registration explicit', async () => {
+test('story detail escapes text and renders active comments with management after the body', async () => {
   const component = publicView({ fetchEditorial: async (channel, id) => {
     assert.equal(channel, 'community'); assert.equal(id, post.id); return { data: post }
   } }, post.id)
   const html = await render(component, { channel: 'community' })
   assert(html.includes('&lt;script&gt;'))
   assert(!html.includes('<script>'))
-  assert(html.includes('댓글 등록 기능은 개발 예정입니다.'))
-  assert(html.includes('disabled'))
+  assert(html.includes('익명 1'))
+  assert(html.includes('댓글 등록'))
+  assert(html.includes('내 글 수정'))
+  assert(html.indexOf('&lt;script&gt;') < html.indexOf('내 글 수정'))
 })
 
 test('missing and unavailable editorial APIs render distinct recovery states', async () => {

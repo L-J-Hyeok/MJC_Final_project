@@ -102,6 +102,7 @@
         :categories="overview?.catalog?.by_category"
         :generated-at="overview?.generated_at"
       />
+      <CommunityModeration v-if="test2 && activeAdminTab === 'editorial' && !isOfflinePreview" />
       <AdminEditorial v-if="test2 && activeAdminTab === 'editorial'" @announcements-updated="refreshAnnouncementViews" />
       <AdminWorkspaceSignals
         v-if="test2 && ['overview', 'analytics'].includes(activeAdminTab)"
@@ -461,8 +462,8 @@
           role="status"
           class="mb-4 admin-policy-banner"
         >
-          <strong>운영 DB 직접 반영 비활성화:</strong>
-          현재 단계에서는 후보 검수 상태 및 이력만 격리 저장소에 기록되며, 운영 카탈로그 DB에는 INSERT/UPDATE/DELETE를 수행하지 않습니다.
+          <strong>검수와 제품 등록 구분:</strong>
+          검수 상태와 이력은 Supabase에 저장됩니다. 검수 승인과 공식 제품 등록은 별도 단계입니다.
           <span v-if="adminSession && !adminSession.review_persistence_enabled" class="banner-subnote">
             (현재 환경에서는 읽기 전용 모드로 검수 저장이 잠겨 있습니다.)
           </span>
@@ -1065,6 +1066,7 @@ import AppButton from '../components/AppButton.vue';
 import StatusPanel from '../components/StatusPanel.vue';
 import AdminPriceHealth from '../components/AdminPriceHealth.vue';
 import AdminEditorial from '../components/AdminEditorial.vue';
+import CommunityModeration from '../components/CommunityModeration.vue';
 import AdminWorkspaceSignals from '../components/AdminWorkspaceSignals.vue';
 import AdminReviewDesk from '../components/AdminReviewDesk.vue';
 import {

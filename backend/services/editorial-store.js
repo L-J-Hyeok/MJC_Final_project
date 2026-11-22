@@ -46,6 +46,7 @@ function publicSummary({ id, title, body, category, source_url, published_at }) 
 }
 
 function createEditorialStore(file = path.resolve(__dirname, '../data/editorial.local.json')) {
+  if (arguments.length === 0) return require('./editorial-postgres').createStore();
   let queue = Promise.resolve();
   async function read() {
     try {
@@ -121,4 +122,4 @@ function createEditorialStore(file = path.resolve(__dirname, '../data/editorial.
   };
 }
 
-module.exports = { createEditorialStore };
+module.exports = { createEditorialStore, validatePost, publicSummary, channels };

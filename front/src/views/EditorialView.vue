@@ -26,33 +26,39 @@
       </div>
 
       <template v-else-if="article">
+        <div class="article-layout" :class="{'has-device': channel === 'community' && article.related_device}">
+        <div class="article-main">
         <article class="article-detail surface">
           <div class="article-meta">
             <span>{{ board.categories[article.category] }}</span>
-            <strong v-if="articleThread" class="story-author">{{ articleThread.author }}</strong>
-            <time :datetime="article.published_at">{{ editorialDate(article.published_at) }}</time>
+            <strong v-if="channel === 'community'" class="story-author">{{ article.author_name || '작성자 정보 없음' }}</strong>
+            <time :datetime="article.created_at || article.published_at">{{ channel === 'community' ? communityTime(article.created_at) : editorialDate(article.published_at) }}</time>
+            <template v-if="channel === 'community'"><span>조회 {{ article.view_count ?? '—' }}</span><span>추천 {{ article.recommendation_count ?? '—' }}</span></template>
           </div>
           <h1>{{ article.title }}</h1>
-          <p class="article-body">{{ article.body }}</p>
+
+          <p class="article-body"><template v-for="(part,index) in communityBodyParts(article.body, channel === 'community' ? article.related_device : null)" :key="index"><router-link v-if="part.linked" class="device-hashtag" :to="article.related_device.info_route">{{ part.text }}</router-link><span v-else>{{ part.text }}</span></template></p>
+          <router-link v-if="channel === 'community' && article.related_device" class="device-hashtag" :to="article.related_device.info_route">{{ article.related_device.hashtag }}</router-link>
           <a v-if="article.source_url" class="return-link" :href="article.source_url" target="_blank" rel="noopener noreferrer">원문 · 출처 보기 ↗</a>
+          <CommunityEditor v-if="channel === 'community'" class="article-management" mode="post" :article="article" @changed="load" />
         </article>
-        <CommunityComments
-          v-if="channel === 'community'"
-          :key="article.id"
-          :items="articleThread?.comments"
-          :post-author="articleThread?.author"
-          :is-preview="Boolean(articleThread)"
-        />
+        <CommunityEngagement v-if="channel === 'community'" :article="article" @metrics="Object.assign(article,$event)" />
+        <CommunityEditor v-if="channel === 'community'" mode="comments" :article="article" @changed="load" />
+        </div>
+        <CommunityDeviceCard v-if="channel === 'community' && article.related_device" :device="article.related_device" />
+        </div>
       </template>
 
       <div v-else>
+        <CommunityEditor v-if="channel === 'community'" @changed="load" />
+        <label v-if="channel !== 'notices'">제목·본문 검색 <input v-model="search" type="search" maxlength="100" /></label>
         <div class="board-toolbar">
           <div class="topic-filter" role="group" :aria-label="channel === 'notices' ? '공지 유형' : '주제 필터'">
             <button type="button" :aria-pressed="category === ''" @click="category = ''">전체</button>
             <button v-for="(label, value) in board.categories" :key="value" type="button"
               :aria-pressed="category === value" @click="category = value">{{ label }}</button>
           </div>
-          <small v-if="channel === 'community'" class="development-note">글 작성 · 댓글 등록 <strong>개발 예정</strong></small>
+
         </div>
 
         <p v-if="!visibleRows.length" class="editorial-state board-empty">{{ emptyMessage }}</p>
@@ -77,13 +83,13 @@
                 <div class="story-content">
                   <h3>
                     {{ post.title }}
-                    <span v-if="post.thread" class="story-comment-count" :aria-label="'댓글 ' + post.thread.count">[{{ post.thread.count }}]</span>
                   </h3>
                   <p>{{ post.excerpt }}</p>
                 </div>
                 <div class="story-meta">
-                  <span v-if="post.thread" class="story-author">{{ post.thread.author }}</span>
-                  <time :datetime="post.published_at">{{ editorialDate(post.published_at) }}</time>
+                  <span class="story-author">{{ post.author_name || '작성자 정보 없음' }}</span>
+                  <time :datetime="post.created_at">{{ communityTime(post.created_at) }}</time>
+                  <span>조회 {{ post.view_count ?? '—' }} · 추천 {{ post.recommendation_count ?? '—' }}</span>
                 </div>
                 <span aria-hidden="true" class="story-arrow">↗</span>
               </router-link>
@@ -120,8 +126,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { fetchEditorial, fetchPublicAnnouncements } from '../api/admin'
-import { boards, countThreadComments, editorialDate } from '../data/editorial'
-import CommunityComments from '../components/CommunityComments.vue'
+import { boards, editorialDate } from '../data/editorial'
+import CommunityEditor from '../components/CommunityEditor.vue'
+import CommunityEngagement from '../components/CommunityEngagement.vue'
+import CommunityDeviceCard from '../components/CommunityDeviceCard.vue'
+import {communityTime,communityBodyParts} from '../utils/communityPresentation'
 
 const props = defineProps({ channel: { type: String, required: true } })
 const route = useRoute()
@@ -130,17 +139,17 @@ const articleId = computed(() => route.params.id || '')
 const rows = ref([])
 const article = ref(null)
 const category = ref('')
+const search = ref('')
 const loading = ref(false)
 const error = ref('')
 const notFound = ref(false)
-const demoThreads = readDemoThreads()
-const articleThread = computed(() => props.channel === 'community' ? demoThreadFor(article.value) : undefined)
 const visibleRows = computed(() => {
+  const searched = rows.value.filter(row => !search.value.trim() || (row.title + ' ' + (row.body || row.excerpt)).toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase()))
   const filtered = category.value
-    ? rows.value.filter(row => (row.category || row.level) === category.value)
-    : rows.value
+    ? searched.filter(row => (row.category || row.level) === category.value)
+    : searched
   if (props.channel !== 'community') return filtered
-  return filtered.map(row => ({ ...row, thread: demoThreadFor(row) }))
+  return filtered
 })
 const emptyMessage = computed(() => {
   if (props.channel === 'notices') return category.value ? '이 유형에 공개된 공지가 없습니다.' : '현재 공개된 공지가 없습니다.'
@@ -150,21 +159,6 @@ const emptyMessage = computed(() => {
 const retry = ref(0)
 
 function load() { retry.value++ }
-
-function readDemoThreads() {
-  const data = typeof document === 'undefined' ? null : document.getElementById('community-demo-threads')
-  if (!data) return {}
-  const parsed = JSON.parse(data.textContent)
-  return Object.fromEntries(Object.entries(parsed).map(([id, thread]) => [id, {
-    ...thread, count: countThreadComments(thread.comments),
-  }]))
-}
-
-function demoThreadFor(post) {
-  if (!post) return undefined
-  const thread = demoThreads[post.id]
-  return thread?.title === post.title ? thread : undefined
-}
 
 watch(() => [props.channel, articleId.value, retry.value], async ([channel, id], previous, onCleanup) => {
   if (channel !== previous?.[0]) category.value = ''
@@ -191,6 +185,9 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
 </script>
 
 <style scoped>
+.device-hashtag{color:var(--acc);font-weight:650;overflow-wrap:anywhere}.device-hashtag:hover{text-decoration:underline}
+.article-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:24px}.article-layout.has-device{grid-template-columns:minmax(0,1fr) 300px}.article-main{min-width:0}.story-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.article-meta{flex-wrap:wrap}
+@media(max-width:850px){.article-layout.has-device{grid-template-columns:minmax(0,1fr)}}
 .editorial { max-width:1240px; padding-top:36px; padding-bottom:80px; }
 .editorial-nav {
   display: flex;
@@ -314,4 +311,14 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
   .topic-filter { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); width:100%; gap:4px; }
   .topic-filter button { padding-inline:3px; font-size:clamp(11px,3.1vw,13px); white-space:nowrap; }
 }
+
+.editorial--community .article-layout:not(.has-device){max-width:900px;margin-inline:auto}
+.editorial--community .article-detail{padding:28px 30px;max-width:none;width:100%}
+.editorial--community .article-detail h1{font-size:28px;line-height:1.35;letter-spacing:-.025em;margin:14px 0 18px;font-weight:720}
+.editorial--community .article-body{font-size:15px;line-height:1.85;margin:0 0 18px}
+.editorial--community .article-meta{font-size:12px;gap:8px 10px;line-height:1.6}
+.editorial--community .article-meta span:not(:first-child){background:transparent;color:var(--muted);font-weight:500;padding:0}
+.editorial--community .article-meta strong{font-weight:600}
+@media(max-width:600px){.editorial--community .article-detail{padding:20px 18px}.editorial--community .article-detail h1{font-size:23px}.editorial--community .article-body{font-size:15px;line-height:1.8}}
+.article-management{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);text-align:right}.article-management:empty{display:none}.article-management :deep(form){text-align:left}.article-management :deep(button){font-size:12px}.article-management :deep(form:focus-within){scroll-margin-top:100px}@media(max-width:600px){.article-management{margin-top:18px}.article-management :deep(button){min-height:36px}}
 </style>

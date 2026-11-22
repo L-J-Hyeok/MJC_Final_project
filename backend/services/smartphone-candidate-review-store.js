@@ -43,6 +43,9 @@ function normalizeReason(reason) {
 }
 
 function createCandidateReviewStore(options = {}) {
+  if (!options.loadState && !options.saveState && !options.statePath && !options.loadReport && !options.reportPath) {
+    return require('./admin-storage-postgres').createReviewStore(options.getDatabase);
+  }
   const reportPath = options.reportPath || DEFAULT_REPORT_PATH;
   const statePath = options.statePath || DEFAULT_STATE_PATH;
   const loadReport = options.loadReport || (() => readJsonFileOrDefault(reportPath, () => ({ candidates: [] })));
@@ -246,6 +249,12 @@ function createCandidateReviewStore(options = {}) {
       admin_status: verifier.ADMIN_STATUSES.PENDING,
       history: [],
     };
+    const previousEntry = prevOverlay.history?.at(-1);
+    if (previousEntry?.action === normalizedAction && previousEntry.reason === cleanReason &&
+        previousEntry.actor_user_id === String(adminUser.id)) {
+      return { candidate: mergeCandidateWithReviewState(rawCandidate, prevOverlay, liveIndex),
+        duplicate_check: policyCheck.duplicate_check, history_entry: previousEntry, mysql_catalog_write_enabled: false };
+    }
     const nowIso = new Date().toISOString();
 
     const historyEntry = {
@@ -263,6 +272,7 @@ function createCandidateReviewStore(options = {}) {
     };
 
     const nextOverlay = {
+      ...prevOverlay,
       candidate_id: candidateId,
       admin_status: nextAdminStatus,
       latest_reason: cleanReason,
@@ -286,7 +296,7 @@ function createCandidateReviewStore(options = {}) {
       },
     };
 
-    saveState(nextState);
+    await saveState(nextState);
 
     return {
       candidate: mergeCandidateWithReviewState(rawCandidate, nextOverlay, liveIndex),
@@ -337,7 +347,7 @@ function createCandidateReviewStore(options = {}) {
       },
     };
 
-    saveState(nextState);
+    await saveState(nextState);
 
     return {
       candidate: mergeCandidateWithReviewState(rawCandidate, nextOverlay, null),
