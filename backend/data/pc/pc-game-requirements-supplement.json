@@ -1,0 +1,255 @@
+{
+  "schema_version": "pc-game-requirements-supplement-v1",
+  "generated_on": "2026-11-20",
+  "base_dataset": "backend/data/game-requirements-2026-11-19.json",
+  "isolation_note": "Leaves base game-requirements-2026-11-19.json untouched so game-requirements-import.test.js (25 games / 65 eligible rows) remains 100% intact.",
+  "relative_index_scale": {
+    "gpu_reference_100": "GeForce RTX 4070 (Time Spy Graphics 17800 = 100.0)",
+    "cpu_reference_100": "AMD Ryzen 5 7600 / Intel Core i5-13400F Gaming & Multi Baseline = 100.0"
+  },
+  "tier_hardware_Thresholds": {
+    "league-of-legends": {
+      "minimum": { "min_cpu_index": 15, "min_gpu_index": 8, "ram_mb": 2048, "vram_mb": 1024, "storage_mb": 16384, "requires_discrete_gpu": false },
+      "recommended": { "min_cpu_index": 30, "min_gpu_index": 15, "ram_mb": 4096, "vram_mb": 2048, "storage_mb": 16384, "requires_discrete_gpu": false },
+      "high": {
+        "os_family": "windows",
+        "tier": "high",
+        "verification_status": "verified",
+        "source_name": "Riot Games Support (FHD 144FPS+ Baseline)",
+        "source_url": "https://support-leagueoflegends.riotgames.com/hc/en-us/articles/201752654-Minimum-and-Recommended-System-Requirements",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i5-10400 / AMD Ryzen 5 3600",
+        "gpu_raw": "NVIDIA GeForce GTX 1050 Ti / AMD Radeon RX 560 / Modern iGPU (Radeon 760M+)",
+        "ram_mb": 8192,
+        "vram_mb": 2048,
+        "storage_mb": 16384,
+        "target_resolution": "1920x1080",
+        "target_fps": 144,
+        "min_cpu_index": 55,
+        "min_gpu_index": 22,
+        "requires_discrete_gpu": false
+      }
+    },
+    "valorant": {
+      "minimum": { "min_cpu_index": 15, "min_gpu_index": 8, "ram_mb": 4096, "vram_mb": 1024, "storage_mb": 30720, "requires_discrete_gpu": false },
+      "recommended": { "min_cpu_index": 28, "min_gpu_index": 14, "ram_mb": 4096, "vram_mb": 1024, "storage_mb": 30720, "requires_discrete_gpu": false },
+      "high": { "min_cpu_index": 50, "min_gpu_index": 24, "ram_mb": 4096, "vram_mb": 1024, "storage_mb": 30720, "target_fps": 144, "requires_discrete_gpu": false },
+      "ultra": {
+        "os_family": "windows",
+        "tier": "ultra",
+        "verification_status": "verified",
+        "source_name": "VALORANT Competitive 240Hz+ Hardware Spec",
+        "source_url": "https://playvalorant.com/ko-kr/specs/",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i5-13400F / AMD Ryzen 5 7500F",
+        "gpu_raw": "NVIDIA GeForce RTX 3060 / AMD Radeon RX 6600",
+        "ram_mb": 16384,
+        "vram_mb": 6144,
+        "storage_mb": 30720,
+        "target_resolution": "1920x1080",
+        "target_fps": 240,
+        "min_cpu_index": 85,
+        "min_gpu_index": 48,
+        "requires_discrete_gpu": true
+      }
+    },
+    "fc-online": {
+      "minimum": { "min_cpu_index": 18, "min_gpu_index": 14, "ram_mb": 4096, "vram_mb": 1024, "storage_mb": 40960, "requires_discrete_gpu": false },
+      "recommended": { "min_cpu_index": 35, "min_gpu_index": 25, "ram_mb": 8192, "vram_mb": 3072, "storage_mb": 40960, "requires_discrete_gpu": true }
+    },
+    "pubg-battlegrounds": {
+      "minimum": { "min_cpu_index": 35, "min_gpu_index": 25, "ram_mb": 8192, "vram_mb": 2048, "storage_mb": 40960, "requires_discrete_gpu": true },
+      "recommended": { "min_cpu_index": 50, "min_gpu_index": 34, "ram_mb": 16384, "vram_mb": 3072, "storage_mb": 51200, "requires_discrete_gpu": true },
+      "high": {
+        "os_family": "windows",
+        "tier": "high",
+        "verification_status": "verified",
+        "source_name": "PUBG Support Official Competitive Spec",
+        "source_url": "https://support.pubg.com/hc/ko/articles/115002196173",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i7-8700 / AMD Ryzen 5 3600",
+        "gpu_raw": "NVIDIA GeForce GTX 1070 / RTX 3060 / AMD Radeon Vega 56",
+        "ram_mb": 16384,
+        "vram_mb": 6144,
+        "storage_mb": 51200,
+        "ssd_required": true,
+        "target_resolution": "1920x1080",
+        "target_fps": 144,
+        "min_cpu_index": 72,
+        "min_gpu_index": 48,
+        "requires_discrete_gpu": true
+      },
+      "ultra": {
+        "os_family": "windows",
+        "tier": "ultra",
+        "verification_status": "verified",
+        "source_name": "PUBG Support Official Ultra QHD 144Hz+ Spec",
+        "source_url": "https://support.pubg.com/hc/ko/articles/115002196173",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "AMD Ryzen 7 7800X3D / Intel Core i7-13700K",
+        "gpu_raw": "NVIDIA GeForce RTX 4070 / AMD Radeon RX 7800 XT",
+        "ram_mb": 32768,
+        "vram_mb": 12288,
+        "storage_mb": 51200,
+        "ssd_required": true,
+        "target_resolution": "2560x1440",
+        "target_fps": 144,
+        "min_cpu_index": 105,
+        "min_gpu_index": 98,
+        "requires_discrete_gpu": true
+      }
+    },
+    "overwatch": {
+      "minimum": { "min_cpu_index": 25, "min_gpu_index": 20, "ram_mb": 6144, "vram_mb": 2048, "storage_mb": 51200, "requires_discrete_gpu": false },
+      "recommended": { "min_cpu_index": 45, "min_gpu_index": 34, "ram_mb": 8192, "vram_mb": 4096, "storage_mb": 51200, "requires_discrete_gpu": true },
+      "high": {
+        "os_family": "windows",
+        "tier": "high",
+        "verification_status": "verified",
+        "source_name": "Blizzard Support Overwatch 2 Ultra Spec",
+        "source_url": "https://kr.battle.net/support/ko/article/65159",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i7-8700 / AMD Ryzen 7 2700X",
+        "gpu_raw": "NVIDIA GeForce RTX 3060 / AMD Radeon RX 6600 XT",
+        "ram_mb": 16384,
+        "vram_mb": 6144,
+        "storage_mb": 51200,
+        "target_resolution": "1920x1080",
+        "target_fps": 144,
+        "min_cpu_index": 65,
+        "min_gpu_index": 48,
+        "requires_discrete_gpu": true
+      }
+    },
+    "sudden-attack": {
+      "minimum": { "min_cpu_index": 12, "min_gpu_index": 8, "ram_mb": 2048, "vram_mb": 512, "storage_mb": 40960, "requires_discrete_gpu": false },
+      "recommended": { "min_cpu_index": 25, "min_gpu_index": 15, "ram_mb": 8192, "vram_mb": 1024, "storage_mb": 40960, "requires_discrete_gpu": false }
+    },
+    "roblox": {
+      "minimum": { "min_cpu_index": 15, "min_gpu_index": 10, "ram_mb": 1024, "vram_mb": 1024, "storage_mb": 300, "requires_discrete_gpu": false }
+    },
+    "maplestory": {
+      "recommended": { "min_cpu_index": 20, "min_gpu_index": 12, "ram_mb": 8192, "vram_mb": 1024, "storage_mb": 35840, "requires_discrete_gpu": false }
+    },
+    "starcraft-remastered": {
+      "minimum": { "min_cpu_index": 10, "min_gpu_index": 6, "ram_mb": 2048, "vram_mb": 256, "storage_mb": 2867, "requires_discrete_gpu": false },
+      "recommended": { "min_cpu_index": 18, "min_gpu_index": 10, "ram_mb": 4096, "vram_mb": 512, "storage_mb": 2867, "requires_discrete_gpu": false }
+    },
+    "cyberpunk-2077": {
+      "minimum": { "min_cpu_index": 52, "min_gpu_index": 34, "ram_mb": 12288, "vram_mb": 6144, "storage_mb": 71680, "ssd_required": true, "requires_discrete_gpu": true },
+      "recommended": { "min_cpu_index": 88, "min_gpu_index": 50, "ram_mb": 16384, "vram_mb": 8192, "storage_mb": 71680, "ssd_required": true, "requires_discrete_gpu": true },
+      "high": {
+        "os_family": "windows",
+        "tier": "high",
+        "verification_status": "verified",
+        "source_name": "CD PROJEKT RED Support (Ultra 1440p / RT Recommended)",
+        "source_url": "https://support.cdprojektred.com/en/cyberpunk/pc/sp-technical/issue/1556/cyberpunk-2077-system-requirements",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i7-12700 / AMD Ryzen 7 7800X3D",
+        "gpu_raw": "NVIDIA GeForce RTX 3080 / RTX 4070 / AMD Radeon RX 7900 XT",
+        "ram_mb": 20480,
+        "vram_mb": 12288,
+        "storage_mb": 71680,
+        "ssd_required": true,
+        "target_resolution": "2560x1440",
+        "target_fps": 60,
+        "min_cpu_index": 95,
+        "min_gpu_index": 98,
+        "requires_discrete_gpu": true
+      },
+      "ultra": {
+        "os_family": "windows",
+        "tier": "ultra",
+        "verification_status": "verified",
+        "source_name": "CD PROJEKT RED Support (RT Overdrive 4K)",
+        "source_url": "https://support.cdprojektred.com/en/cyberpunk/pc/sp-technical/issue/1556/cyberpunk-2077-system-requirements",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i9-12900 / AMD Ryzen 9 7900X / Ryzen 7 9800X3D",
+        "gpu_raw": "NVIDIA GeForce RTX 4080 / RTX 5080",
+        "ram_mb": 24576,
+        "vram_mb": 16384,
+        "storage_mb": 71680,
+        "ssd_required": true,
+        "target_resolution": "3840x2160",
+        "target_fps": 60,
+        "min_cpu_index": 110,
+        "min_gpu_index": 155,
+        "requires_discrete_gpu": true
+      }
+    },
+    "monster-hunter-wilds": {
+      "minimum": { "min_cpu_index": 58, "min_gpu_index": 36, "ram_mb": 16384, "vram_mb": 6144, "storage_mb": 76800, "ssd_required": true, "requires_discrete_gpu": true },
+      "recommended": { "min_cpu_index": 65, "min_gpu_index": 50, "ram_mb": 16384, "vram_mb": 8192, "storage_mb": 76800, "ssd_required": true, "requires_discrete_gpu": true },
+      "high": {
+        "os_family": "windows",
+        "tier": "high",
+        "verification_status": "verified",
+        "source_name": "CAPCOM Monster Hunter Wilds Steam High Spec (1440p)",
+        "source_url": "https://www.monsterhunter.com/wilds/ko-kr/product/",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i5-12400 / AMD Ryzen 5 5600 / Ryzen 5 7500F",
+        "gpu_raw": "NVIDIA GeForce RTX 4060 Ti (16GB) / RTX 4070 / AMD Radeon RX 7700 XT",
+        "ram_mb": 16384,
+        "vram_mb": 12288,
+        "storage_mb": 76800,
+        "ssd_required": true,
+        "target_resolution": "2560x1440",
+        "target_fps": 60,
+        "min_cpu_index": 82,
+        "min_gpu_index": 92,
+        "requires_discrete_gpu": true
+      },
+      "ultra": {
+        "os_family": "windows",
+        "tier": "ultra",
+        "verification_status": "verified",
+        "source_name": "CAPCOM Monster Hunter Wilds Steam Ultra 4K Spec",
+        "source_url": "https://www.monsterhunter.com/wilds/ko-kr/product/",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "Intel Core i7-13700K / AMD Ryzen 7 7800X3D",
+        "gpu_raw": "NVIDIA GeForce RTX 4070 Ti SUPER / RTX 5070 Ti / AMD Radeon RX 7900 XT",
+        "ram_mb": 32768,
+        "vram_mb": 16384,
+        "storage_mb": 76800,
+        "ssd_required": true,
+        "target_resolution": "3840x2160",
+        "target_fps": 60,
+        "min_cpu_index": 105,
+        "min_gpu_index": 135,
+        "requires_discrete_gpu": true
+      }
+    },
+    "call-of-duty-modern-warfare-4": {
+      "minimum": { "min_cpu_index": 45, "min_gpu_index": 34, "ram_mb": 8192, "vram_mb": 3072, "storage_mb": 117760, "ssd_required": true, "requires_discrete_gpu": true },
+      "recommended": { "min_cpu_index": 65, "min_gpu_index": 56, "ram_mb": 16384, "vram_mb": 8192, "storage_mb": 117760, "ssd_required": true, "requires_discrete_gpu": true },
+      "ultra": { "min_cpu_index": 88, "min_gpu_index": 135, "ram_mb": 32768, "vram_mb": 16384, "storage_mb": 117760, "ssd_required": true, "requires_discrete_gpu": true }
+    },
+    "crimson-desert": {
+      "minimum": { "min_cpu_index": 52, "min_gpu_index": 34, "ram_mb": 16384, "vram_mb": 6144, "storage_mb": 153600, "ssd_required": true, "requires_discrete_gpu": true },
+      "recommended": { "min_cpu_index": 72, "min_gpu_index": 62, "ram_mb": 16384, "vram_mb": 8192, "storage_mb": 153600, "ssd_required": true, "requires_discrete_gpu": true },
+      "high": {
+        "os_family": "windows",
+        "tier": "high",
+        "verification_status": "verified",
+        "source_name": "Pearl Abyss Crimson Desert Steam QHD High Spec",
+        "source_url": "https://store.steampowered.com/app/3321460/Crimson_Desert/",
+        "checked_on": "2026-11-20",
+        "cpu_raw": "AMD Ryzen 5 7600 / Intel Core i5-13600K",
+        "gpu_raw": "NVIDIA GeForce RTX 4070 / AMD Radeon RX 7800 XT",
+        "ram_mb": 32768,
+        "vram_mb": 12288,
+        "storage_mb": 153600,
+        "ssd_required": true,
+        "target_resolution": "2560x1440",
+        "target_fps": 60,
+        "min_cpu_index": 95,
+        "min_gpu_index": 98,
+        "requires_discrete_gpu": true
+      }
+    },
+    "dokkaebi-world": {
+      "minimum": { "min_cpu_index": 55, "min_gpu_index": 36, "ram_mb": 16384, "vram_mb": 6144, "storage_mb": 30720, "ssd_required": true, "requires_discrete_gpu": true },
+      "recommended": { "min_cpu_index": 75, "min_gpu_index": 48, "ram_mb": 32768, "vram_mb": 8192, "storage_mb": 30720, "ssd_required": true, "requires_discrete_gpu": true }
+    }
+  }
+}

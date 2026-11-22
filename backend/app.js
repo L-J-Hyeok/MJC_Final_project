@@ -32,6 +32,7 @@ app.use('/api', require('./routes/community')());
 app.use('/api', require('./routes/member'));
 app.use('/api', require('./routes/smartphones'));
 app.use('/api/catalog', require('./routes/catalog'));
+app.use('/api/pc', require('./routes/pc'));
 app.use('/api', require('./routes/upgrade-offers'));
 app.use('/api', require('./routes/recommendations'));
 const adminDashRoutes = require('./routes/admin-dashboard');

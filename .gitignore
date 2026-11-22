@@ -73,3 +73,7 @@ temp/
 backend/data/admin-navigation.local.json*
 backend/data/editorial.local.json*
 backend/data/candidate-review-state.json*
+
+# Temporary external PC reference clones (pc-fit & pc-sources)
+pc-fit/
+pc-sources/

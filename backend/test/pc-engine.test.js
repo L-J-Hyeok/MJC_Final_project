@@ -1,0 +1,159 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const pcCatalog = require('../services/pc/catalog');
+const pcEngine = require('../services/pc/engine');
+
+test('1. 12-Rule Compatibility Engine detects socket, DDR, GPU length, PSU wattage, and iGPU errors', () => {
+  const am5CpuNoIgpu = pcCatalog.findPartByNameOrCode('cpu', '7500F');
+  const lga1700MbDdr5 = pcCatalog.listParts({ category: 'motherboard', limit: 100 }).find(m => m.specs_json.socket === 'LGA1700' && m.specs_json.memory_type === 'DDR5');
+  const am4MbDdr4 = pcCatalog.listParts({ category: 'motherboard', limit: 100 }).find(m => m.specs_json.socket === 'AM4' && m.specs_json.memory_type === 'DDR4');
+  const ddr5Ram = pcCatalog.listParts({ category: 'ram', limit: 50 }).find(r => r.specs_json.memory_type === 'DDR5');
+  const rtx5090 = pcCatalog.findPartByNameOrCode('gpu', 'RTX 5090');
+  const weakPsu = pcCatalog.listParts({ category: 'psu', limit: 50 }).find(p => p.specs_json.wattage_w <= 600);
+
+  assert.ok(am5CpuNoIgpu && lga1700MbDdr5 && am4MbDdr4 && ddr5Ram && rtx5090 && weakPsu);
+
+  // Socket mismatch (AM5 CPU on LGA1700 MB) + RAM type mismatch (DDR5 on AM4 DDR4 MB)
+  const badSocket = pcEngine.checkBuildCompatibility({ cpu: am5CpuNoIgpu, motherboard: lga1700MbDdr5, ram: ddr5Ram, gpu: rtx5090 });
+  assert.equal(badSocket.is_compatible, false);
+  assert.ok(badSocket.issues.some(i => i.code === 'SOCKET_MISMATCH' && i.severity === 'error'));
+
+  const badRam = pcEngine.checkBuildCompatibility({ cpu: am5CpuNoIgpu, motherboard: am4MbDdr4, ram: ddr5Ram, gpu: rtx5090 });
+  assert.equal(badRam.is_compatible, false);
+  assert.ok(badRam.issues.some(i => i.code === 'RAM_TYPE_MISMATCH' && i.severity === 'error'));
+
+  // Insufficient PSU for RTX 5090
+  const badPsu = pcEngine.checkBuildCompatibility({ cpu: am5CpuNoIgpu, gpu: rtx5090, psu: weakPsu });
+  assert.equal(badPsu.is_compatible, false);
+  assert.ok(badPsu.issues.some(i => i.code === 'PSU_INSUFFICIENT' && i.severity === 'error'));
+
+  // No display output (7500F without iGPU + IGPU_PLACEHOLDER)
+  const noDisplay = pcEngine.checkBuildCompatibility({ cpu: am5CpuNoIgpu, gpu: pcEngine.IGPU_PLACEHOLDER });
+  assert.equal(noDisplay.is_compatible, false);
+  assert.ok(noDisplay.issues.some(i => i.code === 'NO_DISPLAY_OUTPUT' && i.severity === 'error'));
+});
+
+test('2. Multi-dimensional Beam Search produces 100% compatible Top 3 diverse builds and strips internal scores', () => {
+  const res = pcEngine.recommendPcBuilds({
+    hard: {
+      usage: 'gaming',
+      budget_max_krw: 1800000,
+      target_games: ['pubg-battlegrounds', 'cyberpunk-2077'],
+      game_tier: 'recommended',
+      display_target: { resolution: '1440p', refresh_hz: 144 }
+    },
+    soft: {
+      spending_intent: 'balanced',
+      priorities: ['performance', 'upgradeability']
+    }
+  });
+
+  assert.equal(res.status, 'recommend');
+  assert.ok(res.builds.length >= 1 && res.builds.length <= 3);
+
+  const seenChipsetPairs = new Set();
+  for (const b of res.builds) {
+    assert.ok(b.total_reference_krw <= 1800000);
+    assert.equal(b.compatibility.is_compatible, true);
+    assert.equal(b.compatibility.error_count, 0);
+    assert.equal(b._total_score, undefined, 'Internal score must be stripped');
+    assert.equal(b._metric_scores, undefined, 'Internal metric scores must be stripped');
+
+    for (const catKey of pcCatalog.CATEGORIES) {
+      assert.ok(b.parts[catKey], `Missing category ${catKey} in recommended build`);
+    }
+    const pair = `${b.parts.cpu.id}:${b.parts.gpu.specs_json.chipset}`;
+    assert.ok(!seenChipsetPairs.has(pair), `Top 3 must have diverse (CPU, GPU chipset) pairs, duplicate: ${pair}`);
+    seenChipsetPairs.add(pair);
+
+    // Must meet requested game requirements
+    assert.equal(b.game_compatibility.length, 2);
+    assert.ok(b.game_compatibility.every(g => g.passed));
+  }
+});
+
+test('3. Office build enforces CPU with iGPU, and keep_owned_part_ids preserves owned GPU/SSD/PSU at 0 extra cost', () => {
+  const officeRes = pcEngine.recommendPcBuilds({
+    hard: { usage: 'office', budget_max_krw: 1000000 }
+  });
+  assert.equal(officeRes.status, 'recommend');
+  const ob = officeRes.builds[0];
+  assert.equal(ob.parts.gpu.specs_json.is_igpu, true);
+  assert.equal(ob.parts.cpu.specs_json.has_igpu, true);
+  assert.equal(ob.compatibility.is_compatible, true);
+
+  const ownedGpu = pcCatalog.findPartByNameOrCode('gpu', 'RTX 4070');
+  const ownedPsu = pcCatalog.listParts({ category: 'psu', limit: 50 }).find(p => p.specs_json.wattage_w >= 750);
+  const keepRes = pcEngine.recommendPcBuilds({
+    hard: {
+      usage: 'gaming',
+      budget_max_krw: 950000,
+      keep_owned_part_ids: { gpu: ownedGpu.id, psu: ownedPsu.id }
+    }
+  });
+  assert.equal(keepRes.status, 'recommend');
+  const kb = keepRes.builds[0];
+  assert.equal(kb.parts.gpu.id, ownedGpu.id);
+  assert.equal(kb.parts.gpu.is_owned, true);
+  assert.equal(kb.parts.psu.id, ownedPsu.id);
+  assert.equal(kb.parts.psu.is_owned, true);
+  assert.ok(kb.reasons.some(r => r.code === 'owned_part_reused'));
+});
+
+test('4. Protocol-key isolated compareParts, swapBuildPart, diagnoseOwnedPc, and AI Validator work deterministically', () => {
+  const rtx4070 = pcCatalog.findPartByNameOrCode('gpu', 'RTX 4070');
+  const rtx5070 = pcCatalog.findPartByNameOrCode('gpu', 'RTX 5070');
+  const cmp = pcCatalog.compareParts(rtx4070.id, rtx5070.id);
+  assert.equal(cmp.category, 'gpu');
+  assert.ok(cmp.benchmark_comparisons.length >= 2);
+  for (const b of cmp.benchmark_comparisons) {
+    assert.match(b.protocol_key, /^[a-f0-9]{64}$/);
+  }
+
+  // Swap part & auto_fix test
+  const baseRec = pcEngine.recommendPcBuilds({ hard: { usage: 'gaming', budget_max_krw: 1800000 } }).builds[0];
+  const partIds = Object.fromEntries(Object.entries(baseRec.parts).map(([k, p]) => [k, p.id]));
+  const swapped = pcEngine.swapBuildPart({
+    part_ids: partIds,
+    swap_category: 'gpu',
+    target_part_id: rtx4070.id
+  });
+  assert.equal(swapped.new_part.id, rtx4070.id);
+  assert.equal(swapped.compatibility.is_compatible, true);
+
+  // Owned PC diagnosis (KEEP / REPLACE / CLARIFY)
+  const diag = pcEngine.diagnoseOwnedPc([
+    { id: 1, category: 'cpu', manual_brand: 'AMD', manual_model_name: 'Ryzen 5 5600' },
+    { id: 2, category: 'gpu', manual_brand: 'NVIDIA', manual_model_name: 'GeForce RTX 4080 SUPER' },
+    { id: 3, category: 'case', manual_brand: 'Unknown', manual_model_name: 'Custom mystery box 123' }
+  ], { target_games: ['cyberpunk-2077'], game_tier: 'high' });
+
+  const cpuVerdict = diag.part_verdicts.find(v => v.category === 'cpu');
+  const gpuVerdict = diag.part_verdicts.find(v => v.category === 'gpu');
+  const caseVerdict = diag.part_verdicts.find(v => v.category === 'case');
+  assert.equal(cpuVerdict.decision, 'REPLACE');
+  assert.equal(gpuVerdict.decision, 'KEEP');
+  assert.equal(caseVerdict.decision, 'CLARIFY');
+
+  // Validator rejects hallucinated price or part_id
+  assert.throws(() => {
+    pcEngine.validatePcAiExplanation({
+      builds: [{ rank: 1, total_reference_krw: 12345, explanation: '가짜 가격' }]
+    }, [baseRec]);
+  }, { code: 'AI_INVALID_RESULT' });
+
+  const validAi = pcEngine.validatePcAiExplanation({
+    builds: [{
+      rank: 1,
+      total_reference_krw: baseRec.total_reference_krw,
+      reason_codes: [baseRec.reasons[0].code],
+      explanation: '서버가 확정한 스펙과 다나와 참고가 기준 설명입니다.',
+      pros: ['호환성 검증 통과'],
+      cons: ['참고가 기준']
+    }]
+  }, [baseRec]);
+  assert.equal(validAi.length, 1);
+});
