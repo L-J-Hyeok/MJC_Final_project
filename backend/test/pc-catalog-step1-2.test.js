@@ -10,13 +10,11 @@ const PARTS_PATH = path.resolve(__dirname, '../data/pc/pc-parts-catalog.json');
 const BENCH_PATH = path.resolve(__dirname, '../data/pc/pc-part-benchmarks.json');
 const GAME_SUPP_PATH = path.resolve(__dirname, '../data/pc/pc-game-requirements-supplement.json');
 
-test('Step 1: 006-pc-catalog.draft.sql is isolated in migration-drafts and defines 4 PC tables cleanly', () => {
-  assert.ok(fs.existsSync(DRAFT_SQL_PATH), 'Draft SQL file must exist in migration-drafts');
-  const liveMigrationsDir = path.resolve(__dirname, '../db/migrations/postgres');
-  assert.equal(fs.existsSync(path.join(liveMigrationsDir, '006-pc-catalog.draft.sql')), false);
-  assert.equal(fs.existsSync(path.join(liveMigrationsDir, '006-pc-catalog.sql')), false);
+test('Step 1: 006-pc-catalog.sql defines 4 PC tables cleanly without altering existing operational tables', () => {
+  const liveSqlPath = path.resolve(__dirname, '../db/migrations/postgres/006-pc-catalog.sql');
+  assert.ok(fs.existsSync(liveSqlPath), 'Live migration 006-pc-catalog.sql must exist');
 
-  const sql = fs.readFileSync(DRAFT_SQL_PATH, 'utf8');
+  const sql = fs.readFileSync(liveSqlPath, 'utf8');
   for (const tbl of ['public.pc_parts', 'public.pc_part_benchmarks', 'public.pc_part_price_observations', 'public.pc_builds']) {
     assert.ok(sql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `Missing table definition for ${tbl}`);
   }

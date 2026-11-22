@@ -13,7 +13,9 @@
     "test:smartphone": "node --test test/smartphone.test.js test/smartphone.integration.test.js",
     "test:recommendation": "node --test test/recommendation.test.js test/recommendation.integration.test.js",
     "test:upgrade": "node --test test/upgrade.test.js test/upgrade.integration.test.js",
-    "test:gemini-live": "node --test test/gemini-live.integration.test.js"
+    "test:gemini-live": "node --test test/gemini-live.integration.test.js",
+    "pc:sync": "node scripts/sync-pc-danawa-prices.js --only-missing && node scripts/import-pc-catalog-postgres.js",
+    "pc:sync:full": "node scripts/sync-pc-danawa-prices.js && node scripts/import-pc-catalog-postgres.js"
   },
   "dependencies": {
     "cookie-parser": "~1.4.4",

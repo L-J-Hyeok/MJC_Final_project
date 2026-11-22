@@ -13,6 +13,10 @@ export function recommendPcBuilds(payload, signal) {
   return request('/api/pc/builds/recommend', { method: 'POST', body: payload, signal })
 }
 
+export function explainPcBuilds(payload, signal) {
+  return request('/api/pc/builds/explain', { method: 'POST', body: payload, signal })
+}
+
 export function checkPcCompatibility(partIds, signal) {
   return request('/api/pc/compatibility', { method: 'POST', body: { part_ids: partIds }, signal })
 }
@@ -35,4 +39,16 @@ export function getOwnedPcDiagnosis({ games = [], tier = 'recommended' } = {}, s
 
 export function postOwnedPcDiagnosis(payload, signal) {
   return request('/api/pc/owned/diagnosis', { method: 'POST', body: payload, signal })
+}
+
+export function savePcBuild(payload, signal) {
+  return request('/api/pc/builds/save', { method: 'POST', body: payload, signal })
+}
+
+export function listSavedPcBuilds(signal) {
+  return request('/api/pc/builds/saved', { signal })
+}
+
+export function deleteSavedPcBuild(id, signal) {
+  return request(`/api/pc/builds/saved/${encodeURIComponent(id)}`, { method: 'DELETE', signal })
 }

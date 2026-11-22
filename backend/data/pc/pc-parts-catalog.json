@@ -10,15 +10,15 @@
   ],
   "counts_by_category": {
     "cpu": 36,
-    "gpu": 66,
+    "gpu": 67,
     "motherboard": 55,
-    "ram": 43,
-    "storage": 38,
-    "psu": 26,
-    "cooler": 29,
-    "case": 31
+    "ram": 44,
+    "storage": 39,
+    "psu": 31,
+    "cooler": 33,
+    "case": 35
   },
-  "total_parts": 324,
+  "total_parts": 340,
   "parts": [
     {
       "id": 1,
@@ -195,9 +195,9 @@
       "model_name": "AMD Ryzen 5 7500F OEM/Tray",
       "model_code": "100-000000597",
       "series": "Ryzen 5 7000",
-      "danawa_pcode": "67500001",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "21694499",
+      "image_url": "https://img.danuri.io/catalog-image/499/694/021/def25f4b749f47b499d21a4023537502.jpg?shrink=330:330&_v=20261122120448",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -221,12 +221,25 @@
         "gaming_index": 98,
         "productivity_index": 86
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 157590,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:34.536Z",
+        "expires_at": "2026-11-23T06:00:34.536Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=21694499"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "AMD 라이젠5-5세대 7500F (라파엘)(멀티팩 정품)"
     },
     {
       "id": 5,
@@ -348,9 +361,9 @@
       "model_name": "AMD A8-7600",
       "model_code": "AD7600YBJABOX",
       "series": "A8 7000",
-      "danawa_pcode": "67600011",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "18718496",
+      "image_url": "https://img.danuri.io/catalog-image/496/718/018/031ab8fed06846d89d6b4f8acbf4f953.jpg?shrink=330:330&_v=20261122091254",
+      "image_source": "danawa_verified",
       "released_year": 2014,
       "publication_status": "public",
       "verification_status": "verified",
@@ -374,12 +387,25 @@
         "gaming_index": 100,
         "productivity_index": 88
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 277990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:35.167Z",
+        "expires_at": "2026-11-23T06:00:35.167Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=18718496"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "AMD 라이젠5-5세대 7600 (라파엘)(멀티팩 정품)"
     },
     {
       "id": 8,
@@ -612,8 +638,8 @@
       "model_code": "100-100000591WOF",
       "series": "Ryzen 7 7000",
       "danawa_pcode": "124046967",
-      "image_url": null,
-      "image_source": "none",
+      "image_url": "https://img.danuri.io/catalog-image/967/046/124/56714ae9321945e58136d503b00b48a8.jpeg?shrink=330:330&_v=20261121080506",
+      "image_source": "danawa_verified",
       "released_year": 2022,
       "publication_status": "public",
       "verification_status": "verified",
@@ -637,13 +663,25 @@
         "gaming_index": 108,
         "productivity_index": 108
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 2049600,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:34.507Z",
+        "expires_at": "2026-11-23T06:00:34.509Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=124046967"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
       "danawa_matched_name": "영웅컴퓨터 게이밍울트라 7756 7700X3D RTX5060(32GB, M.2 1TB)",
-      "danawa_matched": false
+      "danawa_matched": true
     },
     {
       "id": 13,
@@ -1912,9 +1950,9 @@
       "model_name": "Intel Core i5 12400",
       "model_code": "BX8071512400",
       "series": "Core i5 12000",
-      "danawa_pcode": "16101353",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": null,
+      "image_url": "https://img.danuri.io/catalog-image/353/101/016/a732b743674647feb96a624e6dfa582c.jpg?shrink=330:330&_v=20261122093824",
+      "image_source": "danawa_verified",
       "released_year": 2022,
       "publication_status": "public",
       "verification_status": "verified",
@@ -1939,7 +1977,19 @@
         "gaming_index": 84,
         "productivity_index": 75
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 200150,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:34.557Z",
+        "expires_at": "2026-11-23T06:00:34.557Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=16101353"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
@@ -3597,9 +3647,9 @@
       "model_name": "XFX Quicksilver AMD Radeon RX 9070 XT Magnetic Air Edition 16GB GDDR6",
       "model_code": "RX-97TMAQKB9",
       "series": "Radeon RX 9070 XT",
-      "danawa_pcode": "79578347",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": null,
+      "image_url": "https://img.danuri.io/catalog-image/347/578/079/9802964245744aea93c8141b2d4705c8.jpg?shrink=330:330&_v=20261122080515",
+      "image_source": "danawa_verified",
       "released_year": 2025,
       "publication_status": "public",
       "verification_status": "verified",
@@ -3627,7 +3677,19 @@
         "supports_cuda": false,
         "relative_perf_index": 142
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 1438990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:39.604Z",
+        "expires_at": "2026-11-23T06:00:39.604Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=79578347"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
@@ -5281,9 +5343,9 @@
       "model_name": "MSI B850 PRO B850M-VC WIFI6E AM5 DDR5 Micro ATX",
       "model_code": "PRO B850M-VC WIFI6E",
       "series": "AMD B850",
-      "danawa_pcode": "81000103",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "93502442",
+      "image_url": "https://img.danuri.io/catalog-image/442/502/093/cac46bbee1b54b8d93ca7193a64ba840.jpg?shrink=330:330&_v=20261122113348",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -5300,12 +5362,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 182500,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:46.608Z",
+        "expires_at": "2026-11-23T06:00:46.608Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=93502442"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI PRO B850M-A WIFI"
     },
     {
       "id": 104,
@@ -5779,9 +5854,9 @@
       "model_name": "Asus PRIME B650-PLUS WIFI",
       "model_code": "PRIME B650-PLUS WIFI",
       "series": "AMD B650",
-      "danawa_pcode": "81000115",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "18128375",
+      "image_url": "https://img.danuri.io/catalog-image/375/128/018/9281a17ef5504213b98f813c7ed2aecd.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -5798,12 +5873,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 327340,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:47.898Z",
+        "expires_at": "2026-11-23T06:00:47.898Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=18128375"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS PRIME B650-PLUS STCOM"
     },
     {
       "id": 116,
@@ -5932,9 +6020,9 @@
       "model_name": "Asus PRIME B650M-A II-CSM",
       "model_code": "PRIME B650M-A II-CSM",
       "series": "AMD B650",
-      "danawa_pcode": "81000119",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "19691519",
+      "image_url": "https://img.danuri.io/catalog-image/519/691/019/dfcfd3ee75ef438cb3434ca88a392e22.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -5951,12 +6039,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 134000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:48.616Z",
+        "expires_at": "2026-11-23T06:00:48.616Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=19691519"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS PRIME B650M-A II 대원씨티에스"
     },
     {
       "id": 120,
@@ -6098,9 +6199,9 @@
       "model_name": "MSI B650 GAMING PLUS WIFI DDR5 ATX",
       "model_code": "B650 GAMING PLUS WIFI",
       "series": "AMD B650",
-      "danawa_pcode": "18044522",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": null,
+      "image_url": "https://img.danuri.io/catalog-image/522/044/018/5f9d3fc89f8a43b58c925d90743dc07e.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6117,7 +6218,19 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 258000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:49.567Z",
+        "expires_at": "2026-11-23T06:00:49.567Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=18044522"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
@@ -6265,9 +6378,9 @@
       "model_name": "Asus A520 PRIME M-R-CSM AM4 DDR4 Micro ATX",
       "model_code": "PRIME A520M-R-CSM",
       "series": "AMD A520",
-      "danawa_pcode": "81000127",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "16284179",
+      "image_url": "https://img.danuri.io/catalog-image/179/284/016/fb70cf4490884c50a4349a550ee4a9c0.jpg?shrink=330:330&_v=20261122144744",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6284,12 +6397,25 @@
         "vrm_phase_tier": "entry",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 79490,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:49.102Z",
+        "expires_at": "2026-11-23T06:00:49.102Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=16284179"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS PRIME A520M-A II 대원씨티에스"
     },
     {
       "id": 128,
@@ -6360,10 +6486,10 @@
         "chipset": "H610",
         "memory_type": "DDR4",
         "form_factor": "mATX",
-        "max_memory_gb": 64,
-        "memory_slots": 2,
         "m2_slots": 1,
-        "has_wifi": false
+        "has_wifi": false,
+        "ram_slots": 2,
+        "max_ram_gb": 64
       },
       "reference_price": {
         "price_source": "danawa_reference",
@@ -6428,9 +6554,9 @@
       "model_name": "MSI B850M MAG MORTAR WIFI AM5 DDR5 Micro ATX",
       "model_code": "MAG B850M MORTAR WIFI",
       "series": "AMD B850",
-      "danawa_pcode": "81000131",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "79397648",
+      "image_url": "https://img.danuri.io/catalog-image/648/397/079/9b1a4bcef5fb4d42be0061f4924834b8.jpg?shrink=330:330&_v=20261122123327",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6447,12 +6573,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 266000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:49.507Z",
+        "expires_at": "2026-11-23T06:00:49.507Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=79397648"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI MAG B850M 박격포 WIFI"
     },
     {
       "id": 132,
@@ -6463,9 +6602,9 @@
       "model_name": "Asus H610 PRIME M-D D4 LGA1700 DDR4 Micro ATX",
       "model_code": "PRIME H610M-D D4",
       "series": "INTEL H610",
-      "danawa_pcode": "81000132",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "16103177",
+      "image_url": "https://img.danuri.io/catalog-image/177/103/016/115be85023074cc990ba9392d21bbab2.jpg?shrink=330:330&_v=20261122090829",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6482,12 +6621,25 @@
         "vrm_phase_tier": "entry",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 104350,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:49.937Z",
+        "expires_at": "2026-11-23T06:00:49.937Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=16103177"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS PRIME H610M-A D4 STCOM"
     },
     {
       "id": 133,
@@ -6498,9 +6650,9 @@
       "model_name": "Asus H610 PRIME H610I-PLUS D4-CSM DDR4 Mini ITX",
       "model_code": "PRIME H610I-PLUS D4-CSM",
       "series": "INTEL H610",
-      "danawa_pcode": "81000133",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "20344700",
+      "image_url": "https://img.danuri.io/catalog-image/700/344/020/39bce927a60c40c6a8e7ecc1d34387ae.jpg?shrink=330:330&_v=20261122124605",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6517,12 +6669,25 @@
         "vrm_phase_tier": "entry",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 73040,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:50.369Z",
+        "expires_at": "2026-11-23T06:00:50.369Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=20344700"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS PRIME H610M-CS D4 코잇"
     },
     {
       "id": 134,
@@ -6568,9 +6733,9 @@
       "model_name": "ASUS ROG STRIX B850-I GAMING WIFI7 W AM5 DDR5 Mini-ITX",
       "model_code": null,
       "series": "AMD B850",
-      "danawa_pcode": "81000135",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "76946525",
+      "image_url": "https://img.danuri.io/catalog-image/525/946/076/02d6cb25bf114792b2dfe5a5b72f83ac.jpg?shrink=330:330&_v=20261122103422",
+      "image_source": "danawa_verified",
       "released_year": 2025,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6587,12 +6752,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 393330,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:50.425Z",
+        "expires_at": "2026-11-23T06:00:50.425Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=76946525"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS ROG STRIX B850-I GAMING WIFI 인텍앤컴퍼니"
     },
     {
       "id": 136,
@@ -6603,9 +6781,9 @@
       "model_name": "ASUS TUF GAMING B760M-PLUS WIFI II",
       "model_code": "TUF GAMING B760M-PLUS WIFI II",
       "series": "INTEL B760",
-      "danawa_pcode": "81000136",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "34815659",
+      "image_url": "https://img.danuri.io/catalog-image/659/815/034/6444babdd8ba4c2d90e8e70445c2ed54.jpg?shrink=330:330&_v=20261122110122",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6622,12 +6800,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 157170,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:50.992Z",
+        "expires_at": "2026-11-23T06:00:50.992Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=34815659"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS TUF Gaming B760M-PLUS II 코잇"
     },
     {
       "id": 137,
@@ -6721,9 +6912,9 @@
       "model_name": "Gigabyte B650E AORUS TACHYON DDR5 ATX",
       "model_code": "B650E AORUS TACHYON",
       "series": "AMD B650E",
-      "danawa_pcode": "81000139",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "34741730",
+      "image_url": "https://img.danuri.io/catalog-image/730/741/034/31ab5ea9ad8442d2b2733b53f78c7420.jpg?shrink=330:330&_v=20261122080503",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6740,12 +6931,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 251690,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:51.341Z",
+        "expires_at": "2026-11-23T06:00:51.341Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=34741730"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "GIGABYTE B650E AORUS ELITE X AX ICE 제이씨현"
     },
     {
       "id": 140,
@@ -6804,9 +7008,9 @@
       "model_name": "MSI MEG X870E GODLIKE X EDITION",
       "model_code": "MEG X870E GODLIKE X Edition",
       "series": "AMD X870E",
-      "danawa_pcode": "81000141",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "124335753",
+      "image_url": "https://img.danuri.io/catalog-image/753/335/124/528114dfeed34719b0b8d98108f0592d.jpeg?shrink=330:330&_v=20261122080515",
+      "image_source": "danawa_verified",
       "released_year": 2025,
       "publication_status": "public",
       "verification_status": "verified",
@@ -6823,12 +7027,25 @@
         "vrm_phase_tier": "high",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 871000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:52.896Z",
+        "expires_at": "2026-11-23T06:00:52.896Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=124335753"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI MEG X870E 에이스 맥스"
     },
     {
       "id": 142,
@@ -7018,9 +7235,9 @@
       "model_name": "MSI B760M MAG MORTAR MAX WIFI DDR4 Micro ATX",
       "model_code": "MAG B760M MORTAR MAX WIFI DDR4",
       "series": "INTEL B760",
-      "danawa_pcode": "81000146",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "37226114",
+      "image_url": "https://img.danuri.io/catalog-image/114/226/037/b6a02db66f614c3e810bc8dfea10a065.jpg?shrink=330:330&_v=20261122100249",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7037,12 +7254,25 @@
         "vrm_phase_tier": "mid",
         "has_wifi": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 173000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:54.136Z",
+        "expires_at": "2026-11-23T06:00:54.136Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=37226114"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI MAG B760M 박격포 II"
     },
     {
       "id": 147,
@@ -7053,9 +7283,9 @@
       "model_name": "Asus A620 PRIME A620AM-K-CSM AM5 DDR5 Micro ATX",
       "model_code": "PRIME A620AM-K-CSM",
       "series": "AMD A620",
-      "danawa_pcode": "81000147",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "106703318",
+      "image_url": "https://img.danuri.io/catalog-image/318/703/106/312aac48d2ad4fb39833228ebf670d76.jpg?shrink=330:330&_v=20261122143812",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7072,12 +7302,25 @@
         "vrm_phase_tier": "entry",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 103410,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:53.427Z",
+        "expires_at": "2026-11-23T06:00:53.427Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=106703318"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ASUS PRIME A620AM-K 대원씨티에스"
     },
     {
       "id": 148,
@@ -7289,9 +7532,9 @@
       "model_name": "Gigabyte Z890 AORUS MASTER AI TOP DDR5 EATX",
       "model_code": "Z890 AORUS MASTER AI TOP",
       "series": "INTEL Z890",
-      "danawa_pcode": "81000153",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "122617802",
+      "image_url": "https://img.danuri.io/catalog-image/802/617/122/aa5fc84e67104d1db7cc68d4a590c9ed.jpeg?shrink=330:330&_v=20261122140653",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7308,12 +7551,25 @@
         "vrm_phase_tier": "high",
         "has_wifi": false
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 323300,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:53.846Z",
+        "expires_at": "2026-11-23T06:00:53.846Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=122617802"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "GIGABYTE Z890 AORUS ELITE WIFI7 PLUS 피씨디렉트"
     },
     {
       "id": 154,
@@ -7442,9 +7698,9 @@
       "model_name": "Lexar Hades OC Gray / Black DDR4-3200 CL18 16GB (1x16GB)",
       "model_code": "LD4BU016G-R3200GS0H",
       "series": null,
-      "danawa_pcode": "82000157",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "124468730",
+      "image_url": "https://img.danuri.io/catalog-image/730/468/124/7f953a37012047208e64004493f3c449.jpeg?shrink=330:330&_v=20261122080517",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7458,12 +7714,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 128990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:55.182Z",
+        "expires_at": "2026-11-23T06:00:55.182Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=124468730"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Lexar DDR4-3200(16GB)"
     },
     {
       "id": 158,
@@ -7474,9 +7743,9 @@
       "model_name": "TEAMGROUP T-Force Delta RGB Black DDR4-3200 CL16 32GB (2x16GB)",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "82000158",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "7320805",
+      "image_url": "https://img.danuri.io/catalog-image/805/320/007/f421dd17cb0e4a288a6217d099a4a3af.jpg?shrink=330:330&_v=20261122080517",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7490,12 +7759,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 440000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:54.549Z",
+        "expires_at": "2026-11-23T06:00:54.549Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=7320805"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "TeamGroup T-Force DDR4-3200 CL16 Delta RGB 패키지 서린(32GB(16Gx2))"
     },
     {
       "id": 159,
@@ -7506,9 +7788,9 @@
       "model_name": "TEAMGROUP T-Create Expert Gray DDR4-3200 CL16 16GB (2x8GB)",
       "model_code": "TTCED416G3200HC16FDC01",
       "series": null,
-      "danawa_pcode": "82000159",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "14907467",
+      "image_url": "https://img.danuri.io/catalog-image/467/907/014/e02d0849155840b7bac2346ebade2645.jpg?shrink=330:330&_v=20261122091108",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7522,12 +7804,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 179880,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:55.690Z",
+        "expires_at": "2026-11-23T06:00:55.690Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=14907467"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "TeamGroup DDR4-3200 Elite 서린(16GB)"
     },
     {
       "id": 160,
@@ -7570,9 +7865,9 @@
       "model_name": "ADATA XPG NOVAKEY DDR5-6000 32GB (1x32GB) CL30 Black",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "82000161",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "93178919",
+      "image_url": "https://img.danuri.io/catalog-image/919/178/093/c881cd9067cb4cf898bb0f81f80f9af3.jpg?shrink=330:330&_v=20261122143717",
+      "image_source": "danawa_verified",
       "released_year": 2026,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7586,12 +7881,25 @@
         "height_mm": 45.5,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 811530,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:55.733Z",
+        "expires_at": "2026-11-23T06:00:55.733Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=93178919"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ADATA DDR5-6000 CL30 LANCER BLADE 화이트 패키지 파인인포(32GB(16Gx2))"
     },
     {
       "id": 162,
@@ -7711,9 +8019,9 @@
       "model_name": "TEAMGROUP Elite Plus Silver DDR5-5600 CL40 16GB (1x16GB)",
       "model_code": "TPSD516G5600HC4601",
       "series": null,
-      "danawa_pcode": "82000165",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "17535839",
+      "image_url": "https://img.danuri.io/catalog-image/839/535/017/f65101d98b1645069576dcc5325f469f.jpg?shrink=330:330&_v=20261122091023",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7727,12 +8035,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 372900,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:57.757Z",
+        "expires_at": "2026-11-23T06:00:57.757Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=17535839"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "TeamGroup DDR5-5600 CL46 Elite 서린(16GB)"
     },
     {
       "id": 166,
@@ -7743,9 +8064,9 @@
       "model_name": "Corsair Dominator Platinum RGB Gray / Black DDR5-6000 CL30 32GB (2x16GB)",
       "model_code": "CMT32GX5M2B6000Z30",
       "series": null,
-      "danawa_pcode": "82000166",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "59829371",
+      "image_url": "https://img.danuri.io/catalog-image/371/829/059/55fc549db2774faba694307564e4ac45.jpg?shrink=330:330&_v=20261122093136",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7759,12 +8080,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 882100,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:57.098Z",
+        "expires_at": "2026-11-23T06:00:57.098Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=59829371"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "CORSAIR DDR5-6000 CL30 VENGEANCE RGB 패키지(32GB(16Gx2))"
     },
     {
       "id": 167,
@@ -7961,9 +8295,9 @@
       "model_name": "G.Skill Trident Z5 Metallic Silver DDR5-5600 CL36 32GB (2x16GB)",
       "model_code": "F5-5600J3636C16GX2-TZ5S",
       "series": null,
-      "danawa_pcode": "82000172",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "17931893",
+      "image_url": "https://img.danuri.io/catalog-image/893/931/017/f0cd0dea3df54f579485f9846dd62be4.jpg?shrink=330:330&_v=20261122080503",
+      "image_source": "danawa_verified",
       "released_year": 2021,
       "publication_status": "public",
       "verification_status": "verified",
@@ -7977,12 +8311,25 @@
         "height_mm": 44,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 869000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:59.846Z",
+        "expires_at": "2026-11-23T06:00:59.846Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=17931893"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "G.SKILL DDR5-6000 CL36 TRIDENT Z5 NEO RGB J 패키지(32GB(16Gx2))"
     },
     {
       "id": 173,
@@ -8134,9 +8481,9 @@
       "model_name": "G.Skill Ripjaws V Black DDR4-3600 CL14 32GB (2x16GB)",
       "model_code": "F4-3600C14D-32GVKA",
       "series": null,
-      "danawa_pcode": "82000177",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "11431083",
+      "image_url": "https://img.danuri.io/catalog-image/083/431/011/6d89d365ce3343659cc66d9079417ac4.jpg?shrink=330:330&_v=20261122080459",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -8150,12 +8497,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 462280,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:59.968Z",
+        "expires_at": "2026-11-23T06:00:59.968Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=11431083"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "G.SKILL DDR4-3600 CL18 TRIDENT Z RGB 패키지(32GB(16Gx2))"
     },
     {
       "id": 178,
@@ -8416,9 +8776,9 @@
       "model_name": "Patriot Viper Venom RGB Black / White DDR5-6000 CL30 32GB (1x32GB)",
       "model_code": "PVVR532G60C30",
       "series": null,
-      "danawa_pcode": "82000185",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "56144432",
+      "image_url": "https://img.danuri.io/catalog-image/432/144/056/e77fbc0b8a734b2bbd01d8a74cdf6952.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -8432,12 +8792,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 760000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:00:59.872Z",
+        "expires_at": "2026-11-23T06:00:59.872Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=56144432"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "PATRIOT DDR5-6000 CL30 VIPER VENOM RGB 패키지(32GB(16Gx2))"
     },
     {
       "id": 186,
@@ -8512,9 +8885,9 @@
       "model_name": "G.Skill RipJaws S5 Series (Intel XMP) 32GB (2 x 16GB) 288-Pin SDRAM DDR5 5600 CL30-36-36-89 1.25V Dual Channel Desktop Memory F5-5600J3036D16GA2-RS5K",
       "model_code": "F5-5600J3636C16GA2-RS5K",
       "series": null,
-      "danawa_pcode": "82000188",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "75656486",
+      "image_url": "https://img.danuri.io/catalog-image/486/656/075/b6f82cdca45d4413aa77337177e2f682.jpg?shrink=330:330&_v=20261122081134",
+      "image_source": "danawa_verified",
       "released_year": 2022,
       "publication_status": "public",
       "verification_status": "verified",
@@ -8528,12 +8901,25 @@
         "height_mm": 33,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 835000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:01.040Z",
+        "expires_at": "2026-11-23T06:01:01.040Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=75656486"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "G.SKILL DDR5-6000 CL36 AEGIS 5(32GB)"
     },
     {
       "id": 189,
@@ -8576,9 +8962,9 @@
       "model_name": "Klevv CRAS X RGB Black DDR4-3200 CL16 32GB (2x16GB)",
       "model_code": "KD4AGU880-32A160X",
       "series": null,
-      "danawa_pcode": "82000190",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "14858474",
+      "image_url": "https://img.danuri.io/catalog-image/474/858/014/76d6cfb64668484a914be93d4c4d4eb6.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -8592,12 +8978,25 @@
         "height_mm": 38,
         "has_heat_spreader": true
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 431990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:02.614Z",
+        "expires_at": "2026-11-23T06:01:02.614Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=14858474"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "ESSENCORE KLEVV DDR4-3200 CL22 파인인포(32GB)"
     },
     {
       "id": 191,
@@ -8685,7 +9084,7 @@
       "model_name": "ADATA XPG LANCER BLADE DDR5-6000 16GB (1x16GB) CL28 Black",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "93179096",
+      "danawa_pcode": null,
       "image_url": null,
       "image_source": "none",
       "released_year": 2023,
@@ -8853,9 +9252,9 @@
       "model_name": "MSI SPATIUM M480 HS 1TB SSD M.2-2280 PCIe 4.0 X4 NVMe",
       "model_code": "S78-440L430-P83",
       "series": null,
-      "danawa_pcode": "83000197",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "20693714",
+      "image_url": "https://img.danuri.io/catalog-image/714/693/020/2374d4ee38574c1d906fdf0aa655fa75.jpg?shrink=330:330&_v=20261122090727",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -8869,12 +9268,25 @@
         "nand_type": "TLC",
         "ssd_tier": "B"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 360070,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:02.207Z",
+        "expires_at": "2026-11-23T06:01:02.207Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=20693714"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI SPATIUM M480 PRO M.2 NVMe(1TB)"
     },
     {
       "id": 198,
@@ -9777,8 +10189,8 @@
       "model_code": "SHPP41-500GM-2",
       "series": null,
       "danawa_pcode": "17001083",
-      "image_url": null,
-      "image_source": "none",
+      "image_url": "https://img.danuri.io/catalog-image/083/001/017/f619bbcb1b4b43df8bb8ce17c605a027.jpg?shrink=330:330&_v=20261122143346",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -9792,13 +10204,25 @@
         "nand_type": "TLC",
         "ssd_tier": "S"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 344990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:05.613Z",
+        "expires_at": "2026-11-23T06:01:05.613Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=17001083"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
       "danawa_matched_name": "SK하이닉스 Platinum P41 M.2 NVMe(500GB)",
-      "danawa_matched": false
+      "danawa_matched": true
     },
     {
       "id": 224,
@@ -10046,9 +10470,9 @@
       "model_name": "Seagate FireCuda 530 w/Heatsink 4TB SSD M.2-2280 PCIe 4.0 x4 NVMe",
       "model_code": "ZP4000GM3A023",
       "series": null,
-      "danawa_pcode": "83000231",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "61436567",
+      "image_url": "https://img.danuri.io/catalog-image/567/436/061/5b1ba51e203f40e0a23bb88122a09c4e.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10062,12 +10486,25 @@
         "nand_type": "TLC",
         "ssd_tier": "S"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 1215000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:06.428Z",
+        "expires_at": "2026-11-23T06:01:06.428Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=61436567"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Seagate 파이어쿠다 530R 히트싱크 M.2 NVMe(4TB)"
     },
     {
       "id": 232,
@@ -10160,9 +10597,9 @@
       "model_name": "SuperFlower SF-850F14HG LEADEX III GOLD",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "84000234",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "20057990",
+      "image_url": "https://img.danuri.io/catalog-image/990/057/020/05f1cb865c7849f6a8d62620214fbe50.jpg?shrink=330:330&_v=20261122100450",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10181,12 +10618,25 @@
           "pcie_6_plus_2_pin": 4
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 191080,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:07.343Z",
+        "expires_at": "2026-11-23T06:01:07.344Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=20057990"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "SuperFlower SF-850F14XG LEADEX VII GOLD ATX3.1"
     },
     {
       "id": 235,
@@ -10247,9 +10697,9 @@
       "model_name": "Cougar GEX X2 Black 1000W Fully Modular 80+ Gold Certified",
       "model_code": "GEX X2 1000",
       "series": null,
-      "danawa_pcode": "84000236",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "90270002",
+      "image_url": "https://img.danuri.io/catalog-image/002/270/090/71fb3853478f407c8e622377b05b8e28.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10268,12 +10718,25 @@
           "pcie_6_plus_2_pin": 6
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 157490,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:08.567Z",
+        "expires_at": "2026-11-23T06:01:08.567Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=90270002"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "COUGAR GLE 1000 80PLUS골드 풀모듈러 ATX3.1 블랙"
     },
     {
       "id": 237,
@@ -10482,9 +10945,9 @@
       "model_name": "Corsair SF1000L Black SFX 1000W Fully Modular 80+ Gold",
       "model_code": "CP-9020246-NA",
       "series": null,
-      "danawa_pcode": "84000242",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "19974908",
+      "image_url": "https://img.danuri.io/catalog-image/908/974/019/de91cba5fe7346669f31842b0a82cb16.jpg?shrink=330:330&_v=20261122080516",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10503,12 +10966,25 @@
           "pcie_6_plus_2_pin": 3
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 332270,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:08.878Z",
+        "expires_at": "2026-11-23T06:01:08.878Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=19974908"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "CORSAIR SF1000L ATX3.0"
     },
     {
       "id": 243,
@@ -10593,9 +11069,9 @@
       "model_name": "be quiet! Straight Power 11 Black 850W Fully Modular 80+ Platinum Certified",
       "model_code": "BN643",
       "series": null,
-      "danawa_pcode": "84000245",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "124871771",
+      "image_url": "https://img.danuri.io/catalog-image/771/871/124/a59674bb333b4d80a30422ffeb6805a6.jpeg?shrink=330:330&_v=20261122080503",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10614,12 +11090,25 @@
           "pcie_6_plus_2_pin": 4
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 180000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:10.736Z",
+        "expires_at": "2026-11-23T06:01:10.736Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=124871771"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "be quiet POWER ZONE 2 850W PLATINUM ATX 3.1 이엠텍"
     },
     {
       "id": 246,
@@ -10742,9 +11231,9 @@
       "model_name": "EVGA SuperNOVA 750 G5 ATX 750W Fully Modular 80+ Gold Certified",
       "model_code": "220-G5-0750-X1",
       "series": null,
-      "danawa_pcode": "84000249",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "5973034",
+      "image_url": "https://img.danuri.io/catalog-image/034/973/005/ab7bf40e5b0e4577929677befb8e5362.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10763,12 +11252,25 @@
           "pcie_6_plus_2_pin": 3
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 102000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:12.905Z",
+        "expires_at": "2026-11-23T06:01:12.905Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=5973034"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "EVGA 750 GQ 80PLUS골드"
     },
     {
       "id": 250,
@@ -10816,9 +11318,9 @@
       "model_name": "Antec EARTHWATTS GOLD PRO 750W Semi-Modular 80+ Gold",
       "model_code": "EA750G Pro",
       "series": null,
-      "danawa_pcode": "84000251",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "71066699",
+      "image_url": "https://img.danuri.io/catalog-image/699/066/071/2a449ae48765462ab202eef400af23a0.jpg?shrink=330:330&_v=20261122080459",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10837,12 +11339,25 @@
           "pcie_6_plus_2_pin": 4
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 135390,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:12.152Z",
+        "expires_at": "2026-11-23T06:01:12.152Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=71066699"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Antec GSK 750W 80PLUS골드 풀모듈러 ATX3.1"
     },
     {
       "id": 252,
@@ -10853,9 +11368,9 @@
       "model_name": "SeaSonic S12G 650W Non-Modular 80+ Gold",
       "model_code": "S12G-650",
       "series": null,
-      "danawa_pcode": "84000252",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "78843782",
+      "image_url": "https://img.danuri.io/catalog-image/782/843/078/450357fe784c4f0f95ab31d45388b4b1.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -10874,12 +11389,25 @@
           "pcie_6_plus_2_pin": 4
         }
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 140000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:12.866Z",
+        "expires_at": "2026-11-23T06:01:12.866Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=78843782"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "시소닉 CORE V2 GX-650 GOLD 풀모듈러 ATX3.1"
     },
     {
       "id": 253,
@@ -11406,9 +11934,9 @@
       "model_name": "Thermalright Frozen Warframe PRO Water 360mm Black",
       "model_code": "FW PRO 360 BLACK",
       "series": null,
-      "danawa_pcode": "85000265",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "63032366",
+      "image_url": "https://img.danuri.io/catalog-image/366/032/063/5880d80cc5a24090938393823dce9a2e.jpg?shrink=330:330&_v=20261122091319",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -11429,12 +11957,25 @@
         "noise_dba": 29.8,
         "ram_clearance_mm": 65
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 173990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:15.692Z",
+        "expires_at": "2026-11-23T06:01:15.692Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=63032366"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Thermalright FROZEN WARFRAME 420 ARGB 서린(화이트)"
     },
     {
       "id": 266,
@@ -11535,9 +12076,9 @@
       "model_name": "Deepcool AK400 Air 155mm Black / Silver",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "85000268",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "17707277",
+      "image_url": "https://img.danuri.io/catalog-image/277/707/017/14a7afdff0eb49dd853372da15ac3a76.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
       "released_year": 2022,
       "publication_status": "public",
       "verification_status": "verified",
@@ -11558,12 +12099,25 @@
         "noise_dba": 29,
         "ram_clearance_mm": 43
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 63090,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:15.444Z",
+        "expires_at": "2026-11-23T06:01:15.444Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=17707277"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "DEEPCOOL AK400(화이트)"
     },
     {
       "id": 269,
@@ -11626,9 +12180,9 @@
       "model_name": "MSI MAG CORELIQUID C240 Water 240mm EVA e-PROJECT Black",
       "model_code": "MAG CORELIQUID C240 EVA e-PROJECT",
       "series": null,
-      "danawa_pcode": "85000270",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "67576196",
+      "image_url": "https://img.danuri.io/catalog-image/196/576/067/c29d6463b50c4af29c8e8e1454464996.jpeg?shrink=330:330&_v=20261122145707",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -11649,12 +12203,25 @@
         "noise_dba": 34.3,
         "ram_clearance_mm": 65
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 123560,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:15.238Z",
+        "expires_at": "2026-11-23T06:01:15.238Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=67576196"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI MAG 코어리퀴드 I360(블랙)"
     },
     {
       "id": 271,
@@ -11847,9 +12414,9 @@
       "model_name": "be quiet! Silent Loop 2 Water 240mm Black",
       "model_code": "BW010",
       "series": null,
-      "danawa_pcode": "58120097",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "93381869",
+      "image_url": "https://img.danuri.io/catalog-image/869/381/093/bf228a5d21384463905ea2ffdd7b9e32.jpg?shrink=330:330&_v=20261122080459",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -11870,13 +12437,25 @@
         "noise_dba": 38.3,
         "ram_clearance_mm": 65
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 198000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:15.251Z",
+        "expires_at": "2026-11-23T06:01:15.251Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=93381869"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched_name": "LX하우시스 빅 우드 원목 인테리어 필름 시트지 BW010(1장, 122cm x 50cm)",
-      "danawa_matched": false
+      "danawa_matched_name": "be quiet SILENT LOOP 3 240",
+      "danawa_matched": true
     },
     {
       "id": 276,
@@ -11977,9 +12556,9 @@
       "model_name": "NZXT Kraken Water 240mm RGB White",
       "model_code": "RL-KR240-W1",
       "series": null,
-      "danawa_pcode": "85000278",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "90956414",
+      "image_url": "https://img.danuri.io/catalog-image/414/956/090/405ed09783b040b6a59f4a9568e3c146.jpg?shrink=330:330&_v=20261122091341",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12000,12 +12579,25 @@
         "noise_dba": 33.88,
         "ram_clearance_mm": 65
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 263000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:16.443Z",
+        "expires_at": "2026-11-23T06:01:16.443Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=90956414"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "NZXT KRAKEN PLUS 360 RGB(화이트)"
     },
     {
       "id": 279,
@@ -12275,9 +12867,9 @@
       "model_name": "Corsair iCUE LINK H100i Water 240mm RGB Black",
       "model_code": "CW-9061001-WW",
       "series": null,
-      "danawa_pcode": "85000285",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "124046688",
+      "image_url": "https://img.danuri.io/catalog-image/688/046/124/11820e98f8844cb7bff96d93d8bef06c.jpeg?shrink=330:330&_v=20261122080518",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12298,12 +12890,25 @@
         "noise_dba": 26.5,
         "ram_clearance_mm": 65
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 299000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:17.544Z",
+        "expires_at": "2026-11-23T06:01:17.544Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=124046688"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "CORSAIR iCUE LINK TITAN II 360 RX LCD(블랙)"
     },
     {
       "id": 286,
@@ -12591,9 +13196,9 @@
       "model_name": "Fractal Design Meshify C ATX Mid Tower Black",
       "model_code": "FD-CA-MESH-C-BKO",
       "series": null,
-      "danawa_pcode": "86000292",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "12681041",
+      "image_url": "https://img.danuri.io/catalog-image/041/681/012/005096ab11f4497eac2c97eed8359d17.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12615,12 +13220,25 @@
         "max_psu_length_mm": 180,
         "color": "BLACK"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 354530,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:18.446Z",
+        "expires_at": "2026-11-23T06:01:18.446Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=12681041"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Fractal Design Meshify 2 XL Light 강화유리"
     },
     {
       "id": 293,
@@ -12674,9 +13292,9 @@
       "model_name": "Lian Li LANCOOL 216 EATX Mid Tower White Tempered Glass RGB w/Controller",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000294",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "18538847",
+      "image_url": "https://img.danuri.io/catalog-image/847/538/018/d30f3c5c25324d13b8a0aaed42c1b9fe.jpg?shrink=330:330&_v=20261122091207",
+      "image_source": "danawa_verified",
       "released_year": 2022,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12702,12 +13320,25 @@
         "max_psu_length_mm": 220,
         "color": "WHITE"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 134530,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:18.892Z",
+        "expires_at": "2026-11-23T06:01:18.892Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=18538847"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "리안리 LANCOOL 216 RGB(화이트)"
     },
     {
       "id": 295,
@@ -12718,9 +13349,9 @@
       "model_name": "HYTE Y40 ATX Mid Tower Red / Black with Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000295",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "18846299",
+      "image_url": "https://img.danuri.io/catalog-image/299/846/018/57f864f1f9c5480ea5df733c3127c3db.jpg?shrink=330:330&_v=20261122080520",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12745,12 +13376,25 @@
         "max_psu_length_mm": 224,
         "color": "RED"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 209000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:18.244Z",
+        "expires_at": "2026-11-23T06:01:18.244Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=18846299"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "HYTE Y40(블랙)"
     },
     {
       "id": 296,
@@ -12805,9 +13449,9 @@
       "model_name": "Corsair 6500X ATX Mid Tower Black Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000297",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "38454563",
+      "image_url": "https://img.danuri.io/catalog-image/563/454/038/8bdbbc335c544239a50ff5ee2a500dfe.jpg?shrink=330:330&_v=20261122093843",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12833,12 +13477,25 @@
         "max_psu_length_mm": 225,
         "color": "BLACK"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 240300,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:18.520Z",
+        "expires_at": "2026-11-23T06:01:18.520Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=38454563"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "CORSAIR 6500X(화이트)"
     },
     {
       "id": 298,
@@ -12892,9 +13549,9 @@
       "model_name": "Lian Li O11 Dynamic EVO ATX Mid Tower Gray / Black Tinted Tempered Glass Side Panel, USB 3.2 Gen 2 Type-C USB 3.2 Gen 1 Type-A",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000299",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "123972630",
+      "image_url": "https://img.danuri.io/catalog-image/630/972/123/59f6df49dd2e42ef997c9d021ccdb991.jpeg?shrink=330:330&_v=20261122080503",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -12920,12 +13577,25 @@
         "max_psu_length_mm": 180,
         "color": "GREY"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 227050,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:18.927Z",
+        "expires_at": "2026-11-23T06:01:18.927Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=123972630"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "리안리 O11 VISION COMPACT 5FAN(화이트)"
     },
     {
       "id": 300,
@@ -12976,9 +13646,9 @@
       "model_name": "APNX V1 ATX Mid Tower White / Brown Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000301",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "100692575",
+      "image_url": "https://img.danuri.io/catalog-image/575/692/100/dc50a4c66c0e4658810b51da166f131a.jpg?shrink=330:330&_v=20261122145706",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13003,12 +13673,25 @@
         "max_psu_length_mm": 220,
         "color": "WHITE"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 147870,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:20.098Z",
+        "expires_at": "2026-11-23T06:01:20.098Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=100692575"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "APNX V1(블랙)"
     },
     {
       "id": 302,
@@ -13063,9 +13746,9 @@
       "model_name": "Corsair iCUE 5000X RGB SIGNATURE SERIES Mid-Tower Smart Case — Glitch",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000303",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "13152545",
+      "image_url": "https://img.danuri.io/catalog-image/545/152/013/fac849bd69cc4de38ed9393bc09df980.jpg?shrink=330:330&_v=20261122080518",
+      "image_source": "danawa_verified",
       "released_year": 2021,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13091,12 +13774,25 @@
         "max_psu_length_mm": 250,
         "color": "BLACK"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 147300,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:19.576Z",
+        "expires_at": "2026-11-23T06:01:19.576Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=13152545"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "CORSAIR iCUE 5000X RGB(화이트)"
     },
     {
       "id": 304,
@@ -13107,9 +13803,9 @@
       "model_name": "Fractal Design Epoch RGB ATX Mid Tower White Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000304",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "94087892",
+      "image_url": "https://img.danuri.io/catalog-image/892/087/094/60d03e48b84a4364bf219f22aa6c1f6f.jpg?shrink=330:330&_v=20261122081157",
+      "image_source": "danawa_verified",
       "released_year": 2025,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13134,12 +13830,25 @@
         "max_psu_length_mm": 255,
         "color": "WHITE"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 189000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:19.635Z",
+        "expires_at": "2026-11-23T06:01:19.635Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=94087892"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Fractal Design Epoch 강화유리(블랙)"
     },
     {
       "id": 305,
@@ -13262,9 +13971,9 @@
       "model_name": "LIAN LI O11 Dynamic EVO O11DEX Black Aluminum / Steel / Tempered Glass ATX Mid Tower Computer Case",
       "model_code": "O11DEX",
       "series": null,
-      "danawa_pcode": "86000307",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "122673693",
+      "image_url": "https://img.danuri.io/catalog-image/693/673/122/477a3de76a0d4a4dbcd0f01f8f2f9017.jpeg?shrink=330:330&_v=20261122133236",
+      "image_source": "danawa_verified",
       "released_year": 2024,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13287,12 +13996,25 @@
         "max_psu_length_mm": 180,
         "color": "BLACK"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 133220,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:24.237Z",
+        "expires_at": "2026-11-23T06:01:24.237Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=122673693"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "리안리 O11 VISION-M(블랙)"
     },
     {
       "id": 308,
@@ -13390,9 +14112,9 @@
       "model_name": "Lian Li O11 Dynamic Mini ATX Mid Tower Snow Edition Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000310",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "70678196",
+      "image_url": "https://img.danuri.io/catalog-image/196/678/070/9cc3b222ad3648199ef684c1f2689bc3.jpg?shrink=330:330&_v=20261122080526",
+      "image_source": "danawa_verified",
       "released_year": 2020,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13419,12 +14141,25 @@
         "max_psu_length_mm": 165,
         "color": "WHITE"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 196650,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:21.292Z",
+        "expires_at": "2026-11-23T06:01:21.292Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=70678196"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "리안리 O11 VISION COMPACT(블랙)"
     },
     {
       "id": 311,
@@ -13479,9 +14214,9 @@
       "model_name": "MSI MPG GUNGNIR 300R AIRFLOW ATX Mid Tower White with Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000312",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "29679023",
+      "image_url": "https://img.danuri.io/catalog-image/023/679/029/b868640d77064ec7afe629c74c1390aa.jpg?shrink=330:330&_v=20261122080515",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13507,12 +14242,25 @@
         "max_psu_length_mm": 220,
         "color": "WHITE"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 194480,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:21.816Z",
+        "expires_at": "2026-11-23T06:01:21.816Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=29679023"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "MSI MPG 궁니르 300R 에어플로우(화이트)"
     },
     {
       "id": 313,
@@ -13523,9 +14271,9 @@
       "model_name": "Phanteks NV5 ATX Mid Tower Black Tempered Glass Side Panel",
       "model_code": null,
       "series": null,
-      "danawa_pcode": "86000313",
-      "image_url": null,
-      "image_source": "none",
+      "danawa_pcode": "123859914",
+      "image_url": "https://img.danuri.io/catalog-image/914/859/123/a903cbc9ba5044c4b1fee1d6767895ce.jpeg?shrink=330:330&_v=20261122091057",
+      "image_source": "danawa_verified",
       "released_year": 2023,
       "publication_status": "public",
       "verification_status": "verified",
@@ -13551,12 +14299,25 @@
         "max_psu_length_mm": 230,
         "color": "BLACK"
       },
-      "reference_price": null,
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 146300,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:01:22.115Z",
+        "expires_at": "2026-11-23T06:01:22.115Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=123859914"
+      },
       "sources_json": [
         "BuildCores OpenDB (CC BY-NC-SA 4.0)",
         "다나와 참고가"
       ],
-      "danawa_matched": false
+      "danawa_matched": true,
+      "danawa_matched_name": "Phanteks NV5X(블랙)"
     },
     {
       "id": 314,
@@ -14036,8 +14797,812 @@
       "sources_json": [
         "다나와 실측"
       ]
+    },
+    {
+      "id": 325,
+      "canonical_key": "gpu-msi-msi-지포스-rtx-5060-벤투스-2x-oc-d7-8gb",
+      "opendb_id": null,
+      "category": "gpu",
+      "brand": "MSI",
+      "model_name": "MSI 지포스 RTX 5060 벤투스 2X OC D7 8GB",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "122676813",
+      "danawa_matched_name": "MSI 지포스 RTX 5060 벤투스 2X OC V1 D7 8GB",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/813/676/122/f0d16b25f2614065af825d82cd7c15f4.jpeg?shrink=330:330&_v=20261122080517",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "chipset": "RTX 5060",
+        "vram_gb": 8,
+        "tdp_w": 145,
+        "recommended_psu_w": 550,
+        "length_mm": 197,
+        "slot_width": 2,
+        "power_connector": "8pin",
+        "supports_cuda": true,
+        "relative_perf_index": 88
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=122676813"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 692990,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:26.623Z",
+        "expires_at": "2026-11-23T06:26:26.624Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=122676813"
+      }
+    },
+    {
+      "id": 326,
+      "canonical_key": "storage-western-digital-western-digital-wd-black-sn850x-m-2-nvme-1tb",
+      "opendb_id": null,
+      "category": "storage",
+      "brand": "Western Digital",
+      "model_name": "Western Digital WD BLACK SN850X M.2 NVMe (1TB)",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "17819666",
+      "danawa_matched_name": "Western Digital WD BLACK SN850X M.2 NVMe 해외구매(1TB)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/666/819/017/a9bae61a973641a4a89f86736e2fe1c2.jpg?shrink=330:330&_v=20261122080526",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "capacity_gb": 1000,
+        "interface": "PCIe 4.0 x4",
+        "form_factor": "M.2-2280",
+        "has_dram": true,
+        "seq_read_mb_s": 7300
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=17819666"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 348210,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:27.830Z",
+        "expires_at": "2026-11-23T06:26:27.830Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=17819666"
+      }
+    },
+    {
+      "id": 327,
+      "canonical_key": "ram-essencore-essencore-klevv-ddr4-3200-cl22-패키지-16gb-8gx2",
+      "opendb_id": null,
+      "category": "ram",
+      "brand": "ESSENCORE",
+      "model_name": "ESSENCORE KLEVV DDR4-3200 CL22 패키지 (16GB(8Gx2))",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "11787091",
+      "danawa_matched_name": "ESSENCORE KLEVV DDR4-3200 CL22 파인인포(16GB)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/091/787/011/c695e1a1e23f43beb0d1cf8a4ab2dc41.jpg?shrink=330:330&_v=20261122152637",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "memory_type": "DDR4",
+        "speed_mt": 3200,
+        "total_gb": 16,
+        "module_count": 2,
+        "height_mm": 31
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=11787091"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 175490,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:31.624Z",
+        "expires_at": "2026-11-23T06:26:31.624Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=11787091"
+      }
+    },
+    {
+      "id": 328,
+      "canonical_key": "psu-마이크로닉스-마이크로닉스-classic-ii-750w-80plus골드-풀모듈러-atx3-1",
+      "opendb_id": null,
+      "category": "psu",
+      "brand": "마이크로닉스",
+      "model_name": "마이크로닉스 Classic II 750W 80PLUS골드 풀모듈러 ATX3.1",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "58913891",
+      "danawa_matched_name": "마이크로닉스 Classic II 750W 80PLUS골드 풀모듈러 ATX3.1",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/891/913/058/4efa58882eca4672a276e7c0038b78c1.jpg?shrink=330:330&_v=20261122085920",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "wattage_w": 750,
+        "efficiency": "80+ Gold",
+        "form_factor": "ATX",
+        "length_mm": 140,
+        "has_12vhpwr": true,
+        "psu_tier": "A"
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=58913891"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 120000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:32.214Z",
+        "expires_at": "2026-11-23T06:26:32.214Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=58913891"
+      }
+    },
+    {
+      "id": 329,
+      "canonical_key": "psu-마이크로닉스-마이크로닉스-classic-ii-850w-80plus골드-풀모듈러-atx3-1",
+      "opendb_id": null,
+      "category": "psu",
+      "brand": "마이크로닉스",
+      "model_name": "마이크로닉스 Classic II 850W 80PLUS골드 풀모듈러 ATX3.1",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "51815078",
+      "danawa_matched_name": "마이크로닉스 Classic II 850W 80PLUS골드 풀모듈러 ATX3.1",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/078/815/051/ea4478cdd46e4e3abc021f713f4f5cac.jpeg?shrink=330:330&_v=20261122150207",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "wattage_w": 850,
+        "efficiency": "80+ Gold",
+        "form_factor": "ATX",
+        "length_mm": 140,
+        "has_12vhpwr": true,
+        "psu_tier": "A"
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=51815078"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 139000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:32.501Z",
+        "expires_at": "2026-11-23T06:26:32.501Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=51815078"
+      }
+    },
+    {
+      "id": 330,
+      "canonical_key": "psu-fsp-fsp-vita-gm-850w-80plus골드-풀모듈러-atx3-1",
+      "opendb_id": null,
+      "category": "psu",
+      "brand": "FSP",
+      "model_name": "FSP VITA GM 850W 80PLUS골드 풀모듈러 ATX3.1",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "98241425",
+      "danawa_matched_name": "FSP VITA GM 850W 80PLUS골드 ATX3.1",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/425/241/098/9665dcd8a1d64dc3b2e78cf1b84ecf4b.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "wattage_w": 850,
+        "efficiency": "80+ Gold",
+        "form_factor": "ATX",
+        "length_mm": 140,
+        "has_12vhpwr": true,
+        "psu_tier": "A"
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=98241425"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 220950,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:32.760Z",
+        "expires_at": "2026-11-23T06:26:32.760Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=98241425"
+      }
+    },
+    {
+      "id": 331,
+      "canonical_key": "psu-시소닉-시소닉-new-focus-v4-gx-750-gold-풀모듈러-atx3-1",
+      "opendb_id": null,
+      "category": "psu",
+      "brand": "시소닉",
+      "model_name": "시소닉 NEW FOCUS V4 GX-750 GOLD 풀모듈러 ATX3.1",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "67576934",
+      "danawa_matched_name": "시소닉 NEW FOCUS V4 GX-750 GOLD 풀모듈러 ATX3.1",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/934/576/067/65de20173130459f8f732e84c020204d.jpg?shrink=330:330&_v=20261122080515",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "wattage_w": 750,
+        "efficiency": "80+ Gold",
+        "form_factor": "ATX",
+        "length_mm": 140,
+        "has_12vhpwr": true,
+        "psu_tier": "A"
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=67576934"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 191210,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:33.060Z",
+        "expires_at": "2026-11-23T06:26:33.060Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=67576934"
+      }
+    },
+    {
+      "id": 332,
+      "canonical_key": "psu-잘만-잘만-megamax-600w-80plus스탠다드",
+      "opendb_id": null,
+      "category": "psu",
+      "brand": "잘만",
+      "model_name": "잘만 MegaMax 600W 80PLUS스탠다드",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "10174200",
+      "danawa_matched_name": "잘만 MegaMax 600W 80PLUS스탠다드",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/200/174/010/1f1527df4a484a21bf880a477c05ca9c.jpg?shrink=330:330&_v=20261122080503",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "wattage_w": 600,
+        "efficiency": "80+ Standard",
+        "form_factor": "ATX",
+        "length_mm": 140,
+        "has_12vhpwr": false,
+        "psu_tier": "B"
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=10174200"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 49840,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:33.330Z",
+        "expires_at": "2026-11-23T06:26:33.330Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=10174200"
+      }
+    },
+    {
+      "id": 333,
+      "canonical_key": "cooler-thermalright-thermalright-peerless-assassin-120-se",
+      "opendb_id": null,
+      "category": "cooler",
+      "brand": "Thermalright",
+      "model_name": "Thermalright Peerless Assassin 120 SE",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "16525058",
+      "danawa_matched_name": "Thermalright Peerless Assassin 120 SE 서린",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/058/525/016/30c05d7764404b5692dbcab24ecc44da.jpg?shrink=330:330&_v=20261122085126",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "water_cooled": false,
+        "height_mm": 155,
+        "ram_clearance_mm": 42,
+        "tdp_rating_w": 245,
+        "noise_dba": 25.6,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=16525058"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 35220,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:34.724Z",
+        "expires_at": "2026-11-23T06:26:34.724Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=16525058"
+      }
+    },
+    {
+      "id": 334,
+      "canonical_key": "cooler-thermalright-thermalright-phantom-spirit-120-se",
+      "opendb_id": null,
+      "category": "cooler",
+      "brand": "Thermalright",
+      "model_name": "Thermalright Phantom Spirit 120 SE",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "19240877",
+      "danawa_matched_name": "Thermalright Phantom Spirit 120 SE",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/877/240/019/69411a626d1641b5ae0fe7e2f1f02d32.jpg?shrink=330:330&_v=20261122080459",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "water_cooled": false,
+        "height_mm": 154,
+        "ram_clearance_mm": 42,
+        "tdp_rating_w": 260,
+        "noise_dba": 25.6,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=19240877"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 57790,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:35.360Z",
+        "expires_at": "2026-11-23T06:26:35.360Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=19240877"
+      }
+    },
+    {
+      "id": 335,
+      "canonical_key": "cooler-deepcool-deepcool-ag400",
+      "opendb_id": null,
+      "category": "cooler",
+      "brand": "DeepCool",
+      "model_name": "DEEPCOOL AG400",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "106047347",
+      "danawa_matched_name": "DEEPCOOL AG400 G2(블랙)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/347/047/106/716ba88a085542d1a1e93c62a9fcf88f.jpeg?shrink=330:330&_v=20261122080459",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "water_cooled": false,
+        "height_mm": 150,
+        "ram_clearance_mm": 45,
+        "tdp_rating_w": 220,
+        "noise_dba": 29,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=106047347"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 21640,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:35.633Z",
+        "expires_at": "2026-11-23T06:26:35.633Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=106047347"
+      }
+    },
+    {
+      "id": 336,
+      "canonical_key": "cooler-deepcool-deepcool-ak620",
+      "opendb_id": null,
+      "category": "cooler",
+      "brand": "DeepCool",
+      "model_name": "DEEPCOOL AK620",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "95201030",
+      "danawa_matched_name": "DEEPCOOL AK620 DIGITAL SE(블랙)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/030/201/095/7f9126515d3d478da76818c78c724c63.jpeg?shrink=330:330&_v=20261122091254",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "water_cooled": false,
+        "height_mm": 160,
+        "ram_clearance_mm": 43,
+        "tdp_rating_w": 260,
+        "noise_dba": 28,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=95201030"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 67310,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:35.932Z",
+        "expires_at": "2026-11-23T06:26:35.932Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=95201030"
+      }
+    },
+    {
+      "id": 337,
+      "canonical_key": "case-darkflash-darkflash-ds900-argb-강화유리-블랙",
+      "opendb_id": null,
+      "category": "case",
+      "brand": "darkFlash",
+      "model_name": "darkFlash DS900 ARGB 강화유리 (블랙)",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "32861129",
+      "danawa_matched_name": "darkFlash DS900 ARGB 강화유리(화이트)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/129/861/032/100a9aa65e564d06a8c46811a2a6d996.jpg?shrink=330:330&_v=20261122080508",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "color": "BLACK",
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "supported_psu_form_factors": [
+          "ATX"
+        ],
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "max_gpu_length_mm": 425,
+        "max_gpu_slots": 4,
+        "max_cooler_height_mm": 170,
+        "max_psu_length_mm": 200
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=32861129"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 68000,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:36.231Z",
+        "expires_at": "2026-11-23T06:26:36.231Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=32861129"
+      }
+    },
+    {
+      "id": 338,
+      "canonical_key": "case-3rsys-3rsys-l600-quiet-블랙",
+      "opendb_id": null,
+      "category": "case",
+      "brand": "3RSYS",
+      "model_name": "3RSYS L600 Quiet (블랙)",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "17409059",
+      "danawa_matched_name": "3RSYS L600 Quiet(블랙)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/059/409/017/3cb4c24a4be049bd897aa847d3a82ce2.jpg?shrink=330:330&_v=20261122123111",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "color": "BLACK",
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "supported_psu_form_factors": [
+          "ATX"
+        ],
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "max_gpu_length_mm": 380,
+        "max_gpu_slots": 4,
+        "max_cooler_height_mm": 165,
+        "max_psu_length_mm": 200
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=17409059"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 87380,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:36.508Z",
+        "expires_at": "2026-11-23T06:26:36.508Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=17409059"
+      }
+    },
+    {
+      "id": 339,
+      "canonical_key": "case-잘만-잘만-p30-블랙",
+      "opendb_id": null,
+      "category": "case",
+      "brand": "잘만",
+      "model_name": "잘만 P30 (블랙)",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "28399298",
+      "danawa_matched_name": "잘만 P30(블랙)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/298/399/028/a5f53096847443c59fd94f16ea734655.jpg?shrink=330:330&_v=20261122113156",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "color": "BLACK",
+        "supported_form_factors": [
+          "mATX",
+          "ITX"
+        ],
+        "supported_psu_form_factors": [
+          "ATX"
+        ],
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "max_gpu_length_mm": 420,
+        "max_gpu_slots": 4,
+        "max_cooler_height_mm": 173,
+        "max_psu_length_mm": 200
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=28399298"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 87350,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:36.770Z",
+        "expires_at": "2026-11-23T06:26:36.770Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=28399298"
+      }
+    },
+    {
+      "id": 340,
+      "canonical_key": "case-nzxt-nzxt-h6-flow-화이트",
+      "opendb_id": null,
+      "category": "case",
+      "brand": "NZXT",
+      "model_name": "NZXT H6 Flow (화이트)",
+      "model_code": null,
+      "series": null,
+      "danawa_pcode": "79556969",
+      "danawa_matched_name": "NZXT H6 Flow RGB(화이트)",
+      "danawa_matched": true,
+      "image_url": "https://img.danuri.io/catalog-image/969/556/079/a17fe51e2f5944a2b098f7490d6ba4ce.jpg?shrink=330:330&_v=20261122085711",
+      "image_source": "danawa_verified",
+      "released_year": 2025,
+      "publication_status": "public",
+      "verification_status": "verified",
+      "is_test": false,
+      "specs_json": {
+        "color": "WHITE",
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "supported_psu_form_factors": [
+          "ATX"
+        ],
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "max_gpu_length_mm": 365,
+        "max_gpu_slots": 4,
+        "max_cooler_height_mm": 163,
+        "max_psu_length_mm": 200
+      },
+      "sources_json": [
+        {
+          "source_name": "다나와",
+          "url": "https://prod.danawa.com/info/?pcode=79556969"
+        }
+      ],
+      "reference_price": {
+        "price_source": "danawa_reference",
+        "price_label": "다나와 참고가",
+        "is_reference_price": true,
+        "purchase_verified": false,
+        "amount_krw": 167180,
+        "shipping_krw": null,
+        "observed_at": "2026-11-22T06:26:38.090Z",
+        "expires_at": "2026-11-23T06:26:38.090Z",
+        "retained_observation": false,
+        "source_name": "다나와",
+        "product_url": "https://prod.danawa.com/info/?pcode=79556969"
+      }
     }
   ],
-  "synced_at": "2026-11-21T01:00:03.790Z",
-  "danawa_matched_count": 121
+  "synced_at": "2026-11-22T06:26:38.091Z",
+  "danawa_matched_count": 193
 }

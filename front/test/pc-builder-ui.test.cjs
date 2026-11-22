@@ -86,7 +86,11 @@ test('PcBuilderView renders natural language input, 3-step wizard, owned PC diag
       swapPcBuildPart: async () => ({ data: {} }),
       comparePcParts: async () => ({ data: {} }),
       getOwnedPcDiagnosis: async () => ({ data: { items: [], summary: { total: 0, replace_count: 0, keep_count: 0, clarify_count: 0 } } }),
-      postOwnedPcDiagnosis: async () => ({ data: { items: [], summary: { total: 0, replace_count: 0, keep_count: 0, clarify_count: 0 } } })
+      postOwnedPcDiagnosis: async () => ({ data: { items: [], summary: { total: 0, replace_count: 0, keep_count: 0, clarify_count: 0 } } }),
+      savePcBuild: async () => ({ data: { id: 1 } }),
+      listSavedPcBuilds: async () => ({ data: { total: 0, items: [] } }),
+      deleteSavedPcBuild: async () => ({ data: { deleted_id: 1 } }),
+      explainPcBuilds: async () => ({ data: { reports: [], ai_report_meta: { provider: 'mock', status: 'ready' } } })
     }
   }).default
 
@@ -98,7 +102,9 @@ test('PcBuilderView renders natural language input, 3-step wizard, owned PC diag
     '예산과 용도에 맞는 정밀 8부품 조립 PC 추천',
     '견적 추천 · 호환성 검사',
     '내 PC 부품 진단 (KEEP / REPLACE)',
+    '내 저장 견적함',
     '자연어 한 줄 요청',
+    'Gemini AI 자연어 견적',
     '01 용도 · 해상도',
     '02 게임 · 목표 사양',
     '03 예산 · 브랜드 · 우선순위',
@@ -127,7 +133,11 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
           target_games: payload.target_games,
           game_tier: payload.game_tier
         })
-      })
+      }),
+      savePcBuild: async () => ({ data: { id: 1, title: '테스트 저장', total_reference_krw: 2000000 } }),
+      listSavedPcBuilds: async () => ({ data: { total: 0, items: [] } }),
+      deleteSavedPcBuild: async () => ({ data: { deleted_id: 1 } }),
+      explainPcBuilds: async () => ({ data: { reports: [], ai_report_meta: { provider: 'mock', status: 'ready' } } })
     }
   }).default
 
@@ -156,6 +166,7 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
 
   const textAfterMount = allText()
   assert(textAfterMount.includes('1순위 맞춤 조립 구성'), 'Should render top-ranked build after mount')
+  assert(textAfterMount.includes('예산 배분 밸런스'), 'Should render budget allocation bar chart')
   assert(textAfterMount.includes('다나와 참고가'), 'Should render Danawa reference price label on parts')
   assert(textAfterMount.includes('12대 물리 · 전력 호환성'), 'Should render 12-rule compatibility card')
   assert(textAfterMount.includes('컴퓨터의 두뇌'), 'Should render beginner role description per component card')

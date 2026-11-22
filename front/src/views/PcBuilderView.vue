@@ -32,6 +32,16 @@
           </button>
           <button
             type="button"
+            role="tab"
+            class="pc-tab"
+            :class="{ 'is-active': activeTab === 'saved' }"
+            :aria-selected="activeTab === 'saved' ? 'true' : 'false'"
+            @click="switchToSavedTab"
+          >
+            내 저장 견적함<span v-if="savedBuilds.length" class="pc-tab-count"> ({{ savedBuilds.length }})</span>
+          </button>
+          <button
+            type="button"
             class="pc-help-pill"
             aria-label="컴퓨터 부품 역할 쉽게 보기"
             @click="showHelpModal = true"
@@ -44,21 +54,46 @@
       <!-- TAB 1: 견적 만들기 -->
       <div v-if="activeTab === 'build'" class="pc-section">
         <div class="pc-card pc-wizard">
-          <!-- 자연어 빠른 입력 -->
+          <!-- 자연어 빠른 입력 (Gemini AI 구조화 분석 + 1~3단계 자동 동기화) -->
           <div class="pc-nl-box">
-            <label for="pc-nl-input" class="pc-label">자연어 한 줄 요청 (선택)</label>
+            <div class="pc-nl-head">
+              <label for="pc-nl-input" class="pc-label">자연어 한 줄 요청 (선택)</label>
+              <span class="pc-ai-badge">Gemini AI 자연어 견적</span>
+            </div>
             <div class="pc-nl-row">
               <input
                 id="pc-nl-input"
                 v-model="nlText"
                 type="text"
                 class="pc-input"
-                placeholder="예: 180만원으로 배그랑 사이버펑크 QHD 144Hz 돌릴 조용한 라이젠 게이밍 PC 맞춰줘"
+                placeholder="예: 250만원으로 몬헌 와일즈 QHD 조용하게 돌릴 화이트 게이밍 PC 맞춰줘"
                 @keyup.enter="runRecommend(true)"
               />
-              <button type="button" class="pc-btn pc-btn--primary" :disabled="loading" @click="runRecommend(true)">
-                {{ loading ? '계산 중...' : '바로 견적 산출' }}
+              <button type="button" class="pc-btn pc-btn--primary" :disabled="loading || !nlText.trim()" @click="runRecommend(true)">
+                {{ loading ? 'AI 분석·계산 중...' : '바로 견적 산출' }}
               </button>
+            </div>
+            <div class="pc-nl-examples" aria-label="자연어 예시 프롬프트">
+              <button
+                v-for="ex in nlExamples"
+                :key="ex"
+                type="button"
+                class="pc-ex-chip"
+                :disabled="loading"
+                @click="applyNlExample(ex)"
+              >
+                "{{ ex }}"
+              </button>
+            </div>
+            <div v-if="result?.interpreted_input" class="pc-nl-understood" role="status">
+              <div class="pc-nl-understood__head">
+                <strong>AI가 이렇게 이해했어요</strong>
+                <span class="pc-muted">({{ result.interpreted_input.parser_provider === 'gemini' ? 'Gemini AI 분석' : '정밀 규칙 분석' }} · 아래 1~3단계에 자동 반영됨)</span>
+              </div>
+              <p class="pc-nl-understood__text">{{ result.interpreted_input.summary }}</p>
+              <ul v-if="result.interpreted_input.assumptions?.length" class="pc-nl-assumptions">
+                <li v-for="(a, idx) in result.interpreted_input.assumptions" :key="idx">{{ a }}</li>
+              </ul>
             </div>
           </div>
 
@@ -240,13 +275,54 @@
 
         <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
 
-        <!-- no_match 안내 -->
+        <!-- no_match 안내 + 원클릭 대안 재산출 -->
         <div v-if="result && result.status === 'no_match'" class="pc-card pc-nomatch" role="status">
           <h3>조건을 모두 만족하는 호환 견적을 찾지 못했습니다</h3>
           <p v-for="(q, idx) in result.questions || []" :key="idx" class="pc-muted">{{ q }}</p>
+
+          <div class="pc-nomatch-actions">
+            <button
+              v-if="form.gameTier === 'ultra'"
+              type="button"
+              class="pc-btn pc-btn--primary pc-btn--sm"
+              :disabled="loading"
+              @click="applyLowerTierAndRetry('high')"
+            >
+              고사양(High 144Hz/QHD)로 바로 다시 산출
+            </button>
+            <button
+              v-else-if="form.gameTier === 'high'"
+              type="button"
+              class="pc-btn pc-btn--primary pc-btn--sm"
+              :disabled="loading"
+              @click="applyLowerTierAndRetry('recommended')"
+            >
+              권장 사양(표준)으로 바로 다시 산출
+            </button>
+            <button
+              v-if="form.budgetKrw < 4500000"
+              type="button"
+              class="pc-btn pc-btn--ghost pc-btn--sm"
+              :disabled="loading"
+              @click="applyBudgetBoostAndRetry(500000)"
+            >
+              예산 +50만 원 올려서 다시 산출
+            </button>
+          </div>
+
           <div v-if="result.budget_alternatives?.length" class="pc-alt-box">
             <strong>예산 소폭 초과 대안</strong>
-            <p v-for="(alt, i) in result.budget_alternatives" :key="i">{{ alt.summary }}</p>
+            <div v-for="(alt, i) in result.budget_alternatives" :key="i" class="pc-alt-row">
+              <p style="margin: 0">{{ alt.summary }}</p>
+              <button
+                type="button"
+                class="pc-mini-btn pc-mini-btn--acc"
+                :disabled="loading"
+                @click="applyBudgetAlternative(alt)"
+              >
+                이 대안으로 바로 적용
+              </button>
+            </div>
           </div>
         </div>
 
@@ -273,21 +349,86 @@
                 <div class="pc-grade-badge">{{ activeBuild.grade }}</div>
                 <div style="flex: 1; min-width: 0">
                   <div class="pc-row-between">
-                    <h2 class="pc-build-title">{{ activeBuild.rank }}순위 맞춤 조립 구성</h2>
-                    <button
-                      type="button"
-                      class="pc-mini-btn"
-                      @click="showBuildDetails = !showBuildDetails"
-                    >
-                      {{ showBuildDetails ? '간략히 보기' : '상세 이유 보기' }}
-                    </button>
+                    <div class="pc-title-wrap">
+                      <h2 class="pc-build-title">{{ activeBuild.rank }}순위 맞춤 조립 구성</h2>
+                      <span class="pc-ai-badge">
+                        {{ result?.ai_report_meta?.provider === 'gemini' ? 'Gemini AI 피드백 리포트' : 'AI 맞춤 분석 리포트' }}
+                      </span>
+                    </div>
+                    <div class="pc-head-actions">
+                      <button
+                        type="button"
+                        class="pc-mini-btn pc-mini-btn--acc"
+                        :disabled="saveLoading"
+                        @click="handleSaveBuild"
+                      >
+                        {{ saveLoading ? '저장 중...' : '내 견적함에 저장' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="pc-mini-btn"
+                        @click="copyBuildSummary"
+                      >
+                        {{ copiedNotice ? '복사됨 ✓' : '견적 요약 복사' }}
+                      </button>
+                    </div>
                   </div>
-                  <p class="pc-explanation">{{ buildShortSummary }}</p>
-                  <div v-if="showBuildDetails" class="pc-detail-box">
-                    <p class="pc-detail-text">{{ activeBuild.explanation }}</p>
-                    <ul class="pc-detail-list">
-                      <li v-for="(r, i) in activeBuild.reasons || []" :key="i">{{ r.description }}</li>
+                  <p v-if="saveNotice" class="pc-save-notice" :class="{ 'is-err': saveNoticeError }">
+                    {{ saveNotice }}
+                    <a v-if="saveNeedsLogin" href="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</a>
+                  </p>
+                  <p class="pc-headline">{{ activeBuild.headline || buildShortSummary }}</p>
+                  <p class="pc-explanation">{{ activeBuild.explanation || buildShortSummary }}</p>
+                </div>
+              </div>
+
+              <!-- AI 추천 이유 & 피드백 리포트 -->
+              <div v-if="aiReportLoading || activeBuild.pros?.length || activeBuild.upgrade_tip" class="pc-report-card" :class="{ 'is-loading': aiReportLoading }">
+                <div v-if="aiReportLoading" class="pc-report-loading">
+                  <span class="pc-spinner" aria-hidden="true"></span>
+                  <span>AI가 선택하신 조건과 8부품 구성을 바탕으로 맞춤 피드백 리포트를 작성하고 있습니다...</span>
+                </div>
+                <div class="pc-report-grid">
+                  <div v-if="activeBuild.pros?.length" class="pc-report-col">
+                    <h3 class="pc-report-sub pc-report-sub--pro">왜 이 조립 PC를 추천할까요?</h3>
+                    <ul class="pc-report-list">
+                      <li v-for="(pro, i) in activeBuild.pros" :key="'p-' + i">{{ pro }}</li>
                     </ul>
+                  </div>
+                  <div v-if="activeBuild.cons?.length" class="pc-report-col">
+                    <h3 class="pc-report-sub pc-report-sub--con">구매 전 체크 포인트</h3>
+                    <ul class="pc-report-list pc-report-list--con">
+                      <li v-for="(con, i) in activeBuild.cons" :key="'c-' + i">{{ con }}</li>
+                    </ul>
+                  </div>
+                </div>
+                <p v-if="activeBuild.upgrade_tip" class="pc-upgrade-tip">
+                  <strong>향후 업그레이드 피드백:</strong> {{ activeBuild.upgrade_tip }}
+                </p>
+              </div>
+
+              <!-- 부품군별 예산 배분 시각화 차트 -->
+              <div v-if="budgetBreakdown.total > 0" class="pc-alloc-card" aria-label="예산 배분 시각화">
+                <div class="pc-row-between" style="margin-bottom: 8px">
+                  <strong class="pc-alloc-title">예산 배분 밸런스 (총 {{ formatWon(budgetBreakdown.total) }})</strong>
+                  <span class="pc-alloc-badge">{{ budgetBreakdown.verdict }}</span>
+                </div>
+                <div class="pc-alloc-bar" role="img" :aria-label="budgetBreakdown.ariaLabel">
+                  <div
+                    v-for="seg in budgetBreakdown.segments"
+                    :key="seg.key"
+                    class="pc-alloc-seg"
+                    :class="'pc-alloc-seg--' + seg.key"
+                    :style="{ width: seg.pct + '%' }"
+                    :title="`${seg.label}: ${formatWon(seg.amount)} (${seg.pct}%)`"
+                  ></div>
+                </div>
+                <div class="pc-alloc-legend">
+                  <div v-for="seg in budgetBreakdown.segments" :key="'leg-' + seg.key" class="pc-alloc-item">
+                    <span class="pc-alloc-dot" :class="'pc-alloc-dot--' + seg.key"></span>
+                    <span class="pc-alloc-name">{{ seg.label }}</span>
+                    <strong class="num">{{ seg.pct }}%</strong>
+                    <span class="pc-muted num">({{ formatManWon(seg.amount) }})</span>
                   </div>
                 </div>
               </div>
@@ -407,9 +548,17 @@
 
                 <div v-if="result?.budget_alternatives?.length" class="pc-overrun-box">
                   <strong>예산 소폭 초과 대안</strong>
-                  <p v-for="(alt, idx) in result.budget_alternatives" :key="idx" class="pc-muted">
-                    {{ alt.summary }}
-                  </p>
+                  <div v-for="(alt, idx) in result.budget_alternatives" :key="idx" class="pc-alt-row">
+                    <p class="pc-muted" style="margin: 0">{{ alt.summary }}</p>
+                    <button
+                      type="button"
+                      class="pc-mini-btn pc-mini-btn--acc"
+                      :disabled="loading"
+                      @click="applyBudgetAlternative(alt)"
+                    >
+                      이 대안으로 바로 적용
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -481,6 +630,16 @@
                     <span class="pc-tag" :class="g.passed ? 'pc-tag--ok' : 'pc-tag--err'">
                       {{ formatGameVerdict(g) }}
                     </span>
+                  </div>
+                  <div class="pc-game-gauge-wrap">
+                    <div class="pc-game-gauge">
+                      <div
+                        class="pc-game-gauge__fill"
+                        :class="'is-' + getGameExperienceMeter(g).level"
+                        :style="{ width: getGameExperienceMeter(g).pct + '%' }"
+                      ></div>
+                    </div>
+                    <span class="pc-game-gauge__label">{{ getGameExperienceMeter(g).label }}</span>
                   </div>
                   <p v-if="formatGameEvidence(g)" class="pc-game-evidence">{{ formatGameEvidence(g) }}</p>
                 </div>
@@ -557,6 +716,176 @@
               </button>
             </div>
           </aside>
+        </div>
+      </div>
+
+      <!-- TAB 3: 내 저장 견적함 (public.pc_builds) -->
+      <div v-if="activeTab === 'saved'" class="pc-section">
+        <div class="pc-card">
+          <div class="pc-row-between" style="margin-bottom: 14px">
+            <div>
+              <h2 class="pc-build-title">내 저장 견적함</h2>
+              <p class="pc-muted" style="margin: 4px 0 0">
+                저장한 8부품 견적을 불러와 부품을 교체하거나, 저장 당시 대비 최신 다나와 참고가 변동을 확인할 수 있습니다. (최대 20개)
+              </p>
+            </div>
+            <div class="pc-head-actions">
+              <button
+                v-if="selectedSavedCompareIds.length === 2"
+                type="button"
+                class="pc-btn pc-btn--primary pc-btn--sm"
+                @click="showSavedCompareModal = true"
+              >
+                선택한 2개 견적 나란히 비교하기
+              </button>
+              <button type="button" class="pc-mini-btn" :disabled="savedLoading" @click="fetchSavedBuilds">
+                {{ savedLoading ? '불러오는 중...' : '새로고침' }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="savedAuthRequired" class="pc-empty-box">
+            <p>로그인하시면 맞춤 8부품 견적을 계정에 저장하고 언제든 다시 불러올 수 있습니다.</p>
+            <a href="/login?next=/pc" class="pc-btn pc-btn--primary" style="display: inline-flex; align-items: center; text-decoration: none">
+              로그인하고 내 견적함 보기
+            </a>
+          </div>
+
+          <p v-else-if="savedError" class="pc-alert pc-alert--err" role="alert">{{ savedError }}</p>
+
+          <div v-else-if="!savedLoading && savedBuilds.length === 0" class="pc-empty-box">
+            <p>아직 저장한 조립 PC 견적이 없습니다.</p>
+            <button type="button" class="pc-btn pc-btn--primary" @click="activeTab = 'build'">
+              견적 추천 받으러 가기
+            </button>
+          </div>
+
+          <div v-else class="pc-saved-grid">
+            <article
+              v-for="item in savedBuilds"
+              :key="item.id"
+              class="pc-saved-card"
+              :class="{ 'is-selected': selectedSavedCompareIds.includes(item.id) }"
+            >
+              <div class="pc-row-between">
+                <div class="pc-title-wrap">
+                  <label class="pc-compare-chk" title="2개 선택해 나란히 비교">
+                    <input
+                      type="checkbox"
+                      :checked="selectedSavedCompareIds.includes(item.id)"
+                      :disabled="!selectedSavedCompareIds.includes(item.id) && selectedSavedCompareIds.length >= 2"
+                      @change="toggleSavedCompare(item.id)"
+                    />
+                    <span>비교</span>
+                  </label>
+                  <span class="pc-tag pc-tag--ok">등급 {{ item.grade }}</span>
+                  <strong class="pc-saved-title">{{ item.title }}</strong>
+                </div>
+                <span class="pc-muted" style="font-size: 12px">{{ formatSavedDate(item.created_at) }}</span>
+              </div>
+              <p class="pc-saved-parts">
+                {{ item.cpu_name || 'CPU' }} + {{ item.gpu_name || 'GPU' }}
+              </p>
+              <div class="pc-saved-prices">
+                <div>
+                  <span class="pc-muted">저장 당시 참고가</span>
+                  <strong class="num">{{ formatWon(item.saved_total_krw) }}</strong>
+                </div>
+                <div>
+                  <span class="pc-muted">현재 참고가</span>
+                  <strong class="num">{{ formatWon(item.current_total_krw) }}</strong>
+                  <span
+                    v-if="item.price_diff_krw !== 0"
+                    class="pc-diff-tag"
+                    :class="item.price_diff_krw > 0 ? 'is-up' : 'is-down'"
+                  >
+                    {{ item.price_diff_krw > 0 ? '+' : '' }}{{ formatWon(item.price_diff_krw) }}
+                  </span>
+                </div>
+              </div>
+              <div class="pc-saved-actions">
+                <button type="button" class="pc-btn pc-btn--primary pc-btn--sm" @click="restoreSavedBuild(item)">
+                  견적 불러오기
+                </button>
+                <button type="button" class="pc-mini-btn" @click="handleDeleteSaved(item.id)">
+                  삭제
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 저장 견적 2개 나란히 비교 모달 -->
+    <div v-if="showSavedCompareModal && comparedSavedPair.length === 2" class="pc-modal-bg" role="dialog" aria-modal="true" @click.self="showSavedCompareModal = false">
+      <div class="pc-card pc-modal pc-modal--wide">
+        <div class="pc-row-between" style="margin-bottom: 12px">
+          <h3 style="margin: 0">저장 견적 2개 나란히 비교</h3>
+          <button type="button" class="pc-mini-btn" @click="showSavedCompareModal = false">닫기</button>
+        </div>
+
+        <div class="pc-cmp-summary">
+          <div class="pc-cmp-col">
+            <span class="pc-tag pc-tag--ok">견적 A · 등급 {{ comparedSavedPair[0].grade }}</span>
+            <strong>{{ comparedSavedPair[0].title }}</strong>
+            <div class="num pc-cmp-price">{{ formatWon(comparedSavedPair[0].current_total_krw) }}</div>
+            <div class="pc-muted" style="font-size: 12px">
+              피크 전력 {{ comparedSavedPair[0].compatibility_report?.compatibility?.estimated_peak_w || '—' }}W ·
+              {{ comparedSavedPair[0].compatibility_report?.bottleneck?.status === 'balanced' ? '병목 균형 우수' : '밸런스 확인' }}
+            </div>
+          </div>
+          <div class="pc-cmp-vs">
+            <span>가격 차이</span>
+            <strong class="num">
+              {{ comparedSavedPair[1].current_total_krw - comparedSavedPair[0].current_total_krw >= 0 ? '+' : '' }}{{ formatWon(comparedSavedPair[1].current_total_krw - comparedSavedPair[0].current_total_krw) }}
+            </strong>
+          </div>
+          <div class="pc-cmp-col">
+            <span class="pc-tag pc-tag--ok">견적 B · 등급 {{ comparedSavedPair[1].grade }}</span>
+            <strong>{{ comparedSavedPair[1].title }}</strong>
+            <div class="num pc-cmp-price">{{ formatWon(comparedSavedPair[1].current_total_krw) }}</div>
+            <div class="pc-muted" style="font-size: 12px">
+              피크 전력 {{ comparedSavedPair[1].compatibility_report?.compatibility?.estimated_peak_w || '—' }}W ·
+              {{ comparedSavedPair[1].compatibility_report?.bottleneck?.status === 'balanced' ? '병목 균형 우수' : '밸런스 확인' }}
+            </div>
+          </div>
+        </div>
+
+        <table class="pc-table">
+          <thead>
+            <tr>
+              <th>부품</th>
+              <th>견적 A</th>
+              <th>견적 B</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="cat in categoryOrder"
+              :key="'cmp-' + cat.key"
+              :class="{ 'is-diff': comparedSavedPair[0].parts_snapshot?.[cat.key]?.model_name !== comparedSavedPair[1].parts_snapshot?.[cat.key]?.model_name }"
+            >
+              <td><strong>{{ cat.label }}</strong></td>
+              <td>
+                <div>{{ comparedSavedPair[0].parts_snapshot?.[cat.key]?.model_name || '—' }}</div>
+                <small class="pc-muted num">{{ formatWon(comparedSavedPair[0].parts_snapshot?.[cat.key]?.amount_krw || 0) }}</small>
+              </td>
+              <td>
+                <div>{{ comparedSavedPair[1].parts_snapshot?.[cat.key]?.model_name || '—' }}</div>
+                <small class="pc-muted num">{{ formatWon(comparedSavedPair[1].parts_snapshot?.[cat.key]?.amount_krw || 0) }}</small>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="pc-saved-actions" style="margin-top: 16px">
+          <button type="button" class="pc-btn pc-btn--primary pc-btn--sm" style="flex: 1" @click="showSavedCompareModal = false; restoreSavedBuild(comparedSavedPair[0])">
+            견적 A 불러오기
+          </button>
+          <button type="button" class="pc-btn pc-btn--primary pc-btn--sm" style="flex: 1" @click="showSavedCompareModal = false; restoreSavedBuild(comparedSavedPair[1])">
+            견적 B 불러오기
+          </button>
         </div>
       </div>
     </div>
@@ -640,9 +969,13 @@ import { buildShoppingMallLinks } from '../utils/shopping'
 import { getPcPartFallbackSvg, getPcPartInsight, getPcPartSpecChips } from '../utils/pcPartVisuals'
 import {
   comparePcParts,
+  deleteSavedPcBuild,
+  explainPcBuilds,
   getOwnedPcDiagnosis,
+  listSavedPcBuilds,
   postOwnedPcDiagnosis,
   recommendPcBuilds,
+  savePcBuild,
   swapPcBuildPart
 } from '../api/pc'
 
@@ -651,10 +984,30 @@ const themeStore = useHomeTheme()
 const activeTab = ref('build')
 const step = ref(1)
 const nlText = ref('')
+const nlExamples = [
+  '250만원 몬헌 와일즈 QHD 조용한 게이밍',
+  '300만원 배그+사이버펑크 고사양',
+  '300만원 로컬 AI·코딩용 32GB'
+]
 const loading = ref(false)
+const aiReportLoading = ref(false)
+let explainAbortCtrl = null
 const swapLoading = ref(false)
 const diagLoading = ref(false)
 const errorMsg = ref('')
+
+const saveLoading = ref(false)
+const saveNotice = ref('')
+const saveNoticeError = ref(false)
+const saveNeedsLogin = ref(false)
+const copiedNotice = ref(false)
+
+const savedBuilds = ref([])
+const savedLoading = ref(false)
+const savedError = ref('')
+const savedAuthRequired = ref(false)
+const selectedSavedCompareIds = ref([])
+const showSavedCompareModal = ref(false)
 
 const result = ref(null)
 const builds = ref([])
@@ -752,6 +1105,70 @@ const categoryOrder = [
 
 const activeBuild = computed(() => builds.value[selectedBuildIdx.value] || null)
 
+const budgetBreakdown = computed(() => {
+  const b = activeBuild.value
+  if (!b || !b.parts) return { total: 0, segments: [], verdict: '', ariaLabel: '' }
+  const priceOf = key => {
+    const p = b.parts[key]
+    if (!p || p.is_owned || p.specs_json?.is_igpu) return 0
+    return Number(p.reference_price?.amount_krw) || 0
+  }
+  const gpuAmt = priceOf('gpu')
+  const cpuAmt = priceOf('cpu')
+  const coreAmt = priceOf('motherboard') + priceOf('ram') + priceOf('storage')
+  const supportAmt = priceOf('psu') + priceOf('cooler') + priceOf('case')
+  const total = gpuAmt + cpuAmt + coreAmt + supportAmt
+  if (total <= 0) return { total: 0, segments: [], verdict: '', ariaLabel: '' }
+
+  const raw = [
+    { key: 'gpu', label: '그래픽카드', amount: gpuAmt },
+    { key: 'cpu', label: 'CPU', amount: cpuAmt },
+    { key: 'core', label: '보드·RAM·SSD', amount: coreAmt },
+    { key: 'support', label: '파워·쿨러·케이스', amount: supportAmt }
+  ].filter(s => s.amount > 0)
+
+  let sumPct = 0
+  const segments = raw.map((s, idx) => {
+    const pct = idx === raw.length - 1 ? Math.max(0, 100 - sumPct) : Math.round((s.amount / total) * 100)
+    sumPct += pct
+    return { ...s, pct }
+  })
+
+  const gpuPct = segments.find(s => s.key === 'gpu')?.pct || 0
+  const computePct = gpuPct + (segments.find(s => s.key === 'cpu')?.pct || 0)
+  let verdict = '균형 잡힌 부품 배분'
+  if (form.usage === 'office' || gpuAmt === 0) {
+    verdict = '사무·저소음 내장그래픽 균형 배분'
+  } else if (form.usage === 'gaming') {
+    verdict = gpuPct >= 36 && gpuPct <= 58 ? `게이밍 정석 GPU 투자 비율 (${gpuPct}%)` : `게이밍 핵심 연산 ${computePct}% 집중`
+  } else if (form.usage === 'coding_ai' || form.usage === 'work') {
+    verdict = `작업·AI 핵심 연산(CPU+GPU+메모리) 집중 배분`
+  }
+
+  return {
+    total,
+    segments,
+    verdict,
+    ariaLabel: segments.map(s => `${s.label} ${s.pct}%`).join(', ')
+  }
+})
+
+const comparedSavedPair = computed(() => {
+  if (selectedSavedCompareIds.value.length !== 2) return []
+  return selectedSavedCompareIds.value
+    .map(id => savedBuilds.value.find(item => item.id === id))
+    .filter(Boolean)
+})
+
+function toggleSavedCompare(id) {
+  const idx = selectedSavedCompareIds.value.indexOf(id)
+  if (idx >= 0) {
+    selectedSavedCompareIds.value.splice(idx, 1)
+  } else if (selectedSavedCompareIds.value.length < 2) {
+    selectedSavedCompareIds.value.push(id)
+  }
+}
+
 const buildShortSummary = computed(() => {
   const b = activeBuild.value
   if (!b) return ''
@@ -831,6 +1248,263 @@ function togglePriority(id) {
 
 function selectBuild(idx) {
   selectedBuildIdx.value = idx
+  saveNotice.value = ''
+  saveNeedsLogin.value = false
+}
+
+function applyNlExample(ex) {
+  nlText.value = ex
+  runRecommend(true)
+}
+
+function applyLowerTierAndRetry(nextTier) {
+  form.gameTier = nextTier
+  runRecommend(false)
+}
+
+function applyBudgetBoostAndRetry(deltaKrw) {
+  form.budgetKrw = Math.min(4500000, form.budgetKrw + deltaKrw)
+  runRecommend(false)
+}
+
+function applyBudgetAlternative(alt) {
+  if (!alt?.total_reference_krw) return
+  const nextBudget = Math.min(4500000, Math.ceil(alt.total_reference_krw / 50000) * 50000)
+  form.budgetKrw = Math.max(form.budgetKrw, nextBudget)
+  runRecommend(false)
+}
+
+function getGameExperienceMeter(g) {
+  const gpuReq = Number(g?.checks?.gpu?.required_index || 0)
+  const gpuAct = Number(g?.checks?.gpu?.actual_index || 0)
+  const ratio = gpuReq > 0 ? gpuAct / gpuReq : (g?.passed ? 1.2 : 0.7)
+  if (g?.highest_met_tier === 'ultra' || (g?.passed && ratio >= 1.35)) {
+    return { pct: 96, level: 'ultra', label: '매우 쾌적 · 고주사율 여유' }
+  }
+  if (g?.highest_met_tier === 'high' || (g?.passed && ratio >= 1.1)) {
+    return { pct: 80, level: 'high', label: '쾌적 · QHD/144Hz 안정' }
+  }
+  if (g?.highest_met_tier === 'recommended' || g?.passed) {
+    return { pct: 64, level: 'mid', label: '표준 쾌적 · 권장 사양 충족' }
+  }
+  if (g?.highest_met_tier === 'minimum') {
+    return { pct: 40, level: 'low', label: '최소 구동 · 옵션 타협 권장' }
+  }
+  return { pct: 20, level: 'err', label: '사양 부족 · GPU/RAM 상향 필요' }
+}
+
+function formatSavedDate(iso) {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' })
+  } catch {
+    return ''
+  }
+}
+
+async function handleSaveBuild() {
+  const b = activeBuild.value
+  if (!b || saveLoading.value) return
+  saveLoading.value = true
+  saveNotice.value = ''
+  saveNoticeError.value = false
+  saveNeedsLogin.value = false
+  try {
+    const disp = displayOptions.find(d => d.id === form.displayKey) || displayOptions[1]
+    const usageName = usageOptions.find(u => u.id === form.usage)?.label || '맞춤 PC'
+    const gpuShort = b.parts?.gpu?.specs_json?.is_igpu ? '내장그래픽' : (b.parts?.gpu?.specs_json?.chipset || 'GPU')
+    const defaultTitle = `${usageName} · ${gpuShort} (${formatManWon(b.total_reference_krw)})`
+    await savePcBuild({
+      title: defaultTitle,
+      part_ids: currentPartIds(),
+      keep_owned_part_ids: useKeepOwned.value ? keepOwnedPartIds.value : {},
+      input_snapshot: {
+        usage: form.usage,
+        display_target: { resolution: disp.resolution, refresh_hz: disp.refresh_hz },
+        target_games: [...form.targetGames],
+        game_tier: form.gameTier,
+        budget_max_krw: form.budgetKrw,
+        cpu_brand: form.cpuBrand,
+        spending_intent: form.spendingIntent,
+        priorities: [...form.priorities],
+        nl_text: nlText.value.trim() || null
+      },
+      ai_report: {
+        grade: b.grade,
+        headline: b.headline || null,
+        explanation: b.explanation || null,
+        pros: b.pros || [],
+        cons: b.cons || [],
+        upgrade_tip: b.upgrade_tip || null
+      },
+      model_name: result.value?.ai_report_meta?.model || null
+    })
+    saveNotice.value = '내 견적함에 저장되었습니다! 상단 "내 저장 견적함" 탭에서 언제든 다시 불러올 수 있습니다.'
+    fetchSavedBuilds().catch(() => {})
+  } catch (err) {
+    saveNoticeError.value = true
+    if (err?.status === 401 || err?.code === 'AUTH_REQUIRED') {
+      saveNeedsLogin.value = true
+      saveNotice.value = '견적을 계정에 저장하려면 로그인이 필요합니다.'
+    } else {
+      saveNotice.value = err?.message || '견적 저장 중 오류가 발생했습니다.'
+    }
+  } finally {
+    saveLoading.value = false
+  }
+}
+
+async function copyBuildSummary() {
+  const b = activeBuild.value
+  if (!b) return
+  const lines = [
+    `[기기로움 PC-FIT 맞춤 견적] ${b.headline || `${b.rank}순위 구성`} (등급 ${b.grade})`
+  ]
+  for (const cat of categoryOrder) {
+    const p = b.parts?.[cat.key]
+    if (!p) continue
+    const priceTxt = p.is_owned
+      ? '0원(보유)'
+      : (p.reference_price?.amount_krw > 0 ? formatWon(p.reference_price.amount_krw) : '추가 비용 없음')
+    lines.push(`- ${cat.label}: ${p.model_name} (${priceTxt})`)
+  }
+  lines.push(`총 합계: ${formatWon(b.total_reference_krw)} (다나와 참고가 기준 · 12대 호환성 ${b.compatibility?.is_compatible ? '통과' : '확인 필요'})`)
+  const text = lines.join('\n')
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+    }
+    copiedNotice.value = true
+    setTimeout(() => { copiedNotice.value = false }, 2000)
+  } catch {
+    copiedNotice.value = true
+    setTimeout(() => { copiedNotice.value = false }, 2000)
+  }
+}
+
+async function fetchSavedBuilds() {
+  savedLoading.value = true
+  savedError.value = ''
+  savedAuthRequired.value = false
+  try {
+    const res = await listSavedPcBuilds()
+    savedBuilds.value = res.data?.items || []
+  } catch (err) {
+    if (err?.status === 401 || err?.code === 'AUTH_REQUIRED') {
+      savedAuthRequired.value = true
+      savedBuilds.value = []
+    } else {
+      savedError.value = err?.message || '저장된 견적을 불러오지 못했습니다.'
+    }
+  } finally {
+    savedLoading.value = false
+  }
+}
+
+function switchToSavedTab() {
+  activeTab.value = 'saved'
+  fetchSavedBuilds()
+}
+
+function restoreSavedBuild(item) {
+  if (!item?.parts_snapshot) return
+  const restoredParts = {}
+  for (const [k, p] of Object.entries(item.parts_snapshot)) {
+    if (!p) continue
+    restoredParts[k] = {
+      ...p,
+      specs_json: p.specs_json || {},
+      reference_price: p.amount_krw > 0
+        ? {
+            price_source: 'danawa_reference',
+            price_label: '다나와 참고가',
+            is_reference_price: true,
+            amount_krw: p.amount_krw,
+            product_url: p.product_url || null
+          }
+        : null,
+      alternatives: { cheaper: null, better: null }
+    }
+  }
+  const rep = item.result_json || {}
+  const restoredBuild = {
+    rank: 1,
+    grade: item.grade || rep.grade || 'A',
+    total_reference_krw: item.current_total_krw || item.saved_total_krw || 0,
+    price_label: '다나와 참고가 합계 · 저장 견적 복원',
+    parts: restoredParts,
+    compatibility: item.compatibility_report?.compatibility || { is_compatible: true, issues: [], rules_passed: [] },
+    bottleneck: item.compatibility_report?.bottleneck || { status: 'balanced', percentage: 0, message: '' },
+    game_compatibility: item.compatibility_report?.game_compatibility || [],
+    headline: rep.headline || item.title,
+    explanation: rep.explanation || `${item.title} — 저장한 견적을 불러왔습니다.`,
+    pros: rep.pros || [],
+    cons: rep.cons || [],
+    upgrade_tip: rep.upgrade_tip || null,
+    reasons: []
+  }
+  builds.value = [restoredBuild]
+  selectedBuildIdx.value = 0
+  result.value = { status: 'recommend', builds: [restoredBuild], ai_report_meta: { provider: item.model_name ? 'gemini' : 'deterministic', model: item.model_name || null } }
+  if (item.input_snapshot?.budget_max_krw) form.budgetKrw = item.input_snapshot.budget_max_krw
+  if (item.input_snapshot?.usage) form.usage = item.input_snapshot.usage
+  activeTab.value = 'build'
+  saveNotice.value = `"${item.title}" 저장 견적을 불러왔습니다.`
+  saveNoticeError.value = false
+  saveNeedsLogin.value = false
+}
+
+async function handleDeleteSaved(id) {
+  try {
+    await deleteSavedPcBuild(id)
+    savedBuilds.value = savedBuilds.value.filter(it => it.id !== id)
+    selectedSavedCompareIds.value = selectedSavedCompareIds.value.filter(cid => cid !== id)
+  } catch (err) {
+    savedError.value = err?.message || '견적 삭제 중 오류가 발생했습니다.'
+  }
+}
+
+async function fetchAsyncAiReports(recData) {
+  if (!recData || recData.status !== 'recommend' || !Array.isArray(recData.builds) || !recData.builds.length) return
+  if (typeof explainPcBuilds !== 'function') return
+  if (explainAbortCtrl) {
+    try { explainAbortCtrl.abort() } catch {}
+  }
+  explainAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  aiReportLoading.value = true
+  try {
+    const compactBuilds = recData.builds.map(b => ({
+      rank: b.rank,
+      grade: b.grade,
+      part_ids: Object.fromEntries(Object.entries(b.parts || {}).map(([k, p]) => [k, p?.id])),
+      keep_owned_part_ids: useKeepOwned.value ? keepOwnedPartIds.value : {},
+      reason_codes: (b.reasons || []).map(r => r.code)
+    }))
+    const res = await explainPcBuilds(
+      { constraints: recData.applied_constraints, builds: compactBuilds },
+      explainAbortCtrl?.signal
+    )
+    const reports = res?.data?.reports
+    if (Array.isArray(reports) && reports.length === builds.value.length) {
+      builds.value = builds.value.map((b, idx) => ({
+        ...b,
+        headline: reports[idx].headline || b.headline,
+        explanation: reports[idx].explanation || b.explanation,
+        pros: reports[idx].pros || b.pros,
+        cons: reports[idx].cons || b.cons,
+        upgrade_tip: reports[idx].upgrade_tip || b.upgrade_tip
+      }))
+      if (result.value && res.data.ai_report_meta) {
+        result.value = { ...result.value, ai_report_meta: res.data.ai_report_meta }
+      }
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      // Keep server deterministic report cleanly on transient AI error
+    }
+  } finally {
+    aiReportLoading.value = false
+  }
 }
 
 async function runRecommend(useNaturalLanguage = false) {
@@ -841,6 +1515,7 @@ async function runRecommend(useNaturalLanguage = false) {
     const useNl = useNaturalLanguage === true && Boolean(nlText.value.trim())
     const payload = {
       ...(useNl ? { text: nlText.value.trim() } : {}),
+      defer_ai_report: true,
       hard: {
         usage: form.usage,
         budget_max_krw: form.budgetKrw,
@@ -861,6 +1536,11 @@ async function runRecommend(useNaturalLanguage = false) {
     result.value = res.data
     builds.value = res.data.builds || []
     selectedBuildIdx.value = 0
+
+    // Stage 2: Fetch Gemini AI feedback report asynchronously without blocking 8-part render
+    if (res.data?.ai_report_meta?.status === 'pending' && builds.value.length > 0) {
+      fetchAsyncAiReports(res.data)
+    }
 
     // Sync wizard UI controls when natural language text overrode constraints
     const applied = res.data.applied_constraints
@@ -1128,9 +1808,319 @@ onMounted(() => {
   color: var(--mute, #64748b);
   margin-bottom: 8px;
 }
+.pc-nl-box--locked {
+  opacity: 0.82;
+}
+.pc-nl-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.pc-nl-head .pc-label {
+  margin-bottom: 0;
+}
+.pc-dev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+.pc-nl-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute, #64748b);
+}
 .pc-nl-row {
   display: flex;
   gap: 10px;
+}
+.pc-nl-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pc-ex-chip {
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.28));
+  background: var(--card-inner, rgba(15, 25, 48, 0.05));
+  color: var(--text2, #475569);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pc-ex-chip:hover:not(:disabled) {
+  border-color: var(--acc, #0077ff);
+  color: var(--acc, #0077ff);
+}
+.pc-nl-understood {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.pc-nl-understood__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+.pc-nl-understood__text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #0b1324);
+}
+.pc-nl-assumptions {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--mute, #64748b);
+}
+.pc-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pc-save-notice {
+  margin: 6px 0 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #10b981;
+}
+.pc-save-notice.is-err {
+  color: #f59e0b;
+}
+.pc-inline-link {
+  margin-left: 8px;
+  color: var(--acc, #38bdf8);
+  text-decoration: underline;
+}
+.pc-empty-box {
+  text-align: center;
+  padding: 36px 20px;
+  color: var(--mute, #64748b);
+}
+.pc-saved-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+.pc-saved-card {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.25));
+  background: var(--card-inner, rgba(15, 25, 48, 0.04));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pc-saved-title {
+  font-size: 14.5px;
+}
+.pc-saved-parts {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text2, #475569);
+}
+.pc-saved-prices {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.pc-saved-prices > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pc-diff-tag {
+  font-size: 11px;
+  font-weight: 700;
+}
+.pc-diff-tag.is-up { color: #f87171; }
+.pc-diff-tag.is-down { color: #10b981; }
+.pc-saved-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+.pc-saved-card.is-selected {
+  border-color: var(--acc, #38bdf8);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+.pc-compare-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text2, #475569);
+  cursor: pointer;
+}
+.pc-report-card.is-loading {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.pc-report-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--acc, #38bdf8);
+}
+.pc-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.25);
+  border-top-color: var(--acc, #38bdf8);
+  animation: pc-spin 0.8s linear infinite;
+}
+@keyframes pc-spin {
+  to { transform: rotate(360deg); }
+}
+.pc-alloc-card {
+  margin-bottom: 16px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  background: var(--card-inner, rgba(15, 25, 48, 0.04));
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.22));
+}
+.pc-alloc-title {
+  font-size: 13px;
+}
+.pc-alloc-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.pc-alloc-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.18);
+  gap: 2px;
+}
+.pc-alloc-seg { height: 100%; transition: width 0.25s ease; }
+.pc-alloc-seg--gpu, .pc-alloc-dot--gpu { background: #38bdf8; }
+.pc-alloc-seg--cpu, .pc-alloc-dot--cpu { background: #818cf8; }
+.pc-alloc-seg--core, .pc-alloc-dot--core { background: #34d399; }
+.pc-alloc-seg--support, .pc-alloc-dot--support { background: #fbbf24; }
+.pc-alloc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 9px;
+  font-size: 12px;
+}
+.pc-alloc-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pc-alloc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.pc-modal--wide {
+  max-width: 780px;
+  width: 94vw;
+}
+.pc-cmp-summary {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card-inner, rgba(15, 25, 48, 0.05));
+}
+.pc-cmp-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pc-cmp-price {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--acc, #38bdf8);
+}
+.pc-cmp-vs {
+  text-align: center;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pc-table tr.is-diff td {
+  background: rgba(56, 189, 248, 0.08);
+}
+.pc-nomatch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.pc-alt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.pc-game-gauge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.pc-game-gauge {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+.pc-game-gauge__fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.pc-game-gauge__fill.is-ultra { background: #10b981; }
+.pc-game-gauge__fill.is-high { background: #38bdf8; }
+.pc-game-gauge__fill.is-mid { background: #818cf8; }
+.pc-game-gauge__fill.is-low { background: #f59e0b; }
+.pc-game-gauge__fill.is-err { background: #ef4444; }
+.pc-game-gauge__label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2, #475569);
+  white-space: nowrap;
+}
+.pc-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 .pc-input {
   flex: 1;
@@ -1355,6 +2345,70 @@ onMounted(() => {
 .pc-build-title {
   font-size: 18px;
   margin: 0 0 6px;
+}
+.pc-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pc-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--acc, #38bdf8);
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+}
+.pc-headline {
+  margin: 4px 0 4px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text, #0b1324);
+}
+.pc-report-card {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--card-inner, rgba(15, 25, 48, 0.05));
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.24));
+}
+.pc-report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+}
+.pc-report-sub {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pc-report-sub--pro {
+  color: #10b981;
+}
+.pc-report-sub--con {
+  color: #f59e0b;
+}
+.pc-report-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text2, #475569);
+}
+.pc-report-list li + li {
+  margin-top: 4px;
+}
+.pc-upgrade-tip {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--card-border, rgba(148, 163, 184, 0.25));
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text, #0b1324);
 }
 .pc-explanation {
   font-size: 13.5px;

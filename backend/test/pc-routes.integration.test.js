@@ -165,4 +165,102 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
   assert.equal(noMatchRes.body.data.status, 'no_match');
   assert.equal(noMatchRes.body.data.builds.length, 0);
   assert.ok(Array.isArray(noMatchRes.body.data.questions) && noMatchRes.body.data.questions.length > 0);
+
+  // 9. Natural language interpreted_input + 2-stage defer_ai_report & POST /builds/explain verification
+  const nlRes = await guest('POST', '/pc/builds/recommend', {
+    text: '250만원 몬헌 와일즈 QHD 조용한 게이밍 PC 맞춰줘',
+    defer_ai_report: true
+  }, csrf);
+  assert.equal(nlRes.status, 200);
+  assert.ok(nlRes.body.data.interpreted_input, 'Should return interpreted_input for natural language request');
+  assert.ok(typeof nlRes.body.data.interpreted_input.summary === 'string' && nlRes.body.data.interpreted_input.summary.length > 5);
+  assert.equal(nlRes.body.data.applied_constraints.hard.budget_max_krw, 2500000);
+  assert.equal(nlRes.body.data.ai_report_meta.status, 'pending');
+
+  const explainRes = await guest('POST', '/pc/builds/explain', {
+    constraints: nlRes.body.data.applied_constraints,
+    builds: nlRes.body.data.builds.map(b => ({
+      rank: b.rank,
+      grade: b.grade,
+      part_ids: Object.fromEntries(Object.entries(b.parts).map(([k, p]) => [k, p.id])),
+      reason_codes: b.reasons.map(r => r.code)
+    }))
+  }, csrf);
+  assert.equal(explainRes.status, 200);
+  assert.equal(explainRes.body.data.ai_report_meta.status, 'ready');
+  assert.equal(explainRes.body.data.reports.length, nlRes.body.data.builds.length);
+  assert.ok(typeof explainRes.body.data.reports[0].headline === 'string' && explainRes.body.data.reports[0].headline.length > 5);
+
+  // 10. Saved PC Builds (POST /save, GET /saved, DELETE /saved/:id) using isolated in-memory mock db.query
+  assert.equal((await guest('POST', '/pc/builds/save', { part_ids: partIds }, csrf)).status, 401);
+  assert.equal((await guest('GET', '/pc/builds/saved')).status, 401);
+  assert.equal((await guest('DELETE', '/pc/builds/saved/1', undefined, csrf)).status, 401);
+
+  const memSaved = [];
+  let nextSavedId = 1;
+  const origQuery = db.query;
+  db.query = async (sql, opts = {}) => {
+    const s = String(sql);
+    const r = opts.replacements || {};
+    if (s.includes('COUNT(*)::int AS c FROM public.pc_builds')) {
+      return [[{ c: memSaved.filter(x => x.user_id === r.uid).length }]];
+    }
+    if (s.includes('INSERT INTO public.pc_builds')) {
+      const row = {
+        id: nextSavedId++,
+        user_id: r.uid,
+        status: 'recommend',
+        input_snapshot: JSON.parse(r.input_snapshot),
+        parts_snapshot: JSON.parse(r.parts_snapshot),
+        compatibility_report: JSON.parse(r.compatibility_report),
+        total_reference_krw: r.total_reference_krw,
+        result_json: JSON.parse(r.result_json),
+        model_name: r.model_name,
+        as_of: r.as_of,
+        created_at: r.as_of
+      };
+      memSaved.push(row);
+      return [[{ id: row.id, created_at: row.created_at }]];
+    }
+    if (s.includes('FROM public.pc_builds') && s.includes('ORDER BY created_at DESC')) {
+      return [memSaved.filter(x => x.user_id === r.uid)];
+    }
+    if (s.includes('DELETE FROM public.pc_builds')) {
+      const idx = memSaved.findIndex(x => x.id === r.id && x.user_id === r.uid);
+      if (idx < 0) return [[]];
+      const [removed] = memSaved.splice(idx, 1);
+      return [[{ id: removed.id }]];
+    }
+    return origQuery ? origQuery.call(db, sql, opts) : [[]];
+  };
+
+  try {
+    const memberCsrf = (await member('GET', '/auth/csrf')).body.data.csrf_token;
+    const saveRes = await member('POST', '/pc/builds/save', {
+      title: '내 게이밍 1순위 견적',
+      part_ids: partIds,
+      total_reference_krw: 1, // tampered client price must be ignored by server
+      input_snapshot: { usage: 'gaming', budget_max_krw: 2600000 },
+      ai_report: { grade: 'A', headline: '테스트 헤드라인', pros: ['호환성 통과'] }
+    }, memberCsrf);
+    assert.equal(saveRes.status, 201);
+    assert.equal(saveRes.body.data.title, '내 게이밍 1순위 견적');
+    assert.ok(saveRes.body.data.total_reference_krw > 500000, 'Server must recompute real total_reference_krw');
+
+    const listSaved = await member('GET', '/pc/builds/saved');
+    assert.equal(listSaved.status, 200);
+    assert.equal(listSaved.body.data.total, 1);
+    assert.equal(listSaved.body.data.items[0].title, '내 게이밍 1순위 견적');
+    assert.equal(listSaved.body.data.items[0].price_diff_krw, 0);
+
+    const savedId = saveRes.body.data.id;
+    const delRes = await member('DELETE', `/pc/builds/saved/${savedId}`, undefined, memberCsrf);
+    assert.equal(delRes.status, 200);
+    assert.equal(delRes.body.data.deleted_id, savedId);
+
+    const delAgain = await member('DELETE', `/pc/builds/saved/${savedId}`, undefined, memberCsrf);
+    assert.equal(delAgain.status, 404);
+  } finally {
+    db.query = origQuery;
+  }
 });

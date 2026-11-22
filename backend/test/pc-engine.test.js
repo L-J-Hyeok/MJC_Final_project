@@ -157,3 +157,34 @@ test('4. Protocol-key isolated compareParts, swapBuildPart, diagnoseOwnedPc, and
   }, [baseRec]);
   assert.equal(validAi.length, 1);
 });
+
+test('5. Core 1.5M~3.5M KRW scenarios produce balanced compatible builds and actionable no_match feedback', () => {
+  const coreScenarios = [
+    { name: '게이밍 150만 배그 권장', hard: { usage: 'gaming', budget_max_krw: 1500000, target_games: ['pubg-battlegrounds'], game_tier: 'recommended' } },
+    { name: '게이밍 250만 몬헌 High', hard: { usage: 'gaming', budget_max_krw: 2500000, target_games: ['monster-hunter-wilds'], game_tier: 'high' } },
+    { name: '게이밍 300만 배그+사펑 High', hard: { usage: 'gaming', budget_max_krw: 3000000, target_games: ['pubg-battlegrounds', 'cyberpunk-2077'], game_tier: 'high' } },
+    { name: '작업 200만 영상편집', hard: { usage: 'work', work_subtype: 'video_edit', budget_max_krw: 2000000 } },
+    { name: '코딩/AI 300만', hard: { usage: 'coding_ai', work_subtype: '3d_ai', budget_max_krw: 3000000 } },
+    { name: '원컴방송 220만', hard: { usage: 'stream', budget_max_krw: 2200000 } }
+  ];
+
+  for (const sc of coreScenarios) {
+    const res = pcEngine.recommendPcBuilds({ hard: sc.hard });
+    assert.equal(res.status, 'recommend', `${sc.name} should recommend`);
+    assert.ok(res.builds.length >= 1, `${sc.name} should return at least 1 build`);
+    const top = res.builds[0];
+    assert.equal(top.compatibility.is_compatible, true, `${sc.name} must pass 12-rule compatibility`);
+    assert.ok(top.total_reference_krw <= sc.hard.budget_max_krw, `${sc.name} must stay within budget`);
+    if (sc.hard.usage === 'coding_ai') {
+      assert.ok(top.parts.gpu.specs_json.relative_perf_index >= 100, `coding_ai 3M should pair a modern mid-high GPU, got ${top.parts.gpu.model_name}`);
+    }
+  }
+
+  // Actionable feedback when ultra tier exceeds budget
+  const ultraNoMatch = pcEngine.recommendPcBuilds({
+    hard: { usage: 'gaming', budget_max_krw: 4000000, target_games: ['pubg-battlegrounds', 'cyberpunk-2077'], game_tier: 'ultra' }
+  });
+  assert.equal(ultraNoMatch.status, 'no_match');
+  assert.ok(ultraNoMatch.questions.length >= 2, 'Should provide minimum budget info and lower-tier suggestion');
+  assert.ok(ultraNoMatch.questions.some(q => q.includes('고사양(High 144Hz/QHD)')), 'Should suggest High tier alternative within budget');
+});
