@@ -18,7 +18,7 @@
 | **완료** | 개인화 배제 4분류 객관적 기기 비교 API 및 `/compare` UI | 완료 | `기기 1 우세 / 기기 2 우세 / 동등 / 비교 불가` 배지 + 실측 비교 표 ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) 유지) |
 | **완료** | 알고리즘 전 구간 심층 점검(버그 수정·품질 개선·리팩토링) | 완료 | `excluded_brands`, `exclude_foldable`, `value_focus`, `nl-parser.js` 순환참조 제거 등 |
 | **완료** | 게임 최소·권장·상급 사양 평가·실 DB 연동 보정 & 랭킹·대안 연결 | 완료 | [game-requirements.js](../backend/services/game-requirements.js), [003-game-requirements.sql](../backend/db/migrations/postgres/003-game-requirements.sql) 기준 |
-| **완료** | 공용 Supabase DB 신규 테이블 생성 & 실측/게임 사양 데이터 적재 | 완료 (`ea3746d`) | `games` 25 / `game_platforms` 43 / `game_requirements` 65 / `catalog_performance_measurements` 231 / `smartphone_performance_measurements` 167 ([PERFORMANCE_DB_STATUS_2026_11_19.md](PERFORMANCE_DB_STATUS_2026_11_19.md)) |
+| **완료** | 공용 Supabase DB 신규 테이블 생성 & 실측/게임 사양 데이터 적재 | 완료 (`ea3746d`) | `games` 25 / `game_platforms` 43 / `game_requirements` 65 / `catalog_performance_measurements` 231 / `smartphone_performance_measurements` 167 ([DEVICE_DATA_MANAGEMENT.md](DEVICE_DATA_MANAGEMENT.md)) |
 | **운영** | 스마트폰 `purchase_verified` 24h 가격 갱신(선택) & 배포 전 격리 DB(`RUN_ISOLATED_DB_TESTS=1`) 통합 검증 | 운영/배포 전 | `retained_observation: true`로 42종(95옵션) 추천은 정상 동작; `purchase_verified` 갱신·격리 DB `POST` 3건·`/compare` 다크모드 표 가독성 참고 |
 
 ---
@@ -172,7 +172,7 @@ node --test test/recommendation-ui.test.cjs test/compare-ui.test.cjs test/unifie
   - `catalog_performance_measurements` 231건([import-catalog-performance.js](../backend/scripts/import-catalog-performance.js)), `smartphone_performance_measurements` 167건([import-smartphone-performance.js](../backend/scripts/import-smartphone-performance.js)) 적재 완료
 
 ### 5.2 운영·배포 전 확인 항목
-- [ ] **스마트폰 24시간 실시간 실구매가(`purchase_verified`) 갱신 (선택/운영)** ([PRICE_POLICY.md](PRICE_POLICY.md) · [PERFORMANCE_DB_STATUS_2026_11_19.md](PERFORMANCE_DB_STATUS_2026_11_19.md))
+- [ ] **스마트폰 24시간 실시간 실구매가(`purchase_verified`) 갱신 (선택/운영)** ([DEVICE_DATA_MANAGEMENT.md](DEVICE_DATA_MANAGEMENT.md))
   - 현재도 `retained_observation: true` 정책으로 42종(95옵션) 추천이 정상 동작하나, 24시간 내 최신 `purchase_verified` 배지가 필요할 때는 격리 DB 쓰기 검증 후 [collect-live-danawa-prices.js](../backend/scripts/collect-live-danawa-prices.js) 실행
 - [ ] **배포 전 격리 DB 실 통합 테스트(`RUN_ISOLATED_DB_TESTS=1`) & 로그인 E2E**
   - 격리 테스트 PostgreSQL 환경에서 DB 쓰기 포함 통합 테스트 3건(`recommendation.test.js`, `catalog-recommendation.test.js`, `catalog-upgrade.test.js`) 실행 및 로그인 후 브라우저 추천 저장 확인

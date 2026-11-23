@@ -1,0 +1,132 @@
+name: Refresh Danawa Prices
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Execution mode (default: plan — read-only, no external requests, no DB writes)'
+        required: true
+        default: 'plan'
+        type: choice
+        options:
+          - plan
+          - live-dry-run
+          - apply
+      categories:
+        description: 'Target categories (all or comma-separated: smartphone,tablet,laptop,smartwatch,earbuds,speaker)'
+        required: true
+        default: 'all'
+        type: string
+      include_fresh:
+        description: 'Re-query smartphone groups whose 24h TTL has not yet expired (for daily refresh cycles)'
+        required: false
+        default: false
+        type: boolean
+      max_requests:
+        description: 'Hard cap on external Danawa search requests per run'
+        required: true
+        default: '200'
+        type: string
+      dedupe_window_minutes:
+        description: 'Same-cycle restart deduplication window in minutes (default: 120)'
+        required: true
+        default: '120'
+        type: string
+      terms_confirmed_ref:
+        description: 'Verified Danawa terms confirmation reference (required for live-dry-run and apply)'
+        required: false
+        default: ''
+        type: string
+      permission_ref:
+        description: 'Verified DB write approval reference (required for apply)'
+        required: false
+        default: ''
+        type: string
+  # Schedule is intentionally DISABLED until Danawa periodic collection terms are confirmed.
+  # Target schedule after confirmation: daily 09:17 Asia/Seoul (00:17 UTC)
+  # schedule:
+  #   - cron: '17 0 * * *'
+
+concurrency:
+  group: refresh-danawa-prices-shared-db
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-danawa-prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: production
+      DB_DIALECT: ${{ secrets.DB_DIALECT }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      DANAWA_RETRY_ENABLED: 'false'
+      DANAWA_DEBUG: 'false'
+      DANAWA_ROTATE_UA: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Verify Supabase PostgreSQL connection & TLS CA
+        run: npm run db:check
+
+      - name: Run Danawa price refresh (${{ inputs.mode || 'plan' }})
+        env:
+          INPUT_MODE: ${{ inputs.mode || 'plan' }}
+          INPUT_CATEGORIES: ${{ inputs.categories || 'all' }}
+          INPUT_INCLUDE_FRESH: ${{ inputs.include_fresh }}
+          INPUT_MAX_REQUESTS: ${{ inputs.max_requests || '200' }}
+          INPUT_DEDUPE_WINDOW_MINUTES: ${{ inputs.dedupe_window_minutes || '120' }}
+          INPUT_TERMS_REF: ${{ inputs.terms_confirmed_ref }}
+          INPUT_PERMISSION_REF: ${{ inputs.permission_ref }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            "--categories=${INPUT_CATEGORIES}"
+            "--max-requests=${INPUT_MAX_REQUESTS}"
+            "--dedupe-window-minutes=${INPUT_DEDUPE_WINDOW_MINUTES}"
+            "--rotation-seed=${GITHUB_RUN_NUMBER:-0}"
+          )
+          if [ "${INPUT_INCLUDE_FRESH}" = "true" ]; then
+            ARGS+=("--include-fresh")
+          fi
+
+          if [ "${INPUT_MODE}" = "plan" ]; then
+            ARGS+=("--plan")
+          elif [ "${INPUT_MODE}" = "live-dry-run" ]; then
+            ARGS+=("--live" "--dry-run" "--terms-confirmed-ref=${INPUT_TERMS_REF}")
+          elif [ "${INPUT_MODE}" = "apply" ]; then
+            ARGS+=(
+              "--live"
+              "--apply"
+              "--target-db=${DB_NAME}"
+              "--terms-confirmed-ref=${INPUT_TERMS_REF}"
+              "--permission-ref=${INPUT_PERMISSION_REF}"
+            )
+          else
+            echo "Unsupported mode: ${INPUT_MODE}" >&2
+            exit 1
+          fi
+
+          node scripts/refresh-danawa-prices.js "${ARGS[@]}"

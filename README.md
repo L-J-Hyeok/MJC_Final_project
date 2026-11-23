@@ -291,6 +291,22 @@ npm run serve
 
 ## 14. 주요 문서 안내
 
+### 기기 DB·가격 데이터 관리
+
+기기로움 서비스의 기기 데이터베이스 관리, 실측 성능 데이터 구축, 가격 수집·검증 정책 및 데이터 보완 작업 이력을 아래 문서에서 통합 관리합니다.
+
+- [기기 DB·가격 데이터 통합 관리 가이드](docs/DEVICE_DATA_MANAGEMENT.md)
+  - 6개 제품군의 기기 DB 데이터 관리
+  - 모델·SKU 데이터 검증 및 보완 기준
+  - 실측 성능 데이터 수집·등록 현황
+  - 다나와 등 가격 정보 수집·검증 정책
+  - 가격 유효기간 및 갱신 처리
+  - 데이터 등록 및 중복 방지 절차
+  - 기존 데이터 개선 작업 이력과 미해결 사항
+  - GitHub Actions 기반 6개 제품군 다나와 가격 자동 갱신 운영 절차 (`.github/workflows/refresh-danawa-prices.yml`, 현재 수동 `plan` 기본·정기 예약 비활성화 상태)
+
+### 기타 기술 문서
+
 | 문서 | 역할 |
 |---|---|
 | [AGENTS.md](AGENTS.md) | AI 에이전트 공통 개발 규칙 및 보안·격리 지침 |
@@ -298,6 +314,5 @@ npm run serve
 | [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md) | 프론트엔드 화면별 API 연동 및 비교 디자인 유지 가이드 |
 | [docs/DB_SCHEMA.md](docs/DB_SCHEMA.md) | Supabase PostgreSQL 15개 운영 테이블 및 보안·복구 가이드 |
 | [docs/DATA_COLLECTION_GUIDE.md](docs/DATA_COLLECTION_GUIDE.md) | 6개 제품군 데이터 수집 규격, CSV 작성, Import 절차 |
-| [docs/PRICE_POLICY.md](docs/PRICE_POLICY.md) | 마지막 관측 가격 유지, 24시간 신선도, 다나와 수집·추이·관리자 수동 가격 정책 |
 | [docs/CATALOG_FIELD_MAP.md](docs/CATALOG_FIELD_MAP.md) | 6개 제품군 DB 컬럼·`JSONB`·추천/비교/업그레이드 엔진 매핑 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 기기 비교 화면 기존 팀 디자인 보존 기준 |

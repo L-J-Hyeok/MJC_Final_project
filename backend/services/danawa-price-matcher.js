@@ -144,7 +144,7 @@ const QUALIFIER_TOKENS = [
   { key: 'lite', pattern: /\b(lite)\b|라이트(?!\s*(?:골드|블루|그린))/i },
   { key: 'special_edition', pattern: /special\s*edition|스페셜\s*에디션/i },
   { key: 'trifold', pattern: /\btrifold\b|트라이\s*폴드/i },
-  { key: 'e_suffix', pattern: /\b(?:16|17|18)e\b/i },
+  { key: 'e_suffix', pattern: /\b(?:16|17|18)\s*e\b/i },
 ];
 
 const KOREAN_SAMSUNG_MODEL_SUFFIXES = new Set(['N', 'S', 'K', 'L']);

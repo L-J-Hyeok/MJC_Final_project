@@ -600,86 +600,160 @@ async function persistDanawaReferenceObservations(db, referenceOffers = [], opti
 
   const { Op } = require('sequelize');
   const now = parseValidDate(options.now) || new Date();
+  const hasCustomDedupeWindow = Number.isFinite(options.dedupeWindowMs) && options.dedupeWindowMs >= 0;
+  const dedupeWindowMs = hasCustomDedupeWindow ? Number(options.dedupeWindowMs) : TWENTY_FOUR_HOURS_MS;
+  const perTargetTransaction = options.perTargetTransaction === true;
+  const beforeEachWrite = typeof options.beforeEachWrite === 'function' ? options.beforeEachWrite : null;
+  const beforeInsert = typeof options.beforeInsert === 'function' ? options.beforeInsert : null;
+  const beforeCommit = typeof options.beforeCommit === 'function' ? options.beforeCommit : null;
+
   let insertedCount = 0;
   let updatedPriceCount = 0;
   let skippedDuplicatesCount = 0;
   const insertedRecords = [];
+  const failures = [];
+  const seenRunKeys = new Set();
 
-  await db.transaction(async (transaction) => {
-    const sortedOffers = [...referenceOffers].sort((left, right) => {
-      const id = offer => String(offer.payload?.variant_id ?? offer.variant_id ?? offer.variant?.variant_id ?? offer.variant?.id ?? '');
-      return id(left).localeCompare(id(right));
-    });
-    for (const ref of sortedOffers) {
-      const p = ref.payload || (ref.variant_id ? ref : mapDanawaReferenceToObservationPayload(ref.refPrice || ref, ref.variant || ref, options));
-      if (!p || !p.variant_id || !Number.isSafeInteger(Number(p.amount_krw)) || Number(p.amount_krw) <= 0) continue;
-      const observedAt = parseValidDate(p.observed_at);
-      const expiresAt = parseValidDate(p.expires_at);
-      if (!observedAt || !expiresAt || observedAt > now || expiresAt <= now
-        || expiresAt - observedAt > TWENTY_FOUR_HOURS_MS) continue;
+  const sortedOffers = [...referenceOffers].sort((left, right) => {
+    const id = offer => String(offer.payload?.variant_id ?? offer.variant_id ?? offer.variant?.variant_id ?? offer.variant?.id ?? '');
+    return id(left).localeCompare(id(right));
+  });
 
-      const variantsModel = db.models.smartphone_variants;
-      if (variantsModel) await variantsModel.findByPk(p.variant_id, { transaction, lock: transaction.LOCK.UPDATE });
+  const persistSingle = async (ref, transaction) => {
+    const p = ref.payload || (ref.variant_id ? ref : mapDanawaReferenceToObservationPayload(ref.refPrice || ref, ref.variant || ref, options));
+    if (!p || !p.variant_id || !Number.isSafeInteger(Number(p.amount_krw)) || Number(p.amount_krw) <= 0) return { outcome: 'ignored' };
+    const observedAt = parseValidDate(p.observed_at);
+    const expiresAt = parseValidDate(p.expires_at);
+    if (!observedAt || !expiresAt || observedAt > now || expiresAt <= now
+      || expiresAt - observedAt > TWENTY_FOUR_HOURS_MS) return { outcome: 'ignored' };
 
-      const latestActive = await PriceObservationModel.findOne({
-        where: {
-          variant_id: p.variant_id,
-          source_name: p.source_name || DEFAULT_SOURCE_NAME,
-          seller_name: DANAWA_REFERENCE_LABEL,
-          expires_at: { [Op.gt]: now },
-          observed_at: { [Op.lte]: now },
-          ...(p.conditions_text?.match(/\[scope:[a-z_]+\]$/)
-            ? { conditions_text: { [Op.like]: '%'+p.conditions_text.match(/\[scope:[a-z_]+\]$/)[0] } }
-            : {}),
+    const runKey = `${p.variant_id}\u0000${p.source_name || DEFAULT_SOURCE_NAME}\u0000${p.amount_krw}\u0000${p.source_url}\u0000${p.conditions_text || ''}`;
+    if (seenRunKeys.has(runKey)) {
+      return { outcome: 'skipped', runKey };
+    }
 
-        },
-        order: [['observed_at', 'DESC'], ['id', 'DESC']],
-        transaction,
-        lock: transaction.LOCK.UPDATE,
-      });
+    if (perTargetTransaction && db.getDialect?.() === 'postgres' && typeof db.query === 'function') {
+      await db.query("SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '15s';", { transaction });
+    }
 
-      if (latestActive) {
-        if (Number(latestActive.amount_krw) === Number(p.amount_krw)
-          && latestActive.source_url === p.source_url && latestActive.conditions_text === p.conditions_text
-          && new Date(latestActive.expires_at) - new Date(latestActive.observed_at) <= TWENTY_FOUR_HOURS_MS) {
-          skippedDuplicatesCount += 1;
-          continue;
-        }
-        updatedPriceCount += 1;
-      }
+    const variantsModel = db.models.smartphone_variants;
+    if (variantsModel) await variantsModel.findByPk(p.variant_id, { transaction, lock: transaction.LOCK.UPDATE });
 
-      const createData = {
+    const scopeMatch = p.conditions_text?.match(/\[scope:[a-z_]+\]$/);
+    const latestActive = await PriceObservationModel.findOne({
+      where: {
         variant_id: p.variant_id,
         source_name: p.source_name || DEFAULT_SOURCE_NAME,
-        source_url: p.source_url,
         seller_name: DANAWA_REFERENCE_LABEL,
-        amount_krw: Number(p.amount_krw),
-        shipping_krw: null,
-        observed_at: p.observed_at,
-        expires_at: p.expires_at,
-        conditions_text: p.conditions_text,
-        unconditional: false,
-        in_stock: false,
-        is_new: true,
-        is_unlocked: true,
-      };
+        ...(hasCustomDedupeWindow ? {} : { expires_at: { [Op.gt]: now } }),
+        observed_at: { [Op.lte]: now },
+        ...(scopeMatch
+          ? { conditions_text: { [Op.like]: '%' + scopeMatch[0] } }
+          : {}),
+      },
+      order: [['observed_at', 'DESC'], ['id', 'DESC']],
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
 
-      if (PriceObservationModel.rawAttributes?.price_metadata_json) {
-        createData.price_metadata_json = {
-          version: 1,
-          price_type: 'danawa_reference',
-          product_code: p.product_code || null,
-          danawa_product_url: p.source_url,
-          is_reference_price: true,
-          warning: DANAWA_REFERENCE_WARNING,
-        };
+    let isPriceUpdate = false;
+    if (latestActive) {
+      const latestObservedAt = new Date(latestActive.observed_at);
+      const ageMs = observedAt.getTime() - latestObservedAt.getTime();
+      const withinDedupeWindow = hasCustomDedupeWindow
+        ? (ageMs >= 0 && ageMs < dedupeWindowMs)
+        : (new Date(latestActive.expires_at) - latestObservedAt <= TWENTY_FOUR_HOURS_MS);
+      if (Number(latestActive.amount_krw) === Number(p.amount_krw)
+        && latestActive.source_url === p.source_url
+        && latestActive.conditions_text === p.conditions_text
+        && withinDedupeWindow) {
+        return { outcome: 'skipped', runKey };
       }
-
-      const created = await PriceObservationModel.create(createData, { transaction });
-      insertedCount += 1;
-      insertedRecords.push(created);
+      isPriceUpdate = true;
     }
-  });
+
+    const createData = {
+      variant_id: p.variant_id,
+      source_name: p.source_name || DEFAULT_SOURCE_NAME,
+      source_url: p.source_url,
+      seller_name: DANAWA_REFERENCE_LABEL,
+      amount_krw: Number(p.amount_krw),
+      shipping_krw: null,
+      observed_at: p.observed_at,
+      expires_at: p.expires_at,
+      conditions_text: p.conditions_text,
+      unconditional: false,
+      in_stock: false,
+      is_new: true,
+      is_unlocked: true,
+    };
+
+    if (PriceObservationModel.rawAttributes?.price_metadata_json) {
+      createData.price_metadata_json = {
+        version: 1,
+        price_type: 'danawa_reference',
+        product_code: p.product_code || null,
+        danawa_product_url: p.source_url,
+        is_reference_price: true,
+        warning: DANAWA_REFERENCE_WARNING,
+      };
+    }
+
+    if (beforeInsert) await beforeInsert();
+    const created = await PriceObservationModel.create(createData, { transaction });
+    if (beforeCommit) await beforeCommit();
+    return { outcome: 'inserted', runKey, created, isPriceUpdate };
+  };
+
+  const applyOutcome = (res) => {
+    if (!res || res.outcome === 'ignored') return;
+    if (res.runKey) seenRunKeys.add(res.runKey);
+    if (res.outcome === 'skipped') {
+      skippedDuplicatesCount += 1;
+    } else if (res.outcome === 'inserted') {
+      if (res.isPriceUpdate) updatedPriceCount += 1;
+      insertedCount += 1;
+      insertedRecords.push(res.created);
+    }
+  };
+
+  if (perTargetTransaction) {
+    for (const ref of sortedOffers) {
+      try {
+        if (beforeEachWrite) await beforeEachWrite();
+        const res = await db.transaction(async (transaction) => persistSingle(ref, transaction));
+        applyOutcome(res);
+      } catch (err) {
+        if (err && (err.code === 'ADVISORY_LOCK_LOST' || err.code === 'MAX_RUNTIME_REACHED')) {
+          err.partialResult = {
+            applied: true,
+            stoppedEarly: true,
+            stopReason: err.code,
+            insertedCount,
+            updatedPriceCount,
+            skippedDuplicatesCount,
+            insertedRecords,
+            failures,
+          };
+          throw err;
+        }
+        failures.push({
+          variant_id: String(ref.payload?.variant_id ?? ref.variant_id ?? ref.variant?.variant_id ?? ''),
+          code: err?.original?.code || err?.code || 'PERSIST_ERROR',
+        });
+      }
+    }
+  } else {
+    const batchOutcomes = [];
+    await db.transaction(async (transaction) => {
+      for (const ref of sortedOffers) {
+        if (beforeEachWrite) await beforeEachWrite();
+        const res = await persistSingle(ref, transaction);
+        batchOutcomes.push(res);
+      }
+    });
+    for (const res of batchOutcomes) applyOutcome(res);
+  }
 
   return {
     applied: true,
@@ -687,6 +761,7 @@ async function persistDanawaReferenceObservations(db, referenceOffers = [], opti
     updatedPriceCount,
     skippedDuplicatesCount,
     insertedRecords,
+    failures,
   };
 }
 

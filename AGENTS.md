@@ -94,7 +94,7 @@
 | [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md) | 프론트엔드 라우팅, 상태 관리, 비교 디자인 유지 원칙, API 연동 가이드 |
 | [docs/DB_SCHEMA.md](docs/DB_SCHEMA.md) | Supabase PostgreSQL 15개 운영 테이블 구조 및 보안·복구 가이드 |
 | [docs/DATA_COLLECTION_GUIDE.md](docs/DATA_COLLECTION_GUIDE.md) | 조원용 6개 제품군 데이터 수집 규격, CSV 작성, Import 절차 |
-| [docs/PRICE_POLICY.md](docs/PRICE_POLICY.md) | 마지막 관측 가격 유지, 24시간 신선도, 다나와 수집·추이·관리자 수동 가격 정책 |
+| [docs/DEVICE_DATA_MANAGEMENT.md](docs/DEVICE_DATA_MANAGEMENT.md) | 기기 DB·가격 정책, 24시간 신선도, 다나와 수집·추이·실측 성능 DB 현황 및 작업 이력 통합 관리 기준 |
 | [docs/CATALOG_FIELD_MAP.md](docs/CATALOG_FIELD_MAP.md) | 6개 제품군 DB 컬럼·`JSONB`·추천/비교/업그레이드 엔진 매핑 기준 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 기기 비교 화면 기존 팀 디자인 보존 기준 문서 |
 | [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | 기능별 테스트 명세 및 추천 품질 평가 기준 |

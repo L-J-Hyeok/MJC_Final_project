@@ -534,3 +534,117 @@ test('PostgreSQL compatibility: salesChannel JSONB syntax and strict boolean ref
   assert.strictEqual(createdRows[0].is_new, true);
   assert.strictEqual(createdRows[0].is_unlocked, true);
 });
+
+test('e_suffix qualifier distinguishes iPhone 16/17/18 base models from spaced and compact e variants', () => {
+  const makeVariant = (modelName, modelNumber) => ({
+    brand: 'apple',
+    model_name: modelName,
+    domestic_model_number: modelNumber,
+    storage_gb: 256,
+    ram_gb: 8,
+    color: '블랙',
+  });
+  const makeItem = (productName, pcode = '106746263') => ({
+    productCode: pcode,
+    productName,
+    maker: 'APPLE',
+    minPrice: 1258990,
+    danawaProductUrl: `https://prod.danawa.com/info/?pcode=${pcode}`,
+  });
+
+  const iphone17 = makeVariant('iPhone 17', 'A3520');
+  const iphone17e = makeVariant('iPhone 17e', 'A3634');
+  const iphone16 = makeVariant('iPhone 16', 'A3287');
+  const iphone16e = makeVariant('iPhone 16e', 'A3409');
+  const iphone18 = makeVariant('iPhone 18', 'A3800');
+  const iphone18e = makeVariant('iPhone 18e', 'A3801');
+
+  // 1. "아이폰 17 e" -> iPhone 17 매칭 거부
+  const spaced17eOn17 = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 17 e 256GB , 자급제 (블랙)'),
+    iphone17,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(spaced17eOn17.matched, false);
+  assert.equal(spaced17eOn17.reasons[0], 'MODEL_QUALIFIER_CONFLICT:e_suffix');
+
+  // 2. "아이폰17e" -> iPhone 17 매칭 거부
+  const compact17eOn17 = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰17e 256GB , 자급제 (블랙)'),
+    iphone17,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(compact17eOn17.matched, false);
+  assert.equal(compact17eOn17.reasons[0], 'MODEL_QUALIFIER_CONFLICT:e_suffix');
+
+  // 3. "iPhone 17" -> iPhone 17 매칭 허용
+  const base17On17 = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰17 256GB , 자급제 (블랙)', '106700001'),
+    iphone17,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(base17On17.matched, true);
+
+  // 4. "iPhone 17e" / "아이폰 17 e" -> iPhone 17e 매칭 허용
+  const compact17eOn17e = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰17e 256GB , 자급제 (블랙)'),
+    iphone17e,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(compact17eOn17e.matched, true);
+
+  const spaced17eOn17e = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 17 e 256GB , 자급제 (블랙)'),
+    iphone17e,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(spaced17eOn17e.matched, true);
+
+  // 5. iPhone 16 / 16e 구분
+  const spaced16eOn16 = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 16 e 256GB , 자급제 (블랙)', '99900016'),
+    iphone16,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(spaced16eOn16.matched, false);
+  assert.equal(spaced16eOn16.reasons[0], 'MODEL_QUALIFIER_CONFLICT:e_suffix');
+
+  const spaced16eOn16e = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 16 e 256GB , 자급제 (블랙)', '99900016'),
+    iphone16e,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(spaced16eOn16e.matched, true);
+
+  const base16On16e = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 16 256GB , 자급제 (블랙)', '99900017'),
+    iphone16e,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(base16On16e.matched, false);
+  assert.equal(base16On16e.reasons[0], 'MODEL_NAME_MISMATCH');
+
+  // 6. iPhone 18 / 18e 구분
+  const spaced18eOn18 = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 18 e 256GB , 자급제 (블랙)', '99900018'),
+    iphone18,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(spaced18eOn18.matched, false);
+  assert.equal(spaced18eOn18.reasons[0], 'MODEL_QUALIFIER_CONFLICT:e_suffix');
+
+  const spaced18eOn18e = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 18 e 256GB , 자급제 (블랙)', '99900018'),
+    iphone18e,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(spaced18eOn18e.matched, true);
+
+  const base18On18e = matcher.matchDanawaItemToVariant(
+    makeItem('APPLE 아이폰 18 256GB , 자급제 (블랙)', '99900019'),
+    iphone18e,
+    { requireDomesticModelNumber: false }
+  );
+  assert.equal(base18On18e.matched, false);
+  assert.equal(base18On18e.reasons[0], 'MODEL_NAME_MISMATCH');
+});

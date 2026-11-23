@@ -1266,77 +1266,142 @@ async function persistCatalogDanawaObservations(db, skuReports = [], options = {
     };
   }
 
+  const dedupeWindowMs = Number.isFinite(options.dedupeWindowMs) && options.dedupeWindowMs >= 0
+    ? Number(options.dedupeWindowMs)
+    : 24 * 60 * 60 * 1000;
+  const perTargetTransaction = options.perTargetTransaction === true;
+  const beforeEachWrite = typeof options.beforeEachWrite === 'function' ? options.beforeEachWrite : null;
+  const beforeInsert = typeof options.beforeInsert === 'function' ? options.beforeInsert : null;
+  const beforeCommit = typeof options.beforeCommit === 'function' ? options.beforeCommit : null;
+
   let insertedCount = 0;
   let skippedDuplicatesCount = 0;
+  const failures = [];
+  const seenRunKeys = new Set();
 
-  await db.transaction(async transaction => {
-    for (const report of ready) {
-      const p = report.observation_payload;
-      catalogValidation.validatePrice(p);
+  const persistSingle = async (report, transaction) => {
+    const p = report.observation_payload;
+    catalogValidation.validatePrice(p);
 
-      // Lock parent SKU to prevent concurrent duplicate writes
-      const [skuRows] = await db.query(
-        'SELECT id, model_id FROM catalog_skus WHERE id = :sku_id AND model_id = :model_id FOR UPDATE',
-        { replacements: { sku_id: p.sku_id, model_id: p.model_id }, transaction }
-      );
-      if (!skuRows || skuRows.length !== 1) {
-        throw Object.assign(new Error(`CATALOG_SKU_NOT_FOUND:${p.sku_id}`), { code: 'CATALOG_SKU_NOT_FOUND' });
-      }
-
-      // Skip if latest normal observation for this SKU already has identical seller, amount, and URL within 24h
-      const [latestRows] = await db.query(
-        `SELECT id, seller_name, amount_minor, product_url, observed_at
-         FROM catalog_price_observations
-         WHERE model_id = :model_id AND sku_id = :sku_id AND currency = :currency AND status = 'normal'
-         ORDER BY observed_at DESC, id DESC
-         LIMIT 1`,
-        { replacements: { model_id: p.model_id, sku_id: p.sku_id, currency: p.currency }, transaction }
-      );
-
-      if (latestRows && latestRows.length > 0) {
-        const latest = latestRows[0];
-        const ageMs = Date.parse(p.observed_at) - Date.parse(latest.observed_at);
-        if (
-          latest.seller_name === p.seller_name &&
-          Number(latest.amount_minor) === Number(p.amount_minor) &&
-          latest.product_url === p.product_url &&
-          ageMs >= 0 &&
-          ageMs < 24 * 60 * 60 * 1000
-        ) {
-          skippedDuplicatesCount += 1;
-          continue;
-        }
-      }
-
-      // Append-only INSERT (never specify generated target_key; never overwrite/delete historical rows)
-      await db.query(
-        `INSERT INTO catalog_price_observations
-           (model_id, sku_id, price_group_id, seller_name, amount_minor, currency, product_url, observed_at, checked_at, status)
-         VALUES
-           (:model_id, :sku_id, NULL, :seller_name, :amount_minor, :currency, :product_url, :observed_at, :checked_at, 'normal')`,
-        {
-          replacements: {
-            model_id: p.model_id,
-            sku_id: p.sku_id,
-            seller_name: p.seller_name,
-            amount_minor: p.amount_minor,
-            currency: p.currency,
-            product_url: p.product_url,
-            observed_at: p.observed_at,
-            checked_at: p.checked_at,
-          },
-          transaction,
-        }
-      );
-      insertedCount += 1;
+    const runKey = `${p.model_id}\u0000${p.sku_id}\u0000${p.seller_name}\u0000${p.amount_minor}\u0000${p.currency}\u0000${p.product_url}`;
+    if (seenRunKeys.has(runKey)) {
+      return { outcome: 'skipped', runKey };
     }
-  });
+
+    if (perTargetTransaction && db.getDialect?.() === 'postgres') {
+      await db.query("SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '15s';", { transaction });
+    }
+
+    // Lock parent SKU to prevent concurrent duplicate writes
+    const [skuRows] = await db.query(
+      'SELECT id, model_id FROM catalog_skus WHERE id = :sku_id AND model_id = :model_id FOR UPDATE',
+      { replacements: { sku_id: p.sku_id, model_id: p.model_id }, transaction }
+    );
+    if (!skuRows || skuRows.length !== 1) {
+      throw Object.assign(new Error(`CATALOG_SKU_NOT_FOUND:${p.sku_id}`), { code: 'CATALOG_SKU_NOT_FOUND' });
+    }
+
+    // Skip if latest normal observation for this SKU already has identical seller, amount, and URL within dedupeWindowMs
+    const [latestRows] = await db.query(
+      `SELECT id, seller_name, amount_minor, product_url, observed_at
+       FROM catalog_price_observations
+       WHERE model_id = :model_id AND sku_id = :sku_id AND currency = :currency AND status = 'normal'
+       ORDER BY observed_at DESC, id DESC
+       LIMIT 1`,
+      { replacements: { model_id: p.model_id, sku_id: p.sku_id, currency: p.currency }, transaction }
+    );
+
+    if (latestRows && latestRows.length > 0) {
+      const latest = latestRows[0];
+      const ageMs = Date.parse(p.observed_at) - Date.parse(latest.observed_at);
+      if (
+        latest.seller_name === p.seller_name &&
+        Number(latest.amount_minor) === Number(p.amount_minor) &&
+        latest.product_url === p.product_url &&
+        ageMs >= 0 &&
+        ageMs < dedupeWindowMs
+      ) {
+        return { outcome: 'skipped', runKey };
+      }
+    }
+
+    if (beforeInsert) await beforeInsert();
+    // Append-only INSERT (never specify generated target_key; never overwrite/delete historical rows)
+    await db.query(
+      `INSERT INTO catalog_price_observations
+         (model_id, sku_id, price_group_id, seller_name, amount_minor, currency, product_url, observed_at, checked_at, status)
+       VALUES
+         (:model_id, :sku_id, NULL, :seller_name, :amount_minor, :currency, :product_url, :observed_at, :checked_at, 'normal')`,
+      {
+        replacements: {
+          model_id: p.model_id,
+          sku_id: p.sku_id,
+          seller_name: p.seller_name,
+          amount_minor: p.amount_minor,
+          currency: p.currency,
+          product_url: p.product_url,
+          observed_at: p.observed_at,
+          checked_at: p.checked_at,
+        },
+        transaction,
+      }
+    );
+    if (beforeCommit) await beforeCommit();
+    return { outcome: 'inserted', runKey };
+  };
+
+  const applyOutcome = (res) => {
+    if (!res) return;
+    if (res.runKey) seenRunKeys.add(res.runKey);
+    if (res.outcome === 'skipped') skippedDuplicatesCount += 1;
+    else if (res.outcome === 'inserted') insertedCount += 1;
+  };
+
+  if (perTargetTransaction) {
+    for (const report of ready) {
+      try {
+        if (beforeEachWrite) await beforeEachWrite();
+        const res = await db.transaction(async transaction => persistSingle(report, transaction));
+        applyOutcome(res);
+      } catch (err) {
+        if (err && (err.code === 'ADVISORY_LOCK_LOST' || err.code === 'MAX_RUNTIME_REACHED')) {
+          err.partialResult = {
+            applied: true,
+            stoppedEarly: true,
+            stopReason: err.code,
+            insertedCount,
+            skippedDuplicatesCount,
+            totalConsidered: ready.length,
+            failures,
+          };
+          throw err;
+        }
+        failures.push({
+          category_code: report.category_code || null,
+          model_id: String(report.model_id || ''),
+          sku_id: String(report.sku_id || ''),
+          code: err?.original?.code || err?.code || 'PERSIST_ERROR',
+        });
+      }
+    }
+  } else {
+    const batchOutcomes = [];
+    await db.transaction(async transaction => {
+      for (const report of ready) {
+        if (beforeEachWrite) await beforeEachWrite();
+        const res = await persistSingle(report, transaction);
+        batchOutcomes.push(res);
+      }
+    });
+    for (const res of batchOutcomes) applyOutcome(res);
+  }
 
   return {
     applied: true,
     insertedCount,
     skippedDuplicatesCount,
     totalConsidered: ready.length,
+    failures,
   };
 }
 

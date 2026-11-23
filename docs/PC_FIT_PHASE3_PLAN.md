@@ -94,7 +94,7 @@ sequenceDiagram
   ```
 - **효과**:
   - 발표 전날 또는 주 1회 명령 한 번으로 다나와 최신 참고가·이미지를 Supabase `pc_part_price_observations`에 적재
-  - 기존 유효 가격은 매칭 실패 시에도 `retained_observation: true`로 보존([PRICE_POLICY.md](PRICE_POLICY.md) 준수)
+  - 기존 유효 가격은 매칭 실패 시에도 `retained_observation: true`로 보존([DEVICE_DATA_MANAGEMENT.md](DEVICE_DATA_MANAGEMENT.md) 준수)
   - `내 저장 견적함`의 **"저장 당시 vs 현재가 변동"** 배지가 실제 시세 변동을 반영
 
 ---

@@ -11,8 +11,12 @@ const phoneSync = require('../services/danawa-price-sync');
 const SLEEP_MS = 800;
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-function parseArgs(argv) {
+function parseArgs(argv = []) {
   const opts = {
+    mode: 'plan',
+    plan: false,
+    live: false,
+    dryRun: false,
     newOnly: false,
     missingOnly: false,
     includeNewSmartphones: false,
@@ -28,7 +32,10 @@ function parseArgs(argv) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--new-only') opts.newOnly = true;
+    if (arg === '--plan') opts.plan = true;
+    else if (arg === '--live') opts.live = true;
+    else if (arg === '--dry-run') opts.dryRun = true;
+    else if (arg === '--new-only') opts.newOnly = true;
     else if (arg === '--missing-only') opts.missingOnly = true;
     else if (arg === '--include-new-smartphones') opts.includeNewSmartphones = true;
     else if (arg === '--category' && argv[i + 1]) opts.category = argv[++i];
@@ -37,15 +44,60 @@ function parseArgs(argv) {
     else if (arg === '--apply' && argv[i + 1]) {
       opts.apply = true;
       opts.targetDb = argv[++i];
+    } else if (arg.startsWith('--permission-ref=')) {
+      opts.permissionRef = arg.slice('--permission-ref='.length).trim();
     } else if (arg === '--permission-ref' && argv[i + 1]) {
-      opts.permissionRef = argv[++i];
+      opts.permissionRef = argv[++i].trim();
     } else if (arg === '--out' && argv[i + 1]) {
       opts.outPath = path.resolve(argv[++i]);
     } else if (arg === '--quiet') {
       opts.quiet = true;
+    } else {
+      throw Object.assign(new Error(`Unknown CLI option: ${arg}`), { code: 'UNKNOWN_CLI_OPTION' });
     }
   }
+
+  if (opts.plan && (opts.live || opts.apply)) {
+    throw Object.assign(new Error('--plan cannot be combined with --live or --apply'), { code: 'CONFLICTING_CLI_OPTIONS' });
+  }
+  if (opts.dryRun && opts.apply) {
+    throw Object.assign(new Error('--dry-run cannot be combined with --apply'), { code: 'CONFLICTING_CLI_OPTIONS' });
+  }
+  if (opts.apply && !opts.live) {
+    throw Object.assign(new Error('--apply requires explicit --live'), { code: 'LIVE_REQUIRED_FOR_APPLY' });
+  }
+  if (opts.apply && (!opts.permissionRef || opts.permissionRef.length < 3)) {
+    throw Object.assign(new Error('--apply requires --permission-ref'), { code: 'WRITE_PERMISSION_REF_REQUIRED' });
+  }
+
+  if (opts.apply) opts.mode = 'apply';
+  else if (opts.live) opts.mode = 'live-dry-run';
+  else opts.mode = 'plan';
+
   return opts;
+}
+
+async function buildCatalogPlan(db, opts = {}) {
+  const skus = await catalogSync.loadCatalogSkusForDanawaSync(db, {
+    newOnly: opts.newOnly,
+    missingPriceOnly: opts.missingOnly,
+    category: opts.category,
+    limit: opts.limit,
+  });
+  const hardwareGroups = new Set(skus.map(s => catalogSync.buildHardwareConfigKey(s)));
+  const byCategory = {};
+  for (const s of skus) {
+    byCategory[s.category_code] = (byCategory[s.category_code] || 0) + 1;
+  }
+  return {
+    mode: 'plan',
+    executedLiveRequest: false,
+    dbWritesAttempted: 0,
+    totalSkus: skus.length,
+    totalHardwareGroups: hardwareGroups.size,
+    estimatedMaxQueries: hardwareGroups.size * 2,
+    byCategory,
+  };
 }
 
 async function dryRunNewPendingSmartphones(db, now, sleepMs) {
@@ -169,6 +221,15 @@ async function main() {
   const db = await connection.connect();
   const now = new Date();
 
+  if (opts.mode === 'plan') {
+    const plan = await buildCatalogPlan(db, opts);
+    console.log(JSON.stringify({
+      ...plan,
+      evaluatedAt: now.toISOString(),
+    }, null, 2));
+    return;
+  }
+
   const commonReport = await catalogSync.runCatalogDanawaDryRun({
     db,
     now,
@@ -245,4 +306,4 @@ if (require.main === module) {
     .finally(() => connection.close());
 }
 
-module.exports = { parseArgs, dryRunNewPendingSmartphones };
+module.exports = { parseArgs, buildCatalogPlan, dryRunNewPendingSmartphones };
