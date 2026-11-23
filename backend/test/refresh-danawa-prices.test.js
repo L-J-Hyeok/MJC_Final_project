@@ -3,12 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 // Module import alone must NOT trigger any external requests or DB writes
 const refresh = require('../scripts/refresh-danawa-prices');
 const liveCollector = require('../scripts/collect-live-danawa-prices');
 const catalogCollector = require('../scripts/collect-catalog-danawa-prices');
+const phoneMatcher = require('../services/danawa-price-matcher');
 const phoneSync = require('../services/danawa-price-sync');
 const catalogSync = require('../services/catalog-danawa-price-sync');
 
@@ -354,14 +356,23 @@ test('Advisory lock busy and lock-lost mid-write abort remaining DB writes immed
   assert.equal(writeAttempts, 1); // 1st committed, 2nd halted immediately on lock loss
 });
 
-test('GitHub Actions workflow enforces manual plan default, disabled schedule, concurrency, and minimal secrets', () => {
+test('GitHub Actions workflow enforces schedule gated solely by PRICE_AUTO_REFRESH_ENABLED, manual plan default, rotation state cache, concurrency, and minimal secrets', () => {
   const ymlPath = path.resolve(__dirname, '../../.github/workflows/refresh-danawa-prices.yml');
   const yml = fs.readFileSync(ymlPath, 'utf8');
   assert.match(yml, /workflow_dispatch:/);
   assert.match(yml, /default:\s*'plan'/);
+  assert.match(yml, /^\s+schedule:/m);
+  assert.match(yml, /cron:\s*'17 0 \* \* \*'/); // 09:17 KST (00:17 UTC)
+  assert.match(yml, /vars\.PRICE_AUTO_REFRESH_ENABLED\s*==\s*'true'/);
+  assert.match(yml, /PRICE_AUTO_REFRESH_ENABLED:\s*\$\{\{\s*vars\.PRICE_AUTO_REFRESH_ENABLED\s*\|\|\s*'false'\s*\}\}/);
+  assert.match(yml, /github\.event_name\s*==\s*'workflow_dispatch'\s*\|\|\s*vars\.PRICE_AUTO_REFRESH_ENABLED\s*==\s*'true'/);
+  assert.match(yml, /actions\/cache\/restore@v4/);
+  assert.match(yml, /actions\/cache\/save@v4/);
+  assert.match(yml, /danawa-refresh-state\.json/);
+  assert.match(yml, /--sleep-ms=/);
+  assert.match(yml, /default:\s*'15000'/);
   assert.match(yml, /cancel-in-progress:\s*false/);
   assert.match(yml, /timeout-minutes:/);
-  assert.doesNotMatch(yml, /^\s+schedule:/m); // schedule must remain commented out / disabled
   assert.doesNotMatch(yml, /GEMINI_API_KEY|SESSION_SECRET/);
   assert.doesNotMatch(yml, /git\s+(commit|push)/i);
   assert.match(yml, /DANAWA_RETRY_ENABLED:\s*'false'/);
@@ -437,7 +448,7 @@ test('P1-2: nested err.upstreamResult.httpStatus 403/429 halts searches, while t
   assert.equal(refresh.isExternalBlockError(errParse), false);
 });
 
-test('P1-3 & P1-4: smartphone excludes exact_color & abnormal premium; catalog holds >150% abnormal premium', async () => {
+test('P1-3 & P1-4: smartphone accepts color-agnostic listing as capacity_common with original color/link while rejecting abnormal premium; catalog holds >150% abnormal premium', async () => {
   const mockDb = {
     getDialect: () => 'postgres',
     async query(sql, qOpts) {
@@ -453,7 +464,7 @@ test('P1-3 & P1-4: smartphone excludes exact_color & abnormal premium; catalog h
             variant_id: 90001001,
             storage_gb: 256,
             ram_gb: 12,
-            color: '아이스블루',
+            color: '네이비',
             launch_price_krw: 1155000,
           },
         ]);
@@ -482,7 +493,8 @@ test('P1-3 & P1-4: smartphone excludes exact_color & abnormal premium; catalog h
     },
   };
 
-  // Smartphone returns exact_color only + abnormal 5,000,000 KRW; Catalog returns 5,000,000 KRW vs 1,290,000 launch
+  // Smartphone returns different-color valid listing (아이스블루 vs rep_color 네이비) + abnormal 5,000,000 KRW;
+  // Catalog returns 5,000,000 KRW vs 1,290,000 launch.
   const res = await refresh.runDanawaPriceRefresh(
     refresh.parseRefreshArgs([
       '--live', '--dry-run', '--categories=smartphone,laptop', '--sleep-ms=0',
@@ -508,9 +520,12 @@ test('P1-3 & P1-4: smartphone excludes exact_color & abnormal premium; catalog h
     }
   );
 
-  // Smartphone: exact_color excluded (not promoted) and 5M rejected as abnormal premium
-  assert.equal(res.smartphone.matchedCount, 0);
-  assert.equal(res.smartphone.heldExactColorCount, 1);
+  // Smartphone: color-agnostic common policy accepts 아이스블루 as capacity_common, records original color + link, rejects 5M
+  assert.equal(res.smartphone.matchedCount, 1);
+  assert.equal(res.smartphone.matchedOffers[0].amount_krw, 1090000);
+  assert.equal(res.smartphone.matchedOffers[0].color_scope, 'capacity_common');
+  assert.equal(res.smartphone.matchedOffers[0].original_listing_color, '아이스블루');
+  assert.equal(res.smartphone.matchedOffers[0].danawa_product_url, 'https://prod.danawa.com/info/?pcode=77700001');
   // Catalog: 5M > 1.29M * 1.5 -> held as abnormal premium, not ready for storage
   assert.equal(res.catalog.byCategory.laptop.heldPremiumSkus, 1);
   assert.equal(res.catalog.matchedReadyCount, 0);
@@ -929,4 +944,542 @@ test('Codex 2nd-review P2-1, P2-2, P2-3 & lock beforeInsert: partial commit coun
   assert.equal(applyRes.persistence.smartphone.insertedCount, 1); // exact committed count preserved!
   assert.equal(applyRes.persistence.smartphone.stoppedEarly, true);
   assert.equal(stored.length, 1);
+});
+
+test('Auto-refresh gate (PRICE_AUTO_REFRESH_ENABLED): unset/false skips scheduled runs with 0 DB/HTTP activity; true allows scheduled run; manual dispatch works when OFF', async () => {
+  // 1. Unit checks for evaluateAutoRefreshGate
+  const unsetGate = refresh.evaluateAutoRefreshGate({ eventName: 'schedule', enabledValue: undefined });
+  assert.equal(unsetGate.shouldExecute, false);
+  assert.equal(unsetGate.enabled, false);
+  assert.equal(unsetGate.reason, 'AUTO_REFRESH_VAR_UNSET');
+
+  const falseGate = refresh.evaluateAutoRefreshGate({ eventName: 'schedule', enabledValue: 'false' });
+  assert.equal(falseGate.shouldExecute, false);
+  assert.equal(falseGate.enabled, false);
+  assert.equal(falseGate.reason, 'AUTO_REFRESH_DISABLED');
+
+  const invalidGate = refresh.evaluateAutoRefreshGate({ eventName: 'schedule', enabledValue: '1' });
+  assert.equal(invalidGate.shouldExecute, false);
+  assert.equal(invalidGate.reason, 'AUTO_REFRESH_DISABLED');
+
+  const trueGate = refresh.evaluateAutoRefreshGate({ eventName: 'schedule', enabledValue: 'true' });
+  assert.equal(trueGate.shouldExecute, true);
+  assert.equal(trueGate.enabled, true);
+  assert.equal(trueGate.reason, 'AUTO_REFRESH_ENABLED');
+
+  const manualOffGate = refresh.evaluateAutoRefreshGate({ eventName: 'workflow_dispatch', enabledValue: 'false' });
+  assert.equal(manualOffGate.shouldExecute, true);
+  assert.equal(manualOffGate.isScheduled, false);
+  assert.equal(manualOffGate.reason, 'MANUAL_EXECUTION');
+
+  // 2. End-to-end runDanawaPriceRefresh with --scheduled + unset / false -> 0 DB queries, 0 HTTP calls, 0 writes
+  let dbQueried = 0;
+  let httpCalls = 0;
+  let writes = 0;
+  const untouchedDb = {
+    getDialect: () => 'postgres',
+    models: {
+      price_observations: { create: async () => { writes += 1; } },
+      catalog_price_observations: { create: async () => { writes += 1; } },
+    },
+    async query() {
+      dbQueried += 1;
+      return [[]];
+    },
+  };
+
+  const scheduledApplyArgs = refresh.parseRefreshArgs([
+    '--scheduled', '--live', '--apply', '--target-db=postgres',
+    '--categories=smartphone', '--sleep-ms=0',
+    '--terms-confirmed-ref=SCHEDULE-AUTO-REFRESH-TERMS',
+    '--permission-ref=SCHEDULE-AUTO-REFRESH-ENABLED',
+  ]);
+
+  const skippedUnset = await refresh.runDanawaPriceRefresh(scheduledApplyArgs, {
+    db: untouchedDb,
+    env: { GITHUB_EVENT_NAME: 'schedule' },
+    searchFn: async () => { httpCalls += 1; return { items: [] }; },
+  });
+  assert.equal(skippedUnset.status, 'skipped_auto_refresh_disabled');
+  assert.equal(skippedUnset.skipped, true);
+  assert.equal(skippedUnset.skipReason, 'AUTO_REFRESH_VAR_UNSET');
+  assert.equal(skippedUnset.executedLiveRequest, false);
+  assert.equal(skippedUnset.dbWritesAttempted, 0);
+  assert.equal(dbQueried, 0);
+  assert.equal(httpCalls, 0);
+  assert.equal(writes, 0);
+
+  const skippedFalse = await refresh.runDanawaPriceRefresh(scheduledApplyArgs, {
+    db: untouchedDb,
+    env: { GITHUB_EVENT_NAME: 'schedule', PRICE_AUTO_REFRESH_ENABLED: 'false' },
+    searchFn: async () => { httpCalls += 1; return { items: [] }; },
+  });
+  assert.equal(skippedFalse.status, 'skipped_auto_refresh_disabled');
+  assert.equal(skippedFalse.skipReason, 'AUTO_REFRESH_DISABLED');
+  assert.equal(dbQueried, 0);
+  assert.equal(httpCalls, 0);
+  assert.equal(writes, 0);
+
+  // 3. Scheduled with PRICE_AUTO_REFRESH_ENABLED=true passes gate and runs
+  const enabledDb = {
+    getDialect: () => 'postgres',
+    async query(sql, qOpts) {
+      const wrap = rows => (qOpts?.type ? rows : [rows]);
+      if (sql.includes('current_database()')) return wrap([{ name: 'postgres' }]);
+      if (sql.includes('information_schema.columns')) return wrap([{ column_name: 'review_status' }]);
+      if (sql.includes('FROM smartphones s')) {
+        return wrap([{
+          smartphone_id: 1, brand: 'samsung', model_name: 'Galaxy S25', domestic_model_number: 'SM-S931N',
+          variant_id: 101, storage_gb: 256, ram_gb: 12, color: '네이비', launch_price_krw: 1155000,
+        }]);
+      }
+      return wrap([]);
+    },
+  };
+  const scheduledDryArgs = refresh.parseRefreshArgs([
+    '--scheduled', '--live', '--dry-run', '--categories=smartphone', '--sleep-ms=0',
+    '--terms-confirmed-ref=SCHEDULE-AUTO-REFRESH-TERMS',
+  ]);
+  const enabledRes = await refresh.runDanawaPriceRefresh(scheduledDryArgs, {
+    db: enabledDb,
+    env: { GITHUB_EVENT_NAME: 'schedule', PRICE_AUTO_REFRESH_ENABLED: 'true' },
+    searchFn: async () => {
+      httpCalls += 1;
+      return { items: [{ productCode: '99100001', productName: '삼성전자 갤럭시 S25 SM-S931N 256GB 자급제 실버 쉐도우', minPrice: 1050000, maker: '삼성전자' }] };
+    },
+  });
+  assert.equal(enabledRes.status, 'success');
+  assert.equal(enabledRes.autoRefreshGate.shouldExecute, true);
+  assert.equal(enabledRes.autoRefreshGate.enabled, true);
+  assert.equal(httpCalls, 1);
+  assert.equal(enabledRes.persistence.smartphone.applied, false);
+
+  // 4. Manual workflow_dispatch plan runs cleanly even when PRICE_AUTO_REFRESH_ENABLED=false, with 0 HTTP & 0 writes
+  const manualPlanRes = await refresh.runDanawaPriceRefresh(
+    refresh.parseRefreshArgs(['--categories=smartphone']),
+    {
+      db: enabledDb,
+      env: { GITHUB_EVENT_NAME: 'workflow_dispatch', PRICE_AUTO_REFRESH_ENABLED: 'false' },
+    }
+  );
+  assert.equal(manualPlanRes.mode, 'plan');
+  assert.equal(manualPlanRes.status, 'success');
+  assert.equal(manualPlanRes.executedLiveRequest, false);
+  assert.equal(manualPlanRes.dbWritesAttempted, 0);
+});
+
+test('Smartphone color-agnostic matching accepts different colors & same-base Samsung SKU with original color/link while blocking similar models & disqualifiers', () => {
+  const s25Variant = {
+    variant_id: '90001001',
+    smartphone_id: '90000124',
+    brand: 'samsung',
+    model_name: 'Galaxy S25',
+    domestic_model_number: 'SM-S931N',
+    storage_gb: 256,
+    ram_gb: 12,
+    color: '네이비',
+    launch_price_krw: 1155000,
+  };
+
+  const commonOpts = {
+    requireDomesticModelNumber: false,
+    allowSpecificColorAsCommon: true,
+    forceCapacityCommon: true,
+  };
+
+  // Different color (실버 쉐도우 vs 네이비) + full domestic color SKU SM-S931NZSEKOO -> accepted as capacity_common
+  const diffColorMatch = phoneMatcher.matchDanawaItemToVariant({
+    productCode: '77755501',
+    productName: '삼성전자 갤럭시 S25 SM-S931NZSEKOO 12GB 256GB 자급제 실버 쉐도우',
+    minPrice: 1080000,
+    danawaProductUrl: 'https://prod.danawa.com/info/?pcode=77755501',
+    maker: '삼성전자',
+  }, s25Variant, commonOpts);
+  assert.equal(diffColorMatch.matched, true);
+  assert.equal(diffColorMatch.matchDetails.colorScope, 'capacity_common');
+  assert.equal(diffColorMatch.matchDetails.originalListingColor, '실버 쉐도우');
+
+  const refPrice = phoneSync.buildDanawaReferencePrice(diffColorMatch, s25Variant, { isMock: false });
+  assert.equal(refPrice.color_scope, 'capacity_common');
+  assert.equal(refPrice.original_listing_color, '실버 쉐도우');
+  assert.equal(refPrice.danawa_product_url, 'https://prod.danawa.com/info/?pcode=77755501');
+  const obsPayload = phoneSync.mapDanawaReferenceToObservationPayload(refPrice, s25Variant);
+  assert.match(obsPayload.conditions_text, /\[color_origin:실버 쉐도우\]/);
+  assert.match(obsPayload.conditions_text, /\[scope:capacity_common\]/);
+  assert.equal(obsPayload.source_url, 'https://prod.danawa.com/info/?pcode=77755501');
+
+  // Similar-name other models must be strictly blocked
+  const plusReject = phoneMatcher.matchDanawaItemToVariant({
+    productCode: '77755502',
+    productName: '삼성전자 갤럭시 S25+ SM-S936N 256GB 자급제 실버',
+    minPrice: 1290000,
+    maker: '삼성전자',
+  }, s25Variant, commonOpts);
+  assert.equal(plusReject.matched, false);
+
+  const ultraReject = phoneMatcher.matchDanawaItemToVariant({
+    productCode: '77755503',
+    productName: '삼성전자 갤럭시 S25 울트라 256GB 자급제 블랙',
+    minPrice: 1590000,
+    maker: '삼성전자',
+  }, s25Variant, commonOpts);
+  assert.equal(ultraReject.matched, false);
+
+  // Used / carrier / overseas / wrong storage / wrong RAM must be strictly blocked
+  for (const badTitle of [
+    '삼성전자 갤럭시 S25 SM-S931N 256GB 자급제 중고 민트급',
+    '삼성전자 갤럭시 S25 SM-S931N 256GB SKT 번호이동 선택약정',
+    '삼성전자 갤럭시 S25 256GB 자급제 해외직구 글로벌판',
+    '삼성전자 갤럭시 S25 SM-S931N 512GB 자급제 블랙',
+    '삼성전자 갤럭시 S25 SM-S931N 16GB/256GB 자급제 블랙',
+  ]) {
+    const res = phoneMatcher.matchDanawaItemToVariant({
+      productCode: '77755509',
+      productName: badTitle,
+      minPrice: 1050000,
+      maker: '삼성전자',
+    }, s25Variant, commonOpts);
+    assert.equal(res.matched, false, `Expected rejection for: ${badTitle}`);
+  }
+});
+
+test('Laptop CPU/GPU strict verification blocks 226V vs 228V, Arc 130V vs Arc 140V, RTX mismatches, and ambiguous configs', () => {
+  const book5Pro226v = {
+    sku_id: '501',
+    model_id: '501',
+    category_code: 'laptop',
+    brand: 'Samsung',
+    model_name: 'Galaxy Book5 Pro 14',
+    model_number: 'NT940XHA-KC51G',
+    manufacturer_part_number: 'NT940XHA-KC51G',
+    ram_gb: 16,
+    storage_gb: 512,
+    options_json: { cpu: 'Intel Core Ultra 5 226V', gpu: 'Intel Arc Graphics' },
+    specs_json: { cpu: 'Intel Core Ultra 5 226V', gpu: 'Intel Arc Graphics' },
+  };
+
+  const mkLaptopItem = (productCode, productName, minPrice, maker) => ({
+    productCode,
+    productName,
+    minPrice,
+    danawaProductUrl: `https://prod.danawa.com/info/?pcode=${productCode}`,
+    category: '860|869',
+    maker,
+  });
+
+  // Valid 226V + Arc 130V passes
+  const ok226v = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66001', '삼성전자 갤럭시북5 프로 14 NT940XHA-KC51G 코어 울트라5 226V Arc 130V 16GB 512GB', 1790000, '삼성전자'),
+    book5Pro226v
+  );
+  assert.equal(ok226v.matched, true);
+
+  // 226V vs 228V MUST be blocked
+  const mismatch228v = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66002', '삼성전자 갤럭시북5 프로 14 NT940XHA-KC51G 코어 울트라5 228V 16GB 512GB', 1890000, '삼성전자'),
+    book5Pro226v
+  );
+  assert.equal(mismatch228v.matched, false);
+  assert.equal(mismatch228v.exclusionCategory, 'cpu_mismatch');
+  assert.match(mismatch228v.reasons[0], /226V.*228V/);
+
+  // Arc 130V (implied by 226V) vs Arc 140V MUST be blocked
+  const mismatchArc140v = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66003', '삼성전자 갤럭시북5 프로 14 NT940XHA-KC51G 코어 울트라5 226V Arc 140V 16GB 512GB', 1850000, '삼성전자'),
+    book5Pro226v
+  );
+  assert.equal(mismatchArc140v.matched, false);
+  assert.equal(mismatchArc140v.exclusionCategory, 'gpu_mismatch');
+  assert.match(mismatchArc140v.reasons[0], /130V.*140V/);
+
+  // Ambiguous multi-CPU listing ("226V/228V") MUST be blocked
+  const ambiguousCpu = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66004', '삼성전자 갤럭시북5 프로 14 NT940XHA-KC51G 226V/228V 16GB 512GB', 1790000, '삼성전자'),
+    book5Pro226v
+  );
+  assert.equal(ambiguousCpu.matched, false);
+  assert.equal(ambiguousCpu.exclusionCategory, 'cpu_ambiguous');
+
+  // Zenbook S 14 (258V + Arc 140V): Arc 130V MUST be blocked; 258V + Arc 140V passes
+  const zenbook258v = {
+    sku_id: '502',
+    model_id: '502',
+    category_code: 'laptop',
+    brand: 'ASUS',
+    model_name: 'ASUS Zenbook S 14',
+    model_number: 'UX5406SA-PV153W',
+    manufacturer_part_number: 'UX5406SA-PV153W',
+    ram_gb: 32,
+    storage_gb: 1024,
+    options_json: { cpu: 'Intel Core Ultra 7 258V', gpu: 'Intel Arc 140V' },
+    specs_json: { cpu: 'Intel Core Ultra 7 258V', gpu: 'Intel Arc 140V' },
+  };
+  const zenbookBadArc = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66005', 'ASUS 젠북 S 14 UX5406SA-PV153W 울트라7 258V Arc 130V 32GB 1TB', 2190000, 'ASUS'),
+    zenbook258v
+  );
+  assert.equal(zenbookBadArc.matched, false);
+  assert.equal(zenbookBadArc.exclusionCategory, 'gpu_mismatch');
+
+  const zenbookOk = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66006', 'ASUS 젠북 S 14 UX5406SA-PV153W 울트라7 258V Arc 140V 32GB 1TB', 2190000, 'ASUS'),
+    zenbook258v
+  );
+  assert.equal(zenbookOk.matched, true);
+
+  // Gaming laptop RTX 4060 vs RTX 4070 & iGPU laptop vs RTX 4050 MUST be blocked
+  const victus4060 = {
+    sku_id: '503',
+    model_id: '503',
+    category_code: 'laptop',
+    brand: 'HP',
+    model_name: 'HP Victus 16',
+    model_number: '16-r0094TX',
+    manufacturer_part_number: '16-r0094TX',
+    ram_gb: 16,
+    storage_gb: 512,
+    options_json: { cpu: 'Intel Core i5-13500HX', gpu: 'NVIDIA GeForce RTX 4060' },
+    specs_json: { cpu: 'Intel Core i5-13500HX', gpu: 'NVIDIA GeForce RTX 4060' },
+  };
+  const victusWrongGpu = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66007', 'HP 빅터스 16 16-r0094TX i5-13500HX RTX4070 16GB 512GB', 1590000, 'HP'),
+    victus4060
+  );
+  assert.equal(victusWrongGpu.matched, false);
+  assert.equal(victusWrongGpu.exclusionCategory, 'gpu_mismatch');
+
+  const igpuWithRtx = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66008', '삼성전자 갤럭시북5 프로 14 NT940XHA-KC51G 코어 울트라5 226V RTX 4050 16GB 512GB', 1990000, '삼성전자'),
+    book5Pro226v
+  );
+  assert.equal(igpuWithRtx.matched, false);
+  assert.equal(igpuWithRtx.exclusionCategory, 'gpu_mismatch');
+
+  // Unclear CPU without exact config MPN (series-only model_number 17Z90T) MUST be blocked
+  const gramSeriesOnly = {
+    sku_id: '504',
+    model_id: '504',
+    category_code: 'laptop',
+    brand: 'LG',
+    model_name: 'LG gram 17 (2025)',
+    model_number: '17Z90T',
+    manufacturer_part_number: '17Z90T-GA5SK',
+    ram_gb: 16,
+    storage_gb: 512,
+    options_json: { cpu: 'Intel Core Ultra 5 225H', gpu: 'Intel Arc Graphics' },
+    specs_json: { cpu: 'Intel Core Ultra 5 225H', gpu: 'Intel Arc Graphics' },
+  };
+  const unclearCpu = catalogSync.matchDanawaItemToCatalogSku(
+    mkLaptopItem('66009', 'LG전자 그램 17 17Z90T 16GB 512GB', 1890000, 'LG전자'),
+    gramSeriesOnly
+  );
+  assert.equal(unclearCpu.matched, false);
+  assert.equal(unclearCpu.exclusionCategory, 'cpu_missing');
+});
+
+test('Request control: default 15s interval, strict max concurrency=1, actual HTTP attempt counting, same-run dedupe cache, and 403/429 halt', async () => {
+  // Default sleepMs is 15000ms (15s)
+  assert.equal(refresh.DEFAULT_SLEEP_MS, 15000);
+  assert.equal(refresh.parseRefreshArgs([]).sleepMs, 15000);
+  assert.equal(refresh.parseRefreshArgs(['--sleep-ms=20000']).sleepMs, 20000);
+
+  const sleepCalls = [];
+  let inFlight = 0;
+  let peakInFlight = 0;
+  let actualHttpCalls = 0;
+
+  const runner = refresh.createBoundedSearchRunner({
+    maxRequests: 5,
+    maxRuntimeMs: 60000,
+    sleepMs: 15000,
+    startedAtMs: Date.now(),
+    sleepFn: async ms => { sleepCalls.push(ms); },
+    searchFn: async ({ query }) => {
+      actualHttpCalls += 1;
+      inFlight += 1;
+      if (inFlight > peakInFlight) peakInFlight = inFlight;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      inFlight -= 1;
+      if (query === 'fail-timeout') {
+        throw Object.assign(new Error('timeout'), { code: 'TIMEOUT' });
+      }
+      return { items: [{ productCode: '123', productName: query, minPrice: 100000 }] };
+    },
+  });
+
+  // Launch concurrent searches (including duplicate query and a transient error)
+  const [r1, r2, r3, r4] = await Promise.allSettled([
+    runner.search('query-A', 10),
+    runner.search('query-B', 10),
+    runner.search('query-A', 10), // duplicate -> hits cache after query-A finishes
+    runner.search('fail-timeout', 10), // failed HTTP attempt still counted!
+  ]);
+  assert.equal(r1.status, 'fulfilled');
+  assert.equal(r2.status, 'fulfilled');
+  assert.equal(r3.status, 'fulfilled');
+  assert.equal(r4.status, 'rejected');
+
+  // Extra cache hit for query-B
+  await runner.search('query-B', 10);
+
+  const stats = runner.getStats();
+  assert.equal(peakInFlight, 1); // strictly 1 concurrent HTTP request
+  assert.equal(stats.maxConcurrentObserved, 1);
+  assert.equal(actualHttpCalls, 3); // query-A, query-B, fail-timeout (NOT cached duplicates)
+  assert.equal(stats.httpAttempts, 3);
+  assert.equal(stats.requestsUsed, 3);
+  assert.equal(stats.cacheHits, 2); // duplicate query-A + duplicate query-B
+  assert.deepEqual(sleepCalls, [15000, 15000]); // 15s sleep before 2nd and 3rd HTTP attempts
+  assert.equal(stats.sleepIntervalsApplied, 2);
+
+  // HTTP 403 immediate halt verification
+  let callsAfter403 = 0;
+  const runner403 = refresh.createBoundedSearchRunner({
+    maxRequests: 10,
+    maxRuntimeMs: 60000,
+    sleepMs: 15000,
+    startedAtMs: Date.now(),
+    sleepFn: async () => {},
+    searchFn: async () => {
+      callsAfter403 += 1;
+      throw Object.assign(new Error('Forbidden'), { upstreamResult: { httpStatus: 403 } });
+    },
+  });
+  await assert.rejects(() => runner403.search('first-403', 10));
+  const blockedSkip = await runner403.search('second-should-skip', 10);
+  assert.equal(blockedSkip.skipped, true);
+  assert.equal(callsAfter403, 1);
+  assert.equal(runner403.getStats().externalBlocked, true);
+  assert.equal(runner403.getStats().blockReason, 'EXTERNAL_BLOCKED:403');
+});
+
+test('254-group persistent rotation state: partial batch prioritizes unprocessed groups on next run and tracks failed/held states without DB schema changes', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'danawa-rot-state-'));
+  const stateFile = path.join(tmpDir, 'danawa-refresh-state.json');
+
+  try {
+    const queriedModelsRun1 = [];
+    const queriedModelsRun2 = [];
+
+    const mockDb = {
+      getDialect: () => 'postgres',
+      async query(sql, qOpts) {
+        const wrap = rows => (qOpts?.type ? rows : [rows]);
+        if (sql.includes('information_schema.columns')) return wrap([{ column_name: 'review_status' }]);
+        if (sql.includes('FROM smartphones s')) {
+          return wrap([
+            { smartphone_id: 1, brand: 'samsung', model_name: 'Galaxy S25', domestic_model_number: 'SM-S931N', variant_id: 1001, storage_gb: 256, ram_gb: 12, color: '블랙', launch_price_krw: 1155000 },
+            { smartphone_id: 2, brand: 'samsung', model_name: 'Galaxy S25+', domestic_model_number: 'SM-S936N', variant_id: 1002, storage_gb: 256, ram_gb: 12, color: '블랙', launch_price_krw: 1353000 },
+            { smartphone_id: 3, brand: 'samsung', model_name: 'Galaxy S25 Ultra', domestic_model_number: 'SM-S938N', variant_id: 1003, storage_gb: 256, ram_gb: 12, color: '블랙', launch_price_krw: 1698400 },
+            { smartphone_id: 4, brand: 'samsung', model_name: 'Galaxy Z Flip7', domestic_model_number: 'SM-F766N', variant_id: 1004, storage_gb: 256, ram_gb: 12, color: '블랙', launch_price_krw: 1485000 },
+          ]);
+        }
+        return wrap([]);
+      },
+    };
+
+    // Run 1: max-requests=2 processes first 2 of 4 groups (SM-F766N fails with TIMEOUT, SM-S931N succeeds)
+    const run1 = await refresh.runDanawaPriceRefresh(
+      refresh.parseRefreshArgs([
+        '--live', '--dry-run', '--categories=smartphone',
+        '--max-queries-per-group=1', '--max-requests=2', '--sleep-ms=0',
+        `--state-file=${stateFile}`,
+        '--terms-confirmed-ref=DANAWA-TERMS-2026-11-23',
+      ]),
+      {
+        db: mockDb,
+        searchFn: async ({ query }) => {
+          queriedModelsRun1.push(query);
+          if (query.includes('SM-S931N')) {
+            return { items: [{ productCode: '80001', productName: '삼성전자 갤럭시 S25 SM-S931N 256GB 자급제 실버', minPrice: 1090000, maker: '삼성전자' }] };
+          }
+          if (query.includes('SM-F766N')) {
+            throw Object.assign(new Error('Upstream timeout'), { code: 'TIMEOUT' });
+          }
+          return { items: [] };
+        },
+      }
+    );
+
+    assert.equal(run1.status, 'incomplete');
+    assert.equal(run1.progress.processedTargets, 2);
+    assert.equal(run1.progress.unprocessedTargets, 2);
+    assert.equal(run1.rotationState.enabled, true);
+    assert.equal(run1.rotationState.cycleNumber, 1);
+    assert.equal(run1.rotationState.countsByStatus.completed, 1);
+    assert.equal(run1.rotationState.countsByStatus.failed, 1);
+    assert.equal(run1.rotationState.unprocessedInCycleAfterRun, 2);
+    assert.equal(fs.existsSync(stateFile), true);
+
+    // Run 2: reloads persisted state file -> MUST prioritize the 2 unprocessed groups (SM-S936N, SM-S938N) FIRST
+    const run2 = await refresh.runDanawaPriceRefresh(
+      refresh.parseRefreshArgs([
+        '--live', '--dry-run', '--categories=smartphone',
+        '--max-queries-per-group=1', '--max-requests=2', '--sleep-ms=0',
+        `--state-file=${stateFile}`,
+        '--terms-confirmed-ref=DANAWA-TERMS-2026-11-23',
+      ]),
+      {
+        db: mockDb,
+        searchFn: async ({ query }) => {
+          queriedModelsRun2.push(query);
+          if (query.includes('SM-S936N')) {
+            return { items: [{ productCode: '80002', productName: '삼성전자 갤럭시 S25+ SM-S936N 256GB 자급제 실버', minPrice: 1290000, maker: '삼성전자' }] };
+          }
+          if (query.includes('SM-S938N')) {
+            return { items: [{ productCode: '80003', productName: '삼성전자 갤럭시 S25 울트라 SM-S938N 256GB 자급제 블랙', minPrice: 1590000, maker: '삼성전자' }] };
+          }
+          return { items: [] };
+        },
+      }
+    );
+
+    // Zero overlap between Run 1's 2 processed groups (SM-F766N, SM-S931N) and Run 2's 2 unprocessed groups (SM-S936N, SM-S938N)!
+    assert.equal(queriedModelsRun2.some(q => q.includes('SM-S931N') || q.includes('SM-F766N')), false);
+    assert.equal(queriedModelsRun2.some(q => q.includes('SM-S936N')), true);
+    assert.equal(queriedModelsRun2.some(q => q.includes('SM-S938N')), true);
+    assert.equal(run2.rotationState.unprocessedInCycleAfterRun, 0);
+    assert.equal(run2.rotationState.countsByStatus.completed, 3);
+    assert.equal(run2.rotationState.countsByStatus.failed, 1);
+
+    // Run 3: all unprocessed are done -> failed group (SM-F766N) is retried BEFORE already-completed groups
+    const queriedModelsRun3 = [];
+    const run3 = await refresh.runDanawaPriceRefresh(
+      refresh.parseRefreshArgs([
+        '--live', '--dry-run', '--categories=smartphone',
+        '--max-queries-per-group=1', '--max-requests=1', '--sleep-ms=0',
+        `--state-file=${stateFile}`,
+        '--terms-confirmed-ref=DANAWA-TERMS-2026-11-23',
+      ]),
+      {
+        db: mockDb,
+        searchFn: async ({ query }) => {
+          queriedModelsRun3.push(query);
+          return { items: [{ productCode: '80004', productName: '삼성전자 갤럭시 Z 플립7 SM-F766N 256GB 자급제 블랙', minPrice: 1390000, maker: '삼성전자' }] };
+        },
+      }
+    );
+    assert.equal(queriedModelsRun3.length, 1);
+    assert.match(queriedModelsRun3[0], /SM-F766N/);
+    assert.equal(run3.rotationState.countsByStatus.completed, 4);
+    assert.equal(run3.rotationState.countsByStatus.failed, 0);
+
+    // Run 4: all 4 groups completed in cycle 1 -> automatically advances to cycle 2!
+    const run4 = await refresh.runDanawaPriceRefresh(
+      refresh.parseRefreshArgs([
+        '--live', '--dry-run', '--categories=smartphone',
+        '--max-queries-per-group=1', '--max-requests=1', '--sleep-ms=0',
+        `--state-file=${stateFile}`,
+        '--terms-confirmed-ref=DANAWA-TERMS-2026-11-23',
+      ]),
+      {
+        db: mockDb,
+        searchFn: async () => ({ items: [] }),
+      }
+    );
+    assert.equal(run4.rotationState.cycleNumber, 2);
+    assert.equal(run4.rotationState.cycleAdvanced, true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

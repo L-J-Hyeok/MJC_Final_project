@@ -13,10 +13,11 @@ const { loadSmartphoneRefreshGroups } = require('./collect-live-danawa-prices');
 
 const ALL_CATEGORIES = ['smartphone', 'tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
 const CATALOG_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
+const PRICE_AUTO_REFRESH_ENV_VAR = 'PRICE_AUTO_REFRESH_ENABLED';
 const DEFAULT_MAX_QUERIES_PER_GROUP = 2;
 const DEFAULT_MAX_REQUESTS = 250;
 const DEFAULT_MAX_RUNTIME_SEC = 900;
-const DEFAULT_SLEEP_MS = 800;
+const DEFAULT_SLEEP_MS = 15000;
 const DEFAULT_DEDUPE_WINDOW_MINUTES = 120;
 
 // Fixed 2-int PostgreSQL advisory lock key pair for danawa price refresh
@@ -30,6 +31,30 @@ const PLACEHOLDER_REFS = new Set([
 ]);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function evaluateAutoRefreshGate({ eventName = null, enabledValue = undefined, scheduled = false } = {}) {
+  const isScheduled = scheduled === true || String(eventName || '').trim().toLowerCase() === 'schedule';
+  const raw = enabledValue == null ? '' : String(enabledValue).trim();
+  if (!isScheduled) {
+    return {
+      isScheduled: false,
+      enabled: raw.toLowerCase() === 'true',
+      shouldExecute: true,
+      reason: 'MANUAL_EXECUTION',
+      envVar: PRICE_AUTO_REFRESH_ENV_VAR,
+      rawValue: raw || null,
+    };
+  }
+  const enabled = raw.toLowerCase() === 'true';
+  return {
+    isScheduled: true,
+    enabled,
+    shouldExecute: enabled,
+    reason: enabled ? 'AUTO_REFRESH_ENABLED' : (raw === '' ? 'AUTO_REFRESH_VAR_UNSET' : 'AUTO_REFRESH_DISABLED'),
+    envVar: PRICE_AUTO_REFRESH_ENV_VAR,
+    rawValue: raw || null,
+  };
+}
 
 function applySafeDanawaEnv(env = process.env) {
   env.DANAWA_RETRY_ENABLED = 'false';
@@ -94,12 +119,14 @@ function parseRefreshArgs(argv = []) {
     live: false,
     dryRun: false,
     apply: false,
+    scheduled: false,
     categories: [...ALL_CATEGORIES],
     maxQueriesPerGroup: DEFAULT_MAX_QUERIES_PER_GROUP,
     maxRequests: DEFAULT_MAX_REQUESTS,
     maxRuntimeSec: DEFAULT_MAX_RUNTIME_SEC,
     persistReserveSec: null,
     rotationSeed: null,
+    stateFile: null,
     sleepMs: DEFAULT_SLEEP_MS,
     dedupeWindowMinutes: DEFAULT_DEDUPE_WINDOW_MINUTES,
     includeFresh: false,
@@ -131,6 +158,8 @@ function parseRefreshArgs(argv = []) {
       opts.dryRun = true;
     } else if (arg === '--apply') {
       opts.apply = true;
+    } else if (arg === '--scheduled') {
+      opts.scheduled = true;
     } else if (arg === '--include-fresh') {
       opts.includeFresh = true;
     } else if (arg === '--quiet') {
@@ -159,9 +188,13 @@ function parseRefreshArgs(argv = []) {
       const r = readValue('--rotation-seed', arg, i);
       opts.rotationSeed = parsePositiveInt(r.value, '--rotation-seed', { min: 0, max: 1000000000 });
       i = r.nextIdx;
+    } else if (arg === '--state-file' || arg.startsWith('--state-file=')) {
+      const r = readValue('--state-file', arg, i);
+      opts.stateFile = path.resolve(r.value);
+      i = r.nextIdx;
     } else if (arg === '--sleep-ms' || arg.startsWith('--sleep-ms=')) {
       const r = readValue('--sleep-ms', arg, i);
-      opts.sleepMs = parsePositiveInt(r.value, '--sleep-ms', { min: 0, max: 10000 });
+      opts.sleepMs = parsePositiveInt(r.value, '--sleep-ms', { min: 0, max: 120000 });
       i = r.nextIdx;
     } else if (arg === '--dedupe-window-minutes' || arg.startsWith('--dedupe-window-minutes=')) {
       const r = readValue('--dedupe-window-minutes', arg, i);
@@ -618,6 +651,145 @@ function interleaveCategoryQueues(queuesByCategory = {}) {
   return interleaved;
 }
 
+function createEmptyRotationState() {
+  return {
+    version: 1,
+    cycleNumber: 1,
+    updatedAt: null,
+    groups: {},
+  };
+}
+
+function loadRotationState(stateFilePath) {
+  if (!stateFilePath) return createEmptyRotationState();
+  try {
+    if (!fs.existsSync(stateFilePath)) return createEmptyRotationState();
+    const raw = JSON.parse(fs.readFileSync(stateFilePath, 'utf8'));
+    if (!raw || typeof raw !== 'object') return createEmptyRotationState();
+    const cycleNumber = Number.isInteger(raw.cycleNumber) && raw.cycleNumber >= 1 ? raw.cycleNumber : 1;
+    const groups = raw.groups && typeof raw.groups === 'object' && !Array.isArray(raw.groups) ? { ...raw.groups } : {};
+    return {
+      version: 1,
+      cycleNumber,
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+      groups,
+    };
+  } catch {
+    return createEmptyRotationState();
+  }
+}
+
+function saveRotationState(stateFilePath, stateData) {
+  if (!stateFilePath || !stateData) return false;
+  fs.mkdirSync(path.dirname(stateFilePath), { recursive: true });
+  const payload = {
+    version: 1,
+    cycleNumber: Number.isInteger(stateData.cycleNumber) && stateData.cycleNumber >= 1 ? stateData.cycleNumber : 1,
+    updatedAt: new Date().toISOString(),
+    groups: stateData.groups || {},
+  };
+  const tmpPath = `${stateFilePath}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+  fs.renameSync(tmpPath, stateFilePath);
+  return true;
+}
+
+function buildTargetStateKey(target) {
+  if (!target) return '';
+  if (target.type === 'smartphone') {
+    return `smartphone:${target.group?.groupKey || ''}`;
+  }
+  return `catalog:${target.category || 'unknown'}:${target.hwKey || ''}`;
+}
+
+function prioritizeTargetsWithState(queuesByCategory = {}, rotationState = null, rotationSeed = 0) {
+  const categories = Object.keys(queuesByCategory).filter(c => Array.isArray(queuesByCategory[c]) && queuesByCategory[c].length > 0);
+  if (!rotationState || typeof rotationState !== 'object' || !rotationState.groups) {
+    const rotated = {};
+    for (const cat of categories) {
+      rotated[cat] = rotateArray(queuesByCategory[cat], rotationSeed);
+    }
+    return {
+      scheduledTargets: interleaveCategoryQueues(rotated),
+      cycleNumber: 1,
+      cycleAdvanced: false,
+      unprocessedInCycleBeforeRun: categories.reduce((sum, c) => sum + queuesByCategory[c].length, 0),
+    };
+  }
+
+  const groupsMap = rotationState.groups;
+  let activeCycle = Number.isInteger(rotationState.cycleNumber) && rotationState.cycleNumber >= 1
+    ? rotationState.cycleNumber
+    : 1;
+
+  const allKeys = [];
+  for (const cat of categories) {
+    for (const target of queuesByCategory[cat]) {
+      allKeys.push(buildTargetStateKey(target));
+    }
+  }
+
+  let cycleAdvanced = false;
+  if (allKeys.length > 0) {
+    const hasUnprocessed = allKeys.some(key => {
+      const entry = groupsMap[key];
+      return !entry || Number(entry.cycleNumber || 0) < activeCycle;
+    });
+    const hasRetryable = allKeys.some(key => {
+      const entry = groupsMap[key];
+      return entry && Number(entry.cycleNumber || 0) === activeCycle && entry.status !== 'completed';
+    });
+    if (!hasUnprocessed && !hasRetryable) {
+      activeCycle += 1;
+      cycleAdvanced = true;
+    }
+  }
+
+  const byAttemptTimeAsc = (a, b) => {
+    const ta = Date.parse(groupsMap[buildTargetStateKey(a)]?.lastAttemptedAt || '') || 0;
+    const tb = Date.parse(groupsMap[buildTargetStateKey(b)]?.lastAttemptedAt || '') || 0;
+    if (ta !== tb) return ta - tb;
+    return buildTargetStateKey(a).localeCompare(buildTargetStateKey(b));
+  };
+
+  let unprocessedInCycleBeforeRun = 0;
+  const orderedByCategory = {};
+  for (const cat of categories) {
+    const unprocessed = [];
+    const interrupted = [];
+    const retryable = [];
+    const completed = [];
+
+    for (const target of queuesByCategory[cat]) {
+      const entry = groupsMap[buildTargetStateKey(target)];
+      if (!entry || Number(entry.cycleNumber || 0) < activeCycle) {
+        unprocessed.push(target);
+      } else if (entry.status === 'interrupted') {
+        interrupted.push(target);
+      } else if (entry.status === 'completed') {
+        completed.push(target);
+      } else {
+        retryable.push(target);
+      }
+    }
+
+    unprocessedInCycleBeforeRun += unprocessed.length;
+    interrupted.sort(byAttemptTimeAsc);
+    retryable.sort(byAttemptTimeAsc);
+    completed.sort(byAttemptTimeAsc);
+
+    // Priority: 1) unprocessed in current cycle (DB stale-first) -> 2) interrupted -> 3) failed/held/unmatched -> 4) already completed
+    orderedByCategory[cat] = [...unprocessed, ...interrupted, ...retryable, ...completed];
+  }
+
+  return {
+    scheduledTargets: interleaveCategoryQueues(orderedByCategory),
+    cycleNumber: activeCycle,
+    cycleAdvanced,
+    unprocessedInCycleBeforeRun,
+  };
+}
+
 async function loadCatalogHardwareGroupsOrdered(db, selectedCatalogCats) {
   const queuesByCategory = {};
   const byCategorySummary = {};
@@ -765,65 +937,101 @@ async function buildUnifiedPlan(db, opts) {
   };
 }
 
-function createBoundedSearchRunner({ searchFn, maxRequests, maxRuntimeMs, sleepMs, startedAtMs }) {
+function createBoundedSearchRunner({ searchFn, maxRequests, maxRuntimeMs, sleepMs, startedAtMs, sleepFn = sleep }) {
   const queryCache = new Map();
-  let requestsUsed = 0;
+  let httpAttempts = 0;
+  let cacheHits = 0;
+  let sleepIntervalsApplied = 0;
+  let activeRequests = 0;
+  let maxConcurrentObserved = 0;
   let externalBlocked = false;
   let blockReason = null;
   let stopReason = null;
+  let inFlightChain = Promise.resolve();
+
+  const canContinue = () => {
+    if (externalBlocked) return false;
+    if (httpAttempts >= maxRequests) {
+      stopReason = 'MAX_REQUESTS_REACHED';
+      return false;
+    }
+    if (Date.now() - startedAtMs >= maxRuntimeMs) {
+      stopReason = 'MAX_RUNTIME_REACHED';
+      return false;
+    }
+    return true;
+  };
+
+  const executeSingleFlight = async (normalized, limit, cacheKey) => {
+    if (queryCache.has(cacheKey)) {
+      cacheHits += 1;
+      return queryCache.get(cacheKey);
+    }
+    if (!canContinue()) {
+      return { skipped: true, reason: externalBlocked ? blockReason : stopReason, items: [], observedAt: new Date() };
+    }
+
+    if (httpAttempts > 0 && sleepMs > 0) {
+      sleepIntervalsApplied += 1;
+      await sleepFn(sleepMs);
+      if (!canContinue()) {
+        return { skipped: true, reason: externalBlocked ? blockReason : stopReason, items: [], observedAt: new Date() };
+      }
+    }
+
+    httpAttempts += 1;
+    activeRequests += 1;
+    if (activeRequests > maxConcurrentObserved) {
+      maxConcurrentObserved = activeRequests;
+    }
+    try {
+      const raw = await searchFn({ query: normalized, page: 1, limit });
+      const observedAt = new Date();
+      const items = phoneAdapter.parseCliSearchPayload(raw);
+      const result = { skipped: false, items, observedAt };
+      queryCache.set(cacheKey, result);
+      return result;
+    } catch (err) {
+      if (isExternalBlockError(err)) {
+        externalBlocked = true;
+        const httpStatus = extractUpstreamHttpStatus(err);
+        blockReason = `EXTERNAL_BLOCKED:${httpStatus || err.upstreamResult?.errorCode || err.code || 'BLOCKED'}`;
+        stopReason = blockReason;
+      }
+      throw err;
+    } finally {
+      activeRequests -= 1;
+    }
+  };
 
   return {
     getStats() {
       return {
-        requestsUsed,
+        requestsUsed: httpAttempts,
+        httpAttempts,
+        cacheHits,
         uniqueQueriesCached: queryCache.size,
+        maxConcurrentObserved,
+        sleepMs,
+        sleepIntervalsApplied,
         externalBlocked,
         blockReason,
         stopReason,
       };
     },
-    canContinue() {
-      if (externalBlocked) return false;
-      if (requestsUsed >= maxRequests) {
-        stopReason = 'MAX_REQUESTS_REACHED';
-        return false;
-      }
-      if (Date.now() - startedAtMs >= maxRuntimeMs) {
-        stopReason = 'MAX_RUNTIME_REACHED';
-        return false;
-      }
-      return true;
-    },
-    async search(query, limit = 10) {
+    canContinue,
+    search(query, limit = 10) {
       const normalized = String(query || '').replace(/\s+/g, ' ').trim();
       const cacheKey = `${normalized}\u0000${limit}`;
+      // Fast-path cache hit does not wait or consume HTTP request budget
       if (queryCache.has(cacheKey)) {
-        return queryCache.get(cacheKey);
+        cacheHits += 1;
+        return Promise.resolve(queryCache.get(cacheKey));
       }
-      if (!this.canContinue()) {
-        return { skipped: true, reason: externalBlocked ? blockReason : stopReason, items: [], observedAt: new Date() };
-      }
-
-      if (requestsUsed > 0 && sleepMs > 0) {
-        await sleep(sleepMs);
-      }
-      requestsUsed += 1;
-      try {
-        const raw = await searchFn({ query: normalized, page: 1, limit });
-        const observedAt = new Date();
-        const items = phoneAdapter.parseCliSearchPayload(raw);
-        const result = { skipped: false, items, observedAt };
-        queryCache.set(cacheKey, result);
-        return result;
-      } catch (err) {
-        if (isExternalBlockError(err)) {
-          externalBlocked = true;
-          const httpStatus = extractUpstreamHttpStatus(err);
-          blockReason = `EXTERNAL_BLOCKED:${httpStatus || err.upstreamResult?.errorCode || err.code || 'BLOCKED'}`;
-          stopReason = blockReason;
-        }
-        throw err;
-      }
+      // Enforce strict single-flight serialization (max 1 concurrent HTTP request)
+      const task = inFlightChain.then(() => executeSingleFlight(normalized, limit, cacheKey));
+      inFlightChain = task.catch(() => {});
+      return task;
     },
   };
 }
@@ -845,8 +1053,8 @@ async function processSmartphoneTarget(g, opts, runner, state) {
 
   let matchedCommonOffer = null;
   let matchedObservedAt = null;
-  let sawExactColorOnly = false;
   let interruptedMidQuery = false;
+  let sawSearchError = false;
   let lastReason = 'NO_SEARCH_RESULTS';
 
   for (let qi = 0; qi < queries.length; qi += 1) {
@@ -867,11 +1075,14 @@ async function processSmartphoneTarget(g, opts, runner, state) {
         lastReason = 'NO_SEARCH_RESULTS';
         continue;
       }
+      // Color-agnostic smartphone policy: exclude color from matching, accept specific-color domestic
+      // unlocked same-config listings as capacity_common reference prices, and record originalListingColor + link.
       const evalRes = phoneMatcher.evaluateVariantCandidates(res.items, targetVariant, {
         requireDomesticModelNumber: false,
+        allowSpecificColorAsCommon: true,
+        forceCapacityCommon: true,
       });
       if (evalRes.matched.length > 0) {
-        // P1-①: matcher returns colorScope at matchDetails.colorScope; never promote exact_color
         const commonMatches = evalRes.matched.filter(m => m.matchDetails?.colorScope === 'capacity_common');
         if (commonMatches.length > 0) {
           commonMatches.sort((a, b) => Number(a.item.minPrice) - Number(b.item.minPrice));
@@ -879,12 +1090,10 @@ async function processSmartphoneTarget(g, opts, runner, state) {
           matchedObservedAt = res.observedAt;
           break;
         }
-        sawExactColorOnly = true;
-        lastReason = 'EXACT_COLOR_EXCLUDED_IN_COMMON_REFRESH';
-        continue;
       }
       lastReason = evalRes.rejected[0]?.reasons?.[0] || 'NO_MATCH';
     } catch (err) {
+      sawSearchError = true;
       lastReason = isExternalBlockError(err) ? 'EXTERNAL_BLOCKED' : `ERROR:${err.code || 'SEARCH_FAILED'}`;
       if (isExternalBlockError(err)) {
         interruptedMidQuery = true;
@@ -905,31 +1114,31 @@ async function processSmartphoneTarget(g, opts, runner, state) {
         variant: targetVariant,
         pcode: matchedCommonOffer.item?.productCode || refPrice.danawa_product_code,
         productName: matchedCommonOffer.item?.productName || null,
+        danawaProductUrl: refPrice.danawa_product_url || matchedCommonOffer.item?.danawaProductUrl || null,
+        originalListingColor: matchedCommonOffer.matchDetails?.originalListingColor || refPrice.original_listing_color || null,
         launch_price_checked: targetVariant.launch_price_krw != null,
       });
-      return { status: 'completed' };
+      return { status: 'completed', reason: 'OK' };
     }
     state.smartphoneUnmatched.push({ group: g.groupKey, reason: 'REF_PRICE_BUILD_FAILED' });
-    return { status: 'unmatched' };
+    return { status: 'unmatched', reason: 'REF_PRICE_BUILD_FAILED' };
   }
 
   if (interruptedMidQuery) {
     state.smartphoneUnmatched.push({ group: g.groupKey, reason: lastReason });
-    return { status: 'interrupted' };
-  }
-  if (sawExactColorOnly) {
-    state.smartphoneHeldExactColor += 1;
-    state.smartphoneUnmatched.push({ group: g.groupKey, reason: lastReason });
-    return { status: 'held' };
+    return { status: 'interrupted', reason: lastReason };
   }
   state.smartphoneUnmatched.push({ group: g.groupKey, reason: lastReason });
-  return { status: 'unmatched' };
+  return { status: sawSearchError ? 'failed' : 'unmatched', reason: lastReason };
 }
 
 async function processCatalogTarget(target, opts, runner, state) {
   const { category: cat, groupSkus } = target;
   const repSku = groupSkus[0];
   const queries = catalogSync.buildCatalogSkuQueries(repSku).slice(0, opts.maxQueriesPerGroup);
+  const allowedGroupCodes = [...new Set(
+    groupSkus.flatMap(s => [s.model_number, s.manufacturer_part_number, s.sku_code]).filter(Boolean)
+  )];
   const groupItems = [];
   let latestObservedAt = new Date();
   let lastErrorCode = null;
@@ -963,6 +1172,7 @@ async function processCatalogTarget(target, opts, runner, state) {
 
   let anyMatched = false;
   let anyHeld = false;
+  let lastRejectReason = null;
 
   for (const sku of groupSkus) {
     const knownLaunchKrw = resolveCatalogKnownLaunchKrw(sku);
@@ -971,9 +1181,13 @@ async function processCatalogTarget(target, opts, runner, state) {
       const m = catalogSync.matchDanawaItemToCatalogSku(entry.item, sku, {
         requireExplicitColor: false,
         knownLaunchKrw,
+        allowedGroupCodes,
+        matchedQuery: entry.query,
       });
       if (m.matched) {
         matched.push({ ...m, matchedQuery: entry.query, observedAt: entry.observedAt });
+      } else if (!lastRejectReason && m.reasons?.[0]) {
+        lastRejectReason = m.reasons[0];
       }
     }
     matched.sort((a, b) => Number(a.item.minPrice) - Number(b.item.minPrice));
@@ -1054,16 +1268,17 @@ async function processCatalogTarget(target, opts, runner, state) {
         model_number: sku.model_number,
         matched: false,
         ready_for_storage: false,
-        failure_reason: lastErrorCode ? `ERROR:${lastErrorCode}` : 'NO_MATCH',
+        failure_reason: lastErrorCode ? `ERROR:${lastErrorCode}` : (lastRejectReason || 'NO_MATCH'),
         observation_payload: null,
       });
     }
   }
 
-  if (anyMatched) return { status: 'completed' };
-  if (interruptedMidQuery) return { status: 'interrupted' };
-  if (anyHeld) return { status: 'held' };
-  return { status: 'unmatched' };
+  if (anyMatched) return { status: 'completed', reason: 'OK' };
+  if (interruptedMidQuery) return { status: 'interrupted', reason: runner.getStats().stopReason || 'BUDGET_STOPPED' };
+  if (anyHeld) return { status: 'held', reason: 'ABNORMAL_PREMIUM' };
+  if (lastErrorCode) return { status: 'failed', reason: `ERROR:${lastErrorCode}` };
+  return { status: 'unmatched', reason: lastRejectReason || 'NO_MATCH' };
 }
 
 function formatActionsSummaryMarkdown(result) {
@@ -1073,10 +1288,23 @@ function formatActionsSummaryMarkdown(result) {
     `- **Status**: \`${result.status}\``,
     `- **Evaluated At**: \`${result.evaluatedAt}\``,
     `- **Categories**: ${result.categories.map(c => `\`${c}\``).join(', ')}`,
-    `- **External Requests**: ${result.searchStats ? `${result.searchStats.requestsUsed} (cached unique: ${result.searchStats.uniqueQueriesCached})` : '0 (plan only)'}`,
   ];
+  if (result.autoRefreshGate) {
+    lines.push(
+      `- **Auto-Refresh Gate (\`${result.autoRefreshGate.envVar}\`)**: scheduled=${result.autoRefreshGate.isScheduled}, enabled=${result.autoRefreshGate.enabled} (\`${result.autoRefreshGate.reason}\`)`
+    );
+  }
+  lines.push(
+    `- **External HTTP Attempts**: ${result.searchStats ? `${result.searchStats.httpAttempts ?? result.searchStats.requestsUsed} (cache hits: ${result.searchStats.cacheHits ?? 0}, unique cached: ${result.searchStats.uniqueQueriesCached}, sleep: ${result.searchStats.sleepMs ?? 0}ms, max concurrency: ${result.searchStats.maxConcurrentObserved ?? 0})` : '0 (plan only)'}`
+  );
   if (result.progress) {
     lines.push(`- **Targets Processed**: ${result.progress.processedTargets} / ${result.progress.totalTargets} (unprocessed: ${result.progress.unprocessedTargets})`);
+  }
+  if (result.rotationState?.enabled) {
+    const c = result.rotationState.countsByStatus || {};
+    lines.push(
+      `- **Rotation Cycle**: #${result.rotationState.cycleNumber} (tracked: ${result.rotationState.totalTrackedGroups}, completed: ${c.completed || 0}, held: ${c.held || 0}, unmatched: ${c.unmatched || 0}, failed: ${c.failed || 0}, interrupted: ${c.interrupted || 0})`
+    );
   }
   if (result.searchStats?.externalBlocked) {
     lines.push(`- **External Block Detected**: \`${result.searchStats.blockReason}\` (subsequent searches halted)`);
@@ -1084,7 +1312,7 @@ function formatActionsSummaryMarkdown(result) {
   if (result.crossModelCollisions && result.crossModelCollisions.length > 0) {
     lines.push(`- **Cross-Model pcode Collisions Blocked**: ${result.crossModelCollisions.length}`);
   }
-  if (result.persistence) {
+  if (result.persistence && (result.persistence.smartphone || result.persistence.catalog)) {
     lines.push('');
     lines.push('| Scope | Applied | Inserted | Skipped Duplicates | Failures |');
     lines.push('|---|---|---:|---:|---:|');
@@ -1107,6 +1335,7 @@ function writeStepSummaryIfAvailable(result, env = process.env) {
 
 async function runDanawaPriceRefresh(opts, deps = {}) {
   const startedAtMs = Date.now();
+  const env = deps.env || process.env;
   const persistReserveSec = resolvePersistReserveSec(opts.maxRuntimeSec, opts.persistReserveSec);
   const searchRuntimeSec = Math.max(1, opts.maxRuntimeSec - persistReserveSec);
   const totalDeadlineMs = startedAtMs + opts.maxRuntimeSec * 1000;
@@ -1114,11 +1343,48 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
     ? opts.rotationSeed
     : Math.floor(startedAtMs / (12 * 60 * 60 * 1000));
   const evaluatedAt = new Date(startedAtMs).toISOString();
+
+  // Enforce PRICE_AUTO_REFRESH_ENABLED gate BEFORE opening DB connections or executing any requests
+  const autoRefreshGate = evaluateAutoRefreshGate({
+    eventName: env.GITHUB_EVENT_NAME,
+    enabledValue: env[PRICE_AUTO_REFRESH_ENV_VAR],
+    scheduled: Boolean(opts.scheduled),
+  });
+  if (!autoRefreshGate.shouldExecute) {
+    return {
+      mode: opts.mode,
+      status: 'skipped_auto_refresh_disabled',
+      skipped: true,
+      skipReason: autoRefreshGate.reason,
+      autoRefreshGate,
+      executedLiveRequest: false,
+      dbWritesAttempted: 0,
+      evaluatedAt,
+      categories: opts.categories,
+      searchStats: {
+        requestsUsed: 0,
+        httpAttempts: 0,
+        cacheHits: 0,
+        uniqueQueriesCached: 0,
+        maxConcurrentObserved: 0,
+        sleepMs: opts.sleepMs,
+        sleepIntervalsApplied: 0,
+        externalBlocked: false,
+        blockReason: null,
+        stopReason: autoRefreshGate.reason,
+      },
+      persistence: {
+        smartphone: null,
+        catalog: null,
+      },
+    };
+  }
+
   const db = deps.db || await connection.connect();
 
   if (opts.mode === 'plan') {
     const plan = await buildUnifiedPlan(db, opts);
-    return { ...plan, evaluatedAt, persistReserveSec, searchRuntimeSec };
+    return { ...plan, autoRefreshGate, evaluatedAt, persistReserveSec, searchRuntimeSec };
   }
 
   applySafeDanawaEnv();
@@ -1151,10 +1417,15 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
       maxRuntimeMs: searchRuntimeSec * 1000,
       sleepMs: opts.sleepMs,
       startedAtMs,
+      sleepFn: deps.sleepFn || sleep,
     });
 
     const includeSmartphone = opts.categories.includes('smartphone');
     const selectedCatalogCats = opts.categories.filter(c => CATALOG_CATEGORIES.includes(c));
+    const usePersistentRotation = Boolean(opts.stateFile || deps.rotationState);
+    const rotationState = usePersistentRotation
+      ? (deps.rotationState || loadRotationState(opts.stateFile))
+      : null;
 
     const queuesByCategory = {};
     let smartphoneMeta = null;
@@ -1171,9 +1442,7 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
         }
         return a.groupKey.localeCompare(b.groupKey);
       });
-      // P1-②: Rotate within category using deterministic run seed so failing targets never starve later items
-      const rotatedGroups = rotateArray(sortedGroups, rotationSeed);
-      queuesByCategory.smartphone = rotatedGroups.map(g => ({ type: 'smartphone', category: 'smartphone', group: g }));
+      queuesByCategory.smartphone = sortedGroups.map(g => ({ type: 'smartphone', category: 'smartphone', group: g }));
       smartphoneMeta = {
         totalGroups: allGroups.length,
         existingFreshGroups: existingFreshGroupKeys.size,
@@ -1186,11 +1455,16 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
 
     const { queuesByCategory: catQueues, byCategorySummary } = await loadCatalogHardwareGroupsOrdered(db, selectedCatalogCats);
     for (const [cat, q] of Object.entries(catQueues)) {
-      queuesByCategory[cat] = rotateArray(q, rotationSeed);
+      queuesByCategory[cat] = q;
     }
 
-    // Fair round-robin across all selected categories, stale-first + rotated within each category
-    const scheduledTargets = interleaveCategoryQueues(queuesByCategory);
+    // Prioritize unprocessed groups in current cycle when persistent rotation state is active;
+    // otherwise fall back to deterministic stale-first + rotationSeed interleaving.
+    const schedulePlan = prioritizeTargetsWithState(queuesByCategory, rotationState, rotationSeed);
+    const scheduledTargets = schedulePlan.scheduledTargets;
+    if (rotationState) {
+      rotationState.cycleNumber = schedulePlan.cycleNumber;
+    }
 
     const state = {
       smartphoneOffers: [],
@@ -1203,6 +1477,7 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
     let completedTargets = 0;
     let interruptedTargets = 0;
     let heldTargets = 0;
+    let failedTargets = 0;
     let startedTargets = 0;
 
     for (const target of scheduledTargets) {
@@ -1211,6 +1486,26 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
       const targetOutcome = target.type === 'smartphone'
         ? await processSmartphoneTarget(target.group, opts, runner, state)
         : await processCatalogTarget(target, opts, runner, state);
+
+      if (rotationState) {
+        const key = buildTargetStateKey(target);
+        const prev = rotationState.groups[key] || {};
+        const nowIso = new Date().toISOString();
+        const isCompleted = targetOutcome.status === 'completed';
+        const isInterrupted = targetOutcome.status === 'interrupted';
+        rotationState.groups[key] = {
+          category: target.category,
+          type: target.type,
+          status: targetOutcome.status,
+          cycleNumber: rotationState.cycleNumber,
+          lastAttemptedAt: nowIso,
+          lastSucceededAt: isCompleted ? nowIso : (prev.lastSucceededAt || null),
+          lastReason: targetOutcome.reason || null,
+          consecutiveFailures: isCompleted
+            ? 0
+            : (isInterrupted ? (prev.consecutiveFailures || 0) : (prev.consecutiveFailures || 0) + 1),
+        };
+      }
 
       if (targetOutcome.status === 'interrupted') {
         interruptedTargets += 1;
@@ -1223,6 +1518,7 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
         }
       } else {
         if (targetOutcome.status === 'held') heldTargets += 1;
+        if (targetOutcome.status === 'failed') failedTargets += 1;
         completedTargets += 1;
         if (target.type === 'smartphone') {
           smartphoneMeta.processedGroups += 1;
@@ -1232,6 +1528,33 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
           state.catalogByCategory[target.category].unprocessedGroups -= 1;
         }
       }
+    }
+
+    let rotationStateSummary = null;
+    if (rotationState) {
+      const countsByStatus = { completed: 0, held: 0, unmatched: 0, interrupted: 0, failed: 0 };
+      for (const entry of Object.values(rotationState.groups)) {
+        if (entry && countsByStatus[entry.status] != null) {
+          countsByStatus[entry.status] += 1;
+        }
+      }
+      const unprocessedInCycleAfterRun = scheduledTargets.filter(target => {
+        const entry = rotationState.groups[buildTargetStateKey(target)];
+        return !entry || Number(entry.cycleNumber || 0) < rotationState.cycleNumber;
+      }).length;
+      if (opts.stateFile && deps.persistState !== false) {
+        saveRotationState(opts.stateFile, rotationState);
+      }
+      rotationStateSummary = {
+        enabled: true,
+        stateFile: opts.stateFile || null,
+        cycleNumber: rotationState.cycleNumber,
+        cycleAdvanced: schedulePlan.cycleAdvanced,
+        totalTrackedGroups: Object.keys(rotationState.groups).length,
+        unprocessedInCycleBeforeRun: schedulePlan.unprocessedInCycleBeforeRun,
+        unprocessedInCycleAfterRun,
+        countsByStatus,
+      };
     }
 
     // In-run cross-model pcode collision check + existing Supabase DB pcode collision check
@@ -1329,10 +1652,12 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
     return {
       mode: opts.mode,
       status,
+      autoRefreshGate,
       evaluatedAt,
       categories: opts.categories,
-      scheduling: 'round_robin_stale_first_rotated',
+      scheduling: usePersistentRotation ? 'round_robin_persistent_state' : 'round_robin_stale_first_rotated',
       rotationSeed,
+      rotationState: rotationStateSummary,
       timeBudget: {
         maxRuntimeSec: opts.maxRuntimeSec,
         searchRuntimeSec,
@@ -1345,6 +1670,7 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
         interruptedTargets,
         unprocessedTargets,
         heldTargets,
+        failedTargets,
         persistStopReason,
       },
       searchStats,
@@ -1354,6 +1680,15 @@ async function runDanawaPriceRefresh(opts, deps = {}) {
             matchedCount: dbCollisionCheck.cleanSmartphoneOffers.length,
             heldExactColorCount: state.smartphoneHeldExactColor,
             unmatchedCount: state.smartphoneUnmatched.length,
+            matchedOffers: dbCollisionCheck.cleanSmartphoneOffers.map(o => ({
+              variant_id: o.variant?.variant_id || null,
+              model_name: o.variant?.model_name || null,
+              pcode: o.pcode || null,
+              amount_krw: o.refPrice?.amount_krw || null,
+              color_scope: o.refPrice?.color_scope || null,
+              original_listing_color: o.originalListingColor || o.refPrice?.original_listing_color || null,
+              danawa_product_url: o.danawaProductUrl || o.refPrice?.danawa_product_url || null,
+            })),
           }
         : null,
       catalog: selectedCatalogCats.length
@@ -1404,9 +1739,12 @@ if (require.main === module) {
 module.exports = {
   ALL_CATEGORIES,
   CATALOG_CATEGORIES,
+  PRICE_AUTO_REFRESH_ENV_VAR,
+  DEFAULT_SLEEP_MS,
   ADVISORY_LOCK_KEY_1,
   ADVISORY_LOCK_KEY_2,
   applySafeDanawaEnv,
+  evaluateAutoRefreshGate,
   validateApprovalRef,
   parseRefreshArgs,
   extractUpstreamHttpStatus,
@@ -1416,6 +1754,11 @@ module.exports = {
   detectCrossModelPcodeCollisions,
   checkExistingDbPcodeCollisions,
   interleaveCategoryQueues,
+  createEmptyRotationState,
+  loadRotationState,
+  saveRotationState,
+  buildTargetStateKey,
+  prioritizeTargetsWithState,
   rotateArray,
   resolvePersistReserveSec,
   resolveCatalogKnownLaunchKrw,

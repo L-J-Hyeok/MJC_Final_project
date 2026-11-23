@@ -603,6 +603,309 @@ function buildHardwareConfigKey(sku) {
   ]);
 }
 
+function isExactConfigLaptopCode(code) {
+  const c = normalizeText(code).toUpperCase();
+  if (!c) return false;
+  if (/^[A-Z0-9]{5}KH\/A$/.test(c)) return true; // Apple exact SKU
+  if (/^NT\d{3}[A-Z]{3}-[A-Z0-9]{4,6}$/.test(c)) return true; // Samsung Galaxy Book exact SKU
+  if (/^1[4-7][ZUG]\d{2}[A-Z]{1,2}-[A-Z0-9]{5}$/.test(c)) return true; // LG gram / ultraPC / UltraGear exact SKU
+  if (/^(?:GA|GU|UX|FA)\d{3}[A-Z]{2}-[A-Z0-9]{5,7}$/.test(c)) return true; // ASUS exact SKU
+  if (/^16-[A-Z]\d{4}[A-Z]{2}$/.test(c)) return true; // HP exact SKU
+  if (/^(?:83|21)[A-Z0-9]{8}$/.test(c)) return true; // Lenovo exact KR SKU
+  if (/^SFG\d{2}-\d{2}-[A-Z0-9]{4}$/.test(c)) return true; // Acer exact SKU
+  if (/^DX\d{4}-[A-Z0-9]{6}$/.test(c)) return true; // Dell exact SKU
+  if (/^C3M[A-Z]-[A-Z0-9]{6}$/.test(c)) return true; // MSI exact SKU
+  return false;
+}
+
+const LUNAR_LAKE_ARC_130V_CPUS = new Set(['INTEL:226V', 'INTEL:228V', 'INTEL:236V', 'INTEL:238V']);
+const LUNAR_LAKE_ARC_140V_CPUS = new Set(['INTEL:256V', 'INTEL:258V', 'INTEL:266V', 'INTEL:268V', 'INTEL:288V']);
+
+function extractLaptopCpuTokens(text) {
+  const s = normalizeText(text);
+  const specificCodes = new Set();
+  const families = new Set();
+  if (!s) return { specificCodes: [], families: [] };
+
+  // 1. Intel Core i3/i5/i7/i9 explicit models (e.g., i5-1334U, i5-13500HX, i7-1360P, i7-14650HX, i9-14900HX)
+  const intelCoreIRe = /\b(i[3579])[-\s]?(\d{4,5}[A-Z]{1,2})\b/gi;
+  let m;
+  while ((m = intelCoreIRe.exec(s)) !== null) {
+    const tier = m[1].toUpperCase();
+    const model = m[2].toUpperCase();
+    specificCodes.add(`INTEL:${tier}-${model}`);
+    families.add(`INTEL_${tier}`);
+  }
+
+  // 2. Intel Core Ultra / Core Series 1/2/3 explicit codes (e.g., 125H, 155H, 185H, 150U, 225H, 226V, 228V, 256V, 258V, 268V, 356H, 388H)
+  const intelUltraCodeRe = /(?:^|[\s(/,_+-]|울트라\s*[xX]?[579]\s*-?|ultra\s*[xX]?[579]\s*-?|코어\s*[579]\s*-?|core\s*[579]\s*-?)([123](?:20|25|26|28|35|36|38|50|51|55|56|58|65|66|68|85|86|88)(?:HX|H|U|V))(?=$|[\s)/,_+]|[^A-Z0-9])/gi;
+  while ((m = intelUltraCodeRe.exec(s)) !== null) {
+    const code = m[1].toUpperCase();
+    specificCodes.add(`INTEL:${code}`);
+    if (/^(?:125|135|225|226|228|235|236|238|325|335)/.test(code)) families.add('INTEL_ULTRA_5');
+    else if (/^(?:155|165|255|256|258|265|266|268|355|356|358|365|368)/.test(code)) families.add('INTEL_ULTRA_7');
+    else if (/^(?:185|285|286|288|385|386|388)/.test(code)) families.add('INTEL_ULTRA_9');
+  }
+
+  // 3. AMD Ryzen AI explicit models (e.g., Ryzen AI 5 435, Ryzen AI 9 HX 370, 라이젠 AI 9 365)
+  const ryzenAiRe = /(?:ryzen|라이젠)\s*ai\s*(?:max\+?\s*)?([579])\s*(hx\s*)?(\d{3})\b/gi;
+  while ((m = ryzenAiRe.exec(s)) !== null) {
+    const tier = m[1];
+    const hx = m[2] ? 'HX' : '';
+    const num = m[3];
+    specificCodes.add(`AMD:AI${tier}-${hx}${num}`);
+    families.add(`AMD_RYZEN_AI_${tier}`);
+  }
+
+  // 4. AMD Ryzen 4-digit mobile CPUs (e.g., 7735HS, 8845HS, 8940HX)
+  const ryzenNumRe = /(?:(?:ryzen|라이젠)\s*[3579]?\s*-?\s*|(?<![A-Z0-9]))([56789]\d{3}(?:HX|HS))(?![A-Z0-9])/gi;
+  while ((m = ryzenNumRe.exec(s)) !== null) {
+    specificCodes.add(`AMD:${m[1].toUpperCase()}`);
+  }
+
+  // 5. Family-level tokens (used when listing/SKU omits exact 3-digit code or conflicts at tier level)
+  const ultraTierRe = /(?:core\s*ultra|코어\s*울트라|울트라)\s*(?:x)?([579])\b/gi;
+  while ((m = ultraTierRe.exec(s)) !== null) {
+    families.add(`INTEL_ULTRA_${m[1]}`);
+  }
+  const ryzenAiTierRe = /(?:ryzen|라이젠)\s*ai\s*([579])\b/gi;
+  while ((m = ryzenAiTierRe.exec(s)) !== null) {
+    families.add(`AMD_RYZEN_AI_${m[1]}`);
+  }
+  const ryzenTierRe = /(?:ryzen|라이젠)\s*([579])(?!\s*ai\b)/gi;
+  while ((m = ryzenTierRe.exec(s)) !== null) {
+    if (![...families].some(f => f.startsWith(`AMD_RYZEN_AI_${m[1]}`))) {
+      families.add(`AMD_RYZEN_${m[1]}`);
+    }
+  }
+
+  return {
+    specificCodes: [...specificCodes],
+    families: [...families],
+  };
+}
+
+function extractLaptopGpuTokens(text, impliedCpuCodes = []) {
+  const s = normalizeText(text);
+  const discreteGpus = new Set();
+  const arcModels = new Set();
+  const radeonModels = new Set();
+  let hasGenericRtx = false;
+  let hasGenericIntegrated = false;
+
+  if (s) {
+    // 1. NVIDIA GeForce RTX discrete GPUs (e.g., RTX 3050, RTX 4060, RTX 4070, RTX 4080, RTX 5060, RTX 5070 Ti)
+    const rtxRe = /(?:geforce\s*|지포스\s*)?rtx\s*(20[5678]0|30[56789]0|40[56789]0|50[56789]0)(?:\s*(ti|super))?\b/gi;
+    let m;
+    while ((m = rtxRe.exec(s)) !== null) {
+      const suffix = m[2] ? m[2].toUpperCase() : '';
+      discreteGpus.add(`NVIDIA:RTX${m[1]}${suffix}`);
+    }
+    if (discreteGpus.size === 0 && /(?:geforce|nvidia|지포스)\s*(?:geforce\s*)?rtx\b|\brtx\b/i.test(s)) {
+      hasGenericRtx = true;
+    }
+
+    // 2. Intel Arc numbered iGPUs (Arc 130V vs Arc 140V, Arc 130T/140T, Arc B370/B390)
+    const arcRe = /(?:(?:intel\s*|인텔\s*)?(?:arc|아크)\s*(?:graphics\s*|그래픽\s*)?|(?:^|[\s(/,_+-]))(130V|140V|130T|140T|B370|B390)(?=$|[\s)/,_+]|[^A-Z0-9])/gi;
+    while ((m = arcRe.exec(s)) !== null) {
+      arcModels.add(`INTEL_ARC:${m[1].toUpperCase()}`);
+    }
+
+    // 3. AMD Radeon numbered iGPUs / dGPUs (e.g., Radeon 840M, 880M, 890M, RX 7600S)
+    const radeonRe = /(?:radeon|라데온)\s*(6[68]0M|7[468]0M|8[4689]0M|RX\s*\d{4}[A-Z]?)\b/gi;
+    while ((m = radeonRe.exec(s)) !== null) {
+      const code = m[1].replace(/\s+/g, '').toUpperCase();
+      if (code.startsWith('RX')) {
+        discreteGpus.add(`AMD:${code}`);
+      } else {
+        radeonModels.add(`AMD_RADEON:${code}`);
+      }
+    }
+
+    if (/(?:intel\s*arc|인텔\s*아크|iris\s*xe|아이리스|uhd\s*graphics|intel\s*graphics|내장\s*그래픽)/i.test(s)) {
+      hasGenericIntegrated = true;
+    }
+  }
+
+  // Imply exact Lunar Lake Arc iGPU (130V vs 140V) from expected CPU when SKU specs omit the exact Arc number
+  if (arcModels.size === 0 && Array.isArray(impliedCpuCodes)) {
+    for (const cpuCode of impliedCpuCodes) {
+      if (LUNAR_LAKE_ARC_130V_CPUS.has(cpuCode)) arcModels.add('INTEL_ARC:130V');
+      else if (LUNAR_LAKE_ARC_140V_CPUS.has(cpuCode)) arcModels.add('INTEL_ARC:140V');
+    }
+  }
+
+  const specificGpus = [...discreteGpus, ...arcModels, ...radeonModels];
+  return {
+    discreteGpus: [...discreteGpus],
+    arcModels: [...arcModels],
+    radeonModels: [...radeonModels],
+    specificGpus,
+    hasGenericRtx,
+    hasGenericIntegrated,
+  };
+}
+
+function verifyLaptopCpuAndGpu(title, sku, { mpnInTitle = false, queriedByStrongMpn = false, exactMnInTitle = false } = {}) {
+  const opts = parseJson(sku.options_json);
+  const specs = parseJson(sku.specs_json);
+  const expectedCpuText = normalizeText(opts.cpu || specs.cpu);
+  const expectedGpuText = normalizeText(opts.gpu || specs.gpu);
+  const hasExactConfigCode = Boolean(mpnInTitle || queriedByStrongMpn || exactMnInTitle);
+
+  const skuCpu = extractLaptopCpuTokens(expectedCpuText);
+  const titleCpu = extractLaptopCpuTokens(title);
+
+  // Ambiguous multi-CPU listing (e.g., "226V / 228V 선택") must never auto-save
+  if (titleCpu.specificCodes.length > 1) {
+    return {
+      ok: false,
+      exclusionCategory: 'cpu_ambiguous',
+      reason: `LAPTOP_CPU_AMBIGUOUS:${titleCpu.specificCodes.join(',')}`,
+    };
+  }
+
+  if (skuCpu.specificCodes.length === 1) {
+    const expectedCode = skuCpu.specificCodes[0];
+    if (titleCpu.specificCodes.length === 1) {
+      if (titleCpu.specificCodes[0] !== expectedCode) {
+        return {
+          ok: false,
+          exclusionCategory: 'cpu_mismatch',
+          reason: `LAPTOP_CPU_MISMATCH:expected=${expectedCode},got=${titleCpu.specificCodes[0]}`,
+        };
+      }
+    } else {
+      // No specific CPU code in title: block if family conflicts, or if exact retail config code is also missing
+      if (titleCpu.families.length > 1) {
+        return {
+          ok: false,
+          exclusionCategory: 'cpu_ambiguous',
+          reason: `LAPTOP_CPU_FAMILY_AMBIGUOUS:${titleCpu.families.join(',')}`,
+        };
+      }
+      if (skuCpu.families.length > 0 && titleCpu.families.length === 1 && !skuCpu.families.includes(titleCpu.families[0])) {
+        return {
+          ok: false,
+          exclusionCategory: 'cpu_mismatch',
+          reason: `LAPTOP_CPU_FAMILY_MISMATCH:expected=${skuCpu.families.join('|')},got=${titleCpu.families[0]}`,
+        };
+      }
+      if (!hasExactConfigCode) {
+        return {
+          ok: false,
+          exclusionCategory: 'cpu_missing',
+          reason: `LAPTOP_CPU_MISSING:expected=${expectedCode}`,
+        };
+      }
+    }
+  } else if (skuCpu.families.length > 0) {
+    if (titleCpu.families.length > 1) {
+      return {
+        ok: false,
+        exclusionCategory: 'cpu_ambiguous',
+        reason: `LAPTOP_CPU_FAMILY_AMBIGUOUS:${titleCpu.families.join(',')}`,
+      };
+    }
+    if (titleCpu.families.length === 1 && !skuCpu.families.includes(titleCpu.families[0])) {
+      return {
+        ok: false,
+        exclusionCategory: 'cpu_mismatch',
+        reason: `LAPTOP_CPU_FAMILY_MISMATCH:expected=${skuCpu.families.join('|')},got=${titleCpu.families[0]}`,
+      };
+    }
+    if (titleCpu.specificCodes.length === 1) {
+      const gotVendor = titleCpu.specificCodes[0].split(':')[0];
+      const expectedVendor = skuCpu.families[0].startsWith('AMD_') ? 'AMD' : 'INTEL';
+      if (gotVendor !== expectedVendor) {
+        return {
+          ok: false,
+          exclusionCategory: 'cpu_mismatch',
+          reason: `LAPTOP_CPU_VENDOR_MISMATCH:expected=${expectedVendor},got=${titleCpu.specificCodes[0]}`,
+        };
+      }
+    }
+    if (!hasExactConfigCode && titleCpu.families.length === 0 && titleCpu.specificCodes.length === 0) {
+      return {
+        ok: false,
+        exclusionCategory: 'cpu_missing',
+        reason: `LAPTOP_CPU_MISSING:expected=${skuCpu.families.join('|')}`,
+      };
+    }
+  }
+
+  // GPU verification
+  const skuGpu = extractLaptopGpuTokens(expectedGpuText, skuCpu.specificCodes);
+  const titleGpu = extractLaptopGpuTokens(title);
+
+  // Ambiguous multi-GPU listing (e.g., "Arc 130V/140V", "RTX 4060/4070") must never auto-save
+  if (titleGpu.specificGpus.length > 1) {
+    return {
+      ok: false,
+      exclusionCategory: 'gpu_ambiguous',
+      reason: `LAPTOP_GPU_AMBIGUOUS:${titleGpu.specificGpus.join(',')}`,
+    };
+  }
+
+  const skuHasDiscrete = skuGpu.discreteGpus.length > 0 || skuGpu.hasGenericRtx;
+  const titleHasDiscrete = titleGpu.discreteGpus.length > 0 || titleGpu.hasGenericRtx;
+
+  if (skuHasDiscrete) {
+    if (skuGpu.discreteGpus.length > 0 && titleGpu.discreteGpus.length > 0 && !skuGpu.discreteGpus.includes(titleGpu.discreteGpus[0])) {
+      return {
+        ok: false,
+        exclusionCategory: 'gpu_mismatch',
+        reason: `LAPTOP_GPU_MISMATCH:expected=${skuGpu.discreteGpus[0]},got=${titleGpu.discreteGpus[0]}`,
+      };
+    }
+    if (!titleHasDiscrete && (titleGpu.arcModels.length > 0 || titleGpu.radeonModels.length > 0)) {
+      return {
+        ok: false,
+        exclusionCategory: 'gpu_mismatch',
+        reason: `LAPTOP_GPU_DISCRETE_VS_IGPU:expected=${skuGpu.discreteGpus[0] || 'NVIDIA:RTX'},got=${titleGpu.specificGpus[0]}`,
+      };
+    }
+    if (!hasExactConfigCode && !titleHasDiscrete) {
+      return {
+        ok: false,
+        exclusionCategory: 'gpu_missing',
+        reason: `LAPTOP_GPU_MISSING:expected=${skuGpu.discreteGpus[0] || 'NVIDIA:RTX'}`,
+      };
+    }
+  } else {
+    // Integrated-GPU SKU must never match a discrete RTX/RX listing
+    if (titleHasDiscrete) {
+      return {
+        ok: false,
+        exclusionCategory: 'gpu_mismatch',
+        reason: `LAPTOP_DISCRETE_GPU_FOR_IGPU_SKU:got=${titleGpu.discreteGpus[0] || 'NVIDIA:RTX'}`,
+      };
+    }
+    if (skuGpu.arcModels.length > 0 && titleGpu.arcModels.length > 0 && !skuGpu.arcModels.includes(titleGpu.arcModels[0])) {
+      return {
+        ok: false,
+        exclusionCategory: 'gpu_mismatch',
+        reason: `LAPTOP_GPU_MISMATCH:expected=${skuGpu.arcModels[0]},got=${titleGpu.arcModels[0]}`,
+      };
+    }
+    if (skuGpu.radeonModels.length > 0 && titleGpu.radeonModels.length > 0 && !skuGpu.radeonModels.includes(titleGpu.radeonModels[0])) {
+      return {
+        ok: false,
+        exclusionCategory: 'gpu_mismatch',
+        reason: `LAPTOP_GPU_MISMATCH:expected=${skuGpu.radeonModels[0]},got=${titleGpu.radeonModels[0]}`,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    exclusionCategory: null,
+    reason: null,
+    matchedCpu: titleCpu.specificCodes[0] || skuCpu.specificCodes[0] || null,
+    matchedGpu: titleGpu.specificGpus[0] || skuGpu.specificGpus[0] || null,
+  };
+}
+
 function verifyCatalogColorMatch(title, sku) {
   // Color-agnostic pricing policy: hardware configuration determines price; color differences do not block matching.
   const expectedColor = detectColorGroup(sku.color);
@@ -706,13 +1009,15 @@ function matchDanawaItemToCatalogSku(item = {}, sku = {}, options = {}) {
         }
       }
       // Verify CPU/GPU core counts if explicitly specified in both SKU options_json and Danawa title
-      const skuCpuCores = /(\d+)\s*코어\s*CPU/i.exec(`${opts.cpu || ''}`);
-      const titleCpuCores = /(\d+)\s*코어\s*CPU/i.exec(title);
+      const skuCpuCores = /(\d+)\s*(?:코어|-core)\s*CPU/i.exec(`${opts.cpu || ''}`)
+        || (/^Apple\s+M\d(?:\s+(?:Pro|Max))?\s+(\d+)\s*코어$/i.exec(normalizeText(opts.cpu)));
+      const titleCpuCores = /(\d+)\s*(?:코어|-core)\s*CPU/i.exec(title);
       if (skuCpuCores && titleCpuCores && skuCpuCores[1] !== titleCpuCores[1]) {
         return { matched: false, disqualified: false, exclusionCategory: 'cpu_core_mismatch', reasons: [`CPU_CORE_MISMATCH:expected=${skuCpuCores[1]},got=${titleCpuCores[1]}`], item };
       }
-      const skuGpuCores = /(\d+)\s*코어\s*GPU/i.exec(`${opts.gpu || ''}`);
-      const titleGpuCores = /(\d+)\s*코어\s*GPU/i.exec(title);
+      const skuGpuCores = /(\d+)\s*(?:코어|-core)\s*GPU/i.exec(`${opts.gpu || ''}`)
+        || (/^Apple\s+M\d(?:\s+(?:Pro|Max))?\s+(\d+)\s*코어$/i.exec(normalizeText(opts.gpu)));
+      const titleGpuCores = /(\d+)\s*(?:코어|-core)\s*GPU/i.exec(title);
       if (skuGpuCores && titleGpuCores && skuGpuCores[1] !== titleGpuCores[1]) {
         return { matched: false, disqualified: false, exclusionCategory: 'gpu_core_mismatch', reasons: [`GPU_CORE_MISMATCH:expected=${skuGpuCores[1]},got=${titleGpuCores[1]}`], item };
       }
@@ -733,8 +1038,25 @@ function matchDanawaItemToCatalogSku(item = {}, sku = {}, options = {}) {
           return { matched: false, disqualified: false, exclusionCategory: 'screen_size_mismatch', reasons: [`INCH_MISMATCH:${expectedInch}`], item };
         }
       }
-    } else if (!mpnInTitle && !mnInTitle && !queriedByStrongMpn) {
-      return { matched: false, disqualified: false, exclusionCategory: 'model_code_missing', reasons: ['LAPTOP_CODE_NOT_CONFIRMED'], item };
+    } else {
+      if (!mpnInTitle && !mnInTitle && !queriedByStrongMpn) {
+        return { matched: false, disqualified: false, exclusionCategory: 'model_code_missing', reasons: ['LAPTOP_CODE_NOT_CONFIRMED'], item };
+      }
+      const exactMnInTitle = Boolean(mnInTitle && isExactConfigLaptopCode(mn));
+      const cpuGpuCheck = verifyLaptopCpuAndGpu(title, sku, {
+        mpnInTitle,
+        queriedByStrongMpn,
+        exactMnInTitle,
+      });
+      if (!cpuGpuCheck.ok) {
+        return {
+          matched: false,
+          disqualified: false,
+          exclusionCategory: cpuGpuCheck.exclusionCategory,
+          reasons: [cpuGpuCheck.reason],
+          item,
+        };
+      }
     }
 
     // Strictly verify RAM & Storage against reseller CTO/upgrade mismatches
@@ -1415,6 +1737,9 @@ module.exports = {
   buildHardwareConfigKey,
   buildCatalogSkuQueries,
   classifyCatalogDisqualifiedListing,
+  extractLaptopCpuTokens,
+  extractLaptopGpuTokens,
+  verifyLaptopCpuAndGpu,
   verifyCatalogColorMatch,
   matchDanawaItemToCatalogSku,
   loadCatalogSkusForDanawaSync,

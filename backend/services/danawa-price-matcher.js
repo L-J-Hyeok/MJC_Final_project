@@ -508,12 +508,12 @@ function canonicalizeVariantColor(color) {
 }
 
 function verifyColor(title, variant) {
+  const extracted = extractCanonicalColorsFromTitle(title);
   const expectedRaw = normalizeText(variant.color);
   if (!expectedRaw) {
-    return { ok: false, reason: 'VARIANT_MISSING_COLOR' };
+    return { ok: false, reason: 'VARIANT_MISSING_COLOR', extractedColors: extracted };
   }
 
-  const extracted = extractCanonicalColorsFromTitle(title);
   if (extracted.length === 0) {
     return { ok: false, reason: 'COLOR_MISSING', extractedColors: extracted };
   }
@@ -606,17 +606,34 @@ function matchDanawaItemToVariant(item = {}, variant = {}, options = {}) {
   const appleSkus = title.match(/\b[A-Z0-9]{5}KH\/A\b/gi) || [];
   const explicitSkus = [...samsungSkus.map(code => code.full), ...appleSkus];
   const colorCheck = verifyColor(title, variant);
-  if (explicitSkus.length && (sku
-    ? !skuMatches || explicitSkus.some(code => code.toUpperCase() !== sku.toUpperCase())
-    : !colorCheck.ok || explicitSkus.length > 1)) {
-    return { matched: false, disqualified: false, exclusionCategory: 'sku_mismatch', reasons: ['SKU_NOT_CONFIRMED'], item };
+  const allowCommonColor = options.allowSpecificColorAsCommon === true;
+  if (explicitSkus.length) {
+    if (allowCommonColor && !sku) {
+      // Color-agnostic capacity_common policy: allow a single color-specific domestic SKU
+      // as long as its base domestic model number matches and no multi-SKU ambiguity exists.
+      const uniqueExplicitSkus = [...new Set(explicitSkus.map(code => code.toUpperCase()))];
+      const expectedDomesticBase = normalizeText(variant.domestic_model_number).toUpperCase();
+      const hasMismatchedSamsungBase = expectedDomesticBase
+        && samsungSkus.some(code => code.base !== expectedDomesticBase);
+      if (uniqueExplicitSkus.length > 1 || hasMismatchedSamsungBase) {
+        return { matched: false, disqualified: false, exclusionCategory: 'sku_mismatch', reasons: ['SKU_NOT_CONFIRMED'], item };
+      }
+    } else if (sku
+      ? !skuMatches || explicitSkus.some(code => code.toUpperCase() !== sku.toUpperCase())
+      : !colorCheck.ok || explicitSkus.length > 1) {
+      return { matched: false, disqualified: false, exclusionCategory: 'sku_mismatch', reasons: ['SKU_NOT_CONFIRMED'], item };
+    }
   }
   if (!colorCheck.ok) {
     if (colorCheck.reason === 'COLOR_MISSING' && options.requireExplicitColor !== true) {
       // Color is omitted in listing title (common capacity listing from Danawa search)
       // Allowed per confirmed pricing policy (model + storage + unlocked/sales conditions)
-    } else if (options.allowSpecificColorAsCommon === true && (colorCheck.reason === 'COLOR_MISMATCH' || colorCheck.reason === 'COLOR_AMBIGUOUS')) {
-      // Allowed: specific color listing accepted as candidate for group common reference price
+    } else if (allowCommonColor && (
+      colorCheck.reason === 'COLOR_MISMATCH'
+      || colorCheck.reason === 'COLOR_AMBIGUOUS'
+      || colorCheck.reason === 'VARIANT_MISSING_COLOR'
+    )) {
+      // Allowed: color is excluded from price matching; specific color listing accepted as capacity_common reference
     } else {
       return {
         matched: false,
@@ -629,7 +646,9 @@ function matchDanawaItemToVariant(item = {}, variant = {}, options = {}) {
   }
 
   const isExactColorMatch = Boolean(skuMatches) || (colorCheck.ok && Array.isArray(colorCheck.extractedColors) && colorCheck.extractedColors.length > 0);
-  const originalListingColor = colorCheck.extractedColors?.[0] || null;
+  const originalListingColor = Array.isArray(colorCheck.extractedColors) && colorCheck.extractedColors.length > 0
+    ? colorCheck.extractedColors.join(', ')
+    : null;
   const colorScope = (options.forceCapacityCommon || !isExactColorMatch) ? 'capacity_common' : 'exact_color';
   return {
     matched: true,
@@ -640,9 +659,9 @@ function matchDanawaItemToVariant(item = {}, variant = {}, options = {}) {
       domesticModelNumberMatched: domesticModel.matched,
       storageGb: capacityCheck.extractedStorage[0],
       ramGb: capacityCheck.extractedRam.length === 1 ? capacityCheck.extractedRam[0] : null,
-      color: isExactColorMatch ? (colorCheck.extractedColors?.[0] || variant.color) : null,
+      color: colorScope === 'exact_color' ? (colorCheck.extractedColors?.[0] || variant.color) : null,
       colorScope,
-      isColorSpecific: isExactColorMatch,
+      isColorSpecific: colorScope === 'exact_color',
       originalListingColor,
       unlockedConfirmed: true,
     },

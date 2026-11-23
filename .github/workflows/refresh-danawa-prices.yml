@@ -1,6 +1,12 @@
 name: Refresh Danawa Prices
 
 on:
+  # Scheduled daily at 09:17 Asia/Seoul (00:17 UTC).
+  # Auto-refresh is OFF by default and controlled exclusively by the single
+  # GitHub Repository Variable `PRICE_AUTO_REFRESH_ENABLED` (default/unset = false).
+  # Flipping `PRICE_AUTO_REFRESH_ENABLED` to `true` enables scheduled runs with no YAML changes.
+  schedule:
+    - cron: '17 0 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -23,9 +29,14 @@ on:
         default: false
         type: boolean
       max_requests:
-        description: 'Hard cap on external Danawa search requests per run'
+        description: 'Hard cap on external Danawa HTTP search requests per run'
         required: true
-        default: '200'
+        default: '40'
+        type: string
+      sleep_ms:
+        description: 'Interval in milliseconds between external HTTP requests (default: 15000 = 15s)'
+        required: true
+        default: '15000'
         type: string
       dedupe_window_minutes:
         description: 'Same-cycle restart deduplication window in minutes (default: 120)'
@@ -33,19 +44,15 @@ on:
         default: '120'
         type: string
       terms_confirmed_ref:
-        description: 'Verified Danawa terms confirmation reference (required for live-dry-run and apply)'
+        description: 'Verified Danawa terms confirmation reference (required for manual live-dry-run and apply)'
         required: false
         default: ''
         type: string
       permission_ref:
-        description: 'Verified DB write approval reference (required for apply)'
+        description: 'Verified DB write approval reference (required for manual apply)'
         required: false
         default: ''
         type: string
-  # Schedule is intentionally DISABLED until Danawa periodic collection terms are confirmed.
-  # Target schedule after confirmation: daily 09:17 Asia/Seoul (00:17 UTC)
-  # schedule:
-  #   - cron: '17 0 * * *'
 
 concurrency:
   group: refresh-danawa-prices-shared-db
@@ -56,6 +63,9 @@ permissions:
 
 jobs:
   refresh-danawa-prices:
+    # Scheduled runs execute ONLY when Repository Variable PRICE_AUTO_REFRESH_ENABLED == 'true'.
+    # Manual workflow_dispatch remains available even when auto-refresh is OFF (defaults to plan).
+    if: github.event_name == 'workflow_dispatch' || vars.PRICE_AUTO_REFRESH_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -70,6 +80,7 @@ jobs:
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      PRICE_AUTO_REFRESH_ENABLED: ${{ vars.PRICE_AUTO_REFRESH_ENABLED || 'false' }}
       DANAWA_RETRY_ENABLED: 'false'
       DANAWA_DEBUG: 'false'
       DANAWA_ROTATE_UA: 'false'
@@ -88,45 +99,87 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
 
+      - name: Restore 254-group rotation state cache
+        if: github.event_name == 'schedule' || inputs.mode == 'apply'
+        uses: actions/cache/restore@v4
+        with:
+          path: backend/.cache/danawa-refresh-state.json
+          key: danawa-price-rotation-state-${{ github.run_id }}
+          restore-keys: |
+            danawa-price-rotation-state-
+
       - name: Verify Supabase PostgreSQL connection & TLS CA
         run: npm run db:check
 
-      - name: Run Danawa price refresh (${{ inputs.mode || 'plan' }})
+      - name: Run Danawa price refresh (${{ github.event_name == 'schedule' && 'scheduled-apply' || inputs.mode || 'plan' }})
         env:
           INPUT_MODE: ${{ inputs.mode || 'plan' }}
           INPUT_CATEGORIES: ${{ inputs.categories || 'all' }}
           INPUT_INCLUDE_FRESH: ${{ inputs.include_fresh }}
-          INPUT_MAX_REQUESTS: ${{ inputs.max_requests || '200' }}
+          INPUT_MAX_REQUESTS: ${{ inputs.max_requests || '40' }}
+          INPUT_SLEEP_MS: ${{ inputs.sleep_ms || '15000' }}
           INPUT_DEDUPE_WINDOW_MINUTES: ${{ inputs.dedupe_window_minutes || '120' }}
           INPUT_TERMS_REF: ${{ inputs.terms_confirmed_ref }}
           INPUT_PERMISSION_REF: ${{ inputs.permission_ref }}
+          SCHEDULE_TERMS_REF: ${{ vars.DANAWA_TERMS_CONFIRMED_REF || 'SCHEDULE-AUTO-REFRESH-TERMS' }}
+          SCHEDULE_PERMISSION_REF: ${{ vars.DANAWA_WRITE_PERMISSION_REF || 'SCHEDULE-AUTO-REFRESH-ENABLED' }}
         run: |
           set -euo pipefail
-          ARGS=(
-            "--categories=${INPUT_CATEGORIES}"
-            "--max-requests=${INPUT_MAX_REQUESTS}"
-            "--dedupe-window-minutes=${INPUT_DEDUPE_WINDOW_MINUTES}"
-            "--rotation-seed=${GITHUB_RUN_NUMBER:-0}"
-          )
-          if [ "${INPUT_INCLUDE_FRESH}" = "true" ]; then
-            ARGS+=("--include-fresh")
-          fi
-
-          if [ "${INPUT_MODE}" = "plan" ]; then
-            ARGS+=("--plan")
-          elif [ "${INPUT_MODE}" = "live-dry-run" ]; then
-            ARGS+=("--live" "--dry-run" "--terms-confirmed-ref=${INPUT_TERMS_REF}")
-          elif [ "${INPUT_MODE}" = "apply" ]; then
-            ARGS+=(
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            if [ "${PRICE_AUTO_REFRESH_ENABLED}" != "true" ]; then
+              echo "Scheduled Danawa price auto-refresh is OFF (PRICE_AUTO_REFRESH_ENABLED=${PRICE_AUTO_REFRESH_ENABLED}). Skipping."
+              exit 0
+            fi
+            ARGS=(
+              "--scheduled"
               "--live"
               "--apply"
+              "--categories=all"
+              "--max-requests=40"
+              "--sleep-ms=15000"
+              "--dedupe-window-minutes=120"
+              "--rotation-seed=${GITHUB_RUN_NUMBER:-0}"
+              "--state-file=.cache/danawa-refresh-state.json"
               "--target-db=${DB_NAME}"
-              "--terms-confirmed-ref=${INPUT_TERMS_REF}"
-              "--permission-ref=${INPUT_PERMISSION_REF}"
+              "--terms-confirmed-ref=${SCHEDULE_TERMS_REF}"
+              "--permission-ref=${SCHEDULE_PERMISSION_REF}"
             )
           else
-            echo "Unsupported mode: ${INPUT_MODE}" >&2
-            exit 1
+            ARGS=(
+              "--categories=${INPUT_CATEGORIES}"
+              "--max-requests=${INPUT_MAX_REQUESTS}"
+              "--sleep-ms=${INPUT_SLEEP_MS}"
+              "--dedupe-window-minutes=${INPUT_DEDUPE_WINDOW_MINUTES}"
+              "--rotation-seed=${GITHUB_RUN_NUMBER:-0}"
+            )
+            if [ "${INPUT_INCLUDE_FRESH}" = "true" ]; then
+              ARGS+=("--include-fresh")
+            fi
+
+            if [ "${INPUT_MODE}" = "plan" ]; then
+              ARGS+=("--plan")
+            elif [ "${INPUT_MODE}" = "live-dry-run" ]; then
+              ARGS+=("--live" "--dry-run" "--terms-confirmed-ref=${INPUT_TERMS_REF}")
+            elif [ "${INPUT_MODE}" = "apply" ]; then
+              ARGS+=(
+                "--live"
+                "--apply"
+                "--state-file=.cache/danawa-refresh-state.json"
+                "--target-db=${DB_NAME}"
+                "--terms-confirmed-ref=${INPUT_TERMS_REF}"
+                "--permission-ref=${INPUT_PERMISSION_REF}"
+              )
+            else
+              echo "Unsupported mode: ${INPUT_MODE}" >&2
+              exit 1
+            fi
           fi
 
           node scripts/refresh-danawa-prices.js "${ARGS[@]}"
+
+      - name: Save 254-group rotation state cache
+        if: always() && (github.event_name == 'schedule' || inputs.mode == 'apply') && hashFiles('backend/.cache/danawa-refresh-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: backend/.cache/danawa-refresh-state.json
+          key: danawa-price-rotation-state-${{ github.run_id }}

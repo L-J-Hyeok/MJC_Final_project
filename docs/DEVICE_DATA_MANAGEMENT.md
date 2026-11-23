@@ -93,7 +93,10 @@
 
 ### 3.4 가격 수집 출처·국내 정식 판매·자급제 매칭·필터링 규칙
 - **국내 정식 판매 제품 기준**: 국내 정식 출시 모델번호(`SM-...`, `A####` 등)의 신품·무약정·자급제 단품만 수집 대상으로 삼습니다.
-- **엄격한 옵션·SKU 일치 검증 (`danawa-price-matcher.js`)**: 국내 모델번호, 저장 용량(`storage_gb`), RAM(`ram_gb`, 동일 용량에 복수 RAM 존재 시 `require_explicit_ram` 강제), 색상 별칭(`COLOR_ALIAS_DEFINITIONS`), 공식 SKU(`official_sku`)를 대조합니다.
+- **엄격한 옵션·SKU 일치 검증 (`danawa-price-matcher.js`, `catalog-danawa-price-sync.js`)**:
+  - **스마트폰 (`capacity_common` 색상 무관 정책)**: 색상은 가격 매칭에서 제외하고 국내 모델번호·저장 용량(`storage_gb`)·RAM(`ram_gb`, 복수 RAM 모델은 `require_explicit_ram` 강제)·자급제 여부를 검증합니다. 동일 구성의 특정 색상(및 동일 베이스 국내 삼성 SKU)을 공통 참고가로 허용하되 원본 색상(`[color_origin:...]`)과 다나와 상품 링크(`source_url`)를 함께 기록하며, 유사 기종(`Plus`/`Ultra`/`Pro`/`FE`/`e`) 및 중고·리퍼·약정·해외판은 차단합니다.
+  - **노트북 (CPU·GPU·RAM·SSD·MPN 교차 검증)**: `extractLaptopCpuTokens()`·`extractLaptopGpuTokens()`·`verifyLaptopCpuAndGpu()`로 세부 CPU(`226V` vs `228V`, `256V` vs `258V`, `125H` vs `155H`, Core i/Ryzen AI)·GPU(`Arc 130V` vs `Arc 140V`, `RTX 4060` vs `4070`/`5060`, 외장 vs 내장)·Apple M-시리즈 CPU/GPU 코어 수(`8코어` vs `10코어`)·RAM·SSD를 엄격히 대조하며, 구성이 불분명하거나 다중 표기(`226V/228V`, `Arc 130V/140V`)인 매물은 자동 저장하지 않습니다.
+  - **태블릿·스마트워치·무선이어폰·스피커**: 기존 모델번호·MPN·용량·연결 방식·케이스 크기 매칭 규칙을 유지합니다.
 - **제외 대상 필터링**:
   - 중고, 리퍼/리뉴, 전시상품
   - 통신사 약정 / 번호이동 / 기기변경 / 통신사 전용 상품 (`smartphone-sales-channel.js`)
@@ -110,12 +113,13 @@
   - 비스마트폰: `uq_catalog_price_observation (model_id, target_key, seller_name, currency, observed_at)` 유니크 제약으로 중복 차단
 - **약관 및 접근 정책 준수 (`DECISIONS.md D-028/D-029`)**: `danawa-price-adapter.js`는 기본 `mock` 모드이며 명시적 승인 플래그(`apply`, `allowDbWrite`, `permissionRef`) 없이 DB 쓰기·실조회를 실행하지 않습니다. `prod.danawa.com/info/ajax/` 등 금지 경로 호출 및 무단 대량 스크래핑을 금지합니다.
 
-#### 다나와 수집 구현 상태 구분
+#### 다나와 수집 구현 상태 구분 (`2026-11-24` 기준)
 | 항목 | 현재 상태 | 비고 |
 |---|---|---|
-| 다나와 검색 정규화·엄격 옵션 매칭·24h TTL 매핑·이력 누적 저장 로직 | **구현 완료** | `danawa-price-adapter.js`, `danawa-price-matcher.js`, `danawa-price-sync.js` |
-| 수동 CLI 수집 스크립트 PostgreSQL 호환성 (`JSONB` / `BOOLEAN`) | **구현 완료 (쓰기 실실행 미검증)** | `collect-live-danawa-prices.js`, `supplement-missing-prices.js` (격리 PostgreSQL 실쓰기 검증 필요) |
-| 24시간 주기 자동 가격 재수집 스케줄러/배치 운영 | **미구현 (정책상 요구사항)** | 현재 수동 CLI 기반; 공용 Supabase 관측 데이터 상당수가 24시간 경과 상태 |
+| 다나와 검색 정규화·엄격 SKU/CPU/GPU 매칭·스마트폰 색상 무관 `capacity_common`·24h TTL 매핑·이력 누적 저장 로직 | **구현 및 검증 완료** | `danawa-price-adapter.js`, `danawa-price-matcher.js`, `danawa-price-sync.js`, `catalog-danawa-price-sync.js` (단위 테스트 38/38 통과) |
+| 통합 가격 갱신 스크립트 및 승인된 1회 실저장·이력 검증 | **구현 및 대표 6개 제품군 실저장 검증 완료** | `refresh-danawa-prices.js` — 대표 6건 누적 `INSERT` + 기존 이력 보존 + DB→API→Chrome 브라우저 검증 완료 |
+| GitHub Actions 일일 순환 자동화 워크플로 (`.github/workflows/refresh-danawa-prices.yml`) | **구현 완료 · 기본 OFF 운영** | 매일 09:17 KST (`17 0 * * *`), 단일 변수 `PRICE_AUTO_REFRESH_ENABLED`로 ON/OFF 제어 (현재 `false`/미설정 = **OFF**) |
+| 254개 전체 그룹 정기 자동 재수집 활성화 | **비활성화 유지 (OFF)** | 다나와 이용 조건·허용 경로 확정 및 GitHub Billing `$0` 상한 확인 전까지 OFF 유지 |
 | 지정 판매처(쿠팡·G마켓·11번가·공식몰) 공식 API/피드 계약 및 저장 | **미구현 / 선택 확장 보류** | 공급처 계약·권한 미확보 + `005-seller-prices` 스키마 미적용 |
 
 ### 3.5 스마트폰 vs 비스마트폰 5개 제품군 가격 테이블 구조 차이
@@ -175,20 +179,31 @@
 - **잘못된 관측치 정정 정책**: 모델·SKU 오매칭(예: `iPhone 17`의 `865`·`866`)은 정상 과거 이력과 구분해 근거 보존 후 별도 정정하며, 매칭 단계에서 `e_suffix` 공백 정규화 및 `1 pcode = 1 model` 교차 모델 차단으로 재발을 방지합니다.
 - **보관 기간 및 추이 활용**: 이번 단계에서는 정상 가격 관측치 자동 삭제/정리를 추가하지 않습니다. 실제 데이터 증가량·비용 확인 후 장기 보관·아카이빙 정책을 별도 결정하며, 누적된 시계열은 향후 가격 추이 분석(`/price-history`, `PriceTrendChart.vue`)에 활용합니다.
 
-#### 4) GitHub Actions 설정 및 이용 조건 확인 상태
-- **워크플로 파일**: `.github/workflows/refresh-danawa-prices.yml` (`ubuntu-latest`, Node.js `22`, `timeout-minutes: 25`, `concurrency: refresh-danawa-prices-shared-db`, `cancel-in-progress: false`, 자동 `git commit`/`push` 없음)
+#### 4) GitHub Actions 설정, 기본 OFF 제어 및 순환 갱신 구조 (`2026-11-24` 최신화)
+- **워크플로 파일**: [`.github/workflows/refresh-danawa-prices.yml`](../.github/workflows/refresh-danawa-prices.yml) (`ubuntu-latest`, Node.js `22`, `timeout-minutes: 25`, `concurrency: refresh-danawa-prices-shared-db`, `cancel-in-progress: false`, 자동 `git commit`/`push` 없음)
+- **예약 일정 및 단일 변수 ON/OFF 제어**:
+  - 예약 스케줄: 매일 **09:17 KST (`cron: '17 0 * * *'`)**
+  - 제어 변수: GitHub Repository Variable **`PRICE_AUTO_REFRESH_ENABLED`** (기본값 `false`, 미설정 시도 `false` 취급)
+  - **현재 운영 상태: OFF** — `PRICE_AUTO_REFRESH_ENABLED`가 `'true'`가 아니면 워크플로 잡 조건(`if: github.event_name == 'workflow_dispatch' || vars.PRICE_AUTO_REFRESH_ENABLED == 'true'`)과 스크립트 내부 [`evaluateAutoRefreshGate()`](../backend/scripts/refresh-danawa-prices.js)가 이중으로 차단하여 외부 검색 0건·DB 쓰기 0건으로 즉시 종료합니다.
+  - **향후 활성화 방식**: YAML이나 다른 설정을 수정하지 않고 **`PRICE_AUTO_REFRESH_ENABLED` 변수 하나만 `true`로 변경**하면 예약 순환 갱신이 활성화됩니다.
+- **수동 실행 (`workflow_dispatch`) 경로 분리**:
+  - 자동 갱신이 OFF여도 수동 실행 가능하며 기본 모드는 읽기 전용 **`plan`**(외부 요청 0건, DB 쓰기 0건)입니다.
+  - **`live-dry-run`**: 구조화된 비-플레이스홀더 `terms_confirmed_ref` 필수, DB 쓰기 0건.
+  - **`apply`**: 명시적 `mode=apply` 선택 + `terms_confirmed_ref` + `permission_ref` + `--target-db` 일치 + PostgreSQL Advisory Lock 모두 필수.
+- **외부 요청 안전 제어**:
+  - 동시 HTTP 요청 **최대 1개**(단일 실행 체인 직렬화), 기본 요청 간격 **15초 (`--sleep-ms=15000`)**, 실행당 요청 상한 **기본 40회 (`--max-requests=40`)**, 그룹당 최대 검색어 `2`, 실제 HTTP 시도 횟수(`httpAttempts`) 집계, 동일 실행 내 쿼리 캐시로 중복 검색 방지
+  - `DANAWA_RETRY_ENABLED=false`, `DANAWA_DEBUG=false`, `DANAWA_ROTATE_UA=false` 고정, HTTP **403/429** 발생 시 후속 검색 즉시 중단, 접근 제한 우회 기능 금지
+- **254개 그룹 순환 갱신 (신규 DB 스키마 없음)**:
+  - 현재 대상 **254개 그룹**(스마트폰 98 + 태블릿 46 + 노트북 51 + 스마트워치 15 + 무선이어폰 30 + 스피커 14)을 매일 전수 강제 갱신하지 않고, 요청 상한(40회)·실행 시간 내에서 일부 그룹을 6개 제품군 라운드로빈으로 처리합니다.
+  - GitHub Actions 공식 캐시(`actions/cache/restore@v4`, `actions/cache/save@v4`)로 `backend/.cache/danawa-refresh-state.json`을 유지해 다음 실행에서 **미처리 그룹 → 중단(`interrupted`) 그룹 → 실패/보류(`failed`/`held`/`unmatched`) 그룹** 순으로 우선 처리하며, DB `MAX(observed_at)` 기준과 병행합니다.
 - **필요 GitHub Secrets**: `DB_DIALECT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` *(기존 `backend/certs/prod-ca-2021.crt` TLS 검증 유지; `GEMINI_API_KEY`·`SESSION_SECRET` 미전달)*
-- **외부 요청 안전 설정**: `DANAWA_RETRY_ENABLED=false`, `DANAWA_DEBUG=false`, `DANAWA_ROTATE_UA=false`, 동시성 `1`, 그룹당 최대 검색어 `2`, 요청 상한(`--max-requests`), `403`/`429` 차단 시 즉시 중단
-- **GitHub Actions 무료 운영 보호 조건**:
-  - Private 저장소 무료 사용량 보호를 위해 표준 `ubuntu-latest` 실행기만 사용(유료 Larger Runner 금지), `timeout-minutes: 25`, 무한 재시도·자기 호출 금지, 불필요한 Artifact/대용량 캐시 미사용, `concurrency`(`cancel-in-progress: false`)로 동시 실행 차단, `schedule` 예약 비활성화 유지.
-  - 코드에서 GitHub 계정의 실제 무료 잔여량·Billing 한도를 확인할 수 없으므로, **사용자가 GitHub `Settings → Billing and plans → Budgets & alerts / Spending limit`에서 Actions 초과 지출 상한을 `$0`으로 직접 설정**한 뒤 예약을 활성화해야 함.
-- **자동 갱신 실패 시 폴백 및 프론트엔드 표시 확인 (`2026-11-23` 검증)**:
-  - **백엔드 폴백**: 기존 `retained_observation` 정책(`smartphone-catalog.js`, `catalog.js`)이 그대로 유지되어 수집 실패·`403`/`429`·요청 상한·비정상 가격·미실행 시에도 기존 최신 정상 참고가격을 그대로 표시하며, 기존 `observed_at` 조작·덮어쓰기·삭제가 발생하지 않음.
-  - **프론트엔드 표시 (읽기 전용 코드 확인, 브라우저 미검증, UI 수정 0건)**:
-    - 참고가격 문구(`priceDisplay.js`, `SpecComparison.vue`, `CatalogComparison.vue`, `RecommendationResult.vue`) 및 가격 없음 처리(`가격 정보 없음` / `현재 판매가 정보 없음` / `가격 정보 확인 중`)는 코드상 구현 확인.
-    - 마지막 확인 시각: `RecommendationResult.vue`(`YYYY.MM.DD HH:MM` KST)와 `SpecComparison.vue` 판매처 상세에는 구현되어 있으나, `CatalogComparison.vue`·`priceDisplay.js`는 연·월(`YYYY년 M월 수집`)만 표시하고 `ProductCard.vue`는 확인 날짜 미표시.
-    - 24시간 경과 구분: `priceDisplay.js`·`RecommendationResult.vue`에서 `retained_observation: true` 시 `isPriceExpired`를 `false`로 처리해 가격 유지는 정상이나, 24시간 초과 참고가격 전용 경과 배지/문구는 별도 미구현(향후 사용자 승인 시 최소 보완 검토 대상).
-- **다나와 정기 수집 이용 조건 및 예약 활성화 상태**: **현재 미확인 / `schedule` 비활성화 유지**. 수동 실행(`workflow_dispatch`, 기본 `plan`)만 활성 상태이며, 이용 조건 확인 및 안전성 검증 완료 후 목표 주기(매일 `09:17 Asia/Seoul`, `cron: '17 0 * * *'`)를 별도 단계에서 활성화합니다.
+- **향후 자동화 활성화 전 필수 확인 조건**:
+  1. 가격 공급 경로의 정기 자동 수집 이용 허용 조건 확정 (`prod.danawa.com/robots.txt`의 `Disallow: /api/` 등 접근 정책 검토 포함 — 비허용 시 공식 제휴 API 전환 또는 수동 스냅샷 운영 유지)
+  2. GitHub `Settings → Billing and plans → Budgets & alerts / Spending limit`에서 Actions 초과 지출 상한 `$0` 설정 확인
+  3. 필요 시 `PRICE_AUTO_REFRESH_ENABLED` Repository Variable을 `true`로 전환
+- **실제 웹페이지 표시 및 24시간 만료 구분 검증 (`2026-11-24` 실브라우저 확인)**:
+  - **스마트폰**: 24시간 이내 신규 관측값(`iPhone Duo` `id=902`)은 `is_expired: false`로 판매처 상세에 금액·시각이 표시되며, 24시간 초과 관측값(`iPhone 16 Pro Max` `id=809` 및 `t+25h` 시간 주입 검증)은 가격 삭제 없이 `retained_observation: true`, `is_expired: true`로 유지되어 `모델·용량 기준 수집 당시 참고 가격 (2026년 11월 수집)` 및 판매처 상세 **`가격 만료`**로 구분 표시됨.
+  - **공통 카탈로그 5종**: `CatalogComparison.vue`에서 `다나와 수집 당시 참고 가격 (2026년 11월 수집)`과 KST 수집 시각(`YYYY. MM. DD. 오전/오후 HH:MM`), 2포인트 이상 누적 시 `PriceTrendChart.vue` SVG 시계열 차트가 정상 표시됨. *(단, 카탈로그 API는 `expires_at`/`is_expired` 컬럼·필드가 없어 24시간 경과 전용 배지는 미표시 — 기존 스키마·UI 구조로 유지)*
 
 ---
 
@@ -275,10 +290,19 @@
 
 ## 6. 현재 DB 상태
 
-> [!IMPORTANT]
-> **과거 기록과 현재 상태의 엄격한 구분**  
-> 아래 표의 수치는 **`2026-11-19 21:00 KST` 기준**으로 기존 성능 DB 현황 문서(구 `PERFORMANCE_DB_STATUS_2026_11_19.md`)에서 검증·기록된 실적입니다.  
-> **2026-11-23 현재 시점의 실시간 Supabase DB 재조회는 본 문서 통합 작업 범위에서 수행하지 않았습니다.** 따라서 아래 수치를 2026-11-23 현재 값으로 단정하지 않으며, 최신 수치는 추후 검증 완료 후 갱신합니다.
+### 6.0 `2026-11-24 02:18 KST` 실조회 검증 기준 Supabase 가격·성능 요약
+
+| 항목 | 테이블 | 검증 건수 (`2026-11-24`) | 비고 |
+|---|---|---:|---|
+| **스마트폰 가격 관측치** | `price_observations` | **94건** | 기존 93건 + `iPhone Duo` 256GB 신규 1건(`id=902`, 24h 이내 신선 1건 / 과거 참고 93건) |
+| **공통 카탈로그 가격 관측치** | `catalog_price_observations` | **136건** (`normal` 135 / `invalid` 1) | 기존 131건 + 대표 5개 제품군 신규 5건(`id=132~136`) + `id=126` 오매핑 `status='invalid'` 정정 |
+| **가격 관측치 총합** | 2개 가격 테이블 합계 | **230건** (정상 활성/이력 229 + 무효 1) | 기존 이력 삭제 0건, 254개 순환 대상(스마트폰 98 + 카탈로그 156) |
+| **스마트폰 실측 성능** | `smartphone_performance_measurements` | **176건** | `loadVerified()` 전건 통과 |
+| **공통 카탈로그 실측 성능** | `catalog_performance_measurements` | **257건** | `loadVerified()` 전건 통과 |
+| **실측 벤치마크 총합** | 2개 성능 테이블 합계 | **433건** | 변경 없음 (100% 보존) |
+
+> [!NOTE]
+> 아래 6.1·6.2절의 상세 표는 `2026-11-19 21:00 KST` 당시 통합 문서 기준의 이력 기록을 보존한 것이며, `2026-11-24` 최신 누적 건수는 위 6.0절을 기준으로 합니다.
 
 ### 6.1 `2026-11-19 21:00 KST` 검증 기준 전 제품군 DB 실적 (`is_test = false`)
 | 제품군 (`category_code`) | 총 모델 수 | 공개/승인 모델 | SKU / 옵션 수 | 가격 보유 모델 *(비고)* | 실측 성능 보유 모델 | 실측 커버리지 | 가격+실측 동시 보유 | 실측 DB 행 수 | 고유 프로토콜 수 |
@@ -325,6 +349,7 @@
 - [x] **공식 배터리 스펙 `null` 모델의 실측 `battery_runtime` 미반영** → `6e3576f`에서 `catalog-recommendation-engine.js` 폴백 보정 완료
 - [x] **카탈로그 대표가격 목록 노출 및 누락 이미지 75종 보완** → `221a419` 커밋으로 반영 *(단, 세부 잔여 누락 여부는 최신 DB/화면 기준 재확인 필요)*
 - [x] **`iPhone 17` 가격 오매칭(`price_observations.id = 865, 866`) 제거 및 매처 재발 방지 (`2026-11-23`)** → `danawa-price-matcher.js` `e_suffix` 공백 표기(`\s*`) 보완 및 오매칭 2건 삭제 완료 (`iPhone 17e` 867·868 보존)
+- [x] **`MacBook Air 13 (M5)` 10코어 GPU 오매핑(`catalog_price_observations.id = 126`) 정정 및 재발 방지 (`2026-11-24`)** → `catalog-danawa-price-sync.js` Apple CPU/GPU 코어 수 검증 보강(`GPU_CORE_MISMATCH:expected=10,got=8` 차단) 및 기존 오매핑 행 `id = 126`을 삭제 없이 `status = 'invalid'`로 정정 (`sku_id = 3` 8코어 GPU 대조군 `id = 3` 100% 보존)
 
 ### 7.2 미해결 문제 (데이터 · 가격 · 성능 관리 영역)
 1. **가격 만료 및 24시간 주기 최신화 (미해결 / 운영 과제)**
@@ -477,6 +502,58 @@
   - `node scripts/refresh-danawa-prices.js --plan`: 실 Supabase 읽기 전용 성공 (`searchRuntimeSec: 780`, `persistReserveSec: 120`, `executedLiveRequest: false`, `dbWritesAttempted: 0`)
 - **DB 변경·이력 보존·예약 상태**: 공용 Supabase 쓰기 **0건**, 과거 가격 이력·`retained_observation` 보존, GitHub Actions `schedule` 비활성화 유지
 - **코드 변경 여부**: 가격 수집·동기화 JS, 자동화 테스트, Actions YAML(`--rotation-seed`)만 수정. AI 추천 엔진·프론트엔드·PC-FIT·DB 스키마 변경 **0건**
+
+### [2026-11-23] 로컬 격리 PostgreSQL 16.16 실제 저장 안전성 검증 완료
+- **작업 날짜**: 2026-11-23 (Asia/Seoul)
+- **사용한 격리 PostgreSQL 환경**: 로컬 macOS Homebrew `PostgreSQL 16.16` (`127.0.0.1:5432`, 전용 DB `kiki_test_refresh`, 비특권 역할 `kiki_test_runner` — `backend/db/test-db-policy.js` `testConfig()`/`verifyTarget()` 통과, `001-supabase-schema.sql` 적용, 검증 완료 후 `brew services stop postgresql@16`으로 서비스 중지)
+- **실제 PostgreSQL 트랜잭션 검증 결과 (`backend/test/refresh-danawa-prices.postgres.test.js`)**: **1/1 pass (0 fail)** (`144.29ms`, 테스트 종료 후 합성 데이터 0건 정리 확인)
+  - **A. 정상 INSERT·COMMIT**: `price_observations`·`catalog_price_observations`(`GENERATED ALWAYS` `target_key` 포함) 정상 INSERT·COMMIT 및 `observed_at` 저장 확인
+  - **B. 중복 방지·이력 누적**: 120분 중복 창 내 재실행 스킵(`insertedCount: 0, skippedDuplicatesCount: 1`), 13시간 후 새 주기 동일 가격 재관측 시 신규 행 누적 `INSERT`(기존·신규 2건 모두 보존) 확인
+  - **C·D. ROLLBACK·부분 완료**: 1번 SKU COMMIT 성공 후 2번 미존재 SKU(`CATALOG_SKU_NOT_FOUND`) 실패 시 1번 행 유지 + 정확한 집계(`insertedCount: 1, failures: 1`) 확인
+  - **E. 실제 PostgreSQL advisory lock**: `pg_try_advisory_lock` 획득, `pg_locks` 실보유 검증(`assertAlive`), 동시 잠금 요청 차단(`ADVISORY_LOCK_BUSY`), `pg_advisory_unlock` 해제 및 재획득 확인
+  - **F·G. DB `pcode` 충돌·과거 이력 보존**: `checkExistingDbPcodeCollisions()`가 기존 DB의 타 모델 `pcode` 교차 연결을 차단(`DB_CROSS_MODEL_PCODE_COLLISION`)하고, 관측 이력이 없는 변형은 `NULL` 유지 확인
+- **실서비스 Supabase 변경 여부**: **0건** (`.env`·공용 DB 무접근, 다나와 Live 요청 0건, 추가 과금 0원)
+- **아직 미검증/남은 조건**: 다나와 정기 수집 이용 조건 확인(`--terms-confirmed-ref`), GitHub Billing `$0` 지출 한도 확인, 제한된 대상 `Live Dry-run` → `Apply` 단계적 검증 (GitHub Actions `schedule` 비활성화 유지)
+- **코드 변경 여부**: 기존 운영 코드·프론트엔드·AI 추천·PC-FIT·스키마 변경 **0건** (전용 격리 테스트 하네스 `refresh-danawa-prices.postgres.test.js`만 작성·실행)
+
+### [2026-11-23] 다나와 `Live Dry-run` 사전 이용 조건·접근 제한 확인 및 실행 차단
+- **작업 날짜**: 2026-11-23 (Asia/Seoul)
+- **사전 확인 결과**:
+  - `backend/node_modules/danawa-cli/src/danawa/planner.mjs:19` 확인 결과 `searchDanawa()`가 호출하는 실제 엔드포인트는 `https://prod.danawa.com/api/vssearch/searchProducts.php`임
+  - `https://prod.danawa.com/robots.txt`에서 `User-agent: *`에 대해 **`Disallow: /api/`**가 명시되어 있어 해당 경로가 크롤링 비허용 범위에 포함됨 (`search.danawa.com/robots.txt`에도 `Crawl-delay: 10` 명시)
+- **실행 결과**: `--terms-confirmed-ref` 임의 입력 금지 원칙에 따라 **실제 외부 다나와 검색 요청 0건, Supabase 쓰기 0건으로 `Live Dry-run` 실행을 사전 차단·중단함**
+- **가격 이력·코드 변경 여부**: 기존 정상 가격 이력 및 `retained_observation` 100% 보존, 코드·DB·Actions 변경 0건, `schedule` 비활성화 유지
+- **향후 결정 필요**: (1) 다나와 공식 제휴·API 허가 확보, (2) 공식 공개/제휴 가격 API(네이버 쇼핑 검색 API 등)로 수집 어댑터 전환 검토, 또는 (3) 관리자 수동 스냅샷 + 기존 `retained_observation` 유지 운영
+
+### [2026-11-24] 다나와 가격 자동화 완성(기본 OFF), 대표 6개 제품군 1회 실저장 및 MacBook Air 13 M5(`id=126`) 오매핑 정정 검증
+- **작업 날짜**: 2026-11-24 (Asia/Seoul)
+- **작업 목적**: 기존 `danawa-cli` 기반 가격 자동화를 단일 변수 `PRICE_AUTO_REFRESH_ENABLED` 기본 OFF 구조로 완성하고, 사용자 승인 하에 대표 6개 제품군 각 1건 누적 `INSERT` 및 `catalog_price_observations.id=126` 오매핑 정정을 수행한 뒤 DB→API→실제 Chrome 브라우저까지 일괄 검증
+- **구현·개선 요약**:
+  - **단일 변수 기본 OFF 제어**: `.github/workflows/refresh-danawa-prices.yml`에 매일 09:17 KST(`17 0 * * *`) 예약 등록, 잡 조건 및 `refresh-danawa-prices.js` `evaluateAutoRefreshGate()`로 `PRICE_AUTO_REFRESH_ENABLED=true`일 때만 예약 실행(미설정/`false` 시 외부 요청 0건·DB 쓰기 0건). 수동 `workflow_dispatch`는 기본 `plan`, `live-dry-run`/`apply` 승인 파라미터 분리.
+  - **매칭 정확도 보완**: 스마트폰 색상 무관 `capacity_common` 매칭(`danawa-price-matcher.js`, `danawa-price-sync.js`, 원본 색상 `[color_origin:...]` 및 상품 링크 보존), 노트북 CPU/GPU 엄격 검증(`catalog-danawa-price-sync.js`: `226V` vs `228V`, `Arc 130V` vs `Arc 140V`, RTX/내장 GPU 구분, Apple M-시리즈 GPU 코어 수 구분).
+  - **요청 제어 및 254개 그룹 순환**: 기본 15초 간격(`DEFAULT_SLEEP_MS=15000`), 동시 HTTP 요청 1개 직렬화, 실행당 40회 요청 상한, 실제 HTTP 시도(`httpAttempts`) 집계, `403`/`429` 즉시 중단, 신규 DB 스키마 없이 `actions/cache@v4` 기반 `backend/.cache/danawa-refresh-state.json` 영속 순환 상태(`--state-file`).
+- **실제 Supabase 저장 결과 (사용자 승인 6건 누적 `INSERT` + 오매핑 1건 `status='invalid'` 정정)**:
+  - `price_observations` (**93건 → 94건**, +1):
+    - `id=902` | `iPhone Duo` 256GB (`model_id=90000153`, `variant_id=90001534`) | `3,290,000원` (`observed_at=2026-11-23T17:07:56.558Z`, `expires_at=2026-11-24T17:07:56.558Z`, `pcode=124154491`, `[color_origin:스타 화이트]`, `[scope:capacity_common]`) — 기존 `id=891`(`3,289,980원`, `2026-11-13`) 이력 보존
+  - `catalog_price_observations` (**131건 → 136건**, +5 `normal` / 1 `invalid`):
+    - `id=132` | `Galaxy Tab S9 FE` 128GB (`model_id=20`, `sku_id=32`) | `774,990원` (`2026-11-23T16:59:43.678Z`, `pcode=30312767`) — 기존 `id=29` 보존
+    - `id=133` | `Galaxy Book5 Pro 14` (`model_id=94`, `sku_id=114`) | `2,320,000원` (`2026-11-23T17:03:08.000Z`, `pcode=72474794`) — 기존 `id=85` 보존
+    - `id=134` | `Galaxy Watch6 Classic 47mm` (`model_id=27`, `sku_id=40`) | `436,240원` (`2026-11-23T17:00:13.988Z`, `pcode=23563166`) — 기존 `id=35` 보존
+    - `id=135` | `Sony WF-C710N` (`model_id=126`, `sku_id=150`) | `105,140원` (`2026-11-23T17:00:29.139Z`, `pcode=83297033`) — 기존 `id=70` 보존
+    - `id=136` | `JBL Charge 6` (`model_id=85`, `sku_id=103`) | `189,110원` (`2026-11-23T17:00:44.301Z`, `pcode=91189040`) — 기존 `id=98`(`187,720원`) 보존
+  - **오매핑 정정**: `catalog_price_observations.id=126` (`MacBook Air 13 (M5)`, `model_id=2`, `sku_id=4` 10코어 GPU에 잘못 연결된 8코어 GPU `pcode=106754228`)을 삭제·중복 이동 없이 `status='invalid'`로 정정 → API `sku_id=4` `reference_price: null` / `price_status: 'option_mismatch'`, `sku_id=3`(8코어 GPU 대조군 `id=3`, `1,976,250원`) 무영향 확인.
+- **검증 및 테스트 결과**:
+  - 단위·모의 테스트: `node --test test/refresh-danawa-prices.test.js test/danawa-price.test.js test/catalog-danawa-price-sync.test.js test/danawa-price-integration.test.js` **38/38 pass (0 fail, 레거시 MySQL 1 skip)**, `services/smartphone-price-preview.test.js` **11/11 pass**.
+  - **핵심 검증 A (갱신 6종 이력 보존)**: 6종 모두 DB 2행(기존+신규), API 최신가·시각 일치, `/price-history` 2포인트 반환, 실제 Chrome에서 `PriceTrendChart` SVG 시계열 차트(`svgChartRendered: true`) 정상 렌더링 확인.
+  - **핵심 검증 B (미갱신 대조군 6종 불변)**: `iPhone 16 Pro Max`(`id=809`), `iPad (A16)`(`id=1`), `MacBook Air 13 (M5)` 8코어(`id=3`), `Galaxy Watch8 44mm`(`id=8`), `Galaxy Buds3`(`id=4`), `JBL Flip 7`(`id=6`)의 가격·시각·링크·이력 수(1건) 100% 불변 확인.
+  - **핵심 검증 C (24시간 경과 시뮬레이션)**: 신규 `id=902` 대상 `t+1h`(`is_expired: false`) vs `t+25h`(`is_expired: true`, `retained_observation: true`, 가격·링크·이력 2건 유지) 시간 주입 검증 통과.
+  - **실제 Chrome 브라우저 검증**: 6종 갱신 비교 화면, `/products` 목록(`JBL Charge 6` `₩189,110`), `iPhone Duo`(신선) vs `iPhone 16 Pro Max`(판매처 상세 `가격 만료`), `MacBook Air 13 (M5)` 8코어(`1,976,250원`) → 10코어 전환(`일치하는 구성의 가격 없음`) 모두 JS 콘솔 오류 0건·런타임 예외 0건 확인. *(로그인 전용 `/recommend`·`/upgrade` 브라우저 화면은 미검증)*
+  - **보호 데이터 확인**: 벤치마크 **433건**(176+257), 사양·출시일, 기존 정상 이력 100% 보존, 자동 갱신 `PRICE_AUTO_REFRESH_ENABLED=false` (OFF) 유지.
+- **미해결 문제**:
+  - 254개 전체 그룹 대상 가격 최신화 및 정기 자동 실행 활성화는 가격 공급 경로 이용 조건 확정·GitHub Billing `$0` 확인 후 별도 진행 예정
+  - 카탈로그 5종은 `expires_at`/`is_expired` 컬럼·필드가 없어 24시간 경과 전용 배지 미표시(수집 연·월과 KST 시각으로 참고가 구분)
+  - 로그인 전용 `/recommend`·`/upgrade` 화면의 실제 브라우저 가격 표시는 별도 로그인 세션 검증 필요
+- **코드 변경 여부**: 가격 수집·매칭·동기화·자동화 워크플로·테스트 및 문서(`DEVICE_DATA_MANAGEMENT.md`, `README.md`)만 수정. 추천·비교·업그레이드 엔진, 프론트엔드, PC-FIT, DB 스키마, `.env` 변경 **0건**.
 
 #### (향후 작업 이력 추가 템플릿)
 ```markdown

@@ -194,6 +194,11 @@ function buildDanawaReferencePrice(matchResult, variant, options = {}) {
 
   const danawaUrl = adapterModule.safeHttpUrl(item.danawaProductUrl) || null;
   const isMock = options.isMock !== false;
+  const colorScope = matchResult.matchDetails?.colorScope || (matchResult.matchDetails?.isColorSpecific ? 'exact_color' : 'capacity_common');
+  const originalListingColor = matchResult.matchDetails?.originalListingColor || null;
+  const conditionsText = colorScope === 'capacity_common'
+    ? `모델번호·용량·자급제 매칭 다나와 검색 기준가 (색상 무관 공통 참고가${originalListingColor ? `, 원본색상: ${originalListingColor}` : ''}, 배송비·재고·판매조건 미검증)`
+    : '모델번호·용량·색상·자급제 매칭 다나와 검색 기준가 (배송비·재고·판매조건 미검증)';
 
   return {
     observation_id: null,
@@ -218,14 +223,15 @@ function buildDanawaReferencePrice(matchResult, variant, options = {}) {
     observed_at: observedAt.toISOString(),
     expires_at: expiresAt.toISOString(),
     checked_at: observedAt.toISOString(),
-    conditions_text: '모델번호·용량·색상·자급제 매칭 다나와 검색 기준가 (배송비·재고·판매조건 미검증)',
+    conditions_text: conditionsText,
     unconditional: null,
     in_stock: null,
     is_new: true,
     is_unlocked: true,
     is_mock: isMock,
-    is_color_specific: matchResult.matchDetails?.isColorSpecific === true,
-    color_scope: matchResult.matchDetails?.colorScope || (matchResult.matchDetails?.isColorSpecific ? 'exact_color' : 'capacity_common'),
+    is_color_specific: colorScope === 'exact_color',
+    color_scope: colorScope,
+    original_listing_color: originalListingColor,
     warning: DANAWA_REFERENCE_WARNING,
     match_details: matchResult.matchDetails || null,
   };
@@ -551,8 +557,9 @@ function mapDanawaReferenceToObservationPayload(refPrice, variant, options = {})
 
   const variantId = String(variant.variant_id != null ? variant.variant_id : variant.id);
 
-  const colorOriginTag = refPrice.match_details?.originalListingColor
-    ? `[color_origin:${refPrice.match_details.originalListingColor}]`
+  const originalListingColor = refPrice.match_details?.originalListingColor || refPrice.original_listing_color || null;
+  const colorOriginTag = originalListingColor
+    ? `[color_origin:${originalListingColor}]`
     : '';
 
   return {

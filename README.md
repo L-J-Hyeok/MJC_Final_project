@@ -38,8 +38,8 @@
 - **AI Engine**: Google Gemini API (`gemini-3.5-flash-lite`, `gemini-3.6-flash`) 및 테스트/오프라인용 `mock` 어댑터
 
 ### 현재 구현 및 검증 상태
-- **완료·검증된 범위**: 실제 팀 Supabase 읽기 전용 검증(`GET /api/health/db` 200 OK, 15개 테이블, 카테고리 마스터 6건 + 제품 모델·SKU·가격 695건), 프론트 API 프록시 기반 6개 제품군 목록·비교 연동, 격리 PostgreSQL 스키마/시드 검증, 실제 Gemini API(`gemini-3.5-flash-lite`) 1회 검증(HTTP 200, 검증기 통과).
-- **미검증·후속 과제**: 실제 팀 Supabase 대상 회원가입·로그인·추천 저장 쓰기 E2E, **Windows 환경 로컬 실기 실행**, 다나와 가격 주기적 재수집 운영, `/pc` 조립 PC 추천 기능.
+- **완료·검증된 범위**: 실제 팀 Supabase 연동 검증(`GET /api/health/db` 200 OK, 15개 테이블, 6개 제품군 가격 조회·이력·비교·벤치마크 433건), 다나와 CLI 기반 가격 수집·검증·GitHub Actions 순환 자동화 구현(**기본 OFF**), 대표 6개 제품군 1회 실저장 및 DB→API→브라우저 가격·이력 차트 검증 완료, 격리 PostgreSQL 스키마/시드 검증, 실제 Gemini API(`gemini-3.5-flash-lite`) 1회 검증(HTTP 200, 검증기 통과).
+- **미검증·후속 과제**: 실제 팀 Supabase 대상 회원가입·로그인·추천 저장 쓰기 E2E 및 로그인 전용 추천 화면 브라우저 점검, **Windows 환경 로컬 실기 실행**, 254개 전체 그룹 가격 최신화 및 다나와 정기 자동 수집 활성화 여부 결정(현재 OFF), `/pc` 조립 PC 추천 기능.
 
 ---
 
@@ -293,17 +293,24 @@ npm run serve
 
 ### 기기 DB·가격 데이터 관리
 
-기기로움 서비스의 기기 데이터베이스 관리, 실측 성능 데이터 구축, 가격 수집·검증 정책 및 데이터 보완 작업 이력을 아래 문서에서 통합 관리합니다.
+기기로움 서비스의 6개 제품군(스마트폰·태블릿·노트북·스마트워치·무선이어폰·스피커) 가격 조회·수집·이력 관리 및 자동화 정책은 아래 통합 문서에서 관리합니다.
+
+- **가격 조회·수집·이력 구조**:
+  - 기존 `danawa-cli` 기반 수집·매칭 파이프라인(`backend/scripts/refresh-danawa-prices.js`, `danawa-price-matcher.js`, `catalog-danawa-price-sync.js`)으로 국내 신품·자급제·SKU 구성을 검증한 참고가격만 Supabase(`price_observations`, `catalog_price_observations`)에 누적 `INSERT`합니다.
+  - 기존 관측 이력은 덮어쓰거나 삭제하지 않고 시계열 추이(`/price-history`, `PriceTrendChart.vue`)에 활용합니다.
+  - **24시간 신선도 및 보존 정책**: 24시간을 초과한 관측값은 최신 확정 판매가로 취급하지 않고 수집 시각이 명시된 과거 참고가격으로 유지하며, 수집 실패 시에도 기존 마지막 정상 관측 이력을 그대로 보존합니다.
+  - 대표 6개 제품군 각 1개 SKU 대상 승인된 1회 실저장(신규 6건 누적, `MacBook Air 13 (M5)` `id=126` 오매핑 `status='invalid'` 정정) 및 DB→API→웹페이지·2포인트 이력 차트 검증을 완료했습니다(254개 전체 그룹 일괄 최신화는 미실행).
+- **GitHub Actions 가격 자동화 상태 (현재 기본 OFF)**:
+  - 워크플로 [`.github/workflows/refresh-danawa-prices.yml`](.github/workflows/refresh-danawa-prices.yml)에 매일 09:17 KST(`17 0 * * *`) 순환 갱신(요청 간격 15초, 동시 요청 1개, 실행당 최대 40회, `403`/`429` 즉시 중단, `actions/cache@v4` 순환 상태 유지)이 구현되어 있습니다.
+  - **현재 자동 가격 갱신은 OFF 상태**이며, 단일 GitHub Repository Variable **`PRICE_AUTO_REFRESH_ENABLED`**(기본값/미설정 = `false`)로만 제어합니다. 향후 이용 조건 확인 후 해당 변수만 `true`로 변경하면 예약 실행이 활성화됩니다.
+  - 수동 실행(`workflow_dispatch`)은 자동 갱신 OFF 상태에서도 가능하며 **`plan`**(기본, 외부 요청·DB 쓰기 없음) / **`live-dry-run`**(DB 쓰기 없음) / **`apply`**(별도 승인 참조값 필수) 모드로 엄격히 분리되어 있습니다.
 
 - [기기 DB·가격 데이터 통합 관리 가이드](docs/DEVICE_DATA_MANAGEMENT.md)
-  - 6개 제품군의 기기 DB 데이터 관리
-  - 모델·SKU 데이터 검증 및 보완 기준
-  - 실측 성능 데이터 수집·등록 현황
-  - 다나와 등 가격 정보 수집·검증 정책
-  - 가격 유효기간 및 갱신 처리
-  - 데이터 등록 및 중복 방지 절차
-  - 기존 데이터 개선 작업 이력과 미해결 사항
-  - GitHub Actions 기반 6개 제품군 다나와 가격 자동 갱신 운영 절차 (`.github/workflows/refresh-danawa-prices.yml`, 현재 수동 `plan` 기본·정기 예약 비활성화 상태)
+  - 6개 제품군의 기기 DB·실측 성능(433건)·가격 관측 이력(230건) 현황
+  - 스마트폰 색상 무관 `capacity_common` 매칭 및 노트북 CPU·GPU·RAM·SSD 검증 규칙
+  - 24시간 유효기간·만료 참고가격 유지·수집 실패 폴백 정책
+  - GitHub Actions 254개 그룹 순환 갱신(기본 OFF) 및 수동 실행 절차
+  - 대표 6개 제품군 실저장·`id=126` 정정 및 날짜별 작업 이력
 
 ### 기타 기술 문서
 
