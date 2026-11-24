@@ -367,7 +367,7 @@ function computeBudgetFitScore(totalKrw, budgetMaxKrw, intent = 'balanced') {
   return clamp01(1.0 - Math.abs(ratio - target) * 1.5);
 }
 
-function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats) {
+function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats, compat = null) {
   const cs = parts.cpu.specs_json;
   const gs = parts.gpu.specs_json;
   const ms = parts.motherboard.specs_json;
@@ -375,6 +375,7 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats) {
   const ss = parts.storage.specs_json;
   const ps = parts.psu.specs_json;
   const ks = parts.cooler.specs_json;
+  const xs = parts.case?.specs_json || {};
 
   const res = hard.display_target?.resolution || '1440p';
   const hz = Number(hard.display_target?.refresh_hz) || 144;
@@ -393,20 +394,23 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats) {
   const ramCapNorm = clamp01((rs.total_gb || 16) / 64);
   const vramNorm = gs.is_igpu ? 0.1 : clamp01((gs.vram_gb || 8) / 24);
   const isAiOr3d = hard.usage === 'coding_ai' || hard.work_subtype === '3d_ai';
-  const cudaBonus = isAiOr3d && gs.supports_cuda ? 0.08 : 0;
-  const modernAiGpu = !gs.is_igpu && (gs.vram_gb || 0) >= 12 && (gs.relative_perf_index || 0) >= 100;
-  const aiVramBonus = isAiOr3d && modernAiGpu ? 0.10 : (isAiOr3d && !gs.is_igpu && !modernAiGpu && (!hard.budget_max_krw || hard.budget_max_krw >= 2500000) ? -0.10 : 0);
+  const cudaBonus = isAiOr3d && gs.supports_cuda ? 0.16 : (isAiOr3d && !gs.is_igpu && !gs.supports_cuda ? -0.10 : 0);
+  const aiMinPerf = (!hard.budget_max_krw || hard.budget_max_krw >= 2800000) ? 100 : 85;
+  const modernAiGpu = !gs.is_igpu && (gs.vram_gb || 0) >= 12 && (gs.relative_perf_index || 0) >= aiMinPerf;
+  const aiVramBonus = isAiOr3d && modernAiGpu ? 0.12 : (isAiOr3d && !gs.is_igpu && !modernAiGpu && (!hard.budget_max_krw || hard.budget_max_krw >= 2500000) ? -0.10 : 0);
   const productivityPerf = isAiOr3d
-    ? clamp01(cpuProdNorm * 0.30 + gpuGameNorm * 0.30 + vramNorm * 0.22 + ramCapNorm * 0.18 + cudaBonus + aiVramBonus)
+    ? clamp01(cpuProdNorm * 0.28 + gpuGameNorm * 0.26 + vramNorm * 0.26 + ramCapNorm * 0.20 + cudaBonus + aiVramBonus)
     : clamp01(cpuProdNorm * 0.48 + vramNorm * 0.28 + ramCapNorm * 0.24);
 
   const bn = calculateBottleneck(parts.cpu, parts.gpu, hard.usage, hard.display_target);
   const coolerMargin = clamp01(((ks.tdp_rating_w || 180) - (cs.max_power_w || 88)) / 160);
-  const noiseScore = ks.noise_dba != null ? clamp01((36 - ks.noise_dba) / 14) : null;
+  const noiseScore = ks.noise_dba != null ? clamp01((34 - ks.noise_dba) / 12) : null;
+  const isQuietCase = /quiet|silent|저소음|방음/i.test(`${parts.case?.model_name || ''} ${parts.case?.danawa_matched_name || ''}`);
+  const quietCaseBonus = (Array.isArray(soft.priorities) && soft.priorities.includes('quiet') && isQuietCase) ? 0.12 : 0;
   const psuTierScore = ps.psu_tier === 'A' ? 1.0 : 0.76;
   const thermalsNoise = noiseScore != null
-    ? clamp01(coolerMargin * 0.45 + noiseScore * 0.30 + psuTierScore * 0.25)
-    : clamp01(coolerMargin * 0.60 + psuTierScore * 0.40);
+    ? clamp01(coolerMargin * 0.40 + noiseScore * 0.38 + psuTierScore * 0.22 + quietCaseBonus)
+    : clamp01(coolerMargin * 0.60 + psuTierScore * 0.40 + quietCaseBonus);
 
   const sockLongevity = cs.socket === 'AM5' ? 1.0 : cs.socket === 'LGA1851' ? 0.92 : cs.socket === 'LGA1700' ? 0.72 : 0.50;
   const vrmScore = ms.vrm_phase_tier === 'high' ? 1.0 : ms.vrm_phase_tier === 'mid' ? 0.82 : 0.58;
@@ -416,8 +420,9 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats) {
   const dramScore = ss.has_dram ? 1.0 : 0.62;
   const ssdCapNorm = clamp01(Math.log2((ss.capacity_gb || 500) / 250) / 4);
   const ramTypeScore = rs.memory_type === 'DDR5' ? 1.0 : 0.72;
-  const dualChannelScore = (rs.module_count || 1) >= 2 ? 1.0 : 0.62;
-  const storageMemory = clamp01(dramScore * 0.32 + ssdCapNorm * 0.28 + ramTypeScore * 0.20 + dualChannelScore * 0.20);
+  const dualChannelScore = (rs.module_count || 1) >= 2 ? 1.0 : 0.52;
+  const highBudgetRamCapBonus = ((!hard.budget_max_krw || hard.budget_max_krw >= 2400000) && (rs.total_gb || 16) >= 32) ? 0.10 : 0;
+  const storageMemory = clamp01(dramScore * 0.28 + ssdCapNorm * 0.26 + ramTypeScore * 0.20 + dualChannelScore * 0.26 + highBudgetRamCapBonus);
 
   const metricScores = {
     budget_fit: computeBudgetFitScore(totalKrw, hard.budget_max_krw, soft.spending_intent),
@@ -443,7 +448,43 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats) {
     weightSum += w;
     weightedTotal += val * w;
   }
-  const totalScore = weightSum > 0 ? Number((weightedTotal / weightSum).toFixed(6)) : 0;
+  let rawScore = weightSum > 0 ? (weightedTotal / weightSum) : 0;
+
+  // Compact-size preference adjustment (honors soft.priorities 'compact_size')
+  const wantsCompact = Array.isArray(soft.priorities) && soft.priorities.includes('compact_size');
+  if (wantsCompact) {
+    const ff = ms.form_factor;
+    const supFf = xs.supported_form_factors || [];
+    const isEatxCase = /eatx|e-atx|full\s*tower/i.test(`${parts.case?.model_name || ''}`) || supFf.includes('E-ATX');
+    const isCompactCase = !supFf.includes('ATX') && (supFf.includes('mATX') || supFf.includes('ITX'));
+    if (ff === 'ITX') rawScore += 0.04;
+    else if (ff === 'mATX') rawScore += 0.025;
+    else rawScore -= 0.03;
+    if (isCompactCase) rawScore += 0.035;
+    else if (isEatxCase) rawScore -= 0.035;
+  }
+
+  // Color theme consistency bonus across visible parts (GPU / RAM / Cooler)
+  if (soft.color_theme === 'WHITE') {
+    const whiteRx = /white|화이트|스노우|ice|snow/i;
+    if (!gs.is_igpu && whiteRx.test(`${parts.gpu.model_name} ${parts.gpu.danawa_matched_name || ''}`)) rawScore += 0.015;
+    if (whiteRx.test(`${parts.ram.model_name} ${parts.ram.danawa_matched_name || ''}`)) rawScore += 0.01;
+    if (whiteRx.test(`${parts.cooler.model_name} ${parts.cooler.danawa_matched_name || ''}`)) rawScore += 0.01;
+  }
+
+  // Dual-channel RAM preference on mid/high budgets (avoid 1x16GB single-channel on >=2.4M builds)
+  if ((rs.module_count || 1) === 1 && (!hard.budget_max_krw || hard.budget_max_krw >= 2400000)) {
+    rawScore -= 0.035;
+  } else if ((rs.module_count || 1) >= 2 && totalKrw >= 1400000) {
+    rawScore += 0.012;
+  }
+
+  // Compatibility warning penalty so zero-warning builds always win ties
+  if (compat && compat.warning_count > 0) {
+    rawScore -= Math.min(0.12, compat.warning_count * 0.04);
+  }
+
+  const totalScore = Number(clamp01(rawScore).toFixed(6));
 
   return { totalScore, metricScores, missingMetrics, bottleneck: bn };
 }
@@ -747,7 +788,7 @@ function normalizeRecommendInput(body = {}) {
   };
 }
 
-function runBeamSearch(cat, hard, soft, weights) {
+function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) {
   const ownedMap = {};
   for (const [k, pid] of Object.entries(hard.keep_owned_part_ids || {})) {
     const found = pcCatalog.getPartById(pid);
@@ -757,15 +798,31 @@ function runBeamSearch(cat, hard, soft, weights) {
   }
 
   const priced = list => (list || []).filter(p => getPartPriceKrw(p) > 0);
+  const wantsCompact = Array.isArray(soft.priorities) && soft.priorities.includes('compact_size');
+  const wantsQuiet = Array.isArray(soft.priorities) && soft.priorities.includes('quiet');
+  const isAiOr3d = hard.usage === 'coding_ai' || hard.work_subtype === '3d_ai';
 
   let cpus = ownedMap.cpu ? [ownedMap.cpu] : priced(cat.partsByCategory.get('cpu'));
   if (!ownedMap.cpu && hard.cpu_brand) {
     cpus = cpus.filter(c => c.brand.toLowerCase() === hard.cpu_brand);
   }
 
+  // Allow iGPU fallback on low-budget light-gaming builds ONLY when all selected target games explicitly allow iGPU
+  const allTargetGamesAllowIgpu = Array.isArray(hard.target_games) && hard.target_games.length > 0 &&
+    hard.target_games.every(slug => {
+      const g = cat.gamesBySlug.get(slug);
+      if (!g) return false;
+      const t = g.tiers[hard.game_tier] || g.tiers.recommended || g.tiers.minimum;
+      return t && t.requires_discrete_gpu === false;
+    });
+  const lowBudgetIgpuAllowed = !ownedMap.gpu && hard.usage === 'gaming' && allTargetGamesAllowIgpu &&
+    ((hard.budget_max_krw && hard.budget_max_krw <= 1100000) || minimizeCost);
+
   let gpus = ownedMap.gpu
     ? [ownedMap.gpu]
-    : (hard.usage === 'office' ? [IGPU_PLACEHOLDER] : priced(cat.partsByCategory.get('gpu')));
+    : (hard.usage === 'office'
+      ? [IGPU_PLACEHOLDER]
+      : (lowBudgetIgpuAllowed ? [IGPU_PLACEHOLDER, ...priced(cat.partsByCategory.get('gpu'))] : priced(cat.partsByCategory.get('gpu'))));
   if (gpus.length === 1 && gpus[0].specs_json?.is_igpu) {
     cpus = cpus.filter(c => c.specs_json?.has_igpu === true);
   }
@@ -778,12 +835,14 @@ function runBeamSearch(cat, hard, soft, weights) {
     ? [ownedMap.storage]
     : priced(cat.partsByCategory.get('storage'));
 
-  // Prefer >= 1TB NVMe SSD for >= 1.5M KRW builds or game-targeted builds when available
-  const prefer1TbSsd = !ownedMap.storage && ((hard.budget_max_krw == null || hard.budget_max_krw >= 1500000) || (hard.target_games?.length > 0));
+  // Prefer >= 1TB NVMe SSD for >= 1.5M KRW builds or non-low-budget game builds when available
+  const prefer1TbSsd = !ownedMap.storage && !minimizeCost &&
+    ((hard.budget_max_krw == null || hard.budget_max_krw >= 1500000) ||
+      (hard.target_games?.length > 0 && (!hard.budget_max_krw || hard.budget_max_krw >= 1200000)));
   const ssds1Tb = prefer1TbSsd ? ssds.filter(s => (s.specs_json?.capacity_gb || 0) >= 1000) : [];
   const activeSsds = ssds1Tb.length > 0 ? ssds1Tb : ssds;
 
-  // Representative fastest/best-value RAM & SSD per (memory_type, total_gb, channel) and (capacity_gb, has_dram)
+  // Representative best-value RAM per (memory_type, total_gb, channel) and SSD per (capacity_gb, has_dram)
   const repRamsByType = new Map();
   for (const r of rams) {
     const ch = (r.specs_json.module_count || 1) >= 2 ? 'dual' : 'single';
@@ -808,21 +867,31 @@ function runBeamSearch(cat, hard, soft, weights) {
     maxGpuPerf: Math.max(100, ...gpus.map(g => g.specs_json?.relative_perf_index || 60))
   };
 
+  const res = hard.display_target?.resolution || '1440p';
+  const hz = Number(hard.display_target?.refresh_hz) || 144;
+  const stage1CpuGameW = hard.usage === 'gaming'
+    ? ((res === '1080p' && hz >= 144) ? 0.42 : (res === '2160p' ? 0.22 : 0.32))
+    : 0.22;
+  const stage1GpuGameW = hard.usage === 'gaming'
+    ? ((res === '1080p' && hz >= 144) ? 0.62 : (res === '2160p' ? 0.82 : 0.72))
+    : (hard.usage === 'coding_ai' ? 0.38 : 0.30);
+
   // Stage 1: Core Combos (CPU x GPU x RAM x SSD)
   const coreCombos = [];
   for (const cpu of cpus) {
     const memTypes = cpu.specs_json.memory_types || ['DDR5'];
     const validRams = ownedMap.ram ? [ownedMap.ram] : [...repRamsByType.values()].filter(r => memTypes.includes(r.specs_json.memory_type));
     for (const gpu of gpus) {
+      if (gpu.specs_json?.is_igpu && !cpu.specs_json?.has_igpu) continue;
       for (const ram of validRams) {
         for (const ssd of repSsds) {
           const corePrice = getPartPriceKrw(cpu) + getPartPriceKrw(gpu) + getPartPriceKrw(ram) + getPartPriceKrw(ssd);
           // Realistic minimum support cost (MB + PSU + Cooler + Case) matching Stage 2 tier rules
-          const highBudget = !hard.budget_max_krw || hard.budget_max_krw >= 1800000;
-          const minSupportCost = (ownedMap.motherboard ? 0 : (highBudget ? 115000 : 55000)) +
-            (ownedMap.psu ? 0 : (highBudget ? 115000 : 50000)) +
-            (ownedMap.cooler ? 0 : 22000) +
-            (ownedMap.case ? 0 : (soft.color_theme === 'WHITE' ? 160000 : 49000));
+          const highBudget = !minimizeCost && (!hard.budget_max_krw || hard.budget_max_krw >= 1800000);
+          const minSupportCost = (ownedMap.motherboard ? 0 : (highBudget ? 95000 : 50000)) +
+            (ownedMap.psu ? 0 : (highBudget ? 102000 : 49800)) +
+            (ownedMap.cooler ? 0 : 21600) +
+            (ownedMap.case ? 0 : (soft.color_theme === 'WHITE' ? 110000 : 49000));
           if (hard.budget_max_krw && (corePrice + minSupportCost) > hard.budget_max_krw) continue;
 
           // Hard game requirements check
@@ -831,20 +900,30 @@ function runBeamSearch(cat, hard, soft, weights) {
             if (gameEvals.some(g => !g.passed)) continue;
           }
 
+          if (minimizeCost) {
+            coreCombos.push({ cpu, gpu, ram, storage: ssd, corePrice, coreScore: -corePrice });
+            continue;
+          }
+
           const bn = calculateBottleneck(cpu, gpu, hard.usage, hard.display_target);
-          const ssdOverpayPenalty = (!ownedMap.storage && (getPartPriceKrw(ssd) || 0) >= 380000 && soft.spending_intent !== 'premium') ? 10 : 0;
+          const ssdOverpayPenalty = (!ownedMap.storage && (getPartPriceKrw(ssd) || 0) >= 380000 && soft.spending_intent !== 'premium' && (!hard.budget_max_krw || hard.budget_max_krw < 3000000)) ? 10 : 0;
           const ddr5Bonus = (!hard.budget_max_krw || hard.budget_max_krw >= 2000000) && ram.specs_json.memory_type === 'DDR5' ? 6 : 0;
-          const dualChannelBonus = (ram.specs_json.module_count || 1) >= 2 ? 4 : 0;
-          const aiVramCoreBonus = (hard.usage === 'coding_ai' || hard.work_subtype === '3d_ai') && (gpu.specs_json.vram_gb || 0) >= 12 && (gpu.specs_json.relative_perf_index || 0) >= 100 ? 16 : 0;
-          const budgetSaverPenalty = soft.spending_intent === 'budget_saver' ? (corePrice / 180000) : 0;
-          const coreScore = (cpu.specs_json.gaming_index || 80) * (hard.usage === 'gaming' ? 0.32 : 0.22) +
+          const dualChannelBonus = (ram.specs_json.module_count || 1) >= 2 ? 7 : 0;
+          const ram32Bonus = (!hard.budget_max_krw || hard.budget_max_krw >= 2500000) && (ram.specs_json.total_gb || 16) >= 32 ? 12 : 0;
+          const aiMinPerfCore = (!hard.budget_max_krw || hard.budget_max_krw >= 2800000) ? 100 : 85;
+          const aiCudaCoreBonus = isAiOr3d && !gpu.specs_json.is_igpu
+            ? ((gpu.specs_json.supports_cuda ? 24 : -14) + ((gpu.specs_json.vram_gb || 0) >= 12 && (gpu.specs_json.relative_perf_index || 0) >= aiMinPerfCore ? 16 : 0))
+            : 0;
+          const budgetSaverPenalty = soft.spending_intent === 'budget_saver' ? (corePrice / 55000) : 0;
+          const coreScore = (cpu.specs_json.gaming_index || 80) * stage1CpuGameW +
             (cpu.specs_json.productivity_index || 80) * (hard.usage === 'work' ? 0.45 : (hard.usage === 'coding_ai' ? 0.36 : (hard.usage === 'gaming' ? 0.04 : 0.15))) +
-            (gpu.specs_json.relative_perf_index || 16) * (hard.usage === 'gaming' ? 0.72 : (hard.usage === 'coding_ai' ? 0.42 : 0.30)) +
+            (gpu.specs_json.relative_perf_index || 16) * stage1GpuGameW +
             bn.balance_score * 25 +
             ddr5Bonus +
             dualChannelBonus +
-            aiVramCoreBonus +
-            (ssd.specs_json.has_dram ? 2 : 0) - ssdOverpayPenalty - budgetSaverPenalty;
+            ram32Bonus +
+            aiCudaCoreBonus +
+            (ssd.specs_json.has_dram ? 3 : 0) - ssdOverpayPenalty - budgetSaverPenalty;
 
           coreCombos.push({ cpu, gpu, ram, storage: ssd, corePrice, coreScore });
         }
@@ -852,8 +931,8 @@ function runBeamSearch(cat, hard, soft, weights) {
     }
   }
 
-  // Sort Stage 1 and keep top 24 diverse core combos
-  coreCombos.sort((a, b) => b.coreScore - a.coreScore);
+  // Sort Stage 1 and keep top 40 diverse core combos
+  coreCombos.sort((a, b) => b.coreScore - a.coreScore || a.corePrice - b.corePrice);
   const topCores = [];
   const seenCorePair = new Map();
   for (const c of coreCombos) {
@@ -880,8 +959,12 @@ function runBeamSearch(cat, hard, soft, weights) {
       (!hard.require_wifi || m.specs_json.has_wifi) &&
       (!hard.form_factor_limit || m.specs_json.form_factor === hard.form_factor_limit || (hard.form_factor_limit === 'ATX' && m.specs_json.form_factor === 'mATX'))
     ).sort((a, b) => {
-      // Avoid accidental ITX board unless ITX was requested
-      if (!hard.form_factor_limit) {
+      if (wantsCompact) {
+        const rankFf = ff => (ff === 'ITX' ? 0 : ff === 'mATX' ? 1 : ff === 'ATX' ? 2 : 3);
+        const diff = rankFf(a.specs_json.form_factor) - rankFf(b.specs_json.form_factor);
+        if (diff !== 0) return diff;
+      } else if (!hard.form_factor_limit) {
+        // Avoid accidental ITX board unless compact/ITX was requested
         const aItx = a.specs_json.form_factor === 'ITX' ? 1 : 0;
         const bItx = b.specs_json.form_factor === 'ITX' ? 1 : 0;
         if (aItx !== bItx) return aItx - bItx;
@@ -890,8 +973,8 @@ function runBeamSearch(cat, hard, soft, weights) {
     });
     if (!allCompatMbs.length) continue;
 
-    // Tier-aware motherboard matching: mid/high-power CPUs or >= 1.8M builds prefer mid/high VRM boards (B650/B760/B850/Z790/X670) over entry H610/A520/A620
-    const needsMidVrm = !ownedMap.motherboard && (
+    // Tier-aware motherboard matching: mid/high-power CPUs or >= 1.8M builds prefer mid/high VRM boards over entry H610/A520/A620
+    const needsMidVrm = !ownedMap.motherboard && !minimizeCost && (
       (cpu.specs_json.max_power_w || 65) >= 125 ||
       (cpu.specs_json.gaming_index || 80) >= 105 ||
       (!hard.budget_max_krw || hard.budget_max_krw >= 1800000)
@@ -908,7 +991,7 @@ function runBeamSearch(cat, hard, soft, weights) {
     if (!allCompatCoolers.length) continue;
 
     // Tier-aware cooler matching: >= 2.2M builds or high-TDP CPUs (>= 140W) prefer dual-tower/AIO (>= 220W TDP rating)
-    const needsStrongCooler = !ownedMap.cooler && (
+    const needsStrongCooler = !ownedMap.cooler && !minimizeCost && (
       (cpu.specs_json.max_power_w || 65) >= 140 ||
       (!hard.budget_max_krw || hard.budget_max_krw >= 2200000)
     );
@@ -917,12 +1000,22 @@ function runBeamSearch(cat, hard, soft, weights) {
       : [];
     const compatCoolers = strongCoolers.length > 0 ? strongCoolers : allCompatCoolers;
 
-    // Pick diverse cooler candidates (best-value + mid/quiet) so thermals/noise weight works meaningfully
+    // Pick diverse cooler candidates: best-value + quietest (lowest noise_dba) + mid-tier
     const pickedCoolers = [compatCoolers[0]];
-    if (compatCoolers.length > 2) {
-      pickedCoolers.push(compatCoolers[Math.floor(compatCoolers.length / 2)]);
-    } else if (compatCoolers.length === 2) {
-      pickedCoolers.push(compatCoolers[1]);
+    const seenCoolerIds = new Set([compatCoolers[0].id]);
+    if (wantsQuiet || soft.spending_intent === 'premium') {
+      const quietest = [...compatCoolers]
+        .filter(k => k.specs_json?.noise_dba != null)
+        .sort((a, b) => (a.specs_json.noise_dba - b.specs_json.noise_dba) || (getPartPriceKrw(a) - getPartPriceKrw(b)))[0];
+      if (quietest && !seenCoolerIds.has(quietest.id)) {
+        pickedCoolers.push(quietest);
+        seenCoolerIds.add(quietest.id);
+      }
+    }
+    const midCooler = compatCoolers.length > 2 ? compatCoolers[Math.floor(compatCoolers.length / 2)] : compatCoolers[1];
+    if (midCooler && !seenCoolerIds.has(midCooler.id)) {
+      pickedCoolers.push(midCooler);
+      seenCoolerIds.add(midCooler.id);
     }
 
     const peakW = cpu.specs_json.max_power_w + (gpu.specs_json.tdp_w || 0) + 75;
@@ -935,7 +1028,7 @@ function runBeamSearch(cat, hard, soft, weights) {
     if (!fallbackPsus.length) continue;
 
     // Prefer Tier-A Gold PSU on >= 2.0M KRW builds when available
-    const tierAPsu = (!hard.budget_max_krw || hard.budget_max_krw >= 2000000)
+    const tierAPsu = (!minimizeCost && (!hard.budget_max_krw || hard.budget_max_krw >= 2000000))
       ? fallbackPsus.find(p => p.specs_json.psu_tier === 'A')
       : null;
     const preferredPsu = tierAPsu || fallbackPsus[0];
@@ -948,7 +1041,24 @@ function runBeamSearch(cat, hard, soft, weights) {
           if (soft.color_theme && x.specs_json.color !== soft.color_theme) return false;
           const testParts = { cpu, gpu, motherboard: mb, ram, storage, psu, cooler, case: x };
           return checkBuildCompatibility(testParts).is_compatible;
-        }).sort((a, b) => getPartPriceKrw(a) - getPartPriceKrw(b));
+        }).sort((a, b) => {
+          if (wantsCompact) {
+            const rankCase = c => {
+              const sup = c.specs_json.supported_form_factors || [];
+              if (!sup.includes('ATX')) return 0; // mATX/ITX compact case first
+              if (/eatx|e-atx/i.test(c.model_name || '') || sup.includes('E-ATX')) return 2;
+              return 1;
+            };
+            const d = rankCase(a) - rankCase(b);
+            if (d !== 0) return d;
+          }
+          if (wantsQuiet) {
+            const aQ = /quiet|silent|저소음|방음/i.test(`${a.model_name} ${a.danawa_matched_name || ''}`) ? 0 : 1;
+            const bQ = /quiet|silent|저소음|방음/i.test(`${b.model_name} ${b.danawa_matched_name || ''}`) ? 0 : 1;
+            if (aQ !== bQ) return aQ - bQ;
+          }
+          return getPartPriceKrw(a) - getPartPriceKrw(b);
+        });
         const pickedCase = compatCases[0] || cases.find(x => checkBuildCompatibility({ cpu, gpu, motherboard: mb, ram, storage, psu, cooler, case: x }).is_compatible);
         if (!pickedCase) continue;
 
@@ -959,7 +1069,7 @@ function runBeamSearch(cat, hard, soft, weights) {
         const compat = checkBuildCompatibility(parts);
         if (!compat.is_compatible) continue;
 
-        const scored = scoreFullBuild(parts, totalKrw, hard, soft, weights, stats);
+        const scored = scoreFullBuild(parts, totalKrw, hard, soft, weights, stats, compat);
         const gameEvals = pcCatalog.evaluateBuildGames(parts, hard.target_games, hard.game_tier);
         const { reasons, evidence } = buildReasonsAndEvidence(parts, totalKrw, hard, soft, compat, scored.bottleneck, gameEvals);
 
@@ -972,14 +1082,16 @@ function runBeamSearch(cat, hard, soft, weights) {
           reasons,
           evidence,
           missing_metrics: scored.missingMetrics,
-          _total_score: scored.totalScore,
+          _total_score: minimizeCost ? (1 / Math.max(1, totalKrw)) : scored.totalScore,
           _metric_scores: scored.metricScores
         });
       }
     }
   }
 
-  fullCandidates.sort((a, b) => b._total_score - a._total_score || a.total_reference_krw - b.total_reference_krw);
+  fullCandidates.sort((a, b) => minimizeCost
+    ? (a.total_reference_krw - b.total_reference_krw)
+    : (b._total_score - a._total_score || a.total_reference_krw - b.total_reference_krw));
 
   // Select Top 3 with distinct (cpu_id, gpu_chipset)
   const top = [];
@@ -1057,7 +1169,7 @@ function recommendPcBuilds(rawInput = {}, profile = {}, env = process.env) {
   if (!topBuilds.length) {
     const questions = [];
     if (hard.budget_max_krw && hard.target_games?.length) {
-      const unlimitedBuilds = runBeamSearch(cat, { ...hard, budget_max_krw: null, budget_unlimited: true }, { ...soft, spending_intent: 'budget_saver' }, weights);
+      const unlimitedBuilds = runBeamSearch(cat, { ...hard, budget_max_krw: null, budget_unlimited: true }, { ...soft, spending_intent: 'budget_saver' }, weights, { minimizeCost: true });
       const minNeeded = unlimitedBuilds.length
         ? Math.min(...unlimitedBuilds.map(b => b.total_reference_krw))
         : null;

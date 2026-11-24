@@ -3,15 +3,21 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStore } from 'vuex'
 import { fetchUnifiedCatalog } from '../api/unifiedCatalog.js'
+import { request } from '../api/client.js'
 import { useHomeTheme } from '../composables/useHomeTheme.js'
 import { useCompareStore, useSavedStore } from '../composables/useCatalogStore.js'
 import AuraRibbonBg from '../components/home/AuraRibbonBg.vue'
 import HeroNeonGlobe from '../components/home/HeroNeonGlobe.vue'
+import HeroMemberCard from '../components/home/HeroMemberCard.vue'
 import HeroTrophyStage from '../components/home/HeroTrophyStage.vue'
 import '../styles/home-theme.css'
 
 const props = defineProps({
   user: {
+    type: Object,
+    default: undefined,
+  },
+  memberSummary: {
     type: Object,
     default: undefined,
   },
@@ -46,6 +52,90 @@ let wheelAcc = 0
 const allProducts = ref([])
 const searchQuery = ref('')
 const mountTrophyStage = ref(!isSnapMode.value)
+
+// Logged-in member summary (strictly in-memory; never stored in localStorage/sessionStorage)
+const memberProfile = ref(null)
+const memberDevices = ref([])
+const memberOffer = ref(null)
+const memberLoading = ref(false)
+let memberLoadSeq = 0
+let memberAbortController = null
+
+const effectiveMemberProfile = computed(() =>
+  props.memberSummary !== undefined ? (props.memberSummary?.profile ?? null) : memberProfile.value,
+)
+const effectiveMemberDevices = computed(() =>
+  props.memberSummary !== undefined
+    ? (Array.isArray(props.memberSummary?.devices) ? props.memberSummary.devices : [])
+    : memberDevices.value,
+)
+const effectiveMemberOffer = computed(() =>
+  props.memberSummary !== undefined ? (props.memberSummary?.offer ?? null) : memberOffer.value,
+)
+
+function clearMemberState() {
+  memberLoadSeq += 1
+  if (memberAbortController) {
+    memberAbortController.abort()
+    memberAbortController = null
+  }
+  memberProfile.value = null
+  memberDevices.value = []
+  memberOffer.value = null
+  memberLoading.value = false
+}
+
+async function loadMemberSummary(user) {
+  if (props.memberSummary !== undefined) return
+  if (!user || typeof window === 'undefined') {
+    clearMemberState()
+    return
+  }
+  if (memberAbortController) {
+    memberAbortController.abort()
+  }
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  memberAbortController = controller
+  const seq = ++memberLoadSeq
+  const expectedIdentity = `${user.id ?? ''}:${user.email ?? ''}`
+  memberLoading.value = true
+
+  try {
+    const signal = controller?.signal
+    const [profRes, devRes, offerRes] = await Promise.allSettled([
+      request('/api/profile', { signal }),
+      request('/api/owned-devices?limit=50', { signal }),
+      request('/api/upgrade-offer', { signal }),
+    ])
+
+    const activeIdentity = currentUser.value
+      ? `${currentUser.value.id ?? ''}:${currentUser.value.email ?? ''}`
+      : null
+    if (seq !== memberLoadSeq || !activeIdentity || activeIdentity !== expectedIdentity) {
+      return
+    }
+
+    const hitUnauthorized = [profRes, devRes, offerRes].some(
+      (r) => r.status === 'rejected' && r.reason?.status === 401,
+    )
+    if (hitUnauthorized) {
+      clearMemberState()
+      return
+    }
+
+    memberProfile.value = profRes.status === 'fulfilled' ? (profRes.value?.data ?? null) : null
+    memberDevices.value =
+      devRes.status === 'fulfilled' && Array.isArray(devRes.value?.data) ? devRes.value.data : []
+    memberOffer.value = offerRes.status === 'fulfilled' ? (offerRes.value?.data ?? null) : null
+  } finally {
+    if (seq === memberLoadSeq) {
+      memberLoading.value = false
+      if (memberAbortController === controller) {
+        memberAbortController = null
+      }
+    }
+  }
+}
 
 // Slide 1: Interactive 6-category DB breakdown (MJC real categories)
 const selectedCatIdx = ref(0)
@@ -479,7 +569,20 @@ onMounted(async () => {
   }
 })
 
+watch(
+  () => (currentUser.value ? `${currentUser.value.id ?? ''}:${currentUser.value.email ?? ''}` : ''),
+  (identity) => {
+    if (!identity) {
+      clearMemberState()
+      return
+    }
+    loadMemberSummary(currentUser.value)
+  },
+  { immediate: true },
+)
+
 onBeforeUnmount(() => {
+  clearMemberState()
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('snap-lock')
   }
@@ -586,7 +689,16 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <HeroNeonGlobe :paused="isSnapMode ? activeSlide !== 0 : false" />
+          <HeroMemberCard
+            v-if="currentUser"
+            :user="currentUser"
+            :profile="effectiveMemberProfile"
+            :devices="effectiveMemberDevices"
+            :offer="effectiveMemberOffer"
+            :catalog-products="allProducts"
+            :loading="memberLoading"
+          />
+          <HeroNeonGlobe v-else :paused="isSnapMode ? activeSlide !== 0 : false" />
         </div>
       </section>
 
