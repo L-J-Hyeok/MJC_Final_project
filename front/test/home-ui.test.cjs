@@ -34,6 +34,15 @@ const imageMocks = {
 const heroSlideshowComponent = load('components/HeroSlideshow.vue', imageMocks).default
 const useHomeThemeMod = load('composables/useHomeTheme.js')
 const useCatalogStoreMod = load('composables/useCatalogStore.js')
+const heroMemberCardComponent = load('components/home/HeroMemberCard.vue', {
+  '../../utils/deviceImages.js': {
+    resolveDeviceImage: ({ model_name, image_url }) => {
+      if (image_url) return image_url
+      if (String(model_name || '').includes('Galaxy S25 Ultra')) return '/images/official/galaxy-s25-ultra.png'
+      return null
+    }
+  }
+}).default
 
 const stubCanvasComponent = {
   setup() {
@@ -46,11 +55,15 @@ const homeViewComponent = load('views/HomeView.vue', {
   '../components/HeroSlideshow.vue': { __esModule: true, default: heroSlideshowComponent },
   '../components/home/AuraRibbonBg.vue': { __esModule: true, default: stubCanvasComponent },
   '../components/home/HeroNeonGlobe.vue': { __esModule: true, default: stubCanvasComponent },
+  '../components/home/HeroMemberCard.vue': { __esModule: true, default: heroMemberCardComponent },
   '../components/home/HeroTrophyStage.vue': { __esModule: true, default: stubCanvasComponent },
   '../composables/useHomeTheme.js': useHomeThemeMod,
   '../composables/useCatalogStore.js': useCatalogStoreMod,
   '../api/unifiedCatalog.js': {
     fetchUnifiedCatalog: async () => ({ products: [], totalCount: 108, categoryCounts: {} })
+  },
+  '../api/client.js': {
+    request: async () => ({ data: null })
   },
   '../styles/home-theme.css': {},
   'vue-router': {
@@ -181,4 +194,83 @@ test('HomeView handles guest and logged-in utility navigation cleanly', async ()
   assert.ok(authHtml.includes('href="/profile#my-devices"'))
   assert.ok(authHtml.includes('href="/profile"'))
   assert.ok(authHtml.includes('href="/history"'))
+})
+
+test('HomeView Option 1 HeroMemberCard enforces login-only visibility, dynamic setup CTAs, specs/preferences, and XSS/URL safety', async () => {
+  // 1) Guest: never renders HeroMemberCard
+  const guestHtml = await renderComponent(homeViewComponent, { user: null })
+  assert.ok(!guestHtml.includes('hmc-card'))
+  assert.ok(!guestHtml.includes('맞춤 대시보드'))
+
+  // 2) Logged-in right after signup (empty profile & devices): shows dynamic setup CTAs and masks raw email
+  const emptyHtml = await renderComponent(homeViewComponent, {
+    user: { id: 42, email: 'newuser@example.com' },
+    memberSummary: { profile: { confirmed_at: null, common: {}, smartphone: {} }, devices: [], offer: null }
+  })
+  assert.ok(emptyHtml.includes('hmc-card'))
+  assert.ok(emptyHtml.includes('지금 성향 설정하러 가기'))
+  assert.ok(emptyHtml.includes('href="/profile#preferences"'))
+  assert.ok(emptyHtml.includes('현재 사용 기기 등록'))
+  assert.ok(emptyHtml.includes('ne****님의 맞춤 대시보드'))
+  assert.ok(!emptyHtml.includes('newuser@example.com님의 맞춤 대시보드'))
+
+  // 3) Logged-in fully configured: shows phone photo, model name, specs, saved preferences, and quick actions
+  const readyHtml = await renderComponent(homeViewComponent, {
+    user: { id: 7, email: 'minsu@example.com', name: '민수' },
+    memberSummary: {
+      profile: {
+        confirmed_at: '2026-11-24T00:00:00.000Z',
+        common: { spending_style: 'balanced', usages: ['camera', 'gaming'] },
+        smartphone: { priorities: ['camera', 'battery'], preferred_brands: ['samsung'], min_storage_gb: 256 }
+      },
+      devices: [
+        {
+          id: '101',
+          category: 'smartphone',
+          variant_id: '501',
+          source: 'catalog',
+          product: {
+            smartphone_id: '11',
+            brand: 'Samsung',
+            model_name: 'Galaxy S25 Ultra',
+            storage_gb: 256,
+            ram_gb: 12,
+            color: '티타늄 블랙',
+            released_on_kr: '2025-02-07'
+          }
+        }
+      ],
+      offer: { current_device: { owned_device_id: '101' } }
+    }
+  })
+  assert.ok(readyHtml.includes('/images/official/galaxy-s25-ultra.png'))
+  assert.ok(readyHtml.includes('Galaxy S25 Ultra'))
+  assert.ok(readyHtml.includes('256GB'))
+  assert.ok(readyHtml.includes('RAM 12GB'))
+  assert.ok(readyHtml.includes('균형 중심'))
+  assert.ok(readyHtml.includes('우선: 카메라 · 배터리'))
+  assert.ok(readyHtml.includes('href="/upgrade?device=101"'))
+  assert.ok(readyHtml.includes('보유 1대 · 성향 연동'))
+
+  // 4) Security: escapes HTML in manual model names and rejects javascript: image URLs
+  const xssHtml = await renderComponent(homeViewComponent, {
+    user: { id: 9, email: 'sec@example.com', name: '보안테스트' },
+    memberSummary: {
+      profile: { confirmed_at: null, common: {}, smartphone: {} },
+      devices: [
+        {
+          id: '202',
+          category: 'smartphone',
+          source: 'manual',
+          manual_brand: '<script>alert(1)</script>',
+          manual_model_name: '<img src=x onerror=alert(1)>',
+          product: { brand: 'X', model_name: '<img src=x onerror=alert(1)>', image_url: 'javascript:alert(1)' }
+        }
+      ],
+      offer: null
+    }
+  })
+  assert.ok(!xssHtml.includes('<script>alert(1)</script>'))
+  assert.ok(!xssHtml.includes('javascript:alert(1)'))
+  assert.ok(xssHtml.includes('&lt;img src=x onerror=alert(1)&gt;'))
 })

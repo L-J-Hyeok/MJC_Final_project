@@ -188,3 +188,50 @@ test('5. Core 1.5M~3.5M KRW scenarios produce balanced compatible builds and act
   assert.ok(ultraNoMatch.questions.length >= 2, 'Should provide minimum budget info and lower-tier suggestion');
   assert.ok(ultraNoMatch.questions.some(q => q.includes('고사양(High 144Hz/QHD)')), 'Should suggest High tier alternative within budget');
 });
+
+test('6. Precision priorities (quiet, compact_size, coding_ai CUDA, realistic no_match min-budget, light-game iGPU)', () => {
+  // 1) Quiet priority selects low-noise cooler & quiet case
+  const quietRes = pcEngine.recommendPcBuilds({
+    hard: { usage: 'gaming', budget_max_krw: 2200000 },
+    soft: { spending_intent: 'balanced', priorities: ['quiet'] }
+  });
+  assert.equal(quietRes.status, 'recommend');
+  assert.ok(quietRes.builds[0].parts.cooler.specs_json.noise_dba <= 27, 'Quiet priority should pick <=27 dBA cooler');
+  assert.match(quietRes.builds[0].parts.case.model_name, /quiet|silent|저소음/i, 'Quiet priority should prefer quiet case');
+
+  // 2) Compact priority selects mATX/ITX board and compact case
+  const compactRes = pcEngine.recommendPcBuilds({
+    hard: { usage: 'gaming', budget_max_krw: 2000000 },
+    soft: { spending_intent: 'balanced', priorities: ['compact_size'] }
+  });
+  assert.equal(compactRes.status, 'recommend');
+  assert.ok(['ITX', 'mATX'].includes(compactRes.builds[0].parts.motherboard.specs_json.form_factor));
+  assert.equal(compactRes.builds[0].parts.case.specs_json.supported_form_factors.includes('ATX'), false, 'Compact priority should prefer mATX/ITX-only case');
+
+  // 3) coding_ai (3d_ai) selects CUDA-enabled 12GB+ GPU
+  const aiRes = pcEngine.recommendPcBuilds({
+    hard: { usage: 'coding_ai', work_subtype: '3d_ai', budget_max_krw: 2600000 },
+    soft: { spending_intent: 'balanced' }
+  });
+  assert.equal(aiRes.status, 'recommend');
+  assert.equal(aiRes.builds[0].parts.gpu.specs_json.supports_cuda, true, 'AI/CUDA build should select NVIDIA CUDA GPU');
+  assert.ok(aiRes.builds[0].parts.gpu.specs_json.vram_gb >= 12);
+
+  // 4) no_match calculates realistic minimum budget (not inflated 4M+ high-end build)
+  const cpNoMatch = pcEngine.recommendPcBuilds({
+    hard: { usage: 'gaming', budget_max_krw: 1500000, target_games: ['cyberpunk-2077'], game_tier: 'high' }
+  });
+  assert.equal(cpNoMatch.status, 'no_match');
+  const minMatch = cpNoMatch.questions[0].match(/([\d,]+)원 이상/);
+  assert.ok(minMatch, 'Should report exact minimum KRW needed');
+  const minKrw = Number(minMatch[1].replace(/,/g, ''));
+  assert.ok(minKrw >= 1800000 && minKrw <= 2800000, `Expected realistic Cyberpunk High min budget (1.8M~2.8M), got ${minKrw}`);
+
+  // 5) 1M KRW LoL + Valorant budget_saver succeeds with iGPU
+  const lightRes = pcEngine.recommendPcBuilds({
+    hard: { usage: 'gaming', budget_max_krw: 1000000, target_games: ['league-of-legends', 'valorant'], game_tier: 'recommended' },
+    soft: { spending_intent: 'budget_saver' }
+  });
+  assert.equal(lightRes.status, 'recommend');
+  assert.ok(lightRes.builds[0].total_reference_krw <= 1000000);
+});
