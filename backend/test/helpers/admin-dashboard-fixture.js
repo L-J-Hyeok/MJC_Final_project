@@ -145,6 +145,12 @@ module.exports = async function createFixture() {
         catalogPriceObservations.push({ ...rep });
         return [[], 1];
       }
+      if (q.includes('FROM public.admin_storage_documents')) {
+        return rep.key === 'candidate_report' ? [[{ payload: { candidates: [] }, revision: 1 }], 1] : [[], 0];
+      }
+      if (q.includes('FROM smartphones\n') || q.includes('FROM smartphone_variants\n')) {
+        return [[], 0];
+      }
 
       return [];
     },

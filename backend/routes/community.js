@@ -2,22 +2,43 @@
 const express = require("express");
 const wrap = require("../http/async-handler");
 const { requireAdmin } = require("../auth/admin");
+const limiterFactory = require("../auth/limiter");
+const opsMetrics = require("../services/ops-metrics");
 module.exports = function createCommunity({
   store = require("../services/editorial-postgres").createStore(),
   admin = requireAdmin(),
   details = require("../services/community-details").createDetails(),
   photos = require('../services/community-photos').createPhotos(),
+  viewLimitMax = 20,
+  viewLimitWindowMs = 60 * 1000,
 } = {}) {
   const r = express.Router();
-  const user = (req, _res, next) =>
-    req.session?.user_id
-      ? next()
-      : next(
-          Object.assign(new Error("AUTH_REQUIRED"), {
+  const viewLimiter = limiterFactory();
+  const user = wrap(async (req, _res, next) => {
+    const uid = req.session?.user_id;
+    if (!uid) {
+      throw Object.assign(new Error("AUTH_REQUIRED"), {
+        code: "AUTH_REQUIRED",
+        status: 401,
+      });
+    }
+    try {
+      const usersModel = require("../db/connection").getDatabase()?.models?.users;
+      if (typeof usersModel?.findByPk === "function") {
+        const found = await usersModel.findByPk(uid, { attributes: ["id"] });
+        if (!found) {
+          if (typeof req.session?.destroy === "function") req.session.destroy(() => {});
+          throw Object.assign(new Error("AUTH_REQUIRED"), {
             code: "AUTH_REQUIRED",
             status: 401,
-          })
-        );
+          });
+        }
+      }
+    } catch (err) {
+      if (err?.code === "AUTH_REQUIRED") throw err;
+    }
+    next();
+  });
   const send = (fn) =>
     wrap(async (req, res) => res.json({ data: await fn(req) }));
   r.get(
@@ -51,12 +72,21 @@ module.exports = function createCommunity({
           code: "INVALID_INPUT",
           status: 422,
         });
-      return details.view(
-        q.params.id,
-        q.session?.user_id
-          ? "user:" + q.session.user_id
-          : "session:" + q.sessionID
-      );
+      const rateKey = q.session?.user_id
+        ? "view-user:" + q.session.user_id
+        : "view-anon:" + (q.ip || q.sessionID || "unknown");
+      if (!viewLimiter.take(rateKey, viewLimitMax, viewLimitWindowMs)) {
+        throw Object.assign(new Error("RATE_LIMITED"), {
+          code: "RATE_LIMITED",
+          status: 429,
+        });
+      }
+      const identity = q.session?.user_id
+        ? "user:" + q.session.user_id
+        : q.ip
+          ? "anon-ip:" + q.ip
+          : "session:" + q.sessionID;
+      return details.view(q.params.id, identity);
     })
   );
   r.put(
@@ -126,29 +156,49 @@ module.exports = function createCommunity({
     const row=await store.detail('community',q.params.id,{admin:true});
     return (await details.decorate([row],String(q.session.user_id)))[0];
   }));
+  const audit = (q, action, target) => {
+    opsMetrics.recordAdminAudit({
+      requestId: q.requestId || null,
+      actorId: q.adminUser?.id ?? q.session?.user_id ?? null,
+      action,
+      target
+    });
+  };
   r.put(
     "/admin/community/:id/moderation",
     admin,
-    send((q) => store.moderate("post", q.params.id, q.params.id, q.body))
+    send(async (q) => {
+      const out = await store.moderate("post", q.params.id, q.params.id, q.body);
+      audit(q, "community.post.moderate", `post:${q.params.id}`);
+      return out;
+    })
   );
   r.delete(
     "/admin/community/:id/purge",
     admin,
-    send((q) => store.moderate("post", q.params.id, q.params.id, {}, true))
+    send(async (q) => {
+      const out = await store.moderate("post", q.params.id, q.params.id, {}, true);
+      audit(q, "community.post.purge", `post:${q.params.id}`);
+      return out;
+    })
   );
   r.put(
     "/admin/community/:id/comments/:comment/moderation",
     admin,
-    send((q) =>
-      store.moderate("comment", q.params.id, q.params.comment, q.body)
-    )
+    send(async (q) => {
+      const out = await store.moderate("comment", q.params.id, q.params.comment, q.body);
+      audit(q, "community.comment.moderate", `post:${q.params.id}:comment:${q.params.comment}`);
+      return out;
+    })
   );
   r.delete(
     "/admin/community/:id/comments/:comment/purge",
     admin,
-    send((q) =>
-      store.moderate("comment", q.params.id, q.params.comment, {}, true)
-    )
+    send(async (q) => {
+      const out = await store.moderate("comment", q.params.id, q.params.comment, {}, true);
+      audit(q, "community.comment.purge", `post:${q.params.id}:comment:${q.params.comment}`);
+      return out;
+    })
   );
   return r;
 };

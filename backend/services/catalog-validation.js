@@ -9,22 +9,24 @@ const textMax = max => value => typeof value === 'string' && value === value.tri
   value.length <= max && !/[\x00-\x1f\x7f]/.test(value);
 const text = textMax(120);
 const dateOnly = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value) &&
-  Number.isFinite(Date.parse(value + 'T00:00:00Z'));
+  Number.isFinite(Date.parse(value + 'T00:00:00Z')) &&
+  new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
 const positive = max => value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max;
 const capacity = value => Number.isInteger(value) && positive(1048576)(value);
 const bool = value => typeof value === 'boolean';
+const boolOrText = value => bool(value) || text(value);
 const strings = value => Array.isArray(value) && value.length > 0 && value.length <= 32 &&
   value.every(text) && new Set(value).size === value.length;
 
 const releaseMonth = value => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 const specs = {
   smartphone: { chipset: text, screen_inches: positive(30), camera: text, battery_mah: capacity },
-  tablet: { chipset: text, screen_inches: positive(40), pen_supported: bool, keyboard_supported: bool, battery_mah: capacity, battery_wh: positive(1000), display: text },
+  tablet: { chipset: text, screen_inches: positive(40), refresh_hz: positive(1000), pen_supported: bool, keyboard_supported: bool, battery_mah: capacity, battery_wh: positive(1000), display: text, os: text, ports: strings },
   laptop: { cpu: text, gpu: text, screen_inches: positive(40), battery_wh: positive(1000), display: text, refresh_hz: positive(1000), os: text, ports: strings },
-  smartwatch: { sensors: strings, gps: bool, battery_mah: capacity, water_resistance: text, compatible_os: strings, screen_inches: positive(10), display: text },
-  earbuds: { anc: bool, codecs: strings, latency_ms: positive(10000), battery_hours: positive(1000), battery_condition: text, driver: text, wireless_charging: bool, water_resistance: text, bluetooth_version: text },
+  smartwatch: { sensors: strings, gps: bool, battery_mah: capacity, battery_hours: positive(1000), battery_condition: text, water_resistance: text, compatible_os: strings, screen_inches: positive(10), display: text },
+  earbuds: { anc: bool, codecs: strings, latency_ms: positive(10000), battery_hours: positive(1000), case_battery_hours: positive(1000), battery_condition: text, driver: text, wireless_charging: bool, multipoint: bool, transparency_mode: bool, water_resistance: text, bluetooth_version: text },
   speaker: { power_w: positive(100000), audio_formats: strings, power_supply: text, bluetooth_version: text,
-    battery_hours: positive(1000), battery_condition: text, water_resistance: text,
+    battery_hours: positive(1000), battery_condition: text, water_resistance: text, multipairing: boolOrText,
     dimensions_mm: value => Array.isArray(value) && value.length === 3 && value.every(positive(10000)) }
 };
 const options = {

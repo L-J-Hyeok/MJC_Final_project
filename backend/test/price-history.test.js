@@ -53,6 +53,12 @@ test('buildPriceHistoryPayload aggregates lowest daily total in KST and computes
   assert.equal(payload.summary.max_krw, 1245000);
   assert.equal(payload.summary.avg_krw, 1215000);
   assert.equal(payload.summary.latest_krw, 1190000);
+  assert.equal(payload.summary.prev_krw, 1210000);
+  assert.equal(payload.summary.delta_krw, -20000);
+  assert.equal(payload.summary.delta_pct, -1.7);
+  assert.equal(payload.summary.range_position_pct, 0);
+  assert.equal(payload.summary.is_near_low, true);
+  assert.equal(payload.summary.trend, 'down');
   assert.equal(payload.summary.change_from_launch_pct, -15);
 });
 

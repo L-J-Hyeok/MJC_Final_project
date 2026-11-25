@@ -179,3 +179,10 @@ CREATE TABLE IF NOT EXISTS public.pc_builds (
 
 CREATE INDEX IF NOT EXISTS ix_pc_builds_user
   ON public.pc_builds (user_id, created_at DESC, id);
+
+ALTER TABLE public.pc_parts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pc_part_benchmarks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pc_part_price_observations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pc_builds ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.pc_parts, public.pc_part_benchmarks,
+  public.pc_part_price_observations, public.pc_builds FROM PUBLIC, anon, authenticated;

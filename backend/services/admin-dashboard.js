@@ -117,6 +117,19 @@ async function deleteAnnouncement(db, id) {
   return { deleted: true, id: String(id) };
 }
 
+async function runBounded(tasks, concurrency = 2) {
+  const results = new Array(tasks.length);
+  let nextIdx = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), tasks.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (nextIdx < tasks.length) {
+      const idx = nextIdx++;
+      results[idx] = await tasks[idx]();
+    }
+  }));
+  return results;
+}
+
 async function getDashboardOverview(db, { env = process.env, reviewSummary = null, now = new Date() } = {}) {
   const select = (sql, replacements = {}) => db.query(sql, { replacements, type: QueryTypes.SELECT });
   const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -124,6 +137,7 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
   const pubClause = await publication.sql(db);
   const adminIds = parseAdminUserIds(env);
 
+  // Cap concurrent admin overview queries at 2 so live user requests keep headroom under DB_POOL_MAX=3
   const [
     [userRow],
     [profileRow],
@@ -137,16 +151,16 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
     [recAggRow],
     recWindowRows,
     recSampleRows
-  ] = await Promise.all([
-    select(
+  ] = await runBounded([
+    () => select(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN created_at >= :since7d THEN 1 ELSE 0 END) AS new_7d
        FROM users`,
       { since7d }
     ),
-    select(`SELECT COUNT(*) AS confirmed_count FROM profiles WHERE confirmed_at IS NOT NULL`),
-    select(`SELECT COUNT(*) AS total_devices, COUNT(DISTINCT user_id) AS owners_count FROM owned_devices`),
-    select(
+    () => select(`SELECT COUNT(*) AS confirmed_count FROM profiles WHERE confirmed_at IS NOT NULL`),
+    () => select(`SELECT COUNT(*) AS total_devices, COUNT(DISTINCT user_id) AS owners_count FROM owned_devices`),
+    () => select(
       `SELECT COALESCE(s.brand, od.manual_brand) AS brand,
               COALESCE(s.model_name, od.manual_model_name) AS model_name,
               od.category,
@@ -158,20 +172,20 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
        ORDER BY cnt DESC
        LIMIT 5`
     ),
-    select(
+    () => select(
       `SELECT COUNT(DISTINCT s.id) AS models,
               COUNT(DISTINCT v.id) AS skus
        FROM smartphones s
        JOIN smartphone_variants v ON v.smartphone_id = s.id
        WHERE s.brand IN ('apple','samsung') AND ${pubClause}`
     ),
-    select(
+    () => select(
       `SELECT category_code, COUNT(*) AS models
        FROM catalog_models
        WHERE publication_status = 'public' AND verification_status = 'verified' AND is_test IS FALSE
        GROUP BY category_code`
     ),
-    select(
+    () => select(
       `SELECT k.category_code, COUNT(*) AS skus
        FROM catalog_skus k
        JOIN catalog_models m ON m.id = k.model_id
@@ -179,15 +193,15 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
          AND k.publication_status = 'public' AND k.verification_status = 'verified'
        GROUP BY k.category_code`
     ),
-    select(`SELECT COUNT(*) AS cnt, MAX(observed_at) AS latest_at FROM price_observations`),
-    select(
+    () => select(`SELECT COUNT(*) AS cnt, MAX(observed_at) AS latest_at FROM price_observations`),
+    () => select(
       `SELECT m.category_code, COUNT(*) AS cnt, MAX(p.observed_at) AS latest_at
        FROM catalog_price_observations p
        JOIN catalog_models m ON m.id = p.model_id
        WHERE p.currency = 'KRW' AND p.status = 'normal'
        GROUP BY m.category_code`
     ),
-    select(
+    () => select(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN status = 'recommend' THEN 1 ELSE 0 END) AS st_recommend,
               SUM(CASE WHEN status = 'keep' THEN 1 ELSE 0 END) AS st_keep,
@@ -201,11 +215,16 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
        FROM recommendations`,
       { since7d }
     ),
-    select(
-      `SELECT created_at FROM recommendations WHERE created_at >= :since8d ORDER BY created_at DESC`,
+    () => select(
+      `SELECT to_char((created_at AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS day_key,
+              COUNT(*)::integer AS cnt
+       FROM recommendations
+       WHERE created_at >= :since8d
+       GROUP BY 1
+       ORDER BY 1 ASC`,
       { since8d }
     ),
-    select(
+    () => select(
       `SELECT NULLIF(CONCAT('', r.id), '') AS id,
               r.status,
               r.model_name,
@@ -217,7 +236,7 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
        ORDER BY r.id DESC
        LIMIT 300`
     )
-  ]);
+  ], 2);
 
   // Build 6-category breakdown
   const modelMap = new Map(catModelRows.map((r) => [r.category_code, Number(r.models || 0)]));
@@ -253,8 +272,12 @@ async function getDashboardOverview(db, { env = process.env, reviewSummary = nul
     if (day) dailyMap.set(day, { date: day, recommendations: 0 });
   }
   for (const r of recWindowRows) {
-    const dayKey = toKstDateKey(r.created_at);
-    if (dayKey && dailyMap.has(dayKey)) dailyMap.get(dayKey).recommendations++;
+    if (r.day_key && dailyMap.has(r.day_key)) {
+      dailyMap.get(r.day_key).recommendations += Number(r.cnt || 0);
+    } else if (r.created_at) {
+      const dayKey = toKstDateKey(r.created_at);
+      if (dayKey && dailyMap.has(dayKey)) dailyMap.get(dayKey).recommendations++;
+    }
   }
 
   // Exact SQL totals (not capped by LIMIT 300)

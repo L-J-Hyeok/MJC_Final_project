@@ -16,15 +16,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const BACKEND_ROOT = path.resolve(__dirname, '..');
-const ENV_PATH = path.join(BACKEND_ROOT, '.env');
-if (fs.existsSync(ENV_PATH)) {
-  for (const line of fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-  }
-}
+require(path.join(BACKEND_ROOT, 'config', 'loadEnv'))();
 
-const { Sequelize, QueryTypes } = require('sequelize');
+const { QueryTypes } = require('sequelize');
+const connection = require(path.join(BACKEND_ROOT, 'db', 'connection'));
 const catalogPerf = require(path.join(BACKEND_ROOT, 'services', 'catalog-performance'));
 const catalogComp = require(path.join(BACKEND_ROOT, 'services', 'catalog-comparison'));
 const catalogUpgrade = require(path.join(BACKEND_ROOT, 'services', 'catalog-upgrade-advisor'));
@@ -46,20 +41,6 @@ function parseArgs(argv) {
     else if (a.startsWith('--approval-ref=')) args.approvalRef = a.slice('--approval-ref='.length);
   }
   return args;
-}
-
-function createSequelize() {
-  const url = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL;
-  if (url) {
-    return new Sequelize(url, { dialect: 'postgres', logging: false, dialectOptions: { ssl: { require: true, rejectUnauthorized: false } } });
-  }
-  return new Sequelize(process.env.DB_NAME, process.env.DB_USER, process.env.DB_PASSWORD, {
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 5432),
-    dialect: process.env.DB_DIALECT || 'postgres',
-    logging: false,
-    dialectOptions: { ssl: { require: true, rejectUnauthorized: false } }
-  });
 }
 
 async function snapshotProtectedTables(db) {
@@ -86,7 +67,7 @@ async function main() {
   }
 
   const dataset = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-  const db = createSequelize();
+  const db = await connection.connect({ skipModels: true });
 
   try {
     const q = (sql, replacements) => db.query(sql, { replacements, type: QueryTypes.SELECT });
@@ -311,7 +292,7 @@ async function main() {
 
     console.log(JSON.stringify(report, null, 2));
   } finally {
-    await db.close();
+    await connection.close().catch(() => {});
   }
 }
 

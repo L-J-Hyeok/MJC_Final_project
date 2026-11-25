@@ -56,6 +56,18 @@ function buildPriceHistoryPayload({ rows, rangeKey, launchPriceKrw = null, relea
     ? Math.round(values.reduce((sum, n) => sum + n, 0) / values.length)
     : null;
   const latestKrw = points.length ? points[points.length - 1].price_krw : null;
+  const prevKrw = points.length >= 2 ? points[points.length - 2].price_krw : null;
+  const deltaKrw = (latestKrw != null && prevKrw != null) ? (latestKrw - prevKrw) : null;
+  const deltaPct = (prevKrw && prevKrw > 0 && deltaKrw != null)
+    ? Number(((deltaKrw / prevKrw) * 100).toFixed(1))
+    : null;
+  const rangePositionPct = (latestKrw != null && minKrw != null && maxKrw != null)
+    ? (maxKrw > minKrw ? Math.round(((latestKrw - minKrw) / (maxKrw - minKrw)) * 100) : 0)
+    : null;
+  const isNearLow = Boolean(points.length >= 2 && rangePositionPct != null && rangePositionPct <= 15);
+  const trend = deltaKrw == null
+    ? 'insufficient_data'
+    : (deltaKrw < 0 ? 'down' : (deltaKrw > 0 ? 'up' : 'flat'));
   const launchNum = launchPriceKrw != null && Number(launchPriceKrw) > 0 ? Number(launchPriceKrw) : null;
   const changeFromLaunchPct =
     launchNum && latestKrw != null
@@ -74,6 +86,12 @@ function buildPriceHistoryPayload({ rows, rangeKey, launchPriceKrw = null, relea
       max_krw: maxKrw,
       avg_krw: avgKrw,
       latest_krw: latestKrw,
+      prev_krw: prevKrw,
+      delta_krw: deltaKrw,
+      delta_pct: deltaPct,
+      range_position_pct: rangePositionPct,
+      is_near_low: isNearLow,
+      trend,
       change_from_launch_pct: changeFromLaunchPct
     },
     points

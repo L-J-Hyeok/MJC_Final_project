@@ -81,8 +81,12 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
           m_mock: 50
         }];
       }
-      if (q.includes('SELECT created_at FROM recommendations')) {
-        return [{ created_at: new Date().toISOString() }, { created_at: new Date().toISOString() }];
+      if (q.includes('AS day_key') && q.includes('FROM recommendations')) {
+        const { toKstDateKey } = require('../services/price-history');
+        return [{ day_key: toKstDateKey(new Date()), cnt: 2 }];
+      }
+      if (q.includes('WITH bounds AS') && q.includes('daily_signups') && q.includes('daily_recs')) {
+        return [[{ date: '2026-11-23', signups: 1, recommendations: 2 }]];
       }
       if (q.includes('FROM recommendations r') && q.includes('LIMIT 300')) {
         return [{
@@ -155,6 +159,12 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
         }
         catalogPriceObservations.push({ sql: q, ...rep });
         return [[], 1];
+      }
+      if (q.includes('FROM public.admin_storage_documents')) {
+        return rep.key === 'candidate_report' ? [[{ payload: { candidates: [] }, revision: 1 }], 1] : [[], 0];
+      }
+      if (q.includes('FROM smartphones\n') || q.includes('FROM smartphone_variants\n')) {
+        return [[], 0];
       }
 
       return [];
@@ -383,6 +393,21 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
     product_url: 'https://www.coupang.com/vp/products/12345'
   }, adminCsrf)).status, 404);
 
+  // Admin activity CTE endpoint & input guard
+  const actRes = await adminClient('GET', '/admin/activity?days=30');
+  assert.equal(actRes.status, 200);
+  assert.equal(actRes.body.data.length, 1);
+  assert.equal(actRes.body.data[0].recommendations, 2);
+  assert.equal((await adminClient('GET', '/admin/activity?days=99')).status, 422);
+
+  // Admin ops-health & X-Request-Id observability
+  assert.equal((await userClient('GET', '/admin/ops-health')).status, 403);
+  const opsRes = await adminClient('GET', '/admin/ops-health');
+  assert.equal(opsRes.status, 200);
+  assert.equal(opsRes.body.data.db.connected, true);
+  assert.ok(opsRes.body.data.pc_catalog.total_parts >= 300);
+  assert.ok(opsRes.body.data.metrics && typeof opsRes.body.data.metrics.uptime_sec === 'number');
+
   // User list & self/admin delete guards
   assert.equal((await adminClient('GET', '/admin/users')).body.data.length, 3);
   assert.equal((await adminClient('DELETE', '/admin/users/5', undefined, adminCsrf)).status, 422);
@@ -421,4 +446,17 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
   assert.equal((await userClient('GET', '/announcements')).body.data.length, 0);
   assert.equal((await adminClient('DELETE', `/admin/announcements/${annId}`, undefined, adminCsrf)).status, 200);
   assert.equal(announcements.length, 0);
+
+  // Verify admin audit trail captured privileged mutations in ops-health without leaking emails/bodies
+  const auditOpsRes = await adminClient('GET', '/admin/ops-health');
+  assert.equal(auditOpsRes.status, 200);
+  const auditFeed = auditOpsRes.body.data.metrics.recent_admin_audit;
+  assert.ok(Array.isArray(auditFeed) && auditFeed.length >= 5);
+  const actions = auditFeed.map((e) => e.action);
+  for (const expected of ['price_snapshot.create', 'user.delete', 'announcement.create', 'announcement.toggle', 'announcement.delete']) {
+    assert.ok(actions.includes(expected), `missing audit action: ${expected}`);
+  }
+  assert.ok(auditFeed.every((e) => e.actor_id === '5'));
+  assert.ok(!JSON.stringify(auditFeed).includes('member@example.com'));
+  assert.ok(!JSON.stringify(auditFeed).includes('오늘 자정 가격 데이터 갱신 예정'));
 });

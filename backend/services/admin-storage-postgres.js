@@ -7,7 +7,7 @@ function createStorage(getDb = () => connection.getDatabase()) {
       "SELECT payload,revision FROM public.admin_storage_documents WHERE key=:key",
       { replacements: { key }, transaction }
     );
-    return rows[0] || null;
+    return rows?.[0] || null;
   }
   async function lock(key, transaction) {
     await getDb().query("SELECT pg_advisory_xact_lock(hashtext(:key))", {

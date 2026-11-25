@@ -64,9 +64,23 @@ function readConfig(env) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw configError('DB_PORT');
 
   var isPg = dialect === 'postgres';
+  var poolMax = isPg ? 3 : 5;
+  if (env.DB_POOL_MAX !== undefined) {
+    var parsedMax = Number(env.DB_POOL_MAX);
+    if (!Number.isInteger(parsedMax) || parsedMax < 1 || parsedMax > 20) throw configError('DB_POOL_MAX');
+    poolMax = parsedMax;
+  }
+  var statementTimeoutMs = 15000;
+  if (env.DB_STATEMENT_TIMEOUT_MS !== undefined) {
+    var parsedTimeout = Number(env.DB_STATEMENT_TIMEOUT_MS);
+    if (!Number.isInteger(parsedTimeout) || parsedTimeout < 1000 || parsedTimeout > 60000) {
+      throw configError('DB_STATEMENT_TIMEOUT_MS');
+    }
+    statementTimeoutMs = parsedTimeout;
+  }
   var pool = isPg
-    ? { max: 2, min: 0, acquire: 10000, idle: 10000 }
-    : { max: 5, min: 0, acquire: 5000, idle: 10000 };
+    ? { max: poolMax, min: 0, acquire: 10000, idle: 10000 }
+    : { max: poolMax, min: 0, acquire: 5000, idle: 10000 };
 
   // Plaintext is available only to explicitly configured loopback test processes.
   var disableTls = isPg && env.DB_SSL === 'false';
@@ -76,6 +90,7 @@ function readConfig(env) {
 
   var dialectOptions = isPg ? {
     // pg uses DB_HOST for SNI and Node's default certificate identity check.
+    statement_timeout: statementTimeoutMs,
     ssl: disableTls ? false : { rejectUnauthorized: true, ...(isSupabase ? { ca: loadSupabaseCa() } : {}) }
   } : {
     connectTimeout: 5000, supportBigNumbers: true, bigNumberStrings: true,

@@ -17,7 +17,9 @@ test('Step 1: 006-pc-catalog.sql defines 4 PC tables cleanly without altering ex
   const sql = fs.readFileSync(liveSqlPath, 'utf8');
   for (const tbl of ['public.pc_parts', 'public.pc_part_benchmarks', 'public.pc_part_price_observations', 'public.pc_builds']) {
     assert.ok(sql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `Missing table definition for ${tbl}`);
+    assert.ok(sql.includes(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`), `Missing RLS definition for ${tbl}`);
   }
+  assert.ok(/REVOKE\s+ALL\s+ON\s+[\s\S]*pc_builds\s+FROM\s+PUBLIC,\s*anon,\s*authenticated/i.test(sql), 'Missing REVOKE ALL on PC tables');
   assert.equal(/ALTER\s+TABLE\s+public\.(?:smartphones|catalog_|recommendations|owned_devices|users|sessions|profiles)/i.test(sql), false);
 });
 
@@ -150,4 +152,6 @@ test('Step 2+: syncCatalogFromDb aligns SQL with 006-pc-catalog schema and flags
   };
   const failRes = await pcCatalog.syncCatalogFromDb(failingDb);
   assert.equal(failRes.hadTransientError, true);
+  assert.equal(failRes.catalog.dataSource.games, 'supabase_db');
+  assert.equal(pcCatalog.PC_GAME_SLUGS.length, 13);
 });

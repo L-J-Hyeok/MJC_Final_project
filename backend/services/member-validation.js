@@ -28,17 +28,18 @@ const specKeys={
  psu:['rated_power_w'],
  case:['form_factor'],
  cooler:['form_factor'],
- watch:['case_size_mm','connectivity','compatible_os','gps','water_resistance','battery_hours','battery_mah','weight_g','note'],
- smartwatch:['case_size_mm','connectivity','compatible_os','gps','water_resistance','battery_hours','battery_mah','weight_g','note'],
- earbuds:['anc','transparency_mode','multipoint','codecs','battery_hours','case_battery_hours','water_resistance','weight_g','connectivity','note'],
- speaker:['power_w','battery_hours','water_resistance','multipairing','weight_g','connectivity','audio_config','note'],
+ watch:['case_size_mm','connectivity','compatible_os','gps','water_resistance','battery_hours','battery_condition','battery_mah','weight_g','note'],
+ smartwatch:['case_size_mm','connectivity','compatible_os','gps','water_resistance','battery_hours','battery_condition','battery_mah','weight_g','note'],
+ earbuds:['anc','transparency_mode','multipoint','codecs','battery_hours','case_battery_hours','battery_condition','water_resistance','weight_g','connectivity','note'],
+ speaker:['power_w','battery_hours','battery_condition','water_resistance','multipairing','weight_g','connectivity','audio_config','note'],
  monitor:['note'],
  other:['note']
 };
 const numeric=['ram_gb','cores','vram_gb','power_w','capacity_gb','speed_mt_s','module_count','rated_power_w','refresh_hz','battery_mah','case_size_mm'];
 const floatKeys=['screen_inches','battery_wh','battery_hours','case_battery_hours','weight_g'];
 const boolKeys=['pen_supported','keyboard_supported','discrete_gpu','gps','anc','transparency_mode','multipoint'];
-const allowedPainPoints=['battery','camera','performance','portability','display','storage','price','os_ecosystem','pen','keyboard','ram','gpu','anc','codec','multipoint','water_resistance','gps','cellular','power'];
+const boolOrStringKeys=['multipairing'];
+const allowedPainPoints=['battery','camera','performance','portability','display','storage','price','os_ecosystem','pen','keyboard','ram','gpu','anc','codec','multipoint','water_resistance','gps','cellular','power','multipairing'];
 const allowedUsages=['communication','video','coding','gaming','camera','work'];
 const catalogDeviceCategories=['tablet','laptop','smartwatch','earbuds','speaker','watch'];
 const manualKeys=['category','manual_brand','manual_model_name','manual_model_number','manual_storage_gb','manual_specs_json','catalog_sku_id','catalog_model_id','purchase_price_krw','purchase_date','pain_points','usages','satisfied_aspects','replacement_intent'];
@@ -122,6 +123,8 @@ function device(x){
    }else if(boolKeys.includes(k)){
     if(typeof v!=='boolean')throw fail();
     specsObj[k]=v;
+   }else if(boolOrStringKeys.includes(k)){
+    specsObj[k]=typeof v==='boolean'?v:str(v,120);
    }else{
     specsObj[k]=str(v,k==='note'?300:120);
    }

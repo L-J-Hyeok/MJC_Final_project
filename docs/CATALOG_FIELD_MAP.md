@@ -78,7 +78,10 @@
 |---|---|---|---|---|
 | `chipset` | string | `text` | 비교표 및 업그레이드 비교 표시 | 표시 생략 |
 | `screen_inches` | number / in | `0 < x <= 40` | `display` 점수, 비교, 업그레이드 | `missing_metrics` 기록 |
+| `refresh_hz` | number / Hz | `0 < x <= 1000` | `min_refresh_hz` 필터, 게임 `target_fps` 비교, `evidence`, 업그레이드 | 필터 탈락 / 비교 생략 |
 | `display` | string | `text` | 비교표 사양 표시 | 표시 생략 |
+| `os` | string | `text` | `required_os` (`ios`/`android`)·게임 플랫폼 추론 보조 | 제조사 기반 추론 |
+| `ports` | string[] | `strings` | 확장 포트 및 펜 표기 보조 확인 | 생략 |
 | `pen_supported` | boolean | `true \| false` | `require_pen` 필터, `pen_productivity` 점수, 업그레이드 | 필터 탈락 / 점수 제외 |
 | `keyboard_supported` | boolean | `true \| false` | `require_keyboard` 필터, `pen_productivity` 가점, 업그레이드 | 필터 탈락 |
 | `battery_mah` / `battery_wh` | int / number | `mAh<=1048576`, `Wh<=1000` | `battery_portability` 점수, 업그레이드(동일 단위 비교) | `missing_metrics` 기록 |
@@ -105,17 +108,17 @@
 - **SKU 공개 필수**: `options_json.case_size_mm` (`0 < x <= 150`), `connectivity` (`'gps' | 'cellular' | 'bluetooth'`)
 - **SKU 금지**: `storage_gb`, `ram_gb` 반드시 `NULL`
 - **SKU 선택**: `color`, `options_json.band`, `options_json.case_material`
-- **`specs_json` 허용 키**: `compatible_os` (`strings`, OS 호환 필터/점수), `gps` (`boolean`, 필터/업그레이드), `sensors` (`strings`), `water_resistance` (`text`, 필터/업그레이드), `battery_mah` (`integer`, 점수/업그레이드), `screen_inches` (`<=10`), `display` (`text`), `release_month` (`YYYY-MM`)
+- **`specs_json` 허용 키**: `compatible_os` (`strings`, OS 호환 필터/점수), `gps` (`boolean`, 필터/업그레이드), `sensors` (`strings`), `water_resistance` (`text`, 필터/업그레이드), `battery_mah` (`integer`, 점수/업그레이드), `battery_hours` (`0 < x <= 1000`, `evidence`/업그레이드 동일 조건 비교), `battery_condition` (`text`, `battery_hours` 측정 조건 비교용), `screen_inches` (`<=10`), `display` (`text`), `release_month` (`YYYY-MM`)
 
 ### 4-4. 무선이어폰 (`earbuds`)
 - **SKU 공개 필수**: 별도 필수 옵션 없음 (`connectivity`: `'bluetooth' | 'wired' | 'wireless_dongle'`, `color` 선택)
 - **SKU 금지**: `storage_gb`, `ram_gb` 반드시 `NULL`
-- **`specs_json` 허용 키**: `anc` (`boolean`, 필터/점수/업그레이드), `bluetooth_version` (`text`), `codecs` (`strings`), `battery_hours` (`<=1000`, 점수/업그레이드), `battery_condition` (`text`), `driver` (`text`), `water_resistance` (`text`, 필터/업그레이드), `wireless_charging` (`boolean`), `latency_ms` (`<=10000`), `release_month` (`YYYY-MM`)
+- **`specs_json` 허용 키**: `anc` (`boolean`, 필터/점수/업그레이드), `bluetooth_version` (`text`), `codecs` (`strings`), `battery_hours` (`<=1000`, 점수/업그레이드), `case_battery_hours` (`<=1000`, 케이스 포함 총 재생 시간, 업그레이드 비교), `battery_condition` (`text`), `driver` (`text`), `water_resistance` (`text`, 필터/업그레이드), `wireless_charging` (`boolean`), `multipoint` (`boolean`, 멀티포인트 동시 연결, 업그레이드 비교), `transparency_mode` (`boolean`, 주변 소리 듣기 지원 여부), `latency_ms` (`<=10000`), `release_month` (`YYYY-MM`)
 
 ### 4-5. 스피커 (`speaker`)
 - **SKU 공개 필수**: 별도 필수 옵션 없음 (`connectivity`: `'wired' | 'bluetooth' | 'wifi' | 'multi'`, `color`, `options_json.audio_configuration` 선택)
 - **SKU 금지**: `storage_gb`, `ram_gb` 반드시 `NULL`
-- **`specs_json` 허용 키**: `power_w` (`<=100000`, `power_output` 점수/업그레이드), `battery_hours` (`<=1000`), `battery_condition` (`text`), `water_resistance` (`text`), `bluetooth_version` (`text`), `power_supply` (`text`), `dimensions_mm` (`number[3]`), `audio_formats` (`strings`), `release_month` (`YYYY-MM`)
+- **`specs_json` 허용 키**: `power_w` (`<=100000`, `power_output` 점수/업그레이드), `battery_hours` (`<=1000`), `battery_condition` (`text`), `water_resistance` (`text`), `bluetooth_version` (`text`), `power_supply` (`text`), `multipairing` (`boolean | text`, 멀티페어링·스테레오 연결 지원 여부 또는 방식명, 업그레이드 비교), `dimensions_mm` (`number[3]`), `audio_formats` (`strings`), `release_month` (`YYYY-MM`)
 
 ---
 
@@ -124,7 +127,7 @@
 ### 5-1. 엔진별 실제 참조 필드 연계
 - **비교 화면 (`catalog-comparison.js` / `routes/smartphones.js`)**: `model` 메타데이터, `sku`/`variant` 옵션(`storage_gb`, `ram_gb`, `color`, `connectivity`, `options_json`), `specifications`(`specs_json` 또는 스마트폰 컬럼), `price` + `price_status` (`catalog-price-availability.js`)를 전달합니다.
 - **추천 엔진 (`catalog-recommendation-engine.js`, `recommendation-ranker.js`)**: 위 2~4절에 명시된 필터·점수 필드를 사용하며, 미확인 `null` 필드는 0점으로 채우지 않고 제외합니다.
-- **업그레이드 엔진 (`upgrade-advisor.js`, `catalog-upgrade-advisor.js`)**: 출시일(`released_on_kr` / `released_on`), 무게(`weight_g`), 화면(`screen_inches`, `refresh_hz`), 배터리(`battery_mah`, `battery_wh`, `battery_hours`), 핵심 기능(`pen_supported`, `keyboard_supported`, `gpu`, `ports`, `gps`, `anc`, `power_w`, `water_resistance`)을 비교해 `KEEP`/`REPLACE`/`DEFER`/`CLARIFY`를 판정합니다.
+- **업그레이드 엔진 (`upgrade-advisor.js`, `catalog-upgrade-advisor.js`)**: 출시일(`released_on_kr` / `released_on`), 무게(`weight_g`), 화면(`screen_inches`, `refresh_hz`), 배터리(`battery_mah`, `battery_wh`, `battery_hours`, `case_battery_hours`, `battery_condition`), 핵심 기능(`pen_supported`, `keyboard_supported`, `gpu`, `ports`, `gps`, `anc`, `multipoint`, `power_w`, `multipairing`, `water_resistance`)을 비교해 `KEEP`/`REPLACE`/`DEFER`/`CLARIFY`를 판정합니다.
 
 ### 5-2. 가격 관측치 및 공개·추천 가능 조건
 - **공개 가능**: 스마트폰은 `verified IS TRUE AND is_test IS FALSE AND review_status IN ('legacy','approved')`, 공통 카탈로그는 모델·SKU 모두 `publication_status = 'public' AND verification_status = 'verified' AND verified_at IS NOT NULL AND is_test IS FALSE`.

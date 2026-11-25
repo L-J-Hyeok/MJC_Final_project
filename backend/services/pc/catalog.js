@@ -9,10 +9,26 @@ const BASE_GAMES_FILE = path.resolve(__dirname, '../../data/game-requirements-20
 const SUPP_GAMES_FILE = path.resolve(__dirname, '../../data/pc/pc-game-requirements-supplement.json');
 
 const CATEGORIES = Object.freeze(['cpu', 'gpu', 'motherboard', 'ram', 'storage', 'psu', 'cooler', 'case']);
+const PC_GAME_SLUGS = Object.freeze([
+  'league-of-legends',
+  'valorant',
+  'fc-online',
+  'pubg-battlegrounds',
+  'overwatch',
+  'sudden-attack',
+  'roblox',
+  'maplestory',
+  'cyberpunk-2077',
+  'monster-hunter-wilds',
+  'call-of-duty-modern-warfare-4',
+  'crimson-desert',
+  'dokkaebi-world'
+]);
 const TIER_ORDER = Object.freeze({ minimum: 1, recommended: 2, high: 3, ultra: 4 });
 const DB_SYNC_TTL_MS = 5 * 60 * 1000;
 
 let cachedCatalog = null;
+let cachedSuppGames = null;
 let lastDbSyncAt = 0;
 let inflightDbSync = null;
 
@@ -60,7 +76,8 @@ function loadCatalogSync() {
   const partsRaw = JSON.parse(fs.readFileSync(PARTS_FILE, 'utf8'));
   const benchRaw = JSON.parse(fs.readFileSync(BENCH_FILE, 'utf8'));
   const baseGames = JSON.parse(fs.readFileSync(BASE_GAMES_FILE, 'utf8')).games || [];
-  const suppGames = JSON.parse(fs.readFileSync(SUPP_GAMES_FILE, 'utf8')).tier_hardware_Thresholds || {};
+  cachedSuppGames = JSON.parse(fs.readFileSync(SUPP_GAMES_FILE, 'utf8')).tier_hardware_Thresholds || {};
+  const suppGames = cachedSuppGames;
 
   const partsById = new Map();
   const partsByCategory = new Map(CATEGORIES.map(c => [c, []]));
@@ -101,7 +118,8 @@ async function syncCatalogFromDb(db) {
   if (!db || typeof db.query !== 'function') return { catalog: base, hadTransientError: false };
 
   let hadTransientError = false;
-  const suppGames = JSON.parse(fs.readFileSync(SUPP_GAMES_FILE, 'utf8')).tier_hardware_Thresholds || {};
+  const suppGames = cachedSuppGames || {};
+  const next = { ...base, dataSource: { ...base.dataSource } };
 
   // 1. Read real game_requirements from Supabase PostgreSQL if available
   try {
@@ -122,8 +140,8 @@ async function syncCatalogFromDb(db) {
         }
         grouped.get(r.slug).requirements.push({ ...r, platform: 'windows' });
       }
-      base.gamesBySlug = buildGamesMap([...grouped.values()], suppGames);
-      base.dataSource.games = 'supabase_db';
+      next.gamesBySlug = buildGamesMap([...grouped.values()], suppGames);
+      next.dataSource.games = 'supabase_db';
     }
   } catch (err) {
     if (!isMissingTableError(err)) {
@@ -172,10 +190,10 @@ async function syncCatalogFromDb(db) {
         if (partsByCategory.has(part.category)) partsByCategory.get(part.category).push(part);
         return part;
       });
-      base.parts = normalizedParts;
-      base.partsById = partsById;
-      base.partsByCategory = partsByCategory;
-      base.dataSource.parts = 'supabase_db';
+      next.parts = normalizedParts;
+      next.partsById = partsById;
+      next.partsByCategory = partsByCategory;
+      next.dataSource.parts = 'supabase_db';
 
       const [benchRows] = await db.query(`SELECT * FROM pc_part_benchmarks WHERE verification_status = 'verified'`);
       if (Array.isArray(benchRows) && benchRows.length > 0) {
@@ -185,7 +203,7 @@ async function syncCatalogFromDb(db) {
           list.push(b);
           benchByPartId.set(b.part_id, list);
         }
-        base.benchByPartId = benchByPartId;
+        next.benchByPartId = benchByPartId;
       }
     }
   } catch (err) {
@@ -194,7 +212,9 @@ async function syncCatalogFromDb(db) {
     }
   }
 
-  return { catalog: base, hadTransientError };
+  // Commit new snapshot atomically so concurrent readers never observe partial state or failed syncs.
+  if (!hadTransientError) cachedCatalog = next;
+  return { catalog: hadTransientError ? base : next, hadTransientError };
 }
 
 async function ensureDbSynced(db) {
@@ -380,6 +400,7 @@ function evaluateBuildGames(parts, targetGames = [], desiredTier = 'recommended'
 
 module.exports = {
   CATEGORIES,
+  PC_GAME_SLUGS,
   loadCatalogSync,
   syncCatalogFromDb,
   ensureDbSynced,

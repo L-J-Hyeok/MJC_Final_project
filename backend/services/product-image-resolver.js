@@ -7,12 +7,23 @@ const imageMap = require('../data/product-image-map.json');
 const PUBLIC_ROOT = path.resolve(__dirname, '../../front/public');
 const COLOR_MAP_PATH = path.resolve(__dirname, '../../front/src/data/product-color-image-map.json');
 
+const COLOR_MAP_STAT_TTL_MS = 5000;
+const ASSET_VERIFY_TTL_MS = 30000;
+const ASSET_CACHE_MAX = 2000;
+
 let cachedColorMap = null;
 let cachedColorMapMtimeMs = null;
+let cachedColorMapCheckedAt = 0;
+const verifiedAssetCache = new Map();
 
 function getColorImageMap() {
+  const now = Date.now();
+  if (cachedColorMap && now - cachedColorMapCheckedAt < COLOR_MAP_STAT_TTL_MS) {
+    return cachedColorMap;
+  }
   try {
     const stat = fs.statSync(COLOR_MAP_PATH);
+    cachedColorMapCheckedAt = now;
     if (!cachedColorMap || stat.mtimeMs !== cachedColorMapMtimeMs) {
       cachedColorMap = JSON.parse(fs.readFileSync(COLOR_MAP_PATH, 'utf8'));
       cachedColorMapMtimeMs = stat.mtimeMs;
@@ -58,14 +69,23 @@ function verifyLocalAsset(url) {
   if (typeof url !== 'string') return null;
   const trimmed = url.trim();
   if (!trimmed.startsWith('/images/') || trimmed.includes('..')) return null;
+  const now = Date.now();
+  const cached = verifiedAssetCache.get(trimmed);
+  if (cached && now - cached.checkedAt < ASSET_VERIFY_TTL_MS) {
+    return cached.value;
+  }
   const rel = trimmed.replace(/^\/+/, '').split('/').join(path.sep);
   const fullPath = path.resolve(PUBLIC_ROOT, rel);
   if (!fullPath.startsWith(PUBLIC_ROOT + path.sep)) return null;
+  let resolved = null;
   try {
-    return fs.statSync(fullPath).isFile() ? trimmed : null;
+    resolved = fs.statSync(fullPath).isFile() ? trimmed : null;
   } catch {
-    return null;
+    resolved = null;
   }
+  if (verifiedAssetCache.size >= ASSET_CACHE_MAX) verifiedAssetCache.clear();
+  verifiedAssetCache.set(trimmed, { value: resolved, checkedAt: now });
+  return resolved;
 }
 
 function resolveProductColorImageUrl({ category, brand, model_number, model_name, color } = {}) {

@@ -77,6 +77,34 @@ function createDetails(
       throw policy.fail("INVALID_INPUT");
     return d;
   }
+  function formatDevice(category, r) {
+    if (!r) return null;
+    return {
+      category,
+      category_label: categories[category],
+      model_id: String(r.model_id),
+      ...(r.variant_id ? { variant_id: String(r.variant_id) } : {}),
+      name: r.model_name,
+      hashtag: "#" + r.model_name.replace(/\s+/g, ""),
+      brand: r.brand,
+      storage_gb: r.storage_gb ?? null,
+      color: r.color ?? null,
+      image_url: resolveProductImageUrl({
+        category,
+        brand: r.brand,
+        model_name: r.model_name,
+        model_number: r.model_number,
+        color: r.color,
+      }),
+      info_route: {
+        path: "/products/" + category + "/" + String(r.model_id),
+        query:
+          category === "smartphone"
+            ? { variant: String(r.variant_id) }
+            : {},
+      },
+    };
+  }
   async function resolveDevice(d, t) {
     if (!d) return null;
     validateDevice(d);
@@ -95,33 +123,46 @@ function createDetails(
         { id: d.model_id, category: d.category },
         t
       );
-    const r = rows[0];
-    if (!r) return null;
-    return {
-      category: d.category,
-      category_label: categories[d.category],
-      model_id: String(r.model_id),
-      ...(r.variant_id ? { variant_id: String(r.variant_id) } : {}),
-      name: r.model_name,
-      hashtag: "#" + r.model_name.replace(/\s+/g, ""),
-      brand: r.brand,
-      storage_gb: r.storage_gb ?? null,
-      color: r.color ?? null,
-      image_url: resolveProductImageUrl({
-        category: d.category,
-        brand: r.brand,
-        model_name: r.model_name,
-        model_number: r.model_number,
-        color: r.color,
-      }),
-      info_route: {
-        path: "/products/" + d.category + "/" + String(r.model_id),
-        query:
-          d.category === "smartphone"
-            ? { variant: String(r.variant_id) }
-            : {},
-      },
-    };
+    return formatDevice(d.category, rows[0]);
+  }
+  async function resolveDevicesBatch(requests) {
+    const devices = new Map();
+    const phoneReqs = [];
+    const catalogReqs = [];
+    for (const req of requests) {
+      if (req.category === "smartphone") phoneReqs.push(req);
+      else catalogReqs.push(req);
+    }
+    if (phoneReqs.length === 1) {
+      const req = phoneReqs[0];
+      devices.set(req.key, await resolveDevice({ category: req.category, variant_id: req.id }));
+    } else if (phoneReqs.length > 1) {
+      const clause = await publication.sql(getDb());
+      const ids = [...new Set(phoneReqs.map((r) => r.id))];
+      const rows = await query(
+        `SELECT s.model_name,s.brand,s.domestic_model_number AS model_number,v.id AS variant_id,s.id AS model_id,v.storage_gb,v.color FROM smartphones s JOIN smartphone_variants v ON v.smartphone_id=s.id WHERE v.id IN (:ids) AND s.brand IN ('apple','samsung') AND ${clause}`,
+        { ids }
+      );
+      const byVariant = new Map(rows.map((r) => [String(r.variant_id), r]));
+      for (const req of phoneReqs) {
+        devices.set(req.key, formatDevice("smartphone", byVariant.get(req.id)));
+      }
+    }
+    if (catalogReqs.length === 1) {
+      const req = catalogReqs[0];
+      devices.set(req.key, await resolveDevice({ category: req.category, model_id: req.id }));
+    } else if (catalogReqs.length > 1) {
+      const ids = [...new Set(catalogReqs.map((r) => r.id))];
+      const rows = await query(
+        "SELECT m.id AS model_id,m.category_code,m.model_name,m.brand,m.model_number FROM catalog_models m WHERE m.id IN (:ids) AND m.publication_status='public' AND m.verification_status='verified' AND m.is_test IS FALSE",
+        { ids }
+      );
+      const byCatModel = new Map(rows.map((r) => [`${r.category_code}:${r.model_id}`, r]));
+      for (const req of catalogReqs) {
+        devices.set(req.key, formatDevice(req.category, byCatModel.get(req.key)));
+      }
+    }
+    return devices;
   }
   async function fromOwned(user, id, t) {
     if (!user || !positive(id)) throw policy.fail("INVALID_INPUT");
@@ -211,8 +252,15 @@ function createDetails(
           )
         : [];
     const byId = new Map(aggregate.map((r) => [r.id, r])),
-      devices = new Map(),
+      deviceRequests = new Map(),
       result = [];
+    for (const r of aggregate) {
+      if (!r.category) continue;
+      const id = String(r.category === "smartphone" ? r.smartphone_variant_id : r.catalog_model_id);
+      const key = `${r.category}:${id}`;
+      if (!deviceRequests.has(key)) deviceRequests.set(key, { key, category: r.category, id });
+    }
+    const devices = deviceRequests.size ? await resolveDevicesBatch([...deviceRequests.values()]) : new Map();
     for (const row of rows) {
       const base = {
         ...row,
@@ -232,19 +280,7 @@ function createDetails(
       if (r.category) {
         const key =
           r.category + ":" + (r.smartphone_variant_id || r.catalog_model_id);
-        if (!devices.has(key))
-          devices.set(
-            key,
-            await resolveDevice(
-              r.category === "smartphone"
-                ? {
-                    category: r.category,
-                    variant_id: String(r.smartphone_variant_id),
-                  }
-                : { category: r.category, model_id: String(r.catalog_model_id) }
-            )
-          );
-        related = devices.get(key);
+        related = devices.get(key) ?? null;
       }
       result.push({
         ...base,

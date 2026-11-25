@@ -1,22 +1,35 @@
 'use strict';
 
 const express = require('express');
+const { createHash, createHmac, timingSafeEqual } = require('node:crypto');
 const wrap = require('../http/async-handler');
+const createRequestAbortSignal = require('../http/request-abort');
 const limiterFactory = require('../auth/limiter');
 const connection = require('../db/connection');
 const pcCatalog = require('../services/pc/catalog');
 const pcEngine = require('../services/pc/engine');
 const { createAiAdapter } = require('../services/ai-adapter');
+const { createAiResponseCache } = require('../services/ai-response-cache');
+const opsMetrics = require('../services/ops-metrics');
 
 const pcLimiter = limiterFactory();
 const defaultAiAdapter = createAiAdapter();
 const MAX_SAVED_PC_BUILDS = 20;
 
-const ALLOWED_GAME_SLUGS = new Set([
-  'league-of-legends', 'valorant', 'fc-online', 'pubg-battlegrounds', 'overwatch',
-  'overwatch-2', 'sudden-attack', 'roblox', 'maplestory', 'cyberpunk-2077',
-  'monster-hunter-wilds', 'call-of-duty-modern-warfare-4', 'crimson-desert', 'dokkaebi-world'
-]);
+const ALLOWED_GAME_SLUGS = new Set(pcCatalog.PC_GAME_SLUGS);
+
+const FALLBACK_REASON_LABELS = Object.freeze({
+  budget_limit_met: '목표 예산 상한 내에서 호환 가능한 최적 부품으로 구성했습니다.',
+  budget_headroom: '목표 예산 대비 여유 금액을 확보한 구성입니다.',
+  game_requirement_met: '선택한 게임의 공식 요구 사양을 충족합니다.',
+  no_cpu_gpu_bottleneck: 'CPU와 그래픽카드 간 성능 균형이 우수합니다.',
+  work_cpu_multicore_fit: '멀티코어 CPU와 대용량 메모리로 작업 효율을 확보했습니다.',
+  cooler_tdp_headroom: 'CPU 최대 전력 대비 쿨러 냉각 여유가 충분합니다.',
+  psu_efficiency_headroom: '시스템 피크 전력 대비 정격 파워 출력 여유가 충분합니다.',
+  platform_upgrade_path: '추후 CPU·GPU 업그레이드에 유리한 플랫폼입니다.',
+  dram_ssd_selected: '안정적인 속도 유지를 위해 DRAM 탑재 NVMe SSD를 선택했습니다.',
+  owned_part_reused: '보유 중인 부품을 유지하고 나머지 부품만 호환성에 맞춰 구성했습니다.'
+});
 
 function fail(code, status, message) {
   return Object.assign(new Error(message || code), { code, status });
@@ -47,7 +60,7 @@ function sanitizeAiParsedPcInput(aiOut) {
   const budget = Number(aiOut.budget_max_krw);
   if (Number.isSafeInteger(budget) && budget >= 300000 && budget <= 25000000) hard.budget_max_krw = budget;
   if (Array.isArray(aiOut.target_games)) {
-    const games = [...new Set(aiOut.target_games.map(s => String(s).trim().toLowerCase()).map(s => (s === 'overwatch-2' ? 'overwatch' : s)).filter(s => ALLOWED_GAME_SLUGS.has(s)))].slice(0, 5);
+    const games = pcEngine.normalizeGameSlugs(aiOut.target_games).filter(s => ALLOWED_GAME_SLUGS.has(s));
     if (games.length) hard.target_games = games;
   }
   if (['minimum', 'recommended', 'high', 'ultra'].includes(aiOut.game_tier)) hard.game_tier = aiOut.game_tier;
@@ -79,8 +92,97 @@ function sanitizeAiParsedPcInput(aiOut) {
   return { hard, soft, summary, assumptions };
 }
 
+function buildShareSignature(secret, buildId, userId) {
+  return createHmac('sha256', secret).update(`pc-share-v1:${buildId}:${userId}`).digest('hex');
+}
+
+function parseShareToken(rawToken) {
+  if (typeof rawToken !== 'string') return null;
+  const m = /^([1-9][0-9]{0,15})\.([a-f0-9]{64})$/i.exec(rawToken.trim());
+  if (!m) return null;
+  const id = Number(m[1]);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  return { id, sig: m[2].toLowerCase() };
+}
+
+function formatSavedBuildRow(r) {
+  const ps = r.parts_snapshot || {};
+  const enrichedParts = {};
+  const partIds = {};
+  let currentTotalKrw = 0;
+  for (const [k, p] of Object.entries(ps)) {
+    if (!p) continue;
+    partIds[k] = p.id;
+    const livePart = Number(p.id) > 0 ? pcCatalog.getPartById(p.id) : null;
+    const livePrice = Number(livePart?.reference_price?.amount_krw);
+    const storedPrice = Number(p.amount_krw);
+    const liveAmt = (p.is_owned || Number(p.id) === 0)
+      ? 0
+      : (livePrice > 0 ? livePrice : (storedPrice > 0 ? storedPrice : null));
+    if (liveAmt !== null) currentTotalKrw += liveAmt;
+    enrichedParts[k] = {
+      ...p,
+      amount_krw: liveAmt,
+      image_url: livePart?.image_url || p.image_url || null,
+      specs_json: livePart?.specs_json || p.specs_json || {}
+    };
+  }
+  const savedTotalKrw = Number(r.total_reference_krw) || 0;
+  return {
+    id: Number(r.id),
+    title: r.result_json?.title || `${ps.cpu?.model_name || 'CPU'} + ${ps.gpu?.model_name || 'GPU'}`,
+    grade: r.result_json?.grade || 'A',
+    saved_total_krw: savedTotalKrw,
+    current_total_krw: currentTotalKrw,
+    price_diff_krw: currentTotalKrw - savedTotalKrw,
+    cpu_name: ps.cpu?.model_name || null,
+    gpu_name: ps.gpu?.model_name || null,
+    part_ids: partIds,
+    parts_snapshot: enrichedParts,
+    input_snapshot: r.input_snapshot || {},
+    compatibility_report: r.compatibility_report || {},
+    result_json: r.result_json || {},
+    model_name: r.model_name || null,
+    created_at: r.created_at
+  };
+}
+
+function buildExplainCacheKey(constraints, builds) {
+  const digestInput = {
+    policy: pcEngine.POLICY_VERSION,
+    constraints,
+    builds: (builds || []).map(b => ({
+      rank: b.rank,
+      total: b.total_reference_krw,
+      parts: Object.fromEntries(Object.entries(b.parts || {}).map(([k, p]) => [k, p?.id ?? null])),
+      reasons: (b.reasons || []).map(r => r.code)
+    }))
+  };
+  return createHash('sha256').update(JSON.stringify(digestInput)).digest('hex');
+}
+
 function createPcRouter(deps = {}) {
   const router = express.Router();
+  const explainCache = createAiResponseCache({ ttlMs: 10 * 60 * 1000, maxEntries: 200 });
+
+  async function explainWithCacheAndSingleflight(adapter, { constraints, builds, signal }) {
+    const key = buildExplainCacheKey(constraints, builds);
+    const { value, cache_hit } = await explainCache.run({
+      keyInput: key,
+      signal,
+      compute: async (sharedSignal) => {
+        const aiRes = await adapter.explainPcBuilds({ constraints, builds, signal: sharedSignal });
+        const validatedList = pcEngine.validatePcAiExplanation(aiRes.output, builds);
+        return {
+          validatedList,
+          provider: aiRes.provider || 'gemini',
+          model: aiRes.model || null
+        };
+      },
+      shouldCache: (value) => value.provider === 'gemini' || value.provider === 'mock'
+    });
+    return { ...value, cache_hit };
+  }
 
   router.use(wrap(async (req, res, next) => {
     req.pcCatalog = await pcCatalog.ensureDbSynced(connection.getDatabase());
@@ -128,6 +230,8 @@ function createPcRouter(deps = {}) {
     }
 
     const adapter = deps.aiAdapter || defaultAiAdapter;
+    const reqAbort = createRequestAbortSignal(req, res);
+    try {
     const rawText = typeof req.body.text === 'string' ? req.body.text.trim() : '';
     let effectiveBody = req.body;
     let interpretedInput = null;
@@ -137,33 +241,44 @@ function createPcRouter(deps = {}) {
       let parserModel = null;
       let parsedSummary = null;
       let parsedAssumptions = [];
-      let mergedHard = { ...(req.body.hard || {}) };
-      let mergedSoft = { ...(req.body.soft || {}) };
-
+      const stripUndef = o => (o && typeof o === 'object')
+        ? Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+        : {};
+      const explicitHard = stripUndef(req.body.hard);
+      const explicitSoft = stripUndef(req.body.soft);
       const ruleParsed = pcEngine.parsePcNaturalLanguage(rawText);
+      const mergeParsed = (aiPart = {}) => {
+        const aiHard = aiPart.hard || {};
+        const aiSoft = aiPart.soft || {};
+        const hard = { ...aiHard, ...ruleParsed.hard, ...explicitHard };
+        if (aiHard.display_target || ruleParsed.hard.display_target || explicitHard.display_target) {
+          hard.display_target = {
+            ...(aiHard.display_target || {}),
+            ...(ruleParsed.hard.display_target || {}),
+            ...(explicitHard.display_target || {})
+          };
+        }
+        return { hard, soft: { ...aiSoft, ...ruleParsed.soft, ...explicitSoft } };
+      };
+      let mergedHard = { ...explicitHard };
+      let mergedSoft = { ...explicitSoft };
       try {
-        const aiParsedRes = await adapter.analyzePcRequest({ text: rawText });
+        const aiParsedRes = await adapter.analyzePcRequest({ text: rawText, signal: reqAbort.signal });
         const cleanAi = sanitizeAiParsedPcInput(aiParsedRes?.output);
         if (cleanAi) {
           parserProvider = aiParsedRes.provider || 'gemini';
           parserModel = aiParsedRes.model || null;
-          mergedHard = { ...mergedHard, ...ruleParsed.hard, ...cleanAi.hard };
-          mergedSoft = { ...mergedSoft, ...ruleParsed.soft, ...cleanAi.soft };
-          if (cleanAi.hard.display_target || ruleParsed.hard.display_target) {
-            mergedHard.display_target = { ...(mergedHard.display_target || {}), ...(ruleParsed.hard.display_target || {}), ...(cleanAi.hard.display_target || {}) };
-          }
+          ({ hard: mergedHard, soft: mergedSoft } = mergeParsed(cleanAi));
           parsedSummary = cleanAi.summary;
           parsedAssumptions = cleanAi.assumptions;
         } else {
           parserProvider = aiParsedRes?.provider || 'mock';
           parserModel = aiParsedRes?.model || null;
-          mergedHard = { ...mergedHard, ...ruleParsed.hard };
-          mergedSoft = { ...mergedSoft, ...ruleParsed.soft };
+          ({ hard: mergedHard, soft: mergedSoft } = mergeParsed());
         }
       } catch {
         parserProvider = 'fallback';
-        mergedHard = { ...mergedHard, ...ruleParsed.hard };
-        mergedSoft = { ...mergedSoft, ...ruleParsed.soft };
+        ({ hard: mergedHard, soft: mergedSoft } = mergeParsed());
       }
 
       if (!mergedHard.budget_max_krw && !mergedHard.budget_unlimited) {
@@ -194,26 +309,28 @@ function createPcRouter(deps = {}) {
 
     if (!deferAiReport && result.status === 'recommend' && Array.isArray(result.builds) && result.builds.length > 0) {
       try {
-        const aiRes = await adapter.explainPcBuilds({
+        const exp = await explainWithCacheAndSingleflight(adapter, {
           constraints: result.applied_constraints,
-          builds: result.builds
+          builds: result.builds,
+          signal: reqAbort.signal
         });
-        const validatedList = pcEngine.validatePcAiExplanation(aiRes.output, result.builds);
         result.builds = result.builds.map((b, idx) => ({
           ...b,
-          headline: validatedList[idx].headline,
-          explanation: validatedList[idx].explanation,
-          pros: validatedList[idx].pros,
-          cons: validatedList[idx].cons,
-          upgrade_tip: validatedList[idx].upgrade_tip
+          headline: exp.validatedList[idx].headline,
+          explanation: exp.validatedList[idx].explanation,
+          pros: exp.validatedList[idx].pros,
+          cons: exp.validatedList[idx].cons,
+          upgrade_tip: exp.validatedList[idx].upgrade_tip
         }));
         aiReportMeta = {
-          provider: aiRes.provider || 'gemini',
+          provider: exp.provider,
           status: 'ready',
-          model: aiRes.model || null,
-          validated: true
+          model: exp.model,
+          validated: true,
+          cache_hit: exp.cache_hit
         };
       } catch {
+        opsMetrics.recordAiCall({ fallback: true });
         aiReportMeta = { provider: 'fallback', status: 'ready', model: null, validated: true };
       }
     }
@@ -230,6 +347,9 @@ function createPcRouter(deps = {}) {
         data_source: cat.dataSource
       }
     });
+    } finally {
+      reqAbort.dispose();
+    }
   }));
 
   // 2-b. POST /api/pc/builds/explain — async stage-2 AI feedback report with server-side part/price re-verification
@@ -243,7 +363,7 @@ function createPcRouter(deps = {}) {
     }
 
     const constraints = req.body.constraints && typeof req.body.constraints === 'object' ? req.body.constraints : { hard: {}, soft: {} };
-    const targetGames = Array.isArray(constraints.hard?.target_games) ? constraints.hard.target_games.slice(0, 5).map(String) : [];
+    const targetGames = pcEngine.normalizeGameSlugs(constraints.hard?.target_games);
     const gameTier = typeof constraints.hard?.game_tier === 'string' ? constraints.hard.game_tier : 'recommended';
 
     // Re-verify each build strictly from server catalog (blocks client price/spec tampering)
@@ -261,14 +381,18 @@ function createPcRouter(deps = {}) {
       const compatibility = pcEngine.checkBuildCompatibility(parts);
       const bottleneck = pcEngine.calculateBottleneck(parts.cpu, parts.gpu, constraints.hard?.usage, constraints.hard?.display_target);
       const gameCompatibility = targetGames.length ? pcCatalog.evaluateBuildGames(parts, targetGames, gameTier) : [];
-      const totalReferenceKrw = Object.values(parts).reduce((s, p) => {
-        if (!p || p.is_owned || p.specs_json?.is_igpu) return s;
-        return s + (Number(p.reference_price?.amount_krw) || 0);
-      }, 0);
+      const totalReferenceKrw = pcEngine.computePartsTotalKrw(parts);
       const rank = Number.isInteger(Number(item.rank)) && Number(item.rank) >= 1 ? Number(item.rank) : (idx + 1);
+      const computedReasons = pcEngine.buildReasonsAndEvidence(
+        parts, totalReferenceKrw, constraints.hard || {}, constraints.soft || {},
+        compatibility, bottleneck, gameCompatibility
+      ).reasons;
+      const computedByCode = new Map(computedReasons.map(r => [r.code, r.description]));
       const allowedReasons = Array.isArray(item.reason_codes)
-        ? item.reason_codes.filter(c => pcEngine.ALLOWED_REASON_CODES.includes(c)).map(c => ({ code: c, description: c }))
-        : [];
+        ? item.reason_codes
+            .filter(c => pcEngine.ALLOWED_REASON_CODES.includes(c))
+            .map(c => ({ code: c, description: computedByCode.get(c) || FALLBACK_REASON_LABELS[c] || c }))
+        : computedReasons;
       const baseBuild = {
         rank,
         grade: ['S', 'A', 'B'].includes(item.grade) ? item.grade : 'A',
@@ -284,6 +408,7 @@ function createPcRouter(deps = {}) {
     });
 
     const adapter = deps.aiAdapter || defaultAiAdapter;
+    const reqAbort = createRequestAbortSignal(req, res);
     let aiReportMeta = { provider: 'fallback', status: 'ready', model: null, validated: true };
     let reports = verifiedBuilds.map(b => ({
       rank: b.rank,
@@ -295,17 +420,24 @@ function createPcRouter(deps = {}) {
     }));
 
     try {
-      const aiRes = await adapter.explainPcBuilds({ constraints, builds: verifiedBuilds });
-      const validated = pcEngine.validatePcAiExplanation(aiRes.output, verifiedBuilds);
-      reports = validated.map((v, idx) => ({ rank: verifiedBuilds[idx].rank, ...v }));
+      const exp = await explainWithCacheAndSingleflight(adapter, {
+        constraints,
+        builds: verifiedBuilds,
+        signal: reqAbort.signal
+      });
+      reports = exp.validatedList.map((v, idx) => ({ rank: verifiedBuilds[idx].rank, ...v }));
       aiReportMeta = {
-        provider: aiRes.provider || 'gemini',
+        provider: exp.provider,
         status: 'ready',
-        model: aiRes.model || null,
-        validated: true
+        model: exp.model,
+        validated: true,
+        cache_hit: exp.cache_hit
       };
     } catch {
+      opsMetrics.recordAiCall({ fallback: true });
       aiReportMeta = { provider: 'fallback', status: 'ready', model: null, validated: true };
+    } finally {
+      reqAbort.dispose();
     }
 
     res.json({ data: { reports, ai_report_meta: aiReportMeta } });
@@ -349,10 +481,27 @@ function createPcRouter(deps = {}) {
     res.json({ data: cmp });
   }));
 
+  async function requireActivePcUser(req, message = '로그인이 필요합니다.') {
+    const uid = req.session?.user_id;
+    if (!uid) throw fail('AUTH_REQUIRED', 401, message);
+    try {
+      const db = deps.db || connection.getDatabase();
+      if (typeof db?.models?.users?.findByPk === 'function') {
+        const found = await db.models.users.findByPk(uid, { attributes: ['id'] });
+        if (!found) {
+          if (typeof req.session?.destroy === 'function') req.session.destroy(() => {});
+          throw fail('AUTH_REQUIRED', 401, message);
+        }
+      }
+    } catch (err) {
+      if (err?.code === 'AUTH_REQUIRED') throw err;
+    }
+    return uid;
+  }
+
   // 6. GET /api/pc/owned/diagnosis — diagnose logged-in user's owned PC parts from owned_devices
   router.get('/owned/diagnosis', wrap(async (req, res) => {
-    const uid = req.session?.user_id;
-    if (!uid) throw fail('AUTH_REQUIRED', 401);
+    const uid = await requireActivePcUser(req);
 
     let ownedRows = [];
     if (typeof deps.loadOwnedDevices === 'function') {
@@ -373,7 +522,9 @@ function createPcRouter(deps = {}) {
       }
     }
 
-    const rawGames = req.query.games ? String(req.query.games).split(',').map(s => s.trim()).filter(Boolean).slice(0, 5) : [];
+    const rawGames = pcEngine.normalizeGameSlugs(
+      req.query.games ? String(req.query.games).split(',') : []
+    );
     const tier = req.query.tier ? String(req.query.tier).trim().toLowerCase() : 'recommended';
     const diagnosis = pcEngine.diagnoseOwnedPc(ownedRows, { target_games: rawGames, game_tier: tier });
     res.json({ data: diagnosis });
@@ -385,7 +536,7 @@ function createPcRouter(deps = {}) {
     if (!Array.isArray(list) || list.length > 20) {
       throw fail('INVALID_INPUT', 422, 'owned_devices 배열(최대 20개)이 필요합니다.');
     }
-    const targetGames = Array.isArray(req.body.target_games) ? req.body.target_games.slice(0, 5).map(String) : [];
+    const targetGames = pcEngine.normalizeGameSlugs(req.body.target_games);
     const gameTier = typeof req.body.game_tier === 'string' ? req.body.game_tier : 'recommended';
     const diagnosis = pcEngine.diagnoseOwnedPc(list, { target_games: targetGames, game_tier: gameTier });
     res.json({ data: diagnosis });
@@ -393,8 +544,7 @@ function createPcRouter(deps = {}) {
 
   // 8. POST /api/pc/builds/save — save server-reverified 8-part PC build to public.pc_builds
   router.post('/builds/save', wrap(async (req, res) => {
-    const uid = req.session?.user_id;
-    if (!uid) throw fail('AUTH_REQUIRED', 401, '견적을 저장하려면 로그인이 필요합니다.');
+    const uid = await requireActivePcUser(req, '견적을 저장하려면 로그인이 필요합니다.');
 
     const rateKey = 'pc-save:' + uid;
     if (!pcLimiter.take(rateKey, 10, 60000)) {
@@ -407,6 +557,10 @@ function createPcRouter(deps = {}) {
 
     // Server-side integrity recomputation (never trust client total price or compatibility claim)
     const parts = pcEngine.resolveBuildFromPartIds(req.body.part_ids);
+    const missingCategories = pcCatalog.CATEGORIES.filter(c => !parts[c]);
+    if (missingCategories.length > 0) {
+      throw fail('INVALID_INPUT', 422, '저장하려면 8개 필수 카테고리 부품이 모두 필요합니다.');
+    }
     const keepOwned = req.body.keep_owned_part_ids && typeof req.body.keep_owned_part_ids === 'object' ? req.body.keep_owned_part_ids : {};
     for (const [k, pid] of Object.entries(keepOwned)) {
       if (parts[k] && String(parts[k].id) === String(pid)) {
@@ -418,14 +572,11 @@ function createPcRouter(deps = {}) {
       throw fail('INCOMPATIBLE_BUILD', 422, '12대 호환성 검사를 통과하지 못한 견적은 저장할 수 없습니다.');
     }
     const bottleneck = pcEngine.calculateBottleneck(parts.cpu, parts.gpu);
-    const targetGames = Array.isArray(req.body.input_snapshot?.target_games) ? req.body.input_snapshot.target_games.slice(0, 5).map(String) : [];
+    const targetGames = pcEngine.normalizeGameSlugs(req.body.input_snapshot?.target_games);
     const gameTier = typeof req.body.input_snapshot?.game_tier === 'string' ? req.body.input_snapshot.game_tier : 'recommended';
     const gameCompatibility = targetGames.length ? pcCatalog.evaluateBuildGames(parts, targetGames, gameTier) : [];
 
-    const totalReferenceKrw = Object.values(parts).reduce((sum, p) => {
-      if (!p || p.is_owned || p.specs_json?.is_igpu) return sum;
-      return sum + (Number(p.reference_price?.amount_krw) || 0);
-    }, 0);
+    const totalReferenceKrw = pcEngine.computePartsTotalKrw(parts);
 
     const rawTitle = typeof req.body.title === 'string' ? req.body.title.trim().slice(0, 80) : '';
     const autoTitle = `${parts.cpu?.model_name || 'CPU'} + ${parts.gpu?.specs_json?.is_igpu ? '내장그래픽' : (parts.gpu?.specs_json?.chipset || parts.gpu?.model_name || 'GPU')}`.slice(0, 80);
@@ -441,7 +592,7 @@ function createPcRouter(deps = {}) {
           model_name: p.model_name,
           danawa_pcode: p.danawa_pcode || null,
           image_url: p.image_url || null,
-          amount_krw: p.is_owned || p.specs_json?.is_igpu ? 0 : (Number(p.reference_price?.amount_krw) || 0),
+          amount_krw: (p.is_owned || p.specs_json?.is_igpu) ? 0 : (Number(p.reference_price?.amount_krw) > 0 ? Number(p.reference_price.amount_krw) : null),
           product_url: p.reference_price?.product_url || null,
           is_owned: Boolean(p.is_owned)
         }
@@ -492,36 +643,46 @@ function createPcRouter(deps = {}) {
     }
 
     const db = deps.db || connection.getDatabase();
-    const [cntRows] = await db.query(
-      'SELECT COUNT(*)::int AS c FROM public.pc_builds WHERE user_id = :uid',
-      { replacements: { uid } }
-    );
-    if ((cntRows?.[0]?.c || 0) >= MAX_SAVED_PC_BUILDS) {
-      throw fail('SAVED_LIMIT_REACHED', 409, `견적은 최대 ${MAX_SAVED_PC_BUILDS}개까지 저장할 수 있습니다. 기존 견적을 정리한 뒤 다시 저장해 주세요.`);
-    }
-
-    const [inserted] = await db.query(
-      `INSERT INTO public.pc_builds (
-        user_id, status, input_snapshot, parts_snapshot, compatibility_report,
-        total_reference_krw, result_json, model_name, prompt_version, as_of
-      ) VALUES (
-        :uid, 'recommend', CAST(:input_snapshot AS jsonb), CAST(:parts_snapshot AS jsonb),
-        CAST(:compatibility_report AS jsonb), :total_reference_krw, CAST(:result_json AS jsonb),
-        :model_name, 'pc-fit-v2', :as_of
-      ) RETURNING id, created_at`,
-      {
-        replacements: {
-          uid,
-          input_snapshot: JSON.stringify(inputSnapshot),
-          parts_snapshot: JSON.stringify(partsSnapshot),
-          compatibility_report: JSON.stringify(compatReport),
-          total_reference_krw: totalReferenceKrw,
-          result_json: JSON.stringify(resultJson),
-          model_name: modelName,
-          as_of: nowIso
-        }
+    // Serialize per-user saved build limit check with INSERT to prevent concurrent >20 bypass.
+    const runSave = async (t) => {
+      await db.query(
+        'SELECT pg_advisory_xact_lock(hashtext(:lock))',
+        { replacements: { lock: `pc-builds:${uid}` }, transaction: t }
+      );
+      const [cntRows] = await db.query(
+        'SELECT COUNT(*)::int AS c FROM public.pc_builds WHERE user_id = :uid',
+        { replacements: { uid }, transaction: t }
+      );
+      if ((cntRows?.[0]?.c || 0) >= MAX_SAVED_PC_BUILDS) {
+        throw fail('SAVED_LIMIT_REACHED', 409, `견적은 최대 ${MAX_SAVED_PC_BUILDS}개까지 저장할 수 있습니다. 기존 견적을 정리한 뒤 다시 저장해 주세요.`);
       }
-    );
+
+      const [rows] = await db.query(
+        `INSERT INTO public.pc_builds (
+          user_id, status, input_snapshot, parts_snapshot, compatibility_report,
+          total_reference_krw, result_json, model_name, prompt_version, as_of
+        ) VALUES (
+          :uid, 'recommend', CAST(:input_snapshot AS jsonb), CAST(:parts_snapshot AS jsonb),
+          CAST(:compatibility_report AS jsonb), :total_reference_krw, CAST(:result_json AS jsonb),
+          :model_name, 'pc-fit-v2', :as_of
+        ) RETURNING id, created_at`,
+        {
+          replacements: {
+            uid,
+            input_snapshot: JSON.stringify(inputSnapshot),
+            parts_snapshot: JSON.stringify(partsSnapshot),
+            compatibility_report: JSON.stringify(compatReport),
+            total_reference_krw: totalReferenceKrw,
+            result_json: JSON.stringify(resultJson),
+            model_name: modelName,
+            as_of: nowIso
+          },
+          transaction: t
+        }
+      );
+      return rows;
+    };
+    const inserted = db.transaction ? await db.transaction(runSave) : await runSave(undefined);
 
     res.status(201).json({
       data: {
@@ -536,8 +697,7 @@ function createPcRouter(deps = {}) {
 
   // 9. GET /api/pc/builds/saved — list logged-in user's saved PC builds with live price comparison
   router.get('/builds/saved', wrap(async (req, res) => {
-    const uid = req.session?.user_id;
-    if (!uid) throw fail('AUTH_REQUIRED', 401, '저장한 견적을 보려면 로그인이 필요합니다.');
+    const uid = await requireActivePcUser(req, '저장한 견적을 보려면 로그인이 필요합니다.');
 
     let rows = [];
     if (deps.savedBuildStore) {
@@ -556,45 +716,7 @@ function createPcRouter(deps = {}) {
       rows = Array.isArray(dbRows) ? dbRows : [];
     }
 
-    const items = rows.map(r => {
-      const ps = r.parts_snapshot || {};
-      const enrichedParts = {};
-      const partIds = {};
-      let currentTotalKrw = 0;
-      for (const [k, p] of Object.entries(ps)) {
-        if (!p) continue;
-        partIds[k] = p.id;
-        const livePart = Number(p.id) > 0 ? pcCatalog.getPartById(p.id) : null;
-        const liveAmt = p.is_owned || Number(p.id) === 0
-          ? 0
-          : (Number(livePart?.reference_price?.amount_krw) || Number(p.amount_krw) || 0);
-        currentTotalKrw += liveAmt;
-        enrichedParts[k] = {
-          ...p,
-          amount_krw: liveAmt,
-          image_url: livePart?.image_url || p.image_url || null,
-          specs_json: livePart?.specs_json || p.specs_json || {}
-        };
-      }
-      const savedTotalKrw = Number(r.total_reference_krw) || 0;
-      return {
-        id: Number(r.id),
-        title: r.result_json?.title || `${ps.cpu?.model_name || 'CPU'} + ${ps.gpu?.model_name || 'GPU'}`,
-        grade: r.result_json?.grade || 'A',
-        saved_total_krw: savedTotalKrw,
-        current_total_krw: currentTotalKrw,
-        price_diff_krw: currentTotalKrw - savedTotalKrw,
-        cpu_name: ps.cpu?.model_name || null,
-        gpu_name: ps.gpu?.model_name || null,
-        part_ids: partIds,
-        parts_snapshot: enrichedParts,
-        input_snapshot: r.input_snapshot || {},
-        compatibility_report: r.compatibility_report || {},
-        result_json: r.result_json || {},
-        model_name: r.model_name || null,
-        created_at: r.created_at
-      };
-    });
+    const items = rows.map(formatSavedBuildRow);
 
     res.json({
       data: {
@@ -605,10 +727,69 @@ function createPcRouter(deps = {}) {
     });
   }));
 
+  // 9-b. POST /api/pc/builds/saved/:id/share — issue stateless HMAC read-only share token for owner's build
+  router.post('/builds/saved/:id/share', wrap(async (req, res) => {
+    const uid = await requireActivePcUser(req);
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      throw fail('INVALID_INPUT', 422, '유효한 견적 ID가 아닙니다.');
+    }
+    const secret = deps.shareSecret || process.env.SESSION_SECRET;
+    if (!secret) throw fail('AUTH_CONFIG_INVALID', 503);
+
+    let ownerRow = null;
+    if (deps.savedBuildStore) {
+      const list = await deps.savedBuildStore.list(uid);
+      ownerRow = list.find(x => Number(x.id) === id) || null;
+    } else {
+      const db = deps.db || connection.getDatabase();
+      const [rows] = await db.query(
+        'SELECT id, user_id FROM public.pc_builds WHERE id = :id AND user_id = :uid LIMIT 1',
+        { replacements: { id, uid } }
+      );
+      ownerRow = rows?.[0] || null;
+    }
+    if (!ownerRow) throw fail('NOT_FOUND', 404, '공유할 저장 견적을 찾을 수 없습니다.');
+
+    const sig = buildShareSignature(secret, ownerRow.id, ownerRow.user_id ?? uid);
+    const shareToken = `${ownerRow.id}.${sig}`;
+    res.json({ data: { id: Number(ownerRow.id), share_token: shareToken } });
+  }));
+
+  // 9-c. GET /api/pc/builds/shared/:token — public read-only PC build snapshot with live price diff (no PII)
+  router.get('/builds/shared/:token', wrap(async (req, res) => {
+    const rateKey = 'pc-share-read:' + (req.ip || 'anon');
+    if (!pcLimiter.take(rateKey, 60, 60000)) {
+      throw fail('RATE_LIMITED', 429);
+    }
+    const parsed = parseShareToken(req.params.token);
+    if (!parsed) throw fail('NOT_FOUND', 404, '유효하지 않은 공유 링크입니다.');
+    const secret = deps.shareSecret || process.env.SESSION_SECRET;
+    if (!secret) throw fail('AUTH_CONFIG_INVALID', 503);
+
+    const db = deps.db || connection.getDatabase();
+    const [rows] = await db.query(
+      `SELECT id, user_id, status, input_snapshot, parts_snapshot, compatibility_report,
+              total_reference_krw, result_json, model_name, as_of, created_at
+       FROM public.pc_builds
+       WHERE id = :id
+       LIMIT 1`,
+      { replacements: { id: parsed.id } }
+    );
+    const row = rows?.[0];
+    if (!row || row.user_id == null) throw fail('NOT_FOUND', 404, '공유된 견적을 찾을 수 없습니다.');
+
+    const expectedSig = buildShareSignature(secret, row.id, row.user_id);
+    if (!timingSafeEqual(Buffer.from(parsed.sig, 'utf8'), Buffer.from(expectedSig, 'utf8'))) {
+      throw fail('NOT_FOUND', 404, '유효하지 않은 공유 링크입니다.');
+    }
+
+    res.set('Cache-Control', 'no-store').json({ data: formatSavedBuildRow(row) });
+  }));
+
   // 10. DELETE /api/pc/builds/saved/:id — delete owner's saved PC build
   router.delete('/builds/saved/:id', wrap(async (req, res) => {
-    const uid = req.session?.user_id;
-    if (!uid) throw fail('AUTH_REQUIRED', 401, '로그인이 필요합니다.');
+    const uid = await requireActivePcUser(req);
 
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) {

@@ -59,12 +59,42 @@ function fail(code, status, message) {
   return Object.assign(new Error(message || code), { code, status });
 }
 
+function normalizeGameSlugs(list = []) {
+  if (!Array.isArray(list)) return [];
+  return [...new Set(
+    list
+      .map(s => String(s || '').trim().toLowerCase())
+      .filter(Boolean)
+      .map(s => (s === 'overwatch-2' ? 'overwatch' : s))
+  )].slice(0, 5);
+}
+
+function omitUndefined(obj) {
+  if (!obj || typeof obj !== 'object') return {};
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
+}
+
 function getPartPriceKrw(part) {
   if (!part) return 0;
   if (part.is_owned) return 0;
   if (part.specs_json?.is_igpu) return 0;
   const amt = part.reference_price?.amount_krw;
   return Number.isSafeInteger(amt) && amt > 0 ? amt : null;
+}
+
+function computePartsTotalKrw(parts = {}) {
+  return Object.values(parts).reduce((sum, p) => {
+    const price = getPartPriceKrw(p);
+    return sum + (price && price > 0 ? price : 0);
+  }, 0);
+}
+
+function caseCompactRank(c) {
+  const ff = c?.specs_json?.form_factor;
+  const sup = Array.isArray(c?.specs_json?.supported_form_factors) ? c.specs_json.supported_form_factors : [];
+  if (ff === 'ITX' || (sup.length === 1 && sup[0] === 'ITX')) return 1;
+  if (ff === 'mATX' || (sup.length > 0 && !sup.includes('ATX') && !sup.includes('E-ATX'))) return 2;
+  return 3;
 }
 
 function calculateBottleneck(cpu, gpu, usage = 'gaming', displayTarget = {}) {
@@ -450,13 +480,13 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats, compat = nu
   }
   let rawScore = weightSum > 0 ? (weightedTotal / weightSum) : 0;
 
-  // Compact-size preference adjustment (honors soft.priorities 'compact_size')
-  const wantsCompact = Array.isArray(soft.priorities) && soft.priorities.includes('compact_size');
+  // Compact-size preference adjustment (honors hard.form_factor_limit ITX/mATX and soft.priorities 'compact_size')
+  const wantsCompact = hard.form_factor_limit === 'ITX' || hard.form_factor_limit === 'mATX' || (Array.isArray(soft.priorities) && soft.priorities.includes('compact_size'));
   if (wantsCompact) {
     const ff = ms.form_factor;
     const supFf = xs.supported_form_factors || [];
     const isEatxCase = /eatx|e-atx|full\s*tower/i.test(`${parts.case?.model_name || ''}`) || supFf.includes('E-ATX');
-    const isCompactCase = !supFf.includes('ATX') && (supFf.includes('mATX') || supFf.includes('ITX'));
+    const isCompactCase = caseCompactRank(parts.case) <= 2;
     if (ff === 'ITX') rawScore += 0.04;
     else if (ff === 'mATX') rawScore += 0.025;
     else rawScore -= 0.03;
@@ -581,6 +611,87 @@ function attachCompatibleAlternatives(parts, cat) {
   return result;
 }
 
+function computeWhatIfSuggestions(parts, totalKrw, hard = {}, cat) {
+  const suggestions = [];
+  const games = Array.isArray(hard.target_games) ? hard.target_games : [];
+
+  // 1. Single-part performance step-up (GPU first for gaming/coding_ai, CPU fallback)
+  const tryStepUp = (catKey, metricKey, maxDeltaKrw, label) => {
+    const cur = parts[catKey];
+    if (!cur || cur.is_owned || cur.specs_json?.is_igpu) return null;
+    const curPrice = getPartPriceKrw(cur);
+    const curMetric = Number(cur.specs_json?.[metricKey] || 0);
+    if (!(curPrice > 0) || !(curMetric > 0)) return null;
+    const best = (cat.partsByCategory.get(catKey) || [])
+      .filter(cand => {
+        if (cand.id === cur.id) return false;
+        const p = getPartPriceKrw(cand);
+        const m = Number(cand.specs_json?.[metricKey] || 0);
+        if (!(p > curPrice) || (p - curPrice) > maxDeltaKrw || m <= curMetric) return false;
+        return checkBuildCompatibility({ ...parts, [catKey]: cand }).is_compatible;
+      })
+      .map(cand => {
+        const deltaKrw = getPartPriceKrw(cand) - curPrice;
+        const gainPct = Number((((Number(cand.specs_json[metricKey]) - curMetric) / curMetric) * 100).toFixed(1));
+        return { cand, deltaKrw, gainPct, efficiency: gainPct / Math.max(1, deltaKrw / 10000) };
+      })
+      .filter(x => x.gainPct >= 5)
+      .sort((a, b) => b.efficiency - a.efficiency || a.deltaKrw - b.deltaKrw)[0];
+    if (!best) return null;
+    return {
+      kind: 'step_up',
+      category: catKey,
+      current_part_name: cur.model_name,
+      suggested_part_id: best.cand.id,
+      suggested_part_name: best.cand.model_name,
+      delta_krw: best.deltaKrw,
+      expected_total_krw: totalKrw + best.deltaKrw,
+      perf_gain_pct: best.gainPct,
+      summary: `약 ${Math.round(best.deltaKrw / 10000).toLocaleString('ko-KR')}만 원 추가 시 ${best.cand.model_name}로 교체해 ${label} 성능을 약 ${best.gainPct}% 끌어올릴 수 있습니다.`
+    };
+  };
+
+  const stepUp = (hard.usage !== 'office' && tryStepUp('gpu', 'relative_perf_index', 250000, '그래픽'))
+    || tryStepUp('cpu', 'gaming_index', 150000, 'CPU');
+  if (stepUp) suggestions.push(stepUp);
+
+  // 2. Budget saver maintaining compatibility & target game requirements
+  const gpuCur = parts.gpu;
+  if (gpuCur && !gpuCur.is_owned && !gpuCur.specs_json?.is_igpu) {
+    const curPrice = getPartPriceKrw(gpuCur);
+    const curPerf = Number(gpuCur.specs_json?.relative_perf_index || 0);
+    if (curPrice > 0 && curPerf > 0) {
+      const saver = (cat.partsByCategory.get('gpu') || [])
+        .filter(cand => {
+          if (cand.id === gpuCur.id) return false;
+          const p = getPartPriceKrw(cand);
+          const m = Number(cand.specs_json?.relative_perf_index || 0);
+          if (!(p > 0) || (curPrice - p) < 30000 || m < curPerf * 0.85) return false;
+          const nextParts = { ...parts, gpu: cand };
+          if (!checkBuildCompatibility(nextParts).is_compatible) return false;
+          if (games.length && pcCatalog.evaluateBuildGames(nextParts, games, hard.game_tier).some(g => !g.passed)) return false;
+          return true;
+        })
+        .sort((a, b) => (Number(b.specs_json?.relative_perf_index || 0) - Number(a.specs_json?.relative_perf_index || 0)) || (getPartPriceKrw(a) - getPartPriceKrw(b)))[0];
+      if (saver) {
+        const deltaKrw = getPartPriceKrw(saver) - curPrice;
+        suggestions.push({
+          kind: 'budget_saver',
+          category: 'gpu',
+          current_part_name: gpuCur.model_name,
+          suggested_part_id: saver.id,
+          suggested_part_name: saver.model_name,
+          delta_krw: deltaKrw,
+          expected_total_krw: totalKrw + deltaKrw,
+          summary: `${saver.model_name}로 조정하면 호환성과 목표 사양을 유지하면서 약 ${Math.round(Math.abs(deltaKrw) / 10000).toLocaleString('ko-KR')}만 원을 절약할 수 있습니다.`
+        });
+      }
+    }
+  }
+
+  return suggestions;
+}
+
 function buildFallbackPcExplanation(rankedBuild, rank, constraints = null) {
   const p = rankedBuild.parts;
   const hard = constraints?.hard || {};
@@ -663,7 +774,7 @@ function parsePcNaturalLanguage(text) {
   const { maxKrw } = nlParser.parseBudgetRangeKrw(t);
   const budget_max_krw = maxKrw ?? undefined;
   const gameInfo = nlParser.extractTargetGames(t, 'pc');
-  const targetGames = [...(gameInfo.target_games || [])].map(s => (s === 'overwatch-2' ? 'overwatch' : s));
+  const targetGames = normalizeGameSlugs(gameInfo.target_games || []);
   const extraGameRules = [
     { slug: 'league-of-legends', rx: /(?<![가-힣])롤(?=[이랑\s,·]|$)|리그\s*오브\s*레전드/i },
     { slug: 'crimson-desert', rx: /붉은\s*사막|crimson\s*desert/i },
@@ -712,6 +823,9 @@ function parsePcNaturalLanguage(text) {
   const color_theme = /화이트|흰색|스노우|\bwhite\b/i.test(t) ? 'WHITE' : (/블랙|검정|\bblack\b/i.test(t) ? 'BLACK' : undefined);
   const require_wifi = /와이파이|무선|\bWi-?Fi\b|블루투스/i.test(t) ? true : undefined;
   const upgrade_friendly = /나중에\s*업그레이드|업그레이드\s*고려|여유\s*있게/i.test(t) ? true : undefined;
+  const form_factor_limit = /\bITX\b|\bSFF\b|초소형/i.test(t)
+    ? 'ITX'
+    : (/\bmATX\b|미니타워|미니\s*PC|미니\s*케이스/i.test(t) ? 'mATX' : undefined);
 
   return {
     hard: {
@@ -722,6 +836,7 @@ function parsePcNaturalLanguage(text) {
       ...(targetGames.length ? { target_games: targetGames.slice(0, 5) } : {}),
       ...(gameTier ? { game_tier: gameTier } : {}),
       ...(require_wifi ? { require_wifi } : {}),
+      ...(form_factor_limit ? { form_factor_limit } : {}),
       ...(resolution || refresh_hz ? { display_target: { ...(resolution ? { resolution } : {}), ...(refresh_hz ? { refresh_hz } : {}) } } : {})
     },
     soft: {
@@ -735,15 +850,15 @@ function parsePcNaturalLanguage(text) {
 
 function normalizeRecommendInput(body = {}) {
   const nl = typeof body.text === 'string' && body.text.trim() ? parsePcNaturalLanguage(body.text) : { hard: {}, soft: {} };
-  const baseHard = body.hard || body;
-  const baseSoft = body.soft || body;
-  const rawHard = { ...baseHard, ...nl.hard };
-  const rawSoft = { ...baseSoft, ...nl.soft };
+  const baseHard = omitUndefined(body.hard || body);
+  const baseSoft = omitUndefined(body.soft || body);
+  const rawHard = { ...nl.hard, ...baseHard };
+  const rawSoft = { ...nl.soft, ...baseSoft };
   if (nl.hard.display_target || baseHard?.display_target) {
-    rawHard.display_target = { ...(baseHard?.display_target || {}), ...(nl.hard.display_target || {}) };
+    rawHard.display_target = { ...(nl.hard.display_target || {}), ...(baseHard?.display_target || {}) };
   }
-  if (nl.soft.priorities?.length && Array.isArray(baseSoft?.priorities)) {
-    rawSoft.priorities = [...new Set([...nl.soft.priorities, ...baseSoft.priorities])];
+  if (Array.isArray(baseSoft?.priorities) && nl.soft.priorities?.length) {
+    rawSoft.priorities = [...new Set([...baseSoft.priorities, ...nl.soft.priorities])];
   }
   const usage = ALLOWED_USAGES.includes(rawHard.usage) ? rawHard.usage : 'gaming';
   const budgetMax = rawHard.budget_max_krw != null ? Number(rawHard.budget_max_krw) : (rawHard.budget_krw != null ? Number(rawHard.budget_krw) : 1500000);
@@ -754,7 +869,7 @@ function normalizeRecommendInput(body = {}) {
   if (cpuBrand && !['amd', 'intel', 'any'].includes(cpuBrand)) {
     throw fail('INVALID_INPUT', 422, '허용되지 않는 cpu_brand입니다.');
   }
-  const targetGames = Array.isArray(rawHard.target_games) ? rawHard.target_games.slice(0, 5).map(String) : [];
+  const targetGames = normalizeGameSlugs(rawHard.target_games);
   const gameTier = ['minimum', 'recommended', 'high', 'ultra'].includes(rawHard.game_tier) ? rawHard.game_tier : 'recommended';
 
   const intent = ALLOWED_INTENTS.includes(rawSoft.spending_intent) ? rawSoft.spending_intent : 'balanced';
@@ -1033,6 +1148,8 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
       : null;
     const preferredPsu = tierAPsu || fallbackPsus[0];
 
+    const preferCompactCase = hard.form_factor_limit === 'ITX' || hard.form_factor_limit === 'mATX' || soft.priorities.includes('compact_size');
+
     // Pick balanced or entry support parts within budget
     for (const mb of compatMbs.slice(0, 3)) {
       for (const cooler of pickedCoolers) {
@@ -1042,12 +1159,13 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
           const testParts = { cpu, gpu, motherboard: mb, ram, storage, psu, cooler, case: x };
           return checkBuildCompatibility(testParts).is_compatible;
         }).sort((a, b) => {
-          if (wantsCompact) {
+          if (preferCompactCase) {
             const rankCase = c => {
-              const sup = c.specs_json.supported_form_factors || [];
-              if (!sup.includes('ATX')) return 0; // mATX/ITX compact case first
-              if (/eatx|e-atx/i.test(c.model_name || '') || sup.includes('E-ATX')) return 2;
-              return 1;
+              const cr = caseCompactRank(c);
+              if (cr <= 2) return cr; // 1: ITX-only, 2: mATX/non-ATX compact case first
+              const sup = c.specs_json?.supported_form_factors || [];
+              if (/eatx|e-atx/i.test(c.model_name || '') || sup.includes('E-ATX')) return 4;
+              return 3;
             };
             const d = rankCase(a) - rankCase(b);
             if (d !== 0) return d;
@@ -1059,11 +1177,15 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
           }
           return getPartPriceKrw(a) - getPartPriceKrw(b);
         });
-        const pickedCase = compatCases[0] || cases.find(x => checkBuildCompatibility({ cpu, gpu, motherboard: mb, ram, storage, psu, cooler, case: x }).is_compatible);
+        const baseFixedCost = core.corePrice + getPartPriceKrw(mb) + getPartPriceKrw(cooler) + getPartPriceKrw(psu);
+        const budgetFitCase = hard.budget_max_krw
+          ? compatCases.find(x => (baseFixedCost + getPartPriceKrw(x)) <= hard.budget_max_krw)
+          : null;
+        const pickedCase = budgetFitCase || compatCases[0] || cases.find(x => checkBuildCompatibility({ cpu, gpu, motherboard: mb, ram, storage, psu, cooler, case: x }).is_compatible);
         if (!pickedCase) continue;
 
         const parts = { cpu, gpu, motherboard: mb, ram, storage, psu, cooler, case: pickedCase };
-        const totalKrw = Object.values(parts).reduce((s, p) => s + (getPartPriceKrw(p) || 0), 0);
+        const totalKrw = computePartsTotalKrw(parts);
         if (hard.budget_max_krw && totalKrw > hard.budget_max_krw) continue;
 
         const compat = checkBuildCompatibility(parts);
@@ -1103,6 +1225,7 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
     const rank = top.length + 1;
     const grade = cand._total_score >= 0.80 ? 'S' : cand._total_score >= 0.68 ? 'A' : 'B';
     const partsWithAlts = attachCompatibleAlternatives(cand.parts, cat);
+    const whatIfSuggestions = computeWhatIfSuggestions(cand.parts, cand.total_reference_krw, hard, cat);
     const publicBuild = {
       rank,
       grade,
@@ -1114,6 +1237,7 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
       game_compatibility: cand.game_compatibility,
       reasons: cand.reasons,
       evidence: cand.evidence,
+      what_if_suggestions: whatIfSuggestions,
       missing_metrics: cand.missing_metrics
     };
     const fb = buildFallbackPcExplanation(publicBuild, rank, { hard, soft });
@@ -1246,15 +1370,17 @@ function computeSuggestedFixes(parts, cat) {
     const curIssues = checkBuildCompatibility(working).issues.filter(i => i.severity === 'error');
     if (!curIssues.length) break;
     if (!curIssues.some(i => i.affected.includes(catKey))) continue;
+    if (working[catKey]?.is_owned) continue;
 
     const pool = cat.partsByCategory.get(catKey) || [];
     const candidate = pool
       .filter(cand => {
+        if (!(getPartPriceKrw(cand) > 0)) return false;
         const testParts = { ...working, [catKey]: cand };
         const afterErrors = checkBuildCompatibility(testParts).issues.filter(i => i.severity === 'error' && i.affected.includes(catKey));
         return afterErrors.length === 0;
       })
-      .sort((a, b) => (getPartPriceKrw(a) || 0) - (getPartPriceKrw(b) || 0))[0];
+      .sort((a, b) => getPartPriceKrw(a) - getPartPriceKrw(b))[0];
 
     if (candidate && candidate.id !== working[catKey]?.id) {
       working[catKey] = candidate;
@@ -1328,9 +1454,10 @@ function swapBuildPart({ part_ids, swap_category, target_part_id = null, directi
 
   const compat = checkBuildCompatibility(updatedParts);
   const bn = calculateBottleneck(updatedParts.cpu, updatedParts.gpu);
-  const totalKrw = Object.values(updatedParts).reduce((s, p) => s + (p?.is_owned ? 0 : (getPartPriceKrw(p) || 0)), 0);
-  const gameCompatibility = Array.isArray(target_games) && target_games.length
-    ? pcCatalog.evaluateBuildGames(updatedParts, target_games.slice(0, 5).map(String), game_tier)
+  const totalKrw = computePartsTotalKrw(updatedParts);
+  const normalizedTargetGames = normalizeGameSlugs(target_games);
+  const gameCompatibility = normalizedTargetGames.length
+    ? pcCatalog.evaluateBuildGames(updatedParts, normalizedTargetGames, game_tier)
     : [];
 
   return {
@@ -1352,7 +1479,8 @@ function diagnoseOwnedPc(ownedDevices = [], { target_games = [], game_tier = 're
   const pcCats = new Set(['cpu', 'gpu', 'ram', 'ssd', 'storage', 'motherboard', 'psu', 'case', 'cooler']);
   const relevant = (ownedDevices || []).filter(d => pcCats.has(String(d.category || '').toLowerCase()));
 
-  const resolvedParts = {};
+  const matchedEntries = [];
+  const matchedByCat = {};
   const partVerdicts = [];
   const keepPartIds = {};
 
@@ -1379,15 +1507,37 @@ function diagnoseOwnedPc(ownedDevices = [], { target_games = [], game_tier = 're
       });
       continue;
     }
-    resolvedParts[catKey] = { ...matched, is_owned: true, owned_device_id: d.id || null };
+    const ownedPart = { ...matched, is_owned: true, owned_device_id: d.id || null };
+    matchedEntries.push({ catKey, part: ownedPart });
+    (matchedByCat[catKey] = matchedByCat[catKey] || []).push(ownedPart);
   }
 
+  const partRank = (catKey, p) => {
+    const s = p.specs_json || {};
+    if (catKey === 'cpu') return s.gaming_index || 0;
+    if (catKey === 'gpu') return s.relative_perf_index || 0;
+    if (catKey === 'ram') return s.total_gb || 0;
+    if (catKey === 'storage') return s.capacity_gb || 0;
+    return p.id || 0;
+  };
+  const resolvedParts = {};
+  for (const [catKey, list] of Object.entries(matchedByCat)) {
+    const primary = [...list].sort((a, b) => partRank(catKey, b) - partRank(catKey, a))[0];
+    if (catKey === 'ram' && list.length > 1) {
+      const totalGb = list.reduce((sum, item) => sum + (Number(item.specs_json?.total_gb) || 0), 0);
+      resolvedParts.ram = { ...primary, specs_json: { ...primary.specs_json, total_gb: totalGb } };
+    } else {
+      resolvedParts[catKey] = primary;
+    }
+  }
+  const totalOwnedRamGb = resolvedParts.ram?.specs_json?.total_gb || 0;
+
   const bn = calculateBottleneck(resolvedParts.cpu, resolvedParts.gpu);
-  const gameEvals = pcCatalog.evaluateBuildGames(resolvedParts, target_games, game_tier);
+  const gameEvals = pcCatalog.evaluateBuildGames(resolvedParts, normalizeGameSlugs(target_games), game_tier);
   const failedCpuGame = gameEvals.find(g => !g.checks.cpu.passed);
   const failedGpuGame = gameEvals.find(g => !g.checks.gpu.passed || !g.checks.vram.passed);
 
-  for (const [catKey, part] of Object.entries(resolvedParts)) {
+  for (const { catKey, part } of matchedEntries) {
     let decision = 'KEEP';
     let reason = '현재 스펙과 호환성이 충분하여 그대로 유지(재사용) 가능합니다.';
 
@@ -1408,13 +1558,13 @@ function diagnoseOwnedPc(ownedDevices = [], { target_games = [], game_tier = 're
         reason = `${failedGpuGame.title_ko} ${failedGpuGame.evaluated_tier.toUpperCase()} 요구 사양(GPU 성능 또는 VRAM)에 미달합니다.`;
       }
     } else if (catKey === 'ram') {
-      if (part.specs_json.total_gb < 16) {
+      if (totalOwnedRamGb < 16) {
         decision = 'REPLACE';
         reason = '최신 게임·작업 권장 메모리(16GB 이상)에 미달합니다.';
       }
     }
 
-    if (decision === 'KEEP') {
+    if (decision === 'KEEP' && keepPartIds[catKey] === undefined) {
       keepPartIds[catKey] = part.id;
     }
 
@@ -1452,6 +1602,8 @@ module.exports = {
   POLICY_VERSION,
   ALLOWED_REASON_CODES,
   IGPU_PLACEHOLDER,
+  computePartsTotalKrw,
+  normalizeGameSlugs,
   parsePcNaturalLanguage,
   calculateBottleneck,
   checkBuildCompatibility,
@@ -1460,6 +1612,7 @@ module.exports = {
   resolveBuildFromPartIds,
   swapBuildPart,
   diagnoseOwnedPc,
+  buildReasonsAndEvidence,
   validatePcAiExplanation,
   buildFallbackPcExplanation
 };

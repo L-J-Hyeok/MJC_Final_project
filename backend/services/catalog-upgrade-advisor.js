@@ -295,7 +295,8 @@ async function resolveAndIdentifyOwnedDevice(db, uid, replacementDeviceId, expec
       water_resistance: mSpecs.water_resistance || null,
       gps: mSpecs.gps ?? null,
       compatible_os: mSpecs.compatible_os ? [mSpecs.compatible_os] : null,
-      multipairing: mSpecs.multipairing || null,
+      battery_condition: mSpecs.battery_condition || null,
+      multipairing: mSpecs.multipairing ?? null,
       power_w: mSpecs.power_w != null ? Number(mSpecs.power_w) : null
     },
     options: {
@@ -408,7 +409,7 @@ function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDe
     const sameCondition = key === 'battery_hours' && typeof currentCondition === 'string' &&
       typeof nextCondition === 'string' && currentCondition.trim() !== '' &&
       currentCondition.trim() === nextCondition.trim();
-    compareNumeric(key, label, ownedProd[key], candidate[key], '시간',
+    compareNumeric(key, label, ownedProd[key] ?? curSpecs[key], candidate[key] ?? nextSpecs[key], '시간',
       sameCondition ? true : null, sameCondition ? 'battery' : null);
     if (!sameCondition && fields[key]?.status === 'verified_comparison') {
       cautions.push(`${label}: 동일한 시험 조건이 확인되지 않아 실제 사용 시간 개선으로 판단하지 않았습니다.`);
@@ -613,7 +614,11 @@ function compareCatalogOwnedAndCandidate(category, ownedProd, candidate, ownedDe
     }
 
     if (!curSpecs.multipairing && nextSpecs.multipairing) {
-      improvements.push(`멀티페어링(${nextSpecs.multipairing}) 연결 기능을 지원합니다.`);
+      improvements.push(
+        typeof nextSpecs.multipairing === 'string'
+          ? `멀티페어링(${nextSpecs.multipairing}) 연결 기능을 지원합니다.`
+          : '멀티페어링·스테레오 연결 기능을 지원합니다.'
+      );
       improvedNeeds.add('multipairing');
     }
   }

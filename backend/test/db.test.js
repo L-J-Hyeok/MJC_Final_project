@@ -157,3 +157,20 @@ test('db/check.js는 DB 설정 누락·TLS 설정 오류 시 0이 아닌 종료 
   assert.ok(!badTls.stdout.includes(fixture.DB_PASSWORD));
   assert.ok(!badTls.stderr.includes(fixture.DB_PASSWORD));
 });
+
+test('PostgreSQL pool max와 statement_timeout 설정 및 범위 검증', function () {
+  var defCfg = readConfig(Object.assign({}, fixture, { DB_DIALECT: 'postgres' }));
+  assert.equal(defCfg.options.pool.max, 3);
+  assert.equal(defCfg.options.dialectOptions.statement_timeout, 15000);
+
+  var custom = readConfig(Object.assign({}, fixture, {
+    DB_DIALECT: 'postgres',
+    DB_POOL_MAX: '5',
+    DB_STATEMENT_TIMEOUT_MS: '8000'
+  }));
+  assert.equal(custom.options.pool.max, 5);
+  assert.equal(custom.options.dialectOptions.statement_timeout, 8000);
+
+  assert.throws(function () { readConfig(Object.assign({}, fixture, { DB_POOL_MAX: '99' })); }, { code: 'DB_CONFIG_INVALID' });
+  assert.throws(function () { readConfig(Object.assign({}, fixture, { DB_STATEMENT_TIMEOUT_MS: '50' })); }, { code: 'DB_CONFIG_INVALID' });
+});

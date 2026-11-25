@@ -24,24 +24,25 @@
 | `earbuds` | 무선이어폰 | 공통 카탈로그 |
 | `speaker` | 스피커 | 공통 카탈로그 |
 
-*(참고: `/pc` 조립 PC 추천 경로는 향후 확장용 플레이스홀더(`PlaceholderView.vue`)입니다.)*
+*(조립 PC `/pc` 맞춤 견적 · 12대 호환성 · 다나와 참고가 연동도 함께 지원합니다.)*
 
 ### 주요 사용자 기능
 - **회원가입 · 로그인 · 세션 보안**: DB 세션(`sid` 쿠키), `Origin`/CSRF 토큰 검증, `scrypt` 비밀번호 해시
 - **성향 프로필 및 보유 기기 관리**: 자연어 성향 분석 저장, 보유 기기 검색/등록 및 출시일 경과 업그레이드 알림
 - **AI 맞춤 제품 추천**: 서버 결정적 점수/순위 산정 + Gemini AI 자연어 의도 분석 및 추천 사유 설명 (예산 소폭 초과 대안 포함)
-- **제품 스펙 · 가격 비교 (`/compare`)**: 6개 제품군 스펙 비교 및 다나와 기준 최저가·상품 링크 연동
-- **관리자 후보 검수 (`/admin`)**: `ADMIN_USER_IDS`로 승인된 관리자 전용 후보 기기 조회·승인
+- **조립 PC 추천 · 호환성 검사 (`/pc`)**: 8부품 조합, 12대 물리·전력 호환성 검사, 보유 PC 부품 진단 및 견적 저장
+- **제품 스펙 · 가격 비교 (`/compare`) 및 가격 추이**: 6개 제품군 스펙 비교, 가격 변동 추이 그래프, 다나와 기준 최저가·상품 링크 연동
+- **커뮤니티 · 소식 (`/editorial`) 및 관리자 대시보드 (`/admin`)**: 게시글·익명 댓글·추천/조회수 집계, 공지/메뉴 제어, 후보 기기 검수
 
 ### 기술 스택
 - **Frontend**: Vue 3 (`^3.2.13`), Vuetify 3 (`3.0.0-beta.0`), Vue Router 4, Vuex 4, Vue CLI 5
 - **Backend**: Node.js, Express (`~4.16.1`), Sequelize (`6.37.8`), `pg` (`^8.23.1`) / `pg-hstore`
-- **Database**: Supabase PostgreSQL (운영 테이블 15개)
+- **Database**: Supabase PostgreSQL (총 33개 운영 테이블 — 기본 15개 + 확장 마이그레이션 `002`~`008` 18개)
 - **AI Engine**: Google Gemini API (`gemini-3.5-flash-lite`, `gemini-3.6-flash`) 및 테스트/오프라인용 `mock` 어댑터
 
 ### 현재 구현 및 검증 상태
-- **완료·검증된 범위**: 실제 팀 Supabase 연동 검증(`GET /api/health/db` 200 OK, 15개 테이블, 6개 제품군 가격 조회·이력·비교·벤치마크 433건), 다나와 CLI 기반 가격 수집·검증·GitHub Actions 순환 자동화 구현(**기본 OFF**), 대표 6개 제품군 1회 실저장 및 DB→API→브라우저 가격·이력 차트 검증 완료, 격리 PostgreSQL 스키마/시드 검증, 실제 Gemini API(`gemini-3.5-flash-lite`) 1회 검증(HTTP 200, 검증기 통과).
-- **미검증·후속 과제**: 실제 팀 Supabase 대상 회원가입·로그인·추천 저장 쓰기 E2E 및 로그인 전용 추천 화면 브라우저 점검, **Windows 환경 로컬 실기 실행**, 254개 전체 그룹 가격 최신화 및 다나와 정기 자동 수집 활성화 여부 결정(현재 OFF), `/pc` 조립 PC 추천 기능.
+- **완료·검증된 범위**: 실제 팀 Supabase 연동 검증(`GET /api/health/db` 200 OK, 총 33개 테이블 — 기본 15개 + 확장 18개, 6개 제품군 가격 조회·이력·비교·벤치마크 433건), 다나와 CLI 기반 가격 수집·검증·GitHub Actions 순환 자동화 구현(**기본 OFF**), 대표 6개 제품군 1회 실저장 및 DB→API→브라우저 가격·이력 차트 검증 완료, 조립 PC(`/pc`) 12대 호환성·추천·저장 API, 커뮤니티·관리자 DB 저장 연동, 격리 PostgreSQL 스키마/시드 검증, 실제 Gemini API(`gemini-3.5-flash-lite`) 검증(HTTP 200, 검증기 통과).
+- **미검증·후속 과제**: 실제 팀 Supabase 대상 회원가입·로그인·추천 저장 쓰기 E2E 및 로그인 전용 추천 화면 브라우저 점검, 254개 전체 그룹 가격 최신화 및 다나와 정기 자동 수집 활성화 여부 결정(현재 OFF), `pc:sync` 주기적 가격 재수집 운영.
 
 ---
 
@@ -278,7 +279,7 @@ npm run serve
 
 ## 13. 팀 공동 개발 주의사항
 
-1. **공용 Supabase 단일 DB 공유**: 모든 팀원이 하나의 Supabase PostgreSQL 프로젝트(운영 테이블 15개, 카테고리 마스터 6건, 제품 모델·SKU·가격 695건)를 공유합니다. DB 변경은 다른 조원에게도 즉시 영향을 미칩니다.
+1. **공용 Supabase 단일 DB 공유**: 모든 팀원이 하나의 Supabase PostgreSQL 프로젝트(총 33개 운영 테이블 — 기본 15개 + 확장 18개)를 공유합니다. DB 변경은 다른 조원에게도 즉시 영향을 미칩니다.
 2. **무단 마이그레이션 · 시드 · 쓰기 테스트 금지**: 공용 DB에는 이미 스키마와 데이터가 구축되어 있으므로 `npm run db:migrate -- --apply`나 `migrate-*-postgres.js`를 임의로 재실행하지 말고, 공용 DB 대상으로 통합 쓰기 테스트(`RUN_ISOLATED_DB_TESTS=1` 등)를 실행하지 마세요.
 3. **비밀파일 업로드 금지**: `backend/.env`와 API 키·DB 비밀번호는 절대 GitHub에 커밋하지 마세요.
 4. **작업 전 최신 코드 확인**: 작업 시작 전 GitHub 저장소의 최신 변경사항을 먼저 확인하세요.
@@ -325,7 +326,7 @@ npm run serve
 | [AGENTS.md](AGENTS.md) | AI 에이전트 공통 개발 규칙 및 보안·격리 지침 |
 | [docs/BACKEND.md](docs/BACKEND.md) | 백엔드 구조, 파일별 역할, API 명세, 수정 가이드 |
 | [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md) | 프론트엔드 화면별 API 연동 및 비교 디자인 유지 가이드 |
-| [docs/DB_SCHEMA.md](docs/DB_SCHEMA.md) | Supabase PostgreSQL 15개 운영 테이블 및 보안·복구 가이드 |
+| [docs/DB_SCHEMA.md](docs/DB_SCHEMA.md) | Supabase PostgreSQL 33개 운영 테이블(기본 15개 + 확장 18개) 및 보안·복구 가이드 |
 | [docs/DATA_COLLECTION_GUIDE.md](docs/DATA_COLLECTION_GUIDE.md) | 6개 제품군 데이터 수집 규격, CSV 작성, Import 절차 |
 | [docs/CATALOG_FIELD_MAP.md](docs/CATALOG_FIELD_MAP.md) | 6개 제품군 DB 컬럼·`JSONB`·추천/비교/업그레이드 엔진 매핑 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 기기 비교 화면 기존 팀 디자인 보존 기준 |

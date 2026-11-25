@@ -2,6 +2,7 @@
 
 const express = require('express');
 const wrap = require('../http/async-handler');
+const createRequestAbortSignal = require('../http/request-abort');
 const { Op, QueryTypes } = require('sequelize');
 const connection = require('../db/connection');
 const limiterFactory = require('../auth/limiter');
@@ -20,16 +21,187 @@ const catalogEngine = require('../services/catalog-recommendation-engine');
 const catalogPerformance = require('../services/catalog-performance');
 const gameReqService = require('../services/game-requirements');
 const catalogUpgradeAdvisor = require('../services/catalog-upgrade-advisor');
+const { createAiResponseCache } = require('../services/ai-response-cache');
 
 const router = express.Router();
 const aiLimiter = limiterFactory();
 const activeAiUsers = new Set();
 const TOTAL_RECOMMEND_BUDGET_MS = 45000;
+const ZERO_USAGE = Object.freeze({ prompt_tokens: 0, output_tokens: 0, total_tokens: 0, estimated_cost_usd: 0 });
+const VOLATILE_CACHE_KEYS = new Set(['age_hours', 'observed_age_hours', 'stale_hours', 'as_of', 'checked_at']);
+const analysisCache = createAiResponseCache({ ttlMs: 5 * 60 * 1000, maxEntries: 200 });
+const recommendCache = createAiResponseCache({ ttlMs: 10 * 60 * 1000, maxEntries: 200 });
 
 let currentAdapter = aiModule.createAiAdapter();
 
+function clearAiCache() {
+  analysisCache.clear();
+  recommendCache.clear();
+}
+
 function setAiAdapter(customAdapter) {
   currentAdapter = customAdapter || aiModule.createAiAdapter();
+  clearAiCache();
+}
+
+function activeAiEnvKey() {
+  return {
+    provider: String(process.env.AI_PROVIDER || 'gemini').trim().toLowerCase(),
+    model: String(process.env.GEMINI_MODEL || '').trim(),
+    prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION
+  };
+}
+
+function stripVolatileCacheFields(value) {
+  if (value === null || value === undefined || typeof value !== 'object') return value;
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(stripVolatileCacheFields);
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (VOLATILE_CACHE_KEYS.has(k) || v === undefined) continue;
+    out[k] = stripVolatileCacheFields(v);
+  }
+  return out;
+}
+
+function buildRecommendCacheKey(aiContext) {
+  const { profile_snapshot: prof, replacement_device: repl, ...rest } = aiContext || {};
+  const normalizedProfile = prof
+    ? { common: prof.common || null, smartphone: prof.smartphone || null }
+    : null;
+  let normalizedReplacement = null;
+  if (repl && typeof repl === 'object') {
+    const { id: _id, created_at: _c, updated_at: _u, ...replRest } = repl;
+    normalizedReplacement = stripVolatileCacheFields(replRest);
+  }
+  return {
+    kind: 'recommend',
+    ...activeAiEnvKey(),
+    profile: normalizedProfile,
+    replacement_device: normalizedReplacement,
+    context: stripVolatileCacheFields(rest)
+  };
+}
+
+async function analyzeWithCache({ purpose, text, category = null, existingProfile = null, upgrade = false, signal = null }) {
+  const profileSummary = existingProfile && existingProfile.confirmed_at
+    ? { common: existingProfile.common, smartphone: existingProfile.smartphone }
+    : null;
+  const { value, cache_hit } = await analysisCache.run({
+    keyInput: {
+      kind: 'analysis',
+      ...activeAiEnvKey(),
+      purpose,
+      category: category || null,
+      upgrade: Boolean(upgrade),
+      text,
+      existing_profile: profileSummary
+    },
+    signal,
+    budgetMs: TOTAL_RECOMMEND_BUDGET_MS,
+    onAbortError: () => catalog.fail('AI_TIMEOUT', 504),
+    compute: async sharedSignal => {
+      const aiRes = await currentAdapter.analyze({
+        purpose,
+        text,
+        category: category || null,
+        existingProfile,
+        upgrade: Boolean(upgrade),
+        signal: sharedSignal
+      });
+      const validated = validator.validateAnalysisOutput(purpose, aiRes.output, text, category || null);
+      return {
+        validated,
+        model_name: aiRes.model_name,
+        prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
+        usage: aiRes.usage || ZERO_USAGE
+      };
+    }
+  });
+  return {
+    validated: value.validated,
+    model_name: value.model_name,
+    prompt_version: value.prompt_version,
+    usage: cache_hit ? { ...ZERO_USAGE } : value.usage,
+    cache_hit
+  };
+}
+
+async function recommendExplainWithCache({ aiContext, remainingMs, reqSignal }) {
+  const budget = remainingMs();
+  if (budget <= 0) throw catalog.fail('AI_TIMEOUT', 504);
+
+  const callerTimeout = AbortSignal.timeout(Math.max(1, budget));
+  const callerSignal = reqSignal ? AbortSignal.any([reqSignal, callerTimeout]) : callerTimeout;
+
+  const { value, cache_hit } = await recommendCache.run({
+    keyInput: buildRecommendCacheKey(aiContext),
+    signal: callerSignal,
+    budgetMs: Math.max(1, budget),
+    onAbortError: () => catalog.fail('AI_TIMEOUT', 504),
+    shouldCache: res => Boolean(res && res.valid && res.aiRes && res.aiRes.output),
+    compute: async sharedSignal => {
+      const startedComputeMs = Date.now();
+      const computeRemaining = () => Math.max(0, TOTAL_RECOMMEND_BUDGET_MS - (Date.now() - startedComputeMs));
+      const runOnce = validationErrorCodes => {
+        const stepBudget = computeRemaining();
+        if (stepBudget <= 0) throw catalog.fail('AI_TIMEOUT', 504);
+        const stepSig = AbortSignal.any([sharedSignal, AbortSignal.timeout(stepBudget)]);
+        return currentAdapter.recommend({
+          aiContext,
+          validationErrorCodes,
+          signal: stepSig
+        });
+      };
+
+      let totalUsage = { ...ZERO_USAGE };
+      let aiRes = await runOnce(null);
+      let check = validator.validateRecommendationOutput(aiRes.output, aiContext);
+      if (aiRes.usage) {
+        totalUsage = { ...totalUsage, ...aiRes.usage };
+      }
+
+      let fallbackReason = null;
+      if (!check.valid) {
+        if (computeRemaining() > 0 && !sharedSignal.aborted) {
+          const retryRes = await runOnce(check.errors);
+          if (retryRes.usage) {
+            totalUsage = {
+              prompt_tokens: (totalUsage.prompt_tokens || 0) + (retryRes.usage.prompt_tokens || 0),
+              output_tokens: (totalUsage.output_tokens || 0) + (retryRes.usage.output_tokens || 0),
+              total_tokens: (totalUsage.total_tokens || 0) + (retryRes.usage.total_tokens || 0),
+              estimated_cost_usd: Number(((totalUsage.estimated_cost_usd || 0) + (retryRes.usage.estimated_cost_usd || 0)).toFixed(8))
+            };
+          }
+          aiRes = retryRes;
+          check = validator.validateRecommendationOutput(aiRes.output, aiContext);
+        } else {
+          fallbackReason = 'AI_TIMEOUT';
+        }
+      }
+
+      return {
+        aiRes,
+        valid: Boolean(check && check.valid),
+        errors: check?.errors || [],
+        usage: totalUsage,
+        fallbackReason
+      };
+    }
+  });
+
+  const aiRes = value.aiRes;
+  const check = aiRes?.output
+    ? validator.validateRecommendationOutput(aiRes.output, aiContext)
+    : { valid: false, errors: value.errors || [] };
+
+  return {
+    aiRes,
+    check,
+    totalUsage: cache_hit ? { ...ZERO_USAGE } : (value.usage || { ...ZERO_USAGE }),
+    fallbackReason: check.valid ? null : (value.fallbackReason || null),
+    cache_hit
+  };
 }
 
 function db() {
@@ -91,27 +263,30 @@ router.post('/analysis', wrap(async (req, res) => {
     : null;
 
   const releaseSlot = acquireAiSlot(uid);
+  const reqAbort = createRequestAbortSignal(req, res);
   try {
-    const aiRes = await currentAdapter.analyze({
+    const analyzed = await analyzeWithCache({
       purpose: input.purpose,
       text: input.text,
       category: input.category || null,
-      existingProfile
+      existingProfile,
+      signal: reqAbort.signal
     });
-    const validated = validator.validateAnalysisOutput(input.purpose, aiRes.output, input.text, input.category || null);
     res.json({
       data: {
-        draft: validated.draft,
-        questions: validated.questions,
-        uncertainties: validated.uncertainties,
+        draft: analyzed.validated.draft,
+        questions: analyzed.validated.questions,
+        uncertainties: analyzed.validated.uncertainties,
         ai_meta: {
-          model_name: aiRes.model_name,
-          prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
-          usage: aiRes.usage
+          model_name: analyzed.model_name,
+          prompt_version: analyzed.prompt_version,
+          usage: analyzed.usage,
+          cache_hit: analyzed.cache_hit
         }
       }
     });
   } finally {
+    reqAbort.dispose();
     releaseSlot();
   }
 }));
@@ -171,7 +346,7 @@ async function verifySnapshotFreshness(candidatesSnapshot, hard, checkTime) {
 }
 
 // POST /api/recommendations — 후보 검색 -> AI 추천 -> 서버 재검증(최대 1회 수정 재시도) -> 원자적 저장
-async function runRecommendation(uid, body, send, { conversational = false } = {}) {
+async function runRecommendation(uid, body, send, { conversational = false, reqSignal = null } = {}) {
   const startedAtMs = Date.now();
   const asOf = new Date(startedAtMs);
 
@@ -404,38 +579,17 @@ async function runRecommendation(uid, body, send, { conversational = false } = {
     let aiFallbackReason = null;
 
     const remainingMs = () => TOTAL_RECOMMEND_BUDGET_MS - (Date.now() - startedAtMs);
-    const explain = validationErrorCodes => currentAdapter.recommend({
-      aiContext: searchResult.ai_context,
-      validationErrorCodes,
-      signal: AbortSignal.timeout(Math.max(0, remainingMs()))
-    });
     try {
       if (external.providerThrottled) throw catalog.fail('RATE_LIMITED', 429);
-      if (remainingMs() <= 0) throw catalog.fail('AI_TIMEOUT', 504);
-      aiRes = await explain(null);
-      check = validator.validateRecommendationOutput(aiRes.output, searchResult.ai_context);
-      if (aiRes.usage) {
-        totalUsage = { ...totalUsage, ...aiRes.usage };
-      }
-
-      // 4. 스키마/근거/순위 검증 실패 시 오류 코드만 전달해 최대 1회 재시도 (전체 45초 예산 내)
-      if (!check.valid) {
-        if (remainingMs() > 0) {
-          const retryRes = await explain(check.errors);
-          if (retryRes.usage) {
-            totalUsage = {
-              prompt_tokens: (totalUsage.prompt_tokens || 0) + (retryRes.usage.prompt_tokens || 0),
-              output_tokens: (totalUsage.output_tokens || 0) + (retryRes.usage.output_tokens || 0),
-              total_tokens: (totalUsage.total_tokens || 0) + (retryRes.usage.total_tokens || 0),
-              estimated_cost_usd: Number(((totalUsage.estimated_cost_usd || 0) + (retryRes.usage.estimated_cost_usd || 0)).toFixed(8))
-            };
-          }
-          aiRes = retryRes;
-          check = validator.validateRecommendationOutput(aiRes.output, searchResult.ai_context);
-        } else {
-          aiFallbackReason = 'AI_TIMEOUT';
-        }
-      }
+      const explained = await recommendExplainWithCache({
+        aiContext: searchResult.ai_context,
+        remainingMs,
+        reqSignal
+      });
+      aiRes = explained.aiRes;
+      check = explained.check;
+      totalUsage = explained.totalUsage;
+      if (explained.fallbackReason) aiFallbackReason = explained.fallbackReason;
     } catch (aiErr) {
       if (aiErr?.code === 'INVALID_INPUT') {
         throw aiErr;
@@ -637,7 +791,8 @@ async function runRecommendation(uid, body, send, { conversational = false } = {
 // 공통 카탈로그(태블릿·노트북·스마트워치·무선이어폰·스피커) 후보 사양 및 가격 최신성 재검증
 async function verifyCatalogSnapshotFreshness(representatives, category, hard) {
   if (!representatives.length) return true;
-  const { allCandidates } = await catalogEngine.fetchPublicCatalogCandidates(db(), category, 'KRW');
+  const skuIds = representatives.map(s => s.sku_id).filter(Boolean);
+  const { allCandidates } = await catalogEngine.fetchPublicCatalogCandidates(db(), category, 'KRW', { skuIds });
   const currentMap = new Map(allCandidates.map(c => [String(c.sku_id), c]));
 
   for (const snap of representatives) {
@@ -869,7 +1024,7 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
   };
 }
 
-async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = null } = {}) {
+async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = null, reqSignal = null } = {}) {
   const startedAtMs = Date.now();
   const asOf = new Date(startedAtMs);
 
@@ -996,37 +1151,17 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
     let aiFallbackReason = null;
 
     const remainingMs = () => TOTAL_RECOMMEND_BUDGET_MS - (Date.now() - startedAtMs);
-    const explain = validationErrorCodes => currentAdapter.recommend({
-      aiContext,
-      validationErrorCodes,
-      signal: AbortSignal.timeout(Math.max(0, remainingMs()))
-    });
 
     try {
-      if (remainingMs() <= 0) throw catalog.fail('AI_TIMEOUT', 504);
-      aiRes = await explain(null);
-      check = validator.validateRecommendationOutput(aiRes.output, aiContext);
-      if (aiRes.usage) {
-        totalUsage = { ...totalUsage, ...aiRes.usage };
-      }
-
-      if (!check.valid) {
-        if (remainingMs() > 0) {
-          const retryRes = await explain(check.errors);
-          if (retryRes.usage) {
-            totalUsage = {
-              prompt_tokens: (totalUsage.prompt_tokens || 0) + (retryRes.usage.prompt_tokens || 0),
-              output_tokens: (totalUsage.output_tokens || 0) + (retryRes.usage.output_tokens || 0),
-              total_tokens: (totalUsage.total_tokens || 0) + (retryRes.usage.total_tokens || 0),
-              estimated_cost_usd: Number(((totalUsage.estimated_cost_usd || 0) + (retryRes.usage.estimated_cost_usd || 0)).toFixed(8))
-            };
-          }
-          aiRes = retryRes;
-          check = validator.validateRecommendationOutput(aiRes.output, aiContext);
-        } else {
-          aiFallbackReason = 'AI_TIMEOUT';
-        }
-      }
+      const explained = await recommendExplainWithCache({
+        aiContext,
+        remainingMs,
+        reqSignal
+      });
+      aiRes = explained.aiRes;
+      check = explained.check;
+      totalUsage = explained.totalUsage;
+      if (explained.fallbackReason) aiFallbackReason = explained.fallbackReason;
     } catch (aiErr) {
       if (aiErr?.code === 'INVALID_INPUT') {
         throw aiErr;
@@ -1193,24 +1328,30 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
   }
 }
 
-router.post('/recommendations', wrap((req, res) => {
-  const rawCategory = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body.category : undefined;
-  if (rawCategory !== undefined && rawCategory !== null) {
-    const normalizedCat = typeof rawCategory === 'string' ? rawCategory.trim().toLowerCase() : '';
-    if (catalogEngine.COMMON_CATEGORIES.includes(normalizedCat)) {
-      return runCatalogRecommendation(
-        req.session.user_id,
-        { ...req.body, category: normalizedCat },
-        (status, payload) => res.status(status).json(payload)
-      );
+router.post('/recommendations', wrap(async (req, res) => {
+  const reqAbort = createRequestAbortSignal(req, res);
+  try {
+    const rawCategory = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body.category : undefined;
+    if (rawCategory !== undefined && rawCategory !== null) {
+      const normalizedCat = typeof rawCategory === 'string' ? rawCategory.trim().toLowerCase() : '';
+      if (catalogEngine.COMMON_CATEGORIES.includes(normalizedCat)) {
+        return await runCatalogRecommendation(
+          req.session.user_id,
+          { ...req.body, category: normalizedCat },
+          (status, payload) => res.status(status).json(payload),
+          { reqSignal: reqAbort.signal }
+        );
+      }
+      if (normalizedCat === 'smartphone') {
+        const { category: _ignored, ...smartphoneBody } = req.body;
+        return await runRecommendation(req.session.user_id, smartphoneBody, (status, payload) => res.status(status).json(payload), { reqSignal: reqAbort.signal });
+      }
+      throw catalog.fail('INVALID_INPUT', 422);
     }
-    if (normalizedCat === 'smartphone') {
-      const { category: _ignored, ...smartphoneBody } = req.body;
-      return runRecommendation(req.session.user_id, smartphoneBody, (status, payload) => res.status(status).json(payload));
-    }
-    throw catalog.fail('INVALID_INPUT', 422);
+    return await runRecommendation(req.session.user_id, req.body, (status, payload) => res.status(status).json(payload), { reqSignal: reqAbort.signal });
+  } finally {
+    reqAbort.dispose();
   }
-  return runRecommendation(req.session.user_id, req.body, (status, payload) => res.status(status).json(payload));
 }));
 
 router.post('/catalog/:category/recommendation-candidates', wrap(async (req, res) => {
@@ -1243,21 +1384,26 @@ router.post('/catalog/:category/recommendation-candidates', wrap(async (req, res
   });
 }));
 
-router.post('/catalog/:category/recommendations', wrap((req, res) => {
+router.post('/catalog/:category/recommendations', wrap(async (req, res) => {
   const category = typeof req.params.category === 'string' ? req.params.category.trim().toLowerCase() : '';
-  if (category === 'smartphone') {
-    const { category: _ignored, ...smartphoneBody } = req.body && typeof req.body === 'object' ? req.body : {};
-    return runRecommendation(req.session.user_id, smartphoneBody, (status, payload) => res.status(status).json(payload));
+  const reqAbort = createRequestAbortSignal(req, res);
+  try {
+    if (category === 'smartphone') {
+      const { category: _ignored, ...smartphoneBody } = req.body && typeof req.body === 'object' ? req.body : {};
+      return await runRecommendation(req.session.user_id, smartphoneBody, (status, payload) => res.status(status).json(payload), { reqSignal: reqAbort.signal });
+    }
+    if (!catalogEngine.COMMON_CATEGORIES.includes(category)) {
+      throw catalog.fail('NOT_FOUND', 404);
+    }
+    return await runCatalogRecommendation(
+      req.session.user_id,
+      req.body,
+      (status, payload) => res.status(status).json(payload),
+      { defaultCategory: category, reqSignal: reqAbort.signal }
+    );
+  } finally {
+    reqAbort.dispose();
   }
-  if (!catalogEngine.COMMON_CATEGORIES.includes(category)) {
-    throw catalog.fail('NOT_FOUND', 404);
-  }
-  return runCatalogRecommendation(
-    req.session.user_id,
-    req.body,
-    (status, payload) => res.status(status).json(payload),
-    { defaultCategory: category }
-  );
 }));
 
 function conversationResponse(res, state) {
@@ -1281,6 +1427,8 @@ router.get('/recommendations/conversation', wrap(async (req, res) => {
 }));
 
 router.post('/recommendations/conversation', wrap((req, res) => conversation.exclusive(req, async () => {
+  const reqAbort = createRequestAbortSignal(req, res);
+  try {
   const uid = req.session.user_id;
   const previous = conversation.get(req);
   const input = req.body;
@@ -1319,9 +1467,14 @@ router.post('/recommendations/conversation', wrap((req, res) => conversation.exc
     const existingProfile = { common, smartphone, confirmed_at: p.confirmed_at };
     const releaseSlot = acquireAiSlot(uid);
     try {
-      const aiRes = await currentAdapter.analyze({ purpose: 'purchase', text, existingProfile, upgrade: Boolean(deviceId) });
-      const { draft } = validator.validateAnalysisOutput('purchase', aiRes.output, text);
-      state = conversation.create({ text, replacement_device_id: deviceId }, draft, { version: p.version, common, smartphone }, capacities, ownedCapacity);
+      const analyzed = await analyzeWithCache({
+        purpose: 'purchase',
+        text,
+        existingProfile,
+        upgrade: Boolean(deviceId),
+        signal: reqAbort.signal
+      });
+      state = conversation.create({ text, replacement_device_id: deviceId }, analyzed.validated.draft, { version: p.version, common, smartphone }, capacities, ownedCapacity);
     } finally {
       releaseSlot();
     }
@@ -1361,11 +1514,14 @@ router.post('/recommendations/conversation', wrap((req, res) => conversation.exc
   conversation.put(req, state);
   if (missing.length) return conversationResponse(res, state);
 
-  return runRecommendation(uid, body, (status, payload, storedItems) => {
+  return await runRecommendation(uid, body, (status, payload, storedItems) => {
     state = { ...state, result: storedItems ? { ...payload.data, items: storedItems } : payload.data };
     conversation.put(req, state);
     return res.status(status).json({ data: { ...payload.data, conversation: conversation.view(state) } });
-  }, { conversational: true });
+  }, { conversational: true, reqSignal: reqAbort.signal });
+  } finally {
+    reqAbort.dispose();
+  }
 })));
 
 
@@ -1421,13 +1577,15 @@ router.get('/recommendations', wrap(async (req, res) => {
   const now = new Date();
   const retentionCutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
-  // 90일 경과 이력 자동 정리 (ARCHITECTURE §5)
-  await db().models.recommendations.destroy({
-    where: {
-      user_id: uid,
-      created_at: { [Op.lt]: retentionCutoff }
-    }
-  });
+  // 90일 경과 이력 자동 정리 (첫 페이지 조회 시에만 수행해 페이징 시 불필요한 DELETE 방지)
+  if (!p.cursor || String(p.cursor) === '0') {
+    await db().models.recommendations.destroy({
+      where: {
+        user_id: uid,
+        created_at: { [Op.lt]: retentionCutoff }
+      }
+    });
+  }
 
   const rows = await db().models.recommendations.findAll({
     where: {
@@ -1474,6 +1632,8 @@ router.delete('/recommendations/:id', wrap(async (req, res) => {
 
 router.verifySnapshotFreshness = verifySnapshotFreshness;
 router.setAiAdapter = setAiAdapter;
+router.clearAiCache = clearAiCache;
+router.recommendExplainWithCache = recommendExplainWithCache;
 router.cleanupStaleProcessing = cleanupStaleProcessing;
 
 module.exports = router;

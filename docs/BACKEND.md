@@ -1,6 +1,6 @@
 # 기기로움 백엔드 가이드 (`docs/BACKEND.md`)
 
-> 기준 코드: `/Users/ijaehyeog/Desktop/final_project_team/backend`  
+> 기준 코드: `backend/` (저장소 루트 기준 상대 경로)  
 > 이 문서는 실제 현존하는 백엔드 코드, 라우터, 서비스, DB 스키마, `package.json`을 기준으로 작성되었습니다.
 
 ---
@@ -11,9 +11,9 @@
 
 | 계층 | 기술 / 모듈 | 담당 역할 |
 |---|---|---|
-| **HTTP / 라우팅** | Express (`app.js`, `routes/*.js`) | 요청 파싱(`16kb` JSON 제한), 세션/CSRF 검증, 입력 유효성 검사, HTTP 응답 직렬화 |
-| **인증 / 보안** | `auth/*` | DB 기반 세션 쿠키(`sid`), `Origin`/CSRF 토큰 검증, `scrypt` 비밀번호 해시, IP/계정 요청 제한, 관리자 권한 판별 |
-| **ORM / DB 접근** | Sequelize (`6.37.8`) + `pg` (`db/*`) | PostgreSQL 연결 풀 관리, 15개 운영 테이블 모델 매핑, 트랜잭션 및 파라미터 바인딩 쿼리 |
+| **HTTP / 라우팅** | Express (`app.js`, `routes/*.js`) | 요청 파싱(기본 `16kb`, `/api/pc/builds/*` `64kb`), 세션/CSRF 검증, 입력 유효성 검사, HTTP 응답 직렬화 |
+| **인증 / 보안** | `auth/*` | DB 기반 세션 쿠키(`sid`), `Origin`/CSRF 토큰 검증, `scrypt` 비밀번호 해시, LRU IP/계정 요청 제한, 관리자 권한 판별 |
+| **ORM / DB 접근** | Sequelize (`6.37.8`) + `pg` (`db/*`) | PostgreSQL 연결 풀 관리(`DB_POOL_MAX`, `statement_timeout`), 기본 15개 모델 매핑 + 확장 테이블 파라미터 바인딩 쿼리 |
 | **로컬 추천 · 비교 · 업그레이드 엔진** | `services/*` | 후보 필터링(`hard`), 개인화 가중치 계산, 결정적 순위 산정, 예산 초과 대안, `KEEP`/`REPLACE`/`DEFER`/`CLARIFY` 판정 |
 | **AI 어댑터** | `services/ai-adapter.js`, `recommendation-validator.js` | 사용자 자연어 의도 파싱 및 추천 사유 설명문 생성 (`gemini` / `mock`). **순위·가격·SKU는 서버가 결정하고 AI 출력은 검증기로 강제 검증** |
 
@@ -27,8 +27,9 @@
 
 | 파일 경로 | 담당 기능 | 주요 함수 / 처리 흐름 | 연결 파일 | 수정하는 상황 / 주의사항 |
 |---|---|---|---|---|
-| `backend/bin/www` | HTTP 서버 기동 | `PORT`(기본 `3000`) 바인딩, `app.js` 실행 | `app.js` | 포트/서버 바인딩 정책 변경 시. 실행 전 `db/connection.js` 연결 확인 포함 |
-| `backend/app.js` | Express 앱 구성 | `loadEnv()` 호출, `16kb` body 제한, `/api` 인증 미들웨어 및 8개 API 라우터 마운트 | `config/loadEnv.js`, `auth/*`, `routes/*` | 신규 API 라우터 마운트, 전역 에러/로깅 정책 변경 시. API 경로 로그에 본문·쿠키 출력 금지 |
+| `backend/bin/www` | HTTP 서버 기동 | `PORT`(기본 `3000`) 바인딩, DB 연결 확인, 15분 주기 만료 세션/스테일 `processing` 정리, Graceful Shutdown | `app.js`, `auth/store.js` | 포트/하우스키핑/종료 정책 변경 시 |
+| `backend/app.js` | Express 앱 구성 | `loadEnv()` 호출, 표준 HTTP 보안 헤더, `X-Request-Id`, 전역 `16kb`(`/api/pc/builds` `64kb`) 제한, PII-safe 슬로우/5xx 구조화 로그, `/api` 인증 미들웨어 및 API 라우터 마운트 | `config/loadEnv.js`, `services/ops-metrics.js`, `auth/*`, `routes/*` | 신규 API 라우터 마운트, 전역 에러/보안 헤더/로깅 정책 변경 시 |
+| `backend/http/request-abort.js` | 요청 취소 전파 | 클라이언트 조기 연결 종료 시 `AbortSignal` 발생 | `routes/recommendations.js`, `routes/pc.js` | 장시간 AI 호출 취소 처리 시 |
 | `backend/config/loadEnv.js` | 환경변수 로더 | `backend/.env`를 읽어 `process.env`에 미설정 키만 주입 | `app.js`, `db/connection.js` | 환경변수 로딩 우선순위 변경 시. 실제 비밀값 로그 출력 절대 금지 |
 | `backend/config/database.js` | DB 설정 · TLS CA 검증 | `readConfig(env)`, `loadSupabaseCa()` — Supabase 접속 시 `backend/certs/prod-ca-2021.crt` 자동 로드·지문 검증 후 `pg` `ssl: { rejectUnauthorized: true, ca }` 적용 | `db/connection.js`, `backend/certs/prod-ca-2021.crt` | 풀 크기, 타임아웃, CA 갱신 시. `DB_SSL=false`는 `NODE_ENV=test` 루프백 전용. `NODE_EXTRA_CA_CERTS` 수동 설정 불필요 |
 | `backend/http/async-handler.js` | 비동기 라우트 래퍼 | `async` 핸들러 예외를 Express `next(err)`로 전달 | `routes/*.js`, `auth/middleware.js` | 공통 에러 전달 방식 변경 시 |
@@ -55,8 +56,10 @@
 | `backend/routes/catalog.js` | `/api/catalog/*` | 6개 제품군 카테고리, 모델/SKU 목록·상세, 모델·SKU 비교 | `services/catalog-comparison.js`, `catalog-price-availability.js`, `catalog-validation.js`, `product-publication.js` | 공통 카탈로그 조회·비교 API 확장 시 |
 | `backend/routes/upgrade-offers.js` | `/api/*` | 보유 스마트폰 3년 경과 업그레이드 알림 조회 및 유예/숨김 상태 저장 | `services/upgrade-advisor.js`, `smartphone-catalog.js` | 업그레이드 알림 노출 조건·스누즈 기간 변경 시 |
 | `backend/routes/recommendations.js` | `/api/*` | 성향 분석, AI 추천(스마트폰/공통 카탈로그), 대화형 질문·답변, 이력 CRUD | `services/ai-adapter.js`, `recommendation-ranker.js`, `catalog-recommendation-engine.js`, `recommendation-validator.js`, `budget-alternatives.js`, `upgrade-advisor.js`, `catalog-upgrade-advisor.js`, `recommendation-conversation.js` | 추천 흐름, 이력 저장 구조, 대화형 추천 변경 시 |
-| `backend/routes/admin-candidates.js` | `/api/admin/*` | 관리자 세션 확인, 후보 기기 목록·상세, 검수/DB 등록 | `auth/admin.js`, `services/smartphone-candidate-*.js` | 관리자 후보 검수·승인 절차 변경 시 |
-| `backend/routes/index.js`, `users.js` | `/`, `/users` | Express 기본 보일러플레이트 라우터 (`views/*.jade`) | `app.js` | 프론트엔드 SPA(`:8080`)가 실제 UI 담당. 제거 시 `app.js` 마운트 함께 정리 필요 |
+| `backend/routes/admin-candidates.js` | `/api/admin/*` | 관리자 세션 확인, 후보 기기 목록·상세, 검수/DB 등록 | `auth/admin.js`, `services/smartphone-candidate-*.js`, `admin-storage-postgres.js` | 관리자 후보 검수·승인 절차 변경 시 |
+| `backend/routes/admin-dashboard.js` | `/api`, `/api/admin/*` | 공개 공지/소식/네비게이션 조회 및 관리자 대시보드·회원·공지·가격스냅샷 관리 | `services/admin-dashboard.js`, `admin-storage-postgres.js`, `editorial-postgres.js` | 관리자 통계·공지·소식·메뉴 설정 변경 시 |
+| `backend/routes/community.js` | `/api/editorial/community*`, `/api/admin/community*` | 커뮤니티 글·익명 댓글·추천/조회수·기기태그·모더레이션 | `services/editorial-postgres.js`, `community-details.js`, `comment-aliases.js` | 커뮤니티 상호작용/모더레이션 변경 시 |
+| `backend/routes/pc.js` | `/api/pc/*` | 조립 PC 부품 조회, 자연어+가중치 Top-3 견적 추천, 12대 호환성·스왑, AI 설명, 보유 PC 진단, 견적 저장 | `services/pc/catalog.js`, `services/pc/engine.js`, `services/ai-adapter.js` | 조립 PC 견적·호환성·저장 API 변경 시 |
 
 ### 2-4. 핵심 서비스 (`backend/services/`)
 
@@ -66,7 +69,9 @@
   - `recommendation-validator.js`: `validateAnalysisInput/Output`, `validateRecommendationOutput` — Gemini 응답이 서버 제공 `variant_id`, `rank`, `ALLOWED_REASON_CODES`, `ALLOWED_PROFILE_REFS`, 수치 `evidence`를 위반하면 즉시 거부.
   - `budget-alternatives.js`: `alternativeHard()`, `build()` — `RECOMMENDATION_MAX_BUDGET_OVERRUN_KRW` 설정 시 예산 소폭 초과 대안 생성 (`official_launch` 및 `development_only` 제외).
   - `recommendation-conversation.js`: 인메모리(TTL) 기반 다중 턴 추천 질문/답변 세션 관리.
-  - `ai-adapter.js`: `createAiAdapter()` — `AI_PROVIDER` (`gemini` | `mock`)에 따라 `analyze()`와 `recommend()` 제공. 허용 모델은 `gemini-3.5-flash-lite`(기본), `gemini-3.6-flash`.
+  - `ai-adapter.js`: `createAiAdapter()` — `AI_PROVIDER` (`gemini` | `mock`)에 따라 `analyze()`(요청 `AbortSignal` 전달)와 `recommend()` 제공. 허용 모델은 `gemini-3.5-flash-lite`(기본), `gemini-3.6-flash`.
+  - `ai-response-cache.js`: `createAiResponseCache()` — SHA-256 정규화 키 LRU/TTL 캐시 + 참조 카운트 `AbortSignal` Singleflight (`/api/analysis`, `/api/recommendations`, 대화 시작 분석 공용).
+  - `ops-metrics.js`: `recordRequest()`, `recordAiCall()`, `recordAdminAudit()`, `snapshot()` — PII-safe HTTP/AI P50·P95 지연, 캐시 히트·폴백, 슬로우/5xx 알림 및 관리자 감사 로그 링 버퍼(`/api/admin/ops-health` 노출).
   - `gemini-check.js`: 팀원용 `GEMINI_API_KEY` 모델 접근 확인 CLI 스크립트 (`node services/gemini-check.js`).
 - **업그레이드 · 성능 분석**:
   - `upgrade-advisor.js`: 스마트폰 출시 3년 경과 판정(`evaluateReleaseElapsed`), `KEEP`/`REPLACE`/`DEFER`/`CLARIFY` 결정(`evaluateUpgradeDecision`), 스누즈 상태 검증.
@@ -95,7 +100,7 @@
 - **`backend/scripts/`**:
   - **PostgreSQL 시드/Import CLI (3개)**: `migrate-smartphones-postgres.js`(498건), `migrate-common-catalog-postgres.js`(197건), `import-common-catalog.js`(범용 JSON 적재 CLI).
   - **가격/후보 관리 및 테스트 연계 스크립트 (9개)**: `collect-live-danawa-prices.js`, `supplement-missing-prices.js`, `danawa-price-dry-run.js`, `discover-smartphone-candidates.js`, `prepare-price-collection-targets.js`, `verify-smartphone-candidates.js`, `prepare-smartphone-model-merge.js`, `prepare-smartphone-upsert.js`, `prepare-smartphone-upsert.test.js`.
-- **`backend/test/`**: 총 34개 테스트 파일 보유 (상세 실행 명령은 7절 참조).
+- **`backend/test/`**: 총 37개 테스트 파일 보유 (상세 실행 명령은 7절 참조).
 
 ---
 
@@ -107,10 +112,12 @@
 | **인증 · 세션 · CSRF** | `GET /api/auth/csrf`<br>`POST /api/auth/register`<br>`POST /api/auth/login`<br>`GET /api/auth/me`<br>`POST /api/auth/logout` | `{ email, password }` (`Origin`, `X-CSRF-Token`, `sid` 쿠키 필요) | `csrf_token`, `user: { id, email }`, 로그아웃 `204` |
 | **프로필 · 보유 기기** | `GET /api/profile`, `PUT /api/profile`, `DELETE /api/profile`<br>`GET /api/owned-device-options`<br>`GET/POST /api/owned-devices`<br>`PUT/DELETE /api/owned-devices/:id` | `version`, `common`, `smartphone` / `category`, `brand`, `model_name`, `released_on_kr` 등 | `profile` (낙관적 버전 관리), `options`, `owned_devices` 목록/단건 |
 | **스마트폰 조회** | `GET /api/smartphones`<br>`GET /api/smartphones/:variantId`<br>`POST /api/recommendation-candidates` | 쿼리 필터(`brand`, `os`, `min_storage_gb`, `max_price_krw` 등) / `hard` 조건 | 공개 검증된 스마트폰 옵션 목록, 상세 사양·가격 요약(`price`), 적격 후보 목록 |
-| **6개 제품군 조회 · 비교** | `GET /api/catalog/categories`<br>`GET /api/catalog/:category/models`<br>`GET /api/catalog/:category/models/:modelId`<br>`GET /api/catalog/:category/models/:modelId/skus`<br>`GET /api/catalog/:category/compare` | `:category` (`smartphone`, `tablet`, `laptop`, `smartwatch`, `earbuds`, `speaker`), `compare` 쿼리(`items` 또는 `ids`) | 카테고리 6종, 모델/SKU 목록·상세, 사양 비교표(`comparison`) 및 가격 상태(`price_status`) |
+| **6개 제품군 조회 · 비교 · 가격 추이** | `GET /api/catalog/categories`<br>`GET /api/catalog/:category/models`<br>`GET /api/catalog/:category/models/:modelId`<br>`GET /api/catalog/:category/models/:modelId/price-history`<br>`GET /api/catalog/:category/models/:modelId/skus`<br>`GET /api/catalog/:category/compare` | `:category` (`smartphone`~`speaker`), `compare` 쿼리(`items`), `price-history` (`range`, `sku_id`) | 카테고리 6종, 모델/SKU 목록·상세, 시계열 가격 추이, 일괄 조회 기반 사양 비교표 |
 | **추천 · 분석 · 이력** | `POST /api/analysis`<br>`POST /api/recommendations`<br>`POST /api/catalog/:category/recommendation-candidates`<br>`POST /api/catalog/:category/recommendations`<br>`GET/POST /api/recommendations/conversation`<br>`GET /api/recommendations`, `GET/DELETE /api/recommendations/:id` | 자연어 `text` / `conditions` (`hard`, `soft`), `upgrade_context`, `conversation_id`, `answers` | `status` (`recommend`/`clarify`), `items` (순위·사유코드·증빙·설명), `budget_alternatives`, `upgrade_decision`, `questions`, 이력 목록/상세 |
+| **조립 PC (`PC-FIT`)** | `GET /api/pc/parts`<br>`POST /api/pc/builds/recommend`, `/builds/explain`<br>`POST /api/pc/compatibility`, `/builds/swap`<br>`POST /api/pc/compare`, `GET/POST /api/pc/owned/diagnosis`<br>`POST /api/pc/builds/save`, `GET /builds/saved`, `POST /builds/saved/:id/share`, `GET /builds/shared/:token`, `DELETE /builds/saved/:id` | `text`/`hard`/`soft`, `part_ids`, `swap_category`, `owned_devices`, `ai_report` | 8부품 Top-3 견적(What-If 제안), 12대 호환성·병목·게임 충족, AI 설명 캐시, 저장 견적 CRUD 및 HMAC 공유 |
+| **커뮤니티 · 공지 · 소식** | `GET /api/navigation-settings`, `/api/announcements`, `/api/editorial/:channel`<br>`GET /api/editorial/community/:id/comments`<br>`POST /api/editorial/community/:id/view`<br>`PUT /api/editorial/community/:id/recommendation`<br>`POST/PUT/DELETE /api/editorial/community*` | 게시글(`title`, `body`, `category`, `device`), 댓글(`body`), `recommended` | 익명 닉네임·연결 기기·조회/추천 수, 댓글 익명 번호(`익명 1..N` / `작성자`) |
 | **업그레이드 알림** | `GET /api/upgrade-offer`<br>`PUT /api/upgrade-offer/state` | `owned_device_id`, `action` (`snooze`, `dismiss`, `reset`) | 3년 경과 알림 노출 대상 기기, `snooze_until`, 상태 업데이트 결과 |
-| **관리자 후보 검수** | `GET /api/admin/session`<br>`GET /api/admin/candidates`, `/:candidateId`<br>`POST /api/admin/candidates/:candidateId/review`<br>`POST /api/admin/candidates/:candidateId/register` | 관리자 로그인 세션 + `action` (`approve`, `hold`, `reject`) | 후보 기기 목록·검증 상태(`VERIFIED`/`REVIEW_REQUIRED`/`REJECTED`), DB 등록 결과 |
+| **관리자 대시보드 · 검수** | `GET /api/admin/overview`, `/ops-health`, `/activity`, `/users`, `/price-targets`<br>`POST /api/admin/price-snapshot`, `PUT /api/admin/navigation-settings`<br>`GET/POST/PUT/DELETE /api/admin/announcements*`, `/editorial*`<br>`GET /api/admin/session`, `/candidates*` | 관리자 세션 + 공지/소식/가격스냅샷/후보검수(`approve`, `hold`, `reject`) | 운영 통계·헬스(DB 풀·HTTP/AI 지연·감사 로그·커버리지), 회원 목록/삭제, 수동 가격 스냅샷 |
 
 ---
 
@@ -145,17 +152,18 @@
 
 ## 5. DB 및 데이터 관리
 
-- **공식 DB**: 팀 공용 **Supabase PostgreSQL** (운영 테이블 **15개**)
+- **공식 DB**: 팀 공용 **Supabase PostgreSQL** (총 **33개** 운영 테이블 — 기본 15개 + 확장 마이그레이션 `002`~`008` 18개)
   - 사용자/서비스(5): `users`, `sessions`, `profiles`, `owned_devices`, `recommendations`
   - 스마트폰 전용(4): `smartphones`, `smartphone_variants`, `price_observations`, `smartphone_performance_measurements`
   - 공통 카탈로그(6): `catalog_categories`, `catalog_models`, `catalog_price_groups`, `catalog_skus`, `catalog_price_observations`, `catalog_admin_events`
+  - 확장 마이그레이션(18, `002`~`008`): `admin_announcements`, `games`, `game_platforms`, `game_requirements`, `catalog_performance_measurements`, `editorial_posts`, `editorial_comments`, `admin_storage_documents`, `admin_candidate_review_history`, `pc_parts`, `pc_part_benchmarks`, `pc_part_price_observations`, `pc_builds`, `editorial_post_devices`, `editorial_post_metrics`, `editorial_post_views`, `editorial_post_recommendations`, `editorial_comment_aliases`
 - **데이터 구성**: 카테고리 마스터 **6건**(`catalog_categories`) + 제품 모델·SKU·가격 데이터 **695건**(스마트폰 53+352+93=498건, 공통 카탈로그 64+77+56=197건).
 - **Sequelize 모델 위치**: `backend/db/models.js` 및 `backend/db/catalog-models.js`.
 - **PostgreSQL 마이그레이션 및 Import 도구**:
   - DDL 실행기: `backend/db/migrate-postgres.js` (`001-supabase-schema.sql`)
   - 시드 복구: `backend/scripts/migrate-smartphones-postgres.js`, `backend/scripts/migrate-common-catalog-postgres.js`
   - 범용 Import: `backend/scripts/import-common-catalog.js`
-- **팀 Supabase에 마이그레이션·시드 재실행 금지 이유**: 공용 Supabase에는 이미 15개 테이블과 695건+6건 데이터가 적재되어 있습니다. 재실행 시 중복 시도·운영 중단 위험이 있으므로 신규 빈 PostgreSQL 구축 시에만 사용합니다.
+- **팀 Supabase에 마이그레이션·시드 재실행 금지 이유**: 공용 Supabase에는 이미 33개 운영 테이블(기본 15개 + 확장 18개)과 카탈로그·가격·벤치마크 데이터가 적재되어 있습니다. 재실행 시 중복 시도·운영 중단 위험이 있으므로 신규 빈 PostgreSQL 구축 시에만 사용합니다.
 - **보류 중인 MySQL 전용 테스트 상태**: `common-catalog.mysql.test.js`, `danawa-price-integration.test.js`, `smartphone-registration-isolated.test.js` 3종은 PostgreSQL용 통합 테스트로 대체되기 전까지 검증 공백 방지를 위해 보류 중입니다.
 
 ---
@@ -180,8 +188,13 @@
 - `npm run start` (`node ./bin/www`)
 - `npm run db` / `npm run db:check` (`node db/check.js`)
 - `npm run db:migrate` (`node db/migrate-postgres.js`, 안전상 `--apply` 없이 DB 변경 불가)
+- `npm run check:syntax` (`node scripts/run-tests.js --syntax`, 백엔드 전체 JS 문법 검사)
+- `npm test` (`node scripts/run-tests.js`, 기본 `AI_PROVIDER=mock`, `test/`·`services/`·`scripts/` 전체 테스트 통합 실행)
+- `npm run test:pc` (`node scripts/run-tests.js --filter pc-`, PC-FIT 테스트 전용)
 - `npm run test:db` (`node --test test/db.test.js test/env.test.js`)
 - `npm run test:auth`, `test:member`, `test:smartphone`, `test:recommendation`, `test:upgrade`, `test:gemini-live`
+- `npm run pc:sync`, `npm run pc:sync:full` (PC 부품 다나와 가격 동기화 및 카탈로그 반영)
+- CI 워크플로: `.github/workflows/backend-ci.yml` (`backend/**` 변경 시 `npm ci` → `npm run check:syntax` → `AI_PROVIDER=mock npm test` 자동 실행)
 
 ### 필수 준수 사항
 1. **변경 영향 테스트만 실행**: 수정한 모듈에 직접 연결된 테스트 파일만 `node --test <file>`로 실행합니다.

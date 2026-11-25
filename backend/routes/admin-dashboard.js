@@ -8,6 +8,8 @@ const { createCandidateReviewStore } = require('../services/smartphone-candidate
 const discovery = require('../services/smartphone-candidate-discovery');
 const adminDash = require('../services/admin-dashboard');
 const { createEditorialStore } = require('../services/editorial-store');
+const pcCatalog = require('../services/pc/catalog');
+const opsMetrics = require('../services/ops-metrics');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
@@ -61,19 +63,34 @@ function createAdminDashboardRouter(options = {}) {
   const posts = options.editorialStore || editorial;
   const storage = createStorage(getDb);
 
+  const audit = (req, action, target = null, meta = null) => {
+    opsMetrics.recordAdminAudit({
+      requestId: req.requestId || null,
+      actorId: req.adminUser?.id ?? req.session?.user_id ?? null,
+      action,
+      target,
+      meta
+    });
+  };
+
   router.use(requireAdmin({ getDatabase: getDb, getEnv }));
   router.get('/editorial/:channel', wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store').json({ data: await posts.list(req.params.channel, { admin: true }) });
   }));
   router.post('/editorial/:channel', wrap(async (req, res) => {
     const row = await posts.save(req.params.channel, req.body, undefined, String(req.session.user_id));
+    audit(req, 'editorial.create', `${req.params.channel}:${row?.id ?? ''}`);
     res.status(201).json({ data: row });
   }));
   router.put('/editorial/:channel/:id', wrap(async (req, res) => {
-    res.json({ data: await posts.save(req.params.channel, req.body, req.params.id) });
+    const row = await posts.save(req.params.channel, req.body, req.params.id);
+    audit(req, 'editorial.update', `${req.params.channel}:${req.params.id}`);
+    res.json({ data: row });
   }));
   router.delete('/editorial/:channel/:id', wrap(async (req, res) => {
-    res.json({ data: await posts.remove(req.params.channel, req.params.id) });
+    const removed = await posts.remove(req.params.channel, req.params.id);
+    audit(req, 'editorial.delete', `${req.params.channel}:${req.params.id}`);
+    res.json({ data: removed });
   }));
 
   router.put('/navigation-settings', wrap(async (req, res) => {
@@ -84,6 +101,7 @@ function createAdminDashboardRouter(options = {}) {
     const selection = menuPaths.filter(item => visible.includes(item));
     if (!options.menuFile) {
       await storage.saveMenu(selection);
+      audit(req, 'navigation.update', 'menu', { count: selection.length });
       return res.json({ data: selection });
     }
     const temp = settingsFile + '.' + randomUUID();
@@ -93,23 +111,43 @@ function createAdminDashboardRouter(options = {}) {
     } finally {
       await fs.rm(temp, { force: true });
     }
+    audit(req, 'navigation.update', 'menu', { count: selection.length });
     res.json({ data: selection });
   }));
 
   router.get('/activity', wrap(async (req, res) => {
     const days = Number(req.query.days || 7);
-    if (![7,14,30].includes(days)) return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
+    if (![7, 14, 30].includes(days)) return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
     const [rows] = await getDb().query(`
-      WITH dates AS (
+      WITH bounds AS (
+        SELECT
+          (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date - (:days - 1))::timestamp AT TIME ZONE 'Asia/Seoul') AS start_ts,
+          (((CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul') AS end_ts
+      ),
+      dates AS (
         SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Seoul')::date - i AS day
         FROM generate_series(0, :days - 1) AS i
+      ),
+      daily_signups AS (
+        SELECT (u.created_at AT TIME ZONE 'Asia/Seoul')::date AS day, count(*)::integer AS cnt
+        FROM users u, bounds b
+        WHERE u.created_at >= b.start_ts AND u.created_at < b.end_ts
+        GROUP BY 1
+      ),
+      daily_recs AS (
+        SELECT (r.created_at AT TIME ZONE 'Asia/Seoul')::date AS day, count(*)::integer AS cnt
+        FROM recommendations r, bounds b
+        WHERE r.created_at >= b.start_ts AND r.created_at < b.end_ts
+        GROUP BY 1
       )
-      SELECT to_char(day, 'YYYY-MM-DD') AS date,
-        (SELECT count(*)::integer FROM users WHERE created_at >= (day::timestamp AT TIME ZONE 'Asia/Seoul')
-          AND created_at < ((day+1)::timestamp AT TIME ZONE 'Asia/Seoul')) AS signups,
-        (SELECT count(*)::integer FROM recommendations WHERE created_at >= (day::timestamp AT TIME ZONE 'Asia/Seoul')
-          AND created_at < ((day+1)::timestamp AT TIME ZONE 'Asia/Seoul')) AS recommendations
-      FROM dates ORDER BY day`, { replacements: { days } });
+      SELECT
+        to_char(d.day, 'YYYY-MM-DD') AS date,
+        COALESCE(s.cnt, 0)::integer AS signups,
+        COALESCE(r.cnt, 0)::integer AS recommendations
+      FROM dates d
+      LEFT JOIN daily_signups s ON s.day = d.day
+      LEFT JOIN daily_recs r ON r.day = d.day
+      ORDER BY d.day`, { replacements: { days } });
     res.json({ data: rows });
   }));
 
@@ -145,6 +183,7 @@ function createAdminDashboardRouter(options = {}) {
       actorUserId: req.adminUser.id,
       env: getEnv()
     });
+    audit(req, 'user.delete', `user:${req.params.userId}`);
     res.json({ data: result });
   }));
 
@@ -155,19 +194,24 @@ function createAdminDashboardRouter(options = {}) {
 
   router.post('/announcements', wrap(async (req, res) => {
     const item = await adminDash.createAnnouncement(getDb(), req.body || {}, req.adminUser);
+    audit(req, 'announcement.create', `announcement:${item.id}`, { level: item.level, active: item.active });
     res.status(201).json({ data: item });
   }));
 
   router.patch('/announcements/:id', wrap(async (req, res) => {
     const item = await adminDash.toggleAnnouncement(getDb(), req.params.id, req.body?.active);
+    audit(req, 'announcement.toggle', `announcement:${req.params.id}`, { active: item.active });
     res.json({ data: item });
   }));
   router.put('/announcements/:id', wrap(async (req, res) => {
-    res.json({ data: await adminDash.updateAnnouncement(getDb(), req.params.id, req.body) });
+    const item = await adminDash.updateAnnouncement(getDb(), req.params.id, req.body);
+    audit(req, 'announcement.update', `announcement:${req.params.id}`, { level: item.level, active: item.active });
+    res.json({ data: item });
   }));
 
   router.delete('/announcements/:id', wrap(async (req, res) => {
     const result = await adminDash.deleteAnnouncement(getDb(), req.params.id);
+    audit(req, 'announcement.delete', `announcement:${req.params.id}`);
     res.json({ data: result });
   }));
 
@@ -182,7 +226,54 @@ function createAdminDashboardRouter(options = {}) {
       sellerName: b.seller_name,
       productUrl: b.product_url
     });
+    audit(req, 'price_snapshot.create', `${b.category}:${b.variant_id || b.sku_id || b.model_id || ''}`, { amount_krw: Number(b.amount_krw) || 0 });
     res.status(201).json({ data: result });
+  }));
+
+  router.get('/ops-health', wrap(async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const db = getDb();
+    let dbStatus = { connected: false, latency_ms: null };
+    const dbStart = Date.now();
+    try {
+      if (typeof db?.authenticate === 'function') {
+        await db.authenticate();
+      } else if (typeof db?.query === 'function') {
+        await db.query('SELECT 1');
+      }
+      dbStatus = { connected: true, latency_ms: Date.now() - dbStart };
+    } catch {
+      dbStatus = { connected: false, latency_ms: Date.now() - dbStart };
+    }
+
+    const rawPool = db?.connectionManager?.pool;
+    const poolStats = rawPool && typeof rawPool.size === 'number'
+      ? {
+          size: rawPool.size,
+          available: typeof rawPool.available === 'number' ? rawPool.available : null,
+          using: typeof rawPool.using === 'number' ? rawPool.using : null,
+          waiting: typeof rawPool.waiting === 'number' ? rawPool.waiting : null
+        }
+      : null;
+
+    const pcCat = pcCatalog.loadCatalogSync();
+    const pricedParts = pcCat.parts.filter(p => Number(p?.reference_price?.amount_krw) > 0).length;
+
+    res.json({
+      data: {
+        db: dbStatus,
+        pool: poolStats,
+        pc_catalog: {
+          data_source: pcCat.dataSource,
+          total_parts: pcCat.parts.length,
+          priced_parts: pricedParts,
+          unpriced_parts: pcCat.parts.length - pricedParts,
+          games_count: pcCat.gamesBySlug.size
+        },
+        memory_rss_mb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
+        metrics: opsMetrics.snapshot()
+      }
+    });
   }));
 
   return router;

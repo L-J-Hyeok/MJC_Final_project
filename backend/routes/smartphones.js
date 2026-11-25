@@ -154,7 +154,9 @@ async function fetchPricesByVariantIds(variantIds, t, { commonOnly = false, comp
 
   // Only explicitly scoped reference observations can be shared with a peer.
   const now = new Date();
-  const missingIds = variantIds;
+  const missingIds = comparison
+    ? variantIds
+    : variantIds.filter(id => !(map.get(String(id)) || []).some(r => catalog.evaluateObservation(r, now).reference_usable));
   if (missingIds.length) {
     const peerPublication = (await publication.sql(db(), { transaction: t })).replaceAll('v.', 'peer_v.');
     const peerRows = await db().query(

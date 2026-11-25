@@ -467,3 +467,59 @@ test('6. Water resistance rank comparison distinguishes IP54 vs IP55 vs IP57, du
   assert.ok(Number.isFinite(appleEntry._internal_metric_scores.battery));
   assert.ok(appleEntry.insufficient_info_notes.some(n => n.includes('실측 배터리 사용 시간')));
 });
+
+test('7. GET /api/catalog/:category/compare batches model, SKU, price, and performance lookups without N+1 queries', async () => {
+  const express = require('express');
+  const connection = require('../db/connection');
+  const catalogRouter = require('../routes/catalog');
+  const origGetDb = connection.getDatabase;
+  let queryCount = 0;
+
+  connection.getDatabase = () => ({
+    getDialect: () => 'postgres',
+    async query(sql) {
+      queryCount++;
+      const s = String(sql);
+      if (s.includes('FROM catalog_models m')) {
+        return [
+          { model_id: '10', brand: 'Apple', model_name: 'AirPods Pro 2', model_number: 'A2968', released_on: '2023-09-01', weight_g: 5.3, sale_status: 'on_sale', official_product_url: 'https://apple.example', source_name: 'Apple', source_url: 'https://apple.example', verified_at: '2026-11-01', specifications: { anc: true, water_resistance: 'IP54' } },
+          { model_id: '11', brand: 'Apple', model_name: 'AirPods Pro 3', model_number: 'A3000', released_on: '2025-09-01', weight_g: 5.55, sale_status: 'on_sale', official_product_url: 'https://apple.example', source_name: 'Apple', source_url: 'https://apple.example', verified_at: '2026-11-01', specifications: { anc: true, water_resistance: 'IP57' } }
+        ];
+      }
+      if (s.includes('FROM catalog_skus k')) {
+        return [
+          { sku_id: '101', model_id: '10', sku_code: 'AP2', category: 'earbuds', brand: 'Apple', model_name: 'AirPods Pro 2', model_number: 'A2968', manufacturer_part_number: null, storage_gb: null, ram_gb: null, color: 'White', connectivity: null, options: {}, sale_status: 'on_sale', price_group_id: null, source_name: 'Apple', source_url: 'https://apple.example', verified_at: '2026-11-01' },
+          { sku_id: '102', model_id: '11', sku_code: 'AP3', category: 'earbuds', brand: 'Apple', model_name: 'AirPods Pro 3', model_number: 'A3000', manufacturer_part_number: null, storage_gb: null, ram_gb: null, color: 'White', connectivity: null, options: {}, sale_status: 'on_sale', price_group_id: null, source_name: 'Apple', source_url: 'https://apple.example', verified_at: '2026-11-01' }
+        ];
+      }
+      if (s.includes('FROM catalog_price_observations p')) {
+        return [
+          { model_id: '10', target_key: 's:101', observation_id: '1', seller_name: '다나와', amount_minor: '320000', currency: 'KRW', product_url: 'https://prod.danawa.com/info/?pcode=1', observed_at: '2026-11-20T00:00:00Z', checked_at: '2026-11-20T00:00:00Z' },
+          { model_id: '11', target_key: 's:102', observation_id: '2', seller_name: '다나와', amount_minor: '350000', currency: 'KRW', product_url: 'https://prod.danawa.com/info/?pcode=2', observed_at: '2026-11-20T00:00:00Z', checked_at: '2026-11-20T00:00:00Z' }
+        ];
+      }
+      return [];
+    }
+  });
+
+  const app = express();
+  app.use('/api/catalog', catalogRouter);
+  app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: { code: err.code || 'ERR' } }));
+  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  try {
+    const base = 'http://127.0.0.1:' + server.address().port + '/api/catalog';
+    const res = await fetch(base + '/earbuds/compare?items=10:101,11:102');
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.data.items.length, 2);
+    assert.equal(body.data.items[0].sku.sku_id, '101');
+    assert.equal(body.data.items[1].sku.sku_id, '102');
+    assert.ok(queryCount <= 4, `Expected batched <=4 queries, got ${queryCount}`);
+
+    const wrongPair = await fetch(base + '/earbuds/compare?items=10:102,11:101');
+    assert.equal(wrongPair.status, 404);
+  } finally {
+    connection.getDatabase = origGetDb;
+    await new Promise(resolve => server.close(resolve));
+  }
+});

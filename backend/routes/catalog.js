@@ -90,7 +90,7 @@ function skuDto(row, price) {
   };
 }
 
-async function models(db, category, { modelId = null, direction = 'ASC', after = null, limit = 1, brand = null, q = null } = {}) {
+async function models(db, category, { modelId = null, modelIds = null, direction = 'ASC', after = null, limit = 1, brand = null, q = null } = {}) {
   const smartphone = category === 'smartphone';
   const alias = smartphone ? 's' : 'm';
   const jsonObject = db.getDialect?.() === 'postgres' ? 'jsonb_build_object' : 'JSON_OBJECT';
@@ -107,17 +107,20 @@ async function models(db, category, { modelId = null, direction = 'ASC', after =
     : `m.category_code = :category AND ${publicModel}`;
   const modelNumber = smartphone ? 's.domestic_model_number' : 'm.model_number';
   const comparison = direction === 'ASC' ? '>' : '<';
+  const idsFilter = Array.isArray(modelIds) && modelIds.length ? `AND ${alias}.id IN (:modelIds)` : '';
+  const rowLimit = Array.isArray(modelIds) && modelIds.length ? modelIds.length : limit + 1;
   const rows = await select(db, `
     SELECT NULLIF(CONCAT('', ${alias}.id), '') AS model_id, ${alias}.brand, ${alias}.model_name,
       ${alias}.weight_g, ${alias}.official_product_url, ${alias}.source_name, ${alias}.source_url,
       ${alias}.verified_at, ${columns}
     FROM ${smartphone ? 'smartphones s' : 'catalog_models m'}
     WHERE ${where} AND (:modelId IS NULL OR ${alias}.id = CAST(:modelId AS DECIMAL(20,0)))
+      ${idsFilter}
       AND (:after IS NULL OR ${alias}.id ${comparison} CAST(:after AS DECIMAL(20,0)))
       AND (:brand IS NULL OR ${alias}.brand = :brand)
       AND (:q IS NULL OR POSITION(LOWER(:q) IN LOWER(${alias}.model_name)) > 0 OR POSITION(LOWER(:q) IN LOWER(${modelNumber})) > 0)
     ORDER BY ${alias}.id ${direction} LIMIT :rowLimit
-  `, { category, modelId, after, brand, q, rowLimit: limit + 1 });
+  `, { category, modelId, ...(idsFilter ? { modelIds } : {}), after, brand, q, rowLimit });
   return rows.map(row => {
     const result = modelDto(row, category);
     if (smartphone) {
@@ -129,23 +132,43 @@ async function models(db, category, { modelId = null, direction = 'ASC', after =
   });
 }
 
-async function storedPrices(db, modelId, targets, priceCurrency) {
+async function storedPrices(db, modelIdOrIds, targets, priceCurrency) {
   if (!targets.length) return new Map();
+  const isMulti = Array.isArray(modelIdOrIds);
+  if (isMulti && !modelIdOrIds.length) return new Map();
+  const modelClause = isMulti ? 'model_id IN (:modelIds)' : 'model_id = CAST(:modelId AS DECIMAL(20,0))';
   const rows = await select(db, `
-    SELECT target_key, NULLIF(CONCAT('', id), '') AS observation_id, seller_name, NULLIF(CONCAT('', amount_minor), '') AS amount_minor,
-      currency, product_url, observed_at, checked_at
+    SELECT NULLIF(CONCAT('', model_id), '') AS model_id, target_key, NULLIF(CONCAT('', id), '') AS observation_id,
+      seller_name, NULLIF(CONCAT('', amount_minor), '') AS amount_minor, currency, product_url, observed_at, checked_at
     FROM (
-      SELECT p.*, ROW_NUMBER() OVER (PARTITION BY target_key ORDER BY observed_at DESC, id DESC) AS price_rank
+      SELECT p.*, ROW_NUMBER() OVER (PARTITION BY model_id, target_key ORDER BY observed_at DESC, id DESC) AS price_rank
       FROM catalog_price_observations p
-      WHERE model_id = CAST(:modelId AS DECIMAL(20,0)) AND currency = :priceCurrency AND target_key IN (:targets)
+      WHERE ${modelClause} AND currency = :priceCurrency AND target_key IN (:targets)
         AND status = 'normal' AND observed_at <= CURRENT_TIMESTAMP(3) AND checked_at <= CURRENT_TIMESTAMP(3)
     ) ranked WHERE price_rank = 1
-  `, { modelId, targets, priceCurrency });
-  return new Map(rows.map(({ target_key: target, ...row }) => [target, {
-    ...row, scope: target === 'model' ? 'model' : target.startsWith('s:') ? 'sku' : 'group',
-    label: '수집 당시 참고 가격', price_source: new URL(row.product_url).hostname === 'prod.danawa.com'
-      ? 'danawa_reference' : 'seller_reference'
-  }]));
+  `, { ...(isMulti ? { modelIds: modelIdOrIds } : { modelId: modelIdOrIds }), targets, priceCurrency });
+  return new Map(rows.map(({ model_id: mid, target_key: target, ...row }) => [
+    isMulti ? `${mid}:${target}` : target,
+    {
+      ...row, scope: target === 'model' ? 'model' : target.startsWith('s:') ? 'sku' : 'group',
+      label: '수집 당시 참고 가격', price_source: new URL(row.product_url).hostname === 'prod.danawa.com'
+        ? 'danawa_reference' : 'seller_reference'
+    }
+  ]));
+}
+
+function toSmartphoneSkuDto(row, observations) {
+  const price = buildCandidatePriceObject(row, observations.get(row.variant_id) || [], {}).selected;
+  return skuDto({
+    ...row, category: 'smartphone', sku_id: row.variant_id, model_id: row.smartphone_id, sku_code: null,
+    manufacturer_part_number: null, connectivity: null, options: {}, sale_status: 'unknown',
+    source_name: row.variant_source_name, source_url: row.variant_source_url, verified_at: row.variant_verified_at
+  }, price?.observed_at ? {
+    observation_id: price.observation_id, seller_name: price.seller_name,
+    amount_minor: String(price.amount_krw), currency: 'KRW', product_url: price.danawa_product_url || price.source_url,
+    observed_at: price.observed_at, checked_at: price.checked_at, scope: 'capacity_common',
+    label: '수집 당시 참고 가격', price_source: price.price_source
+  } : null);
 }
 
 async function skus(db, category, modelId, { direction, after, limit, skuId = null }, priceCurrency) {
@@ -160,19 +183,7 @@ async function skus(db, category, modelId, { direction, after, limit, skuId = nu
     const observations = priceCurrency === 'KRW'
       ? await phones.fetchPricesByVariantIds(result.data.map(row => row.variant_id), undefined, { comparison: true })
       : new Map();
-    return { ...result, data: result.data.map(row => {
-      const price = buildCandidatePriceObject(row, observations.get(row.variant_id) || [], {}).selected;
-      return skuDto({
-        ...row, category: 'smartphone', sku_id: row.variant_id, model_id: row.smartphone_id, sku_code: null,
-        manufacturer_part_number: null, connectivity: null, options: {}, sale_status: 'unknown',
-        source_name: row.variant_source_name, source_url: row.variant_source_url, verified_at: row.variant_verified_at
-      }, price?.observed_at ? {
-        observation_id: price.observation_id, seller_name: price.seller_name,
-        amount_minor: String(price.amount_krw), currency: 'KRW', product_url: price.danawa_product_url || price.source_url,
-        observed_at: price.observed_at, checked_at: price.checked_at, scope: 'capacity_common',
-        label: '수집 당시 참고 가격', price_source: price.price_source
-      } : null);
-    }) };
+    return { ...result, data: result.data.map(row => toSmartphoneSkuDto(row, observations)) };
   }
 
   const rows = await select(db, `
@@ -195,6 +206,51 @@ async function skus(db, category, modelId, { direction, after, limit, skuId = nu
     const price = prices.get('s:' + row.sku_id) ?? prices.get('g:' + row.price_group_id) ?? null;
     return { ...skuDto(row, price), ...priceAvailability(row, price) };
   }) };
+}
+
+async function compareItems(db, category, selections, priceCurrency) {
+  const modelIds = [...new Set(selections.map(s => s.modelId))];
+  const skuIds = [...new Set(selections.map(s => s.skuId))];
+  const modelList = await models(db, category, { modelIds });
+  const modelMap = new Map(modelList.map(m => [m.model_id, m]));
+  if (modelIds.some(idValue => !modelMap.has(idValue))) throw fail('NOT_FOUND', 404);
+
+  const skuMap = new Map();
+  if (category === 'smartphone') {
+    const rows = await select(db, `${phones.VARIANT_JOIN_SQL}
+      WHERE s.id IN (:modelIds) AND v.id IN (:skuIds) AND s.brand IN ('apple','samsung') AND ${await publication.sql(db)}`,
+    { modelIds, skuIds });
+    const observations = priceCurrency === 'KRW' && rows.length
+      ? await phones.fetchPricesByVariantIds(rows.map(row => row.variant_id), undefined, { comparison: true })
+      : new Map();
+    for (const row of rows) {
+      skuMap.set(`${row.smartphone_id}:${row.variant_id}`, toSmartphoneSkuDto(row, observations));
+    }
+  } else {
+    const rows = await select(db, `
+      SELECT NULLIF(CONCAT('', k.id), '') AS sku_id, NULLIF(CONCAT('', k.model_id), '') AS model_id, k.sku_code,
+        m.category_code AS category, m.brand, m.model_name, m.model_number,
+        k.manufacturer_part_number, k.storage_gb, k.ram_gb, k.color, k.connectivity, k.options_json AS options,
+        k.sale_status, NULLIF(CONCAT('', k.price_group_id), '') AS price_group_id, k.source_name, k.source_url, k.verified_at
+      FROM catalog_skus k JOIN catalog_models m ON m.id = k.model_id
+      WHERE m.id IN (:modelIds) AND k.id IN (:skuIds) AND m.category_code = :category AND ${publicModel} AND ${publicSku}
+    `, { category, modelIds, skuIds });
+    const targets = [...new Set(rows.flatMap(row => [
+      's:' + row.sku_id, ...(row.price_group_id == null ? [] : ['g:' + row.price_group_id])
+    ]))];
+    const prices = await storedPrices(db, modelIds, targets, priceCurrency);
+    for (const row of rows) {
+      const price = prices.get(`${row.model_id}:s:${row.sku_id}`) ?? prices.get(`${row.model_id}:g:${row.price_group_id}`) ?? null;
+      skuMap.set(`${row.model_id}:${row.sku_id}`, { ...skuDto(row, price), ...priceAvailability(row, price) });
+    }
+  }
+
+  return selections.map(({ modelId, skuId }) => {
+    const model = modelMap.get(modelId);
+    const sku = skuMap.get(`${modelId}:${skuId}`);
+    if (!model || !sku) throw fail('NOT_FOUND', 404);
+    return { model, sku };
+  });
 }
 
 router.get('/categories', wrap(async (req, res) => {
@@ -305,18 +361,7 @@ router.get('/:category/compare', wrap(async (req, res) => {
   const selections = comparisonService.parseSelections(req.query.items);
   const priceCurrency = currency(req.query);
   const db = connection.getDatabase();
-  const modelCache = new Map();
-  const items = [];
-  for (const { modelId, skuId } of selections) {
-    if (!modelCache.has(modelId)) {
-      modelCache.set(modelId, (await models(db, category, { modelId }))[0]);
-    }
-    const model = modelCache.get(modelId);
-    if (!model) throw fail('NOT_FOUND', 404);
-    const result = await skus(db, category, modelId, { direction: 'ASC', after: null, limit: 1, skuId }, priceCurrency);
-    if (!result.data[0]) throw fail('NOT_FOUND', 404);
-    items.push({ model, sku: result.data[0] });
-  }
+  const items = await compareItems(db, category, selections, priceCurrency);
   const performanceMeasurements = category === 'smartphone'
     ? await smartphonePerformance.loadVerified(
         db,

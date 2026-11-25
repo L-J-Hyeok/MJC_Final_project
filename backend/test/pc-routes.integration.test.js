@@ -190,6 +190,15 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
   assert.equal(explainRes.body.data.ai_report_meta.status, 'ready');
   assert.equal(explainRes.body.data.reports.length, nlRes.body.data.builds.length);
   assert.ok(typeof explainRes.body.data.reports[0].headline === 'string' && explainRes.body.data.reports[0].headline.length > 5);
+  assert.ok(explainRes.body.data.reports[0].pros.every(p => !/^[a-z0-9_]+$/.test(p)), 'Explain pros must use Korean descriptions, not raw reason codes');
+
+  const overrideRouteRes = await guest('POST', '/pc/builds/recommend', {
+    text: '150만원 오버워치2 PC',
+    hard: { budget_max_krw: 2300000, target_games: ['overwatch-2'] }
+  }, csrf);
+  assert.equal(overrideRouteRes.status, 200);
+  assert.equal(overrideRouteRes.body.data.applied_constraints.hard.budget_max_krw, 2300000);
+  assert.deepEqual(overrideRouteRes.body.data.applied_constraints.hard.target_games, ['overwatch']);
 
   // 10. Saved PC Builds (POST /save, GET /saved, DELETE /saved/:id) using isolated in-memory mock db.query
   assert.equal((await guest('POST', '/pc/builds/save', { part_ids: partIds }, csrf)).status, 401);
@@ -198,10 +207,15 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
 
   const memSaved = [];
   let nextSavedId = 1;
+  let lockCalls = 0;
   const origQuery = db.query;
   db.query = async (sql, opts = {}) => {
     const s = String(sql);
     const r = opts.replacements || {};
+    if (s.includes('pg_advisory_xact_lock')) {
+      lockCalls++;
+      return [[]];
+    }
     if (s.includes('COUNT(*)::int AS c FROM public.pc_builds')) {
       return [[{ c: memSaved.filter(x => x.user_id === r.uid).length }]];
     }
@@ -225,6 +239,12 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
     if (s.includes('FROM public.pc_builds') && s.includes('ORDER BY created_at DESC')) {
       return [memSaved.filter(x => x.user_id === r.uid)];
     }
+    if (s.trimStart().startsWith('SELECT') && s.includes('FROM public.pc_builds') && s.includes('WHERE id = :id AND user_id = :uid')) {
+      return [memSaved.filter(x => x.id === r.id && x.user_id === r.uid)];
+    }
+    if (s.trimStart().startsWith('SELECT') && s.includes('FROM public.pc_builds') && s.includes('WHERE id = :id')) {
+      return [memSaved.filter(x => x.id === r.id)];
+    }
     if (s.includes('DELETE FROM public.pc_builds')) {
       const idx = memSaved.findIndex(x => x.id === r.id && x.user_id === r.uid);
       if (idx < 0) return [[]];
@@ -236,6 +256,32 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
 
   try {
     const memberCsrf = (await member('GET', '/auth/csrf')).body.data.csrf_token;
+
+    // Incomplete (<8) part_ids must be rejected with 422 INVALID_INPUT
+    const partialRes = await member('POST', '/pc/builds/save', {
+      part_ids: { cpu: partIds.cpu }
+    }, memberCsrf);
+    assert.equal(partialRes.status, 422);
+    assert.equal(partialRes.body.error.code, 'INVALID_INPUT');
+
+    // Incompatible build must map to 422 INCOMPATIBLE_BUILD (never 503 SERVICE_UNAVAILABLE)
+    const incompatRes = await member('POST', '/pc/builds/save', {
+      part_ids: { ...partIds, cpu: intelCpu.id }
+    }, memberCsrf);
+    assert.equal(incompatRes.status, 422);
+    assert.equal(incompatRes.body.error.code, 'INCOMPATIBLE_BUILD');
+    assert.match(incompatRes.body.error.message, /호환성/);
+
+    // >16KB payload on /pc/builds/save succeeds (64KB parser), then cleanup below
+    const largeSaveRes = await member('POST', '/pc/builds/save', {
+      title: '대용량 스냅샷 테스트',
+      part_ids: partIds,
+      input_snapshot: { text: 'a'.repeat(18000) }
+    }, memberCsrf);
+    assert.equal(largeSaveRes.status, 201);
+    assert.ok(lockCalls >= 1, 'Save must acquire per-user advisory lock');
+    await member('DELETE', `/pc/builds/saved/${largeSaveRes.body.data.id}`, undefined, memberCsrf);
+
     const saveRes = await member('POST', '/pc/builds/save', {
       title: '내 게이밍 1순위 견적',
       part_ids: partIds,
@@ -253,7 +299,33 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
     assert.equal(listSaved.body.data.items[0].title, '내 게이밍 1순위 견적');
     assert.equal(listSaved.body.data.items[0].price_diff_krw, 0);
 
+    // 20-build limit returns 409 SAVED_LIMIT_REACHED (never 503 SERVICE_UNAVAILABLE)
+    for (let i = 1; i < 20; i++) {
+      memSaved.push({ ...memSaved[0], id: nextSavedId++ });
+    }
+    const limitRes = await member('POST', '/pc/builds/save', { part_ids: partIds }, memberCsrf);
+    assert.equal(limitRes.status, 409);
+    assert.equal(limitRes.body.error.code, 'SAVED_LIMIT_REACHED');
+    assert.match(limitRes.body.error.message, /20개/);
+
     const savedId = saveRes.body.data.id;
+
+    // 10-b. HMAC share token issuance & guest read-only view (zero user_id exposure, rejects tampering)
+    assert.equal((await guest('POST', `/pc/builds/saved/${savedId}/share`, {}, csrf)).status, 401);
+    const shareIssue = await member('POST', `/pc/builds/saved/${savedId}/share`, {}, memberCsrf);
+    assert.equal(shareIssue.status, 200);
+    const shareToken = shareIssue.body.data.share_token;
+    assert.match(shareToken, /^\d+\.[a-f0-9]{64}$/);
+
+    const sharedGuest = await guest('GET', `/pc/builds/shared/${shareToken}`);
+    assert.equal(sharedGuest.status, 200);
+    assert.equal(sharedGuest.body.data.title, '내 게이밍 1순위 견적');
+    assert.equal(sharedGuest.body.data.user_id, undefined);
+    assert.equal(sharedGuest.body.data.price_diff_krw, 0);
+
+    const tamperedToken = shareToken.slice(0, -1) + (shareToken.endsWith('0') ? '1' : '0');
+    assert.equal((await guest('GET', `/pc/builds/shared/${tamperedToken}`)).status, 404);
+
     const delRes = await member('DELETE', `/pc/builds/saved/${savedId}`, undefined, memberCsrf);
     assert.equal(delRes.status, 200);
     assert.equal(delRes.body.data.deleted_id, savedId);
@@ -263,4 +335,66 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
   } finally {
     db.query = origQuery;
   }
+
+  // 11. X-Request-Id header + PC explain Singleflight & hash cache
+  const express = require('express');
+  const pcRouteModule = require('../routes/pc');
+  let aiCallCount = 0;
+  const slowAdapter = {
+    async explainPcBuilds({ builds }) {
+      aiCallCount++;
+      await new Promise(r => setTimeout(r, 25));
+      return {
+        provider: 'mock',
+        model: 'mock-singleflight-v1',
+        output: {
+          builds: builds.map(b => ({
+            rank: b.rank,
+            total_reference_krw: b.total_reference_krw,
+            reason_codes: (b.reasons || []).map(r => r.code),
+            headline: `테스트 ${b.rank}순위`,
+            explanation: '싱글플라이트·캐시 검증 설명입니다.',
+            pros: ['호환성 통과'],
+            cons: ['참고가 기준'],
+            upgrade_tip: '추후 GPU 업그레이드 가능'
+          }))
+        }
+      };
+    }
+  };
+  const sfApp = express();
+  sfApp.use(express.json());
+  sfApp.use('/api/pc', pcRouteModule.createPcRouter({ aiAdapter: slowAdapter }));
+  const sfServer = await new Promise(resolve => { const s = sfApp.listen(0, '127.0.0.1', () => resolve(s)); });
+  try {
+    const sfBase = 'http://127.0.0.1:' + sfServer.address().port + '/api/pc';
+    const payload = {
+      constraints: nlRes.body.data.applied_constraints,
+      builds: nlRes.body.data.builds.map(b => ({
+        rank: b.rank,
+        grade: b.grade,
+        part_ids: Object.fromEntries(Object.entries(b.parts).map(([k, p]) => [k, p.id])),
+        reason_codes: b.reasons.map(r => r.code)
+      }))
+    };
+    const [r1, r2] = await Promise.all([
+      fetch(sfBase + '/builds/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+      fetch(sfBase + '/builds/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+    ]);
+    assert.equal(r1.status, 200);
+    assert.equal(r2.status, 200);
+    assert.equal(aiCallCount, 1, 'Concurrent identical explain requests must coalesce via singleflight');
+
+    const r3 = await fetch(sfBase + '/builds/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const b3 = await r3.json();
+    assert.equal(r3.status, 200);
+    assert.equal(b3.data.ai_report_meta.cache_hit, true);
+    assert.equal(aiCallCount, 1, 'Repeated identical explain request must hit hash cache');
+  } finally {
+    await new Promise(resolve => sfServer.close(resolve));
+  }
+
+  // Verify X-Request-Id echoed or generated on main app
+  const reqIdCheck = await fetch(base + '/pc/parts?limit=1', { headers: { 'X-Request-Id': 'req-step5-check' } });
+  assert.equal(reqIdCheck.headers.get('x-request-id'), 'req-step5-check');
 });

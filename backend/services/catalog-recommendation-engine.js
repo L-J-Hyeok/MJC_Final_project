@@ -300,7 +300,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
 
   let connectivity = null;
   if (h.connectivity !== undefined && h.connectivity !== null) {
-    if (typeof h.connectivity !== 'string' || !['wifi', 'cellular', 'bluetooth', 'gps', 'wired', 'multi'].includes(h.connectivity)) {
+    if (typeof h.connectivity !== 'string' || !['wifi', 'cellular', 'bluetooth', 'gps', 'wired', 'wireless_dongle', 'multi'].includes(h.connectivity)) {
       throw catalog.fail('INVALID_INPUT', 422);
     }
     connectivity = h.connectivity;
@@ -440,7 +440,12 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
   };
 }
 
-async function fetchPublicCatalogCandidates(db, category, priceCurrency = 'KRW') {
+async function fetchPublicCatalogCandidates(db, category, priceCurrency = 'KRW', { skuIds = null } = {}) {
+  const normalizedSkuIds = Array.isArray(skuIds) ? [...new Set(skuIds.map(id => String(id)).filter(Boolean))] : null;
+  if (normalizedSkuIds && normalizedSkuIds.length === 0) {
+    return { allCandidates: [], priceAvailability: { total_public_skus: 0, priced_skus: 0, missing_price_skus: 0 } };
+  }
+  const skuFilterSql = normalizedSkuIds ? '\n      AND k.id IN (:skuIds)' : '';
   const rows = await db.query(`
     SELECT
       NULLIF(CONCAT('', m.id), '') AS model_id,
@@ -476,9 +481,9 @@ async function fetchPublicCatalogCandidates(db, category, priceCurrency = 'KRW')
       AND m.verification_status = 'verified'
       AND m.is_test IS FALSE
       AND k.publication_status = 'public'
-      AND k.verification_status = 'verified'
+      AND k.verification_status = 'verified'${skuFilterSql}
     ORDER BY m.id ASC, k.id ASC
-  `, { replacements: { category }, type: QueryTypes.SELECT });
+  `, { replacements: normalizedSkuIds ? { category, skuIds: normalizedSkuIds } : { category }, type: QueryTypes.SELECT });
 
   if (!rows.length) {
     return { allCandidates: [], priceAvailability: { total_public_skus: 0, priced_skus: 0, missing_price_skus: 0 } };
@@ -588,6 +593,7 @@ async function fetchPublicCatalogCandidates(db, category, priceCurrency = 'KRW')
       battery_mah: specs.battery_mah != null ? Number(specs.battery_mah) : null,
       battery_wh: specs.battery_wh != null ? Number(specs.battery_wh) : null,
       battery_hours: specs.battery_hours != null ? Number(specs.battery_hours) : null,
+      case_battery_hours: specs.case_battery_hours != null ? Number(specs.case_battery_hours) : null,
       case_size_mm: options.case_size_mm != null ? Number(options.case_size_mm) : null,
       power_w: specs.power_w != null ? Number(specs.power_w) : null,
       official_product_url: r.official_product_url || null,
@@ -1807,6 +1813,7 @@ function validateCatalogRecommendationOutput(aiOutput, aiContext, rankingResult 
         battery_mah: cand.battery_mah,
         battery_wh: cand.battery_wh,
         battery_hours: cand.battery_hours,
+        case_battery_hours: cand.case_battery_hours ?? null,
         weight_g: cand.weight_g,
         specifications: cand.specifications,
         options: cand.options,

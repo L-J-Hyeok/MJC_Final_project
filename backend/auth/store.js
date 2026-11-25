@@ -40,4 +40,8 @@ class MysqlStore extends Store {
   }
   destroy(sid, callback) { this.model().destroy({ where: { sid_hash: digest(sid) } }).then(() => callback(null)).catch(callback); }
 }
-module.exports = { MysqlStore: MysqlStore, digest: digest, deadline: deadline, IDLE: IDLE, ABSOLUTE: ABSOLUTE };
+function pruneExpiredSessions(db = connection.getDatabase(), now = new Date()) {
+  if (!db?.models?.sessions?.destroy) return Promise.resolve(0);
+  return db.models.sessions.destroy({ where: { expires_at: { [Op.lte]: now } } });
+}
+module.exports = { MysqlStore: MysqlStore, digest: digest, deadline: deadline, IDLE: IDLE, ABSOLUTE: ABSOLUTE, pruneExpiredSessions: pruneExpiredSessions };

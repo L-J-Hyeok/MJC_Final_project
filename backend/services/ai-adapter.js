@@ -2,6 +2,7 @@
 
 const ranker = require('./recommendation-ranker');
 const catalogEngine = require('./catalog-recommendation-engine');
+const opsMetrics = require('./ops-metrics');
 const {
   EXPLICIT_UNLIMITED_BUDGET_REGEX,
   parseBudgetRangeKrw,
@@ -626,6 +627,7 @@ async function callGeminiJson({ apiKey, model, systemInstruction, userPayload, r
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+  const startedAt = Date.now();
   let parsed, body;
   try {
     const requestInit = {
@@ -693,12 +695,15 @@ async function callGeminiJson({ apiKey, model, systemInstruction, userPayload, r
     if (!rawText?.trim()) throw fail('AI_RESPONSE_EMPTY', 502);
     parsed = JSON.parse(tools ? rawText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '') : rawText);
   } catch (error) {
-    if (requestSignal.aborted) throw fail('AI_TIMEOUT', 504);
+    const isTimeout = Boolean(requestSignal.aborted);
+    opsMetrics.recordAiCall({ latencyMs: Date.now() - startedAt, timeout: isTimeout, error: true });
+    if (isTimeout) throw fail('AI_TIMEOUT', 504);
     throw typeof error.code === 'string' ? error : fail('AI_RESPONSE_PARSE_FAILED', 502);
   } finally {
     clearTimeout(timer);
   }
 
+  opsMetrics.recordAiCall({ latencyMs: Date.now() - startedAt });
   return {
     output: parsed,
     ...(tools ? { urlContext: body.candidates?.[0]?.urlContextMetadata || body.candidates?.[0]?.url_context_metadata } : {}),
@@ -925,21 +930,7 @@ const SYSTEM_RECOMMEND_INSTRUCTION = [
   '6. 각 제품에서 가장 중요한 검증 근거부터 reason_codes에 나열하고, explanation에는 후보의 실제 사양·가격만 바탕으로 왜 추천되었는지 한국어 1~2문장으로 명확히 설명하세요.'
 ].join('\n');
 
-const PC_GAME_SLUG_ENUM = [
-  'league-of-legends',
-  'valorant',
-  'fc-online',
-  'pubg-battlegrounds',
-  'overwatch',
-  'sudden-attack',
-  'roblox',
-  'maplestory',
-  'cyberpunk-2077',
-  'monster-hunter-wilds',
-  'call-of-duty-modern-warfare-4',
-  'crimson-desert',
-  'dokkaebi-world'
-];
+const { PC_GAME_SLUGS: PC_GAME_SLUG_ENUM } = require('./pc/catalog');
 
 const PC_ANALYZE_SCHEMA = {
   type: 'OBJECT',
@@ -1011,9 +1002,9 @@ const SYSTEM_PC_EXPLAIN_INSTRUCTION = [
 function createAiAdapter(options = {}) {
   return {
     promptVersion: PROMPT_VERSION,
-    async analyze({ purpose, text, category = null, existingProfile, upgrade = false }, env = process.env) {
+    async analyze({ purpose, text, category = null, existingProfile, upgrade = false, signal }, env = process.env) {
       if (typeof options.mockAnalyzeFn === 'function') {
-        return options.mockAnalyzeFn({ purpose, text, category, existingProfile, upgrade });
+        return options.mockAnalyzeFn({ purpose, text, category, existingProfile, upgrade, signal });
       }
       const cfg = getAiConfig(env);
       if (cfg.provider === 'mock') {
@@ -1034,6 +1025,7 @@ function createAiAdapter(options = {}) {
             : null
         },
         responseSchema: schema,
+        signal,
         timeoutMs: options.timeoutMs || CALL_TIMEOUT_MS
       });
     },

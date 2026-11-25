@@ -110,3 +110,57 @@ test('CSRF and Origin middleware allows valid local :8080 proxy request and reje
     storeModule.MysqlStore.prototype.destroy = origDestroy;
   }
 });
+test('limiter evicts LRU entries at capacity instead of blocking legitimate users', () => {
+  const createLimiter = require('../auth/limiter');
+  const lim = createLimiter({ maxEntries: 3 });
+  assert.ok(lim.take('k1', 2, 60000));
+  assert.ok(lim.take('k2', 2, 60000));
+  assert.ok(lim.take('k3', 2, 60000));
+  // Touch k1 so k2 becomes least recently used, then insert k4 -> k2 evicted, k4 allowed!
+  assert.ok(lim.take('k1', 2, 60000));
+  assert.equal(lim.take('k1', 2, 60000), null);
+  const rel4 = lim.take('k4', 2, 60000);
+  assert.ok(rel4, 'New key must not be blocked globally at capacity');
+  rel4();
+});
+test('pruneExpiredSessions and createRequestAbortSignal behave safely', async () => {
+  const { pruneExpiredSessions } = require('../auth/store');
+  const { Op } = require('sequelize');
+  let capturedWhere = null;
+  await pruneExpiredSessions({
+    models: { sessions: { async destroy({ where }) { capturedWhere = where; return 3; } } }
+  }, new Date('2026-11-23T00:00:00Z'));
+  assert.ok(capturedWhere.expires_at[Op.lte] instanceof Date);
+
+  const express = require('express');
+  const createRequestAbortSignal = require('../http/request-abort');
+  const signals = [];
+  const app = express();
+  app.get('/ok', (req, res) => {
+    const ab = createRequestAbortSignal(req, res);
+    signals.push(ab);
+    res.json({ ok: true });
+    ab.dispose();
+  });
+  app.get('/slow', (req, res) => {
+    const ab = createRequestAbortSignal(req, res);
+    signals.push(ab);
+    res.on('close', () => ab.dispose());
+  });
+  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  try {
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const okRes = await fetch(base + '/ok');
+    assert.equal(okRes.status, 200);
+    assert.equal(signals[0].signal.aborted, false);
+
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 30);
+    await assert.rejects(fetch(base + '/slow', { signal: ac.signal }));
+    await new Promise(r => setTimeout(r, 30));
+    assert.equal(signals.at(-1).signal.aborted, true);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

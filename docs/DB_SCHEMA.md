@@ -8,7 +8,7 @@
 
 ## 1. 전체 요약 및 데이터 현황
 
-- **DBMS**: **Supabase PostgreSQL** (`public` 스키마, 운영 테이블 **15개**)
+- **DBMS**: **Supabase PostgreSQL** (`public` 스키마, 총 **33개** 운영 테이블 — 기본 스키마 `001` **15개** + 확장 마이그레이션 `002`~`008` **18개**)
 - **트리거 함수**: `public.set_updated_at()` — `profiles`, `smartphones`, `smartphone_variants`, `owned_devices`의 `UPDATE` 시 `updated_at`을 `CURRENT_TIMESTAMP(3)`으로 자동 갱신
 
 ### 마지막으로 검증된 제품 데이터 현황 *(실시간 개수가 아닌 이관·검증 시점 기준)*
@@ -232,6 +232,21 @@ erDiagram
 
 ---
 
+### 2-4. 확장 마이그레이션 테이블 18개 요약 (`002`~`008`)
+
+| 마이그레이션 파일 | 추가 테이블 | 주요 역할 |
+|---|---|---|
+| `002-admin-announcements.sql` | `admin_announcements` | 서비스 공지사항 CRUD (공개 활성 필터 지원) |
+| `003-game-requirements.sql` | `games`, `game_platforms`, `game_requirements` | OS/티어별 공식 게임 요구 사양 (모바일·PC 추천 공통 연동) |
+| `004-catalog-performance-measurements.sql` | `catalog_performance_measurements` | 공통 5개 제품군 실측 벤치마크·프로토콜 키 저장 |
+| `005-editorial-community.sql` | `editorial_posts`, `editorial_comments` | 뉴스·커뮤니티 게시글 및 댓글 저장 |
+| `006-admin-storage.sql` | `admin_storage_documents`, `admin_candidate_review_history` | 관리자 네비게이션·후보 리포트·검수 이력 JSONB 저장 |
+| `006-pc-catalog.sql` | `pc_parts`, `pc_part_benchmarks`, `pc_part_price_observations`, `pc_builds` | 조립 PC 8부품 카탈로그, 벤치마크, 다나와 가격, 사용자 견적 스냅샷 |
+| `007-community-details.sql` | `editorial_post_devices`, `editorial_post_metrics`, `editorial_post_views`, `editorial_post_recommendations` | 커뮤니티 게시글 기기 태그, 조회수 중복 방지(30분), 추천 중복 방지 |
+| `008-comment-aliases.sql` | `editorial_comment_aliases` | 게시글별 댓글 익명 번호(`익명 1..N` / `작성자`) 일관 할당 |
+
+---
+
 ## 5. PostgreSQL 데이터 및 가격 정책
 
 - **BIGINT ID와 JavaScript 정밀도**: 모든 기본키는 `BIGINT`이며, PostgreSQL(`pg`)은 `BIGINT` 값을 문자열로 반환합니다. 라우터·서비스는 ID를 `Number`로 변환하지 않고 문자열로 비교·직렬화해 정밀도 손실을 방지합니다.
@@ -256,8 +271,8 @@ erDiagram
   - `backend/certs/prod-ca-2021.crt`는 **공개 검증 자료**이며 DB 비밀번호나 API 키가 아닙니다. 향후 CA 만료·갱신 시 새 인증서 파일과 `database.js` 지문을 함께 갱신해 저장소로 팀원에게 배포합니다.
 - **별도 보안 검증 대상 *(Data API 비활성화 및 TLS 적용만으로 자동 해결되지 않는 항목)***:
   1. **Express DB 연결 역할(Role) 권한 최소화**: Express가 접속하는 PostgreSQL 역할에 불필요한 DDL/관리자 권한이 남아있는지 점검 필요
-  2. **RLS(Row-Level Security) 및 테이블 권한**: `public` 스키마 15개 테이블에 대한 `anon`/`authenticated`/서비스 역할 권한 및 RLS 정책 점검 필요
-  3. **사용자 · 세션 개인정보 보호**: `users.email`, `password_hash`, `sessions.data`, `profiles`, `recommendations` 내 개인 스냅샷 보호 및 세션 만료 정리 주기 점검 필요
+  2. **RLS(Row-Level Security) 및 테이블 권한**: 실 운영 `public` 스키마 **33개** 테이블 모두 `ENABLE ROW LEVEL SECURITY` 적용 상태 확인 완료 (`001`~`008` SQL에도 반영).
+  3. **사용자 · 세션 개인정보 보호**: `users.email`, `password_hash`, `sessions.data`, `profiles`, `recommendations` 내 개인 스냅샷 보호 (`sessions` 만료 정리는 `bin/www` 15분 주기 하우스키핑 적용).
 
 ---
 

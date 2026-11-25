@@ -187,6 +187,59 @@ test('5. Core 1.5M~3.5M KRW scenarios produce balanced compatible builds and act
   assert.equal(ultraNoMatch.status, 'no_match');
   assert.ok(ultraNoMatch.questions.length >= 2, 'Should provide minimum budget info and lower-tier suggestion');
   assert.ok(ultraNoMatch.questions.some(q => q.includes('고사양(High 144Hz/QHD)')), 'Should suggest High tier alternative within budget');
+
+  // Explicit structured hard overrides NL, and overwatch-2 normalizes to overwatch
+  const overrideRes = pcEngine.recommendPcBuilds({
+    text: '150만원 오버워치2 게이밍 PC',
+    hard: { budget_max_krw: 2200000, target_games: ['overwatch-2'] }
+  });
+  assert.equal(overrideRes.applied_constraints.hard.budget_max_krw, 2200000);
+  assert.deepEqual(overrideRes.applied_constraints.hard.target_games, ['overwatch']);
+
+  // auto_fix_all must never replace parts marked in keep_owned_part_ids
+  const baseForSwap = pcEngine.recommendPcBuilds({ hard: { usage: 'gaming', budget_max_krw: 1800000, cpu_brand: 'amd' } }).builds[0];
+  const swapIds = Object.fromEntries(Object.entries(baseForSwap.parts).map(([k, p]) => [k, p.id]));
+  const intelCpu = pcCatalog.findPartByNameOrCode('cpu', '14600K');
+  const ownedMbSwap = pcEngine.swapBuildPart({
+    part_ids: swapIds,
+    swap_category: 'cpu',
+    target_part_id: intelCpu.id,
+    auto_fix_all: true,
+    keep_owned_part_ids: { motherboard: swapIds.motherboard }
+  });
+  assert.equal(ownedMbSwap.parts.motherboard.id, swapIds.motherboard);
+  assert.equal(ownedMbSwap.parts.motherboard.is_owned, true);
+  assert.ok(!ownedMbSwap.applied_fixes.some(f => f.category === 'motherboard'));
+
+  // form_factor_limit ITX/mATX selects compact case when available within budget
+  const compactRes = pcEngine.recommendPcBuilds({ text: '230만원 ITX 미니 게이밍 PC' });
+  assert.equal(compactRes.status, 'recommend');
+  assert.equal(compactRes.applied_constraints.hard.form_factor_limit, 'ITX');
+  assert.equal(compactRes.builds[0].parts.motherboard.specs_json.form_factor, 'ITX');
+  assert.ok(
+    !compactRes.builds[0].parts.case.specs_json.supported_form_factors.includes('ATX'),
+    `Expected compact case for ITX build, got ${compactRes.builds[0].parts.case.model_name}`
+  );
+
+  // diagnoseOwnedPc preserves multiple devices in the same category (e.g. 2 SSDs)
+  const ssdList = pcCatalog.listParts({ category: 'storage', limit: 2 });
+  const multiDiag = pcEngine.diagnoseOwnedPc([
+    { id: 10, category: 'storage', manual_specs_json: { _pc_part_ref: { part_id: ssdList[0].id } } },
+    { id: 11, category: 'ssd', manual_specs_json: { _pc_part_ref: { part_id: ssdList[1].id } } }
+  ], { target_games: ['overwatch-2'], game_tier: 'recommended' });
+  assert.equal(multiDiag.part_verdicts.length, 2);
+  assert.deepEqual(multiDiag.part_verdicts.map(v => v.owned_device_id), [10, 11]);
+
+  // What-If suggestions preserve compatibility and report valid step_up / budget_saver deltas
+  const whatIfRes = pcEngine.recommendPcBuilds({ hard: { usage: 'gaming', budget_max_krw: 1800000, target_games: ['pubg-battlegrounds'], game_tier: 'recommended' } });
+  const b0 = whatIfRes.builds[0];
+  assert.ok(Array.isArray(b0.what_if_suggestions));
+  for (const w of b0.what_if_suggestions) {
+    assert.ok(['step_up', 'budget_saver'].includes(w.kind));
+    assert.equal(w.expected_total_krw, b0.total_reference_krw + w.delta_krw);
+    if (w.kind === 'step_up') assert.ok(w.delta_krw > 0 && w.perf_gain_pct >= 5);
+    if (w.kind === 'budget_saver') assert.ok(w.delta_krw <= -30000);
+  }
 });
 
 test('6. Precision priorities (quiet, compact_size, coding_ai CUDA, realistic no_match min-budget, light-game iGPU)', () => {

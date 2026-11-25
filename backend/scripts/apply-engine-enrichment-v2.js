@@ -16,15 +16,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const BACKEND_ROOT = path.resolve(__dirname, '..');
-const ENV_PATH = path.join(BACKEND_ROOT, '.env');
-if (fs.existsSync(ENV_PATH)) {
-  for (const line of fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
-  }
-}
+require(path.join(BACKEND_ROOT, 'config', 'loadEnv'))();
 
-const { Sequelize, QueryTypes } = require('sequelize');
+const { QueryTypes } = require('sequelize');
+const connection = require(path.join(BACKEND_ROOT, 'db', 'connection'));
 const catalogVal = require(path.join(BACKEND_ROOT, 'services', 'catalog-validation'));
 const catalogPerf = require(path.join(BACKEND_ROOT, 'services', 'catalog-performance'));
 const spPerf = require(path.join(BACKEND_ROOT, 'services', 'smartphone-performance'));
@@ -65,24 +60,6 @@ function parseArgs(argv) {
   return args;
 }
 
-function createSequelize() {
-  const url = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL;
-  if (url) {
-    return new Sequelize(url, {
-      dialect: 'postgres',
-      logging: false,
-      dialectOptions: { ssl: { require: true, rejectUnauthorized: false } }
-    });
-  }
-  return new Sequelize(process.env.DB_NAME, process.env.DB_USER, process.env.DB_PASSWORD, {
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 5432),
-    dialect: process.env.DB_DIALECT || 'postgres',
-    logging: false,
-    dialectOptions: { ssl: { require: true, rejectUnauthorized: false } }
-  });
-}
-
 function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -112,7 +89,7 @@ async function main() {
 
   const compat = JSON.parse(fs.readFileSync(COMPAT_DATA_PATH, 'utf8'));
   const cond = JSON.parse(fs.readFileSync(COND_DATA_PATH, 'utf8'));
-  const db = createSequelize();
+  const db = await connection.connect({ skipModels: true });
 
   try {
     const q = (sql, replacements) => db.query(sql, { replacements, type: QueryTypes.SELECT });
@@ -365,7 +342,8 @@ async function main() {
       }
     }
 
-    // 6. Audit Track B Conditional Dataset (separated — confirm validator conflicts empirically!)
+    // 6. Audit Track B Conditional Dataset (applied ONLY when both --apply and --include-conditional are passed and validator passes 100%)
+    const condPlan = [];
     for (const item of cond.conditional_catalog_model_updates) {
       report.track_b_conditional.by_category[item.category_code] = (report.track_b_conditional.by_category[item.category_code] || 0) + 1;
       const cur = catById.get(String(item.model_id));
@@ -375,7 +353,8 @@ async function main() {
       }
       const curSpecs = typeof cur.specs_json === 'string' ? JSON.parse(cur.specs_json) : (cur.specs_json || {});
       const nextSpecs = { ...curSpecs, ...item.specs_patch };
-      if (deepEqual(curSpecs, nextSpecs)) {
+      const needsUpdate = !deepEqual(curSpecs, nextSpecs);
+      if (!needsUpdate) {
         report.track_b_conditional.already_applied += 1;
       } else {
         report.track_b_conditional.planned_if_approved += 1;
@@ -397,6 +376,9 @@ async function main() {
           verification_status: cur.verification_status
         });
         report.track_b_conditional.validator_unexpected_pass += 1;
+        if (args.includeConditional && needsUpdate) {
+          condPlan.push({ id: cur.id, nextSpecs });
+        }
       } catch (_) {
         report.track_b_conditional.validator_conflicts_confirmed += 1;
       }
@@ -412,6 +394,14 @@ async function main() {
         report.track_a.catalog_benchmark_inserts.errors.length;
       if (totalErrors > 0 || !report.track_a.sku_benchmark_scope_updates.gpu_pinned_verified) {
         console.error('ABORT: Validation errors detected in Track A.');
+        console.log(JSON.stringify(report, null, 2));
+        process.exit(1);
+      }
+      if (
+        args.includeConditional &&
+        (report.track_b_conditional.errors.length > 0 || report.track_b_conditional.validator_conflicts_confirmed > 0)
+      ) {
+        console.error('ABORT: Validation errors or validator conflicts detected in Track B.');
         console.log(JSON.stringify(report, null, 2));
         process.exit(1);
       }
@@ -459,6 +449,14 @@ async function main() {
             { replacements: row, transaction }
           );
         }
+        if (args.includeConditional) {
+          for (const u of condPlan) {
+            await db.query(
+              `UPDATE catalog_models SET specs_json = CAST(:specs AS jsonb) WHERE id = CAST(:id AS BIGINT)`,
+              { replacements: { id: u.id, specs: JSON.stringify(u.nextSpecs) }, transaction }
+            );
+          }
+        }
       });
     }
 
@@ -481,7 +479,7 @@ async function main() {
 
     console.log(JSON.stringify(report, null, 2));
   } finally {
-    await db.close();
+    await connection.close().catch(() => {});
   }
 }
 

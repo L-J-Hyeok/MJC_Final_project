@@ -46,69 +46,45 @@ router.delete('/profile',wrap(async(req,res)=>{
  v.object(req.body,['expected_version']);v.version(req.body.expected_version);const uid=req.session.user_id;
  await db().transaction(async t=>{const p=await lockedProfile(uid,t);if(p.version!==req.body.expected_version)throw v.fail('PROFILE_CHANGED',409);await increment(p,t,{common_json:{},smartphone_json:{},confirmed_at:null});await invalidate(uid,t);});res.status(204).end();
 }));
-async function variant(id,t,publicOnly=false){
- let gate='';
- if(publicOnly){
-  let pub=await publication.sql(db(),{transaction:t});
-  if(process.env.NODE_ENV==='test')pub=pub.replace('s.is_test IS FALSE','1=1');
-  gate=` AND ${pub}`;
+function parseJsonObject(val){
+ if(!val)return {};
+ if(typeof val==='string'){
+  try{const parsed=JSON.parse(val);return parsed&&typeof parsed==='object'?parsed:{};}catch{return {};}
  }
- const rows=await db().query(`SELECT NULLIF(CONCAT('', v.id), '') id, NULLIF(CONCAT('', s.id), '') smartphone_id, s.brand,s.model_name,s.domestic_model_number,s.released_on_kr,v.storage_gb,v.ram_gb,v.color,(s.verified AND v.verified) verified,s.is_test FROM smartphone_variants v JOIN smartphones s ON s.id=v.smartphone_id WHERE v.id=:id`+gate,{replacements:{id},type:QueryTypes.SELECT,transaction:t});
- return rows[0]||null;
+ return typeof val==='object'?val:{};
 }
 
-async function catalogVariant(ref,t,publicOnly=false){
- if(!ref||(!ref.sku_id&&!ref.model_id&&!ref.catalog_sku_id&&!ref.catalog_model_id))return null;
- const skuId=ref.sku_id||ref.catalog_sku_id||null;
- const modelId=ref.model_id||ref.catalog_model_id||null;
- const pubGate=publicOnly
-  ?` AND m.publication_status='public' AND m.verification_status='verified'${process.env.NODE_ENV==='test'?'':' AND m.is_test IS FALSE'}`
-  :'';
- if(skuId){
-  const rows=await db().query(`
-   SELECT NULLIF(CONCAT('', k.id), '') sku_id, NULLIF(CONCAT('', m.id), '') model_id, m.category_code, m.brand, m.model_name, m.model_number,
-          m.released_on, m.weight_g AS model_weight_g, m.specs_json, k.sku_code, k.storage_gb, k.ram_gb, k.color, k.connectivity,
-          k.options_json, NULLIF(CONCAT('', k.price_group_id), '') price_group_id,
-          (m.verification_status='verified' AND k.verification_status='verified') verified
-   FROM catalog_skus k JOIN catalog_models m ON m.id=k.model_id
-   WHERE k.id=:skuId${pubGate}${publicOnly?" AND k.publication_status='public' AND k.verification_status='verified'":''}
-  `,{replacements:{skuId},type:QueryTypes.SELECT,transaction:t});
-  const r=rows[0]||null;
-  if(!r)return null;
-  if(modelId&&String(r.model_id)!==String(modelId))return null;
-  if(ref.category&&r.category_code!==ref.category)return null;
-  const specs=typeof r.specs_json==='string'?JSON.parse(r.specs_json):(r.specs_json||{});
-  const opts=typeof r.options_json==='string'?JSON.parse(r.options_json):(r.options_json||{});
-  return {
-   category:r.category_code,
-   model_id:String(r.model_id),
-   sku_id:String(r.sku_id),
-   sku_code:r.sku_code,
-   brand:r.brand,
-   model_name:r.model_name,
-   model_number:r.model_number,
-   released_on:r.released_on||null,
-   storage_gb:r.storage_gb==null?null:Number(r.storage_gb),
-   ram_gb:r.ram_gb==null?null:Number(r.ram_gb),
-   color:r.color||null,
-   connectivity:r.connectivity||null,
-   weight_g:opts.weight_g!=null?Number(opts.weight_g):(r.model_weight_g!=null?Number(r.model_weight_g):null),
-   specifications:specs,
-   options:opts,
-   verified:Boolean(r.verified)
-  };
- }
- const rows=await db().query(`
-  SELECT NULLIF(CONCAT('', m.id), '') model_id, m.category_code, m.brand, m.model_name, m.model_number,
-         m.released_on, m.weight_g AS model_weight_g, m.specs_json,
-         (m.verification_status='verified') verified
-  FROM catalog_models m
-  WHERE m.id=:modelId${pubGate}
- `,{replacements:{modelId},type:QueryTypes.SELECT,transaction:t});
- const r=rows[0]||null;
+function formatCatalogSkuRow(r,ref){
  if(!r)return null;
- if(ref.category&&r.category_code!==ref.category)return null;
- const specs=typeof r.specs_json==='string'?JSON.parse(r.specs_json):(r.specs_json||{});
+ const modelId=ref?.model_id||ref?.catalog_model_id||null;
+ if(modelId&&String(r.model_id)!==String(modelId))return null;
+ if(ref?.category&&r.category_code!==ref.category)return null;
+ const specs=parseJsonObject(r.specs_json);
+ const opts=parseJsonObject(r.options_json);
+ return {
+  category:r.category_code,
+  model_id:String(r.model_id),
+  sku_id:String(r.sku_id),
+  sku_code:r.sku_code,
+  brand:r.brand,
+  model_name:r.model_name,
+  model_number:r.model_number,
+  released_on:r.released_on||null,
+  storage_gb:r.storage_gb==null?null:Number(r.storage_gb),
+  ram_gb:r.ram_gb==null?null:Number(r.ram_gb),
+  color:r.color||null,
+  connectivity:r.connectivity||null,
+  weight_g:opts.weight_g!=null?Number(opts.weight_g):(r.model_weight_g!=null?Number(r.model_weight_g):null),
+  specifications:specs,
+  options:opts,
+  verified:Boolean(r.verified)
+ };
+}
+
+function formatCatalogModelRow(r,ref){
+ if(!r)return null;
+ if(ref?.category&&r.category_code!==ref.category)return null;
+ const specs=parseJsonObject(r.specs_json);
  return {
   category:r.category_code,
   model_id:String(r.model_id),
@@ -127,6 +103,82 @@ async function catalogVariant(ref,t,publicOnly=false){
   options:{},
   verified:Boolean(r.verified)
  };
+}
+
+async function variant(id,t,publicOnly=false){
+ let gate='';
+ if(publicOnly){
+  let pub=await publication.sql(db(),{transaction:t});
+  if(process.env.NODE_ENV==='test')pub=pub.replace('s.is_test IS FALSE','1=1');
+  gate=` AND ${pub}`;
+ }
+ const rows=await db().query(`SELECT NULLIF(CONCAT('', v.id), '') id, NULLIF(CONCAT('', s.id), '') smartphone_id, s.brand,s.model_name,s.domestic_model_number,s.released_on_kr,v.storage_gb,v.ram_gb,v.color,(s.verified AND v.verified) verified,s.is_test FROM smartphone_variants v JOIN smartphones s ON s.id=v.smartphone_id WHERE v.id=:id`+gate,{replacements:{id},type:QueryTypes.SELECT,transaction:t});
+ return rows[0]||null;
+}
+
+async function variantsByIds(ids,t){
+ const map=new Map();
+ if(!ids.length)return map;
+ const rows=await db().query(`SELECT NULLIF(CONCAT('', v.id), '') id, NULLIF(CONCAT('', s.id), '') smartphone_id, s.brand,s.model_name,s.domestic_model_number,s.released_on_kr,v.storage_gb,v.ram_gb,v.color,(s.verified AND v.verified) verified,s.is_test FROM smartphone_variants v JOIN smartphones s ON s.id=v.smartphone_id WHERE v.id IN (:ids)`,{replacements:{ids},type:QueryTypes.SELECT,transaction:t});
+ for(const r of rows)map.set(String(r.id),r);
+ return map;
+}
+
+async function catalogSkusByIds(skuIds,t){
+ const map=new Map();
+ if(!skuIds.length)return map;
+ const rows=await db().query(`
+  SELECT NULLIF(CONCAT('', k.id), '') sku_id, NULLIF(CONCAT('', m.id), '') model_id, m.category_code, m.brand, m.model_name, m.model_number,
+         m.released_on, m.weight_g AS model_weight_g, m.specs_json, k.sku_code, k.storage_gb, k.ram_gb, k.color, k.connectivity,
+         k.options_json, NULLIF(CONCAT('', k.price_group_id), '') price_group_id,
+         (m.verification_status='verified' AND k.verification_status='verified') verified
+  FROM catalog_skus k JOIN catalog_models m ON m.id=k.model_id
+  WHERE k.id IN (:skuIds)
+ `,{replacements:{skuIds},type:QueryTypes.SELECT,transaction:t});
+ for(const r of rows)map.set(String(r.sku_id),r);
+ return map;
+}
+
+async function catalogModelsByIds(modelIds,t){
+ const map=new Map();
+ if(!modelIds.length)return map;
+ const rows=await db().query(`
+  SELECT NULLIF(CONCAT('', m.id), '') model_id, m.category_code, m.brand, m.model_name, m.model_number,
+         m.released_on, m.weight_g AS model_weight_g, m.specs_json,
+         (m.verification_status='verified') verified
+  FROM catalog_models m
+  WHERE m.id IN (:modelIds)
+ `,{replacements:{modelIds},type:QueryTypes.SELECT,transaction:t});
+ for(const r of rows)map.set(String(r.model_id),r);
+ return map;
+}
+
+async function catalogVariant(ref,t,publicOnly=false){
+ if(!ref||(!ref.sku_id&&!ref.model_id&&!ref.catalog_sku_id&&!ref.catalog_model_id))return null;
+ const skuId=ref.sku_id||ref.catalog_sku_id||null;
+ const modelId=ref.model_id||ref.catalog_model_id||null;
+ const pubGate=publicOnly
+  ?` AND m.publication_status='public' AND m.verification_status='verified'${process.env.NODE_ENV==='test'?'':' AND m.is_test IS FALSE'}`
+  :'';
+ if(skuId){
+  const rows=await db().query(`
+   SELECT NULLIF(CONCAT('', k.id), '') sku_id, NULLIF(CONCAT('', m.id), '') model_id, m.category_code, m.brand, m.model_name, m.model_number,
+          m.released_on, m.weight_g AS model_weight_g, m.specs_json, k.sku_code, k.storage_gb, k.ram_gb, k.color, k.connectivity,
+          k.options_json, NULLIF(CONCAT('', k.price_group_id), '') price_group_id,
+          (m.verification_status='verified' AND k.verification_status='verified') verified
+   FROM catalog_skus k JOIN catalog_models m ON m.id=k.model_id
+   WHERE k.id=:skuId${pubGate}${publicOnly?" AND k.publication_status='public' AND k.verification_status='verified'":''}
+  `,{replacements:{skuId},type:QueryTypes.SELECT,transaction:t});
+  return formatCatalogSkuRow(rows[0]||null,ref);
+ }
+ const rows=await db().query(`
+  SELECT NULLIF(CONCAT('', m.id), '') model_id, m.category_code, m.brand, m.model_name, m.model_number,
+         m.released_on, m.weight_g AS model_weight_g, m.specs_json,
+         (m.verification_status='verified') verified
+  FROM catalog_models m
+  WHERE m.id=:modelId${pubGate}
+ `,{replacements:{modelId},type:QueryTypes.SELECT,transaction:t});
+ return formatCatalogModelRow(rows[0]||null,ref);
 }
 
 async function resolveDeviceInput(input,t){
@@ -157,11 +209,19 @@ async function resolveDeviceInput(input,t){
  };
 }
 
-async function deviceView(row,t){
- const x=row.toJSON();
+function resolvePreloadedCatalogVariant(ref,preloaded){
+ if(!ref||(!ref.sku_id&&!ref.model_id&&!ref.catalog_sku_id&&!ref.catalog_model_id))return null;
+ const skuId=ref.sku_id||ref.catalog_sku_id||null;
+ const modelId=ref.model_id||ref.catalog_model_id||null;
+ if(skuId)return formatCatalogSkuRow(preloaded.catalogSkus.get(String(skuId))||null,ref);
+ return formatCatalogModelRow(preloaded.catalogModels.get(String(modelId))||null,ref);
+}
+
+async function deviceView(row,t,preloaded=null){
+ const x=typeof row.toJSON==='function'?row.toJSON():{...row};
  delete x.user_id;
  x.id=String(x.id);
- x.variant_id=x.variant_id===null?null:String(x.variant_id);
+ x.variant_id=x.variant_id===null||x.variant_id===undefined?null:String(x.variant_id);
  const rawSpecs=x.manual_specs_json&&typeof x.manual_specs_json==='object'?{...x.manual_specs_json}:null;
  const catCategory=rawSpecs?._catalog_category||rawSpecs?._catalog_ref?.category||null;
  const catRef=rawSpecs?._catalog_ref||null;
@@ -181,11 +241,11 @@ async function deviceView(row,t){
   x.source='catalog';
   x.manual_specs_verified=false;
   x.compatibility_verified=false;
-  x.product=await variant(x.variant_id,t);
+  x.product=preloaded?(preloaded.variants.get(x.variant_id)||null):await variant(x.variant_id,t);
   return x;
  }
  if(catRef){
-  const catProd=await catalogVariant(catRef,t,false);
+  const catProd=preloaded?resolvePreloadedCatalogVariant(catRef,preloaded):await catalogVariant(catRef,t,false);
   x.source='catalog';
   x.catalog_model_id=catRef.model_id||null;
   x.catalog_sku_id=catRef.sku_id||null;
@@ -213,6 +273,33 @@ async function deviceView(row,t){
  return x;
 }
 
+async function deviceViews(rows,t){
+ if(!rows||!rows.length)return [];
+ const variantIdSet=new Set();
+ const catalogSkuIdSet=new Set();
+ const catalogModelIdSet=new Set();
+ const plainRows=rows.map(r=>typeof r.toJSON==='function'?r.toJSON():{...r});
+ for(const raw of plainRows){
+  if(raw.variant_id!==null&&raw.variant_id!==undefined){
+   variantIdSet.add(String(raw.variant_id));
+   continue;
+  }
+  const catRef=raw.manual_specs_json&&typeof raw.manual_specs_json==='object'?raw.manual_specs_json._catalog_ref:null;
+  if(!catRef)continue;
+  const skuId=catRef.sku_id||catRef.catalog_sku_id||null;
+  const modelId=catRef.model_id||catRef.catalog_model_id||null;
+  if(skuId)catalogSkuIdSet.add(String(skuId));
+  else if(modelId)catalogModelIdSet.add(String(modelId));
+ }
+ const [variants,catalogSkus,catalogModels]=await Promise.all([
+  variantsByIds([...variantIdSet],t),
+  catalogSkusByIds([...catalogSkuIdSet],t),
+  catalogModelsByIds([...catalogModelIdSet],t)
+ ]);
+ const preloaded={variants,catalogSkus,catalogModels};
+ return Promise.all(plainRows.map(raw=>deviceView(raw,t,preloaded)));
+}
+
 router.get('/owned-device-options',wrap(async(req,res)=>{
  const p=v.pagination(req.query,true);
  const cat=p.category==='watch'?'smartwatch':p.category;
@@ -237,7 +324,7 @@ router.get('/owned-device-options',wrap(async(req,res)=>{
 }));
 router.get('/owned-devices',wrap(async(req,res)=>{
  const p=v.pagination(req.query);const rows=await db().models.owned_devices.findAll({where:{user_id:req.session.user_id,id:{[Op.gt]:p.cursor}},order:[['id','ASC']],limit:p.limit+1});
- const data=await Promise.all(rows.slice(0,p.limit).map(x=>deviceView(x)));res.json({data,next_cursor:rows.length>p.limit?data[data.length-1].id:null});
+ const data=await deviceViews(rows.slice(0,p.limit));res.json({data,next_cursor:rows.length>p.limit?data[data.length-1].id:null});
 }));
 router.post('/owned-devices',wrap(async(req,res)=>{
  const rawInput=v.device(req.body),uid=req.session.user_id;
@@ -279,6 +366,7 @@ router.delete('/owned-devices/:id',wrap(async(req,res)=>{
 router.stripInternalSmartphoneKeys=stripInternalSmartphoneKeys;
 router.mergeInternalSmartphoneKeys=mergeInternalSmartphoneKeys;
 router.deviceView=deviceView;
+router.deviceViews=deviceViews;
 router.catalogVariant=catalogVariant;
 router.resolveDeviceInput=resolveDeviceInput;
 module.exports=router;

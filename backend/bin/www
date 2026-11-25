@@ -29,10 +29,30 @@ var server = http.createServer(app);
 server.on('error', onError);
 server.on('listening', onListening);
 
+var HOUSEKEEPING_INTERVAL_MS = 15 * 60 * 1000;
+var housekeepingTimer = null;
+
+function runHousekeeping() {
+  return Promise.all([
+    require('../routes/recommendations').cleanupStaleProcessing().catch(function (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn('[housekeeping] cleanupStaleProcessing failed:', err && (err.code || err.message) || 'UNKNOWN');
+      }
+    }),
+    require('../auth/store').pruneExpiredSessions().catch(function (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn('[housekeeping] pruneExpiredSessions failed:', err && (err.code || err.message) || 'UNKNOWN');
+      }
+    })
+  ]);
+}
+
 // DB 연결 실패 시 HTTP 서버를 열지 않는다. 스키마 자동 생성은 하지 않는다.
 database.connect().then(function () {
-  return require('../routes/recommendations').cleanupStaleProcessing().catch(function () {});
+  return runHousekeeping();
 }).then(function () {
+  housekeepingTimer = setInterval(runHousekeeping, HOUSEKEEPING_INTERVAL_MS);
+  if (typeof housekeepingTimer.unref === 'function') housekeepingTimer.unref();
   server.listen(port);
 }).catch(function (error) {
   console.error(database.publicCode(error));
@@ -41,9 +61,21 @@ database.connect().then(function () {
 }).catch(function () { process.exitCode = 1; });
 
 function shutdown() {
+  if (housekeepingTimer) {
+    clearInterval(housekeepingTimer);
+    housekeepingTimer = null;
+  }
+  var forceTimer = setTimeout(function () {
+    database.close().catch(function () {}).finally(function () {
+      process.exit(process.exitCode || 0);
+    });
+  }, 8000);
+  if (typeof forceTimer.unref === 'function') forceTimer.unref();
   server.close(function () {
+    clearTimeout(forceTimer);
     database.close().catch(function () { process.exitCode = 1; });
   });
+  if (typeof server.closeIdleConnections === 'function') server.closeIdleConnections();
 }
 process.once('SIGINT', shutdown);
 process.once('SIGTERM', shutdown);
