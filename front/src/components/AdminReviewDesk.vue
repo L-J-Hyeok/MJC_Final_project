@@ -35,7 +35,7 @@
         <label>관리자 결정<select :value="filters.admin_status" :disabled="busy" @change="filter({ admin_status: $event.target.value })">
           <option value="all">전체 결정</option><option v-for="(label, value) in decisions" :key="value" :value="value">{{ label }}</option>
         </select></label>
-        <v-btn size="small" type="submit" variant="tonal" :disabled="busy">검색</v-btn>
+        <v-btn size="small" class="review-search-btn" type="submit" variant="tonal" :disabled="busy">검색</v-btn>
       </form>
       <p v-if="loading" class="report-note" role="status">후보를 불러오는 중입니다.</p>
       <p v-else-if="!items.length" class="report-note">선택한 조건에 해당하는 후보가 없습니다.</p>
@@ -98,10 +98,13 @@
             :disabled="!canMutate || busy" @input="emit('update:reason', $event.target.value)" />
           <p v-if="!canMutate" class="report-note">이 환경에서는 검수 결정을 저장할 수 없습니다.</p>
           <p v-else-if="!canApprove" class="report-note">공식 근거가 확인되고 중복 조건을 통과해야 승인할 수 있습니다.</p>
+          <p v-if="canMutate && reasonTooShort" class="report-note decision-hint" role="status">
+            {{ canApprove ? '검수 사유를 2자 이상 입력하면 후보 승인·보류·반려를 선택할 수 있습니다.' : '검수 사유를 2자 이상 입력하면 보류·반려를 선택할 수 있습니다.' }}
+          </p>
           <div class="decision-actions">
-            <v-btn size="small" color="primary" variant="tonal" :disabled="busy || !canApprove || reasonTooShort" @click="emit('decide', 'approve')">후보 승인</v-btn>
-            <v-btn size="small" variant="outlined" :disabled="busy || !canMutate || reasonTooShort" @click="emit('decide', 'hold')">보류</v-btn>
-            <v-btn size="small" variant="outlined" :disabled="busy || !canMutate || reasonTooShort" @click="emit('decide', 'reject')">반려</v-btn>
+            <v-btn size="small" class="decision-btn decision-btn--primary" variant="flat" :disabled="busy || !canApprove || reasonTooShort" @click="emit('decide', 'approve')">후보 승인</v-btn>
+            <v-btn size="small" class="decision-btn decision-btn--secondary" variant="outlined" :disabled="busy || !canMutate || reasonTooShort" @click="emit('decide', 'hold')">보류</v-btn>
+            <v-btn size="small" class="decision-btn decision-btn--secondary" variant="outlined" :disabled="busy || !canMutate || reasonTooShort" @click="emit('decide', 'reject')">반려</v-btn>
           </div>
         </section>
         <section>
@@ -111,7 +114,7 @@
           <p v-if="selected.registration?.status === 'registered' && selected.registration.inserted_id">
             등록 번호 #{{ selected.registration.inserted_id }} · {{ dateTime(selected.registration.registered_at) }}
           </p>
-          <v-btn v-if="canRegister && !offline" size="small" color="primary" variant="tonal" :disabled="busy || !canMutate" @click="emit('register')">비공개로 등록</v-btn>
+          <v-btn v-if="canRegister && !offline" size="small" class="decision-btn decision-btn--primary" variant="flat" :disabled="busy || !canMutate" @click="emit('register')">비공개로 등록</v-btn>
           <details class="case-history">
             <summary>검수 이력 {{ selected.admin_review?.history?.length || 0 }}건</summary>
             <ul v-if="selected.admin_review?.history?.length">
@@ -300,6 +303,50 @@ async function backToQueue() {
 .review-sources { display:flex; flex-wrap:wrap; gap:8px; list-style:none; margin:8px 0 0; padding:0; }
 .case-actions textarea { resize:vertical; margin:5px 0; }
 .case-actions .v-btn,.case-history { margin-top:8px; }
+.decision-hint { margin-top:4px; color:var(--acc,var(--blue)) !important; font-weight:600; }
+.review-search-btn {
+  background: var(--a15, rgba(0, 150, 255, 0.16)) !important;
+  color: var(--text, var(--ink)) !important;
+  border: 1px solid var(--a40, rgba(0, 150, 255, 0.36)) !important;
+}
+.decision-btn {
+  min-height: 36px !important;
+  padding-inline: 14px !important;
+  font-weight: 700 !important;
+}
+.decision-btn--primary {
+  background: var(--acc, #0077ff) !important;
+  color: #ffffff !important;
+  border: 1px solid transparent !important;
+}
+.decision-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.decision-btn--primary:disabled {
+  background: var(--fill2, rgba(148, 163, 184, 0.18)) !important;
+  color: var(--text, var(--ink)) !important;
+  border: 1px solid var(--line2, rgba(148, 163, 184, 0.34)) !important;
+  opacity: 0.58 !important;
+}
+.decision-btn--secondary {
+  background: var(--fill, rgba(148, 163, 184, 0.08)) !important;
+  color: var(--text, var(--ink)) !important;
+  border-color: var(--line2, rgba(148, 163, 184, 0.34)) !important;
+}
+.decision-btn--secondary:hover:not(:disabled) {
+  border-color: var(--acc, #0077ff) !important;
+  background: var(--a08, rgba(0, 150, 255, 0.1)) !important;
+}
+.decision-btn--secondary:disabled {
+  color: var(--text, var(--ink)) !important;
+  border-color: var(--line, rgba(148, 163, 184, 0.24)) !important;
+  opacity: 0.5 !important;
+}
+.decision-btn:focus-visible,
+.review-search-btn:focus-visible {
+  outline: 2px solid var(--acc, #0077ff) !important;
+  outline-offset: 2px !important;
+}
 .case-history summary { cursor:pointer; font-size:13px; font-weight:650; }
 .case-history li { margin-top:8px; font-size:12px; }
 @media (max-width:1000px) { .review-search { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -81,12 +81,14 @@
             <li v-for="post in visibleRows" :key="post.id">
               <router-link :to="board.path + '/' + post.id" class="story-row">
                 <span class="story-topic">{{ board.categories[post.category] }}</span>
-                <div class="story-content">
+                <div class="story-content" :class="{ 'has-photo': post.photos?.length }">
+                  <div class="story-text">
+                    <h3>
+                      {{ post.title }}
+                    </h3>
+                    <p>{{ post.excerpt }}</p>
+                  </div>
                   <img v-if="post.photos?.length" class="story-photo" :src="post.photos[0].src" :alt="post.title + ' 대표 사진'" loading="lazy" @error="$event.target.alt='사진을 불러오지 못했습니다.'" />
-                  <h3>
-                    {{ post.title }}
-                  </h3>
-                  <p>{{ post.excerpt }}</p>
                 </div>
                 <div class="story-meta">
                   <span class="story-author">{{ post.author_name || '작성자 정보 없음' }}</span>
@@ -188,8 +190,10 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
 </script>
 
 <style scoped>
-.story-photo { float:right; width:88px; height:76px; object-fit:cover; margin:0 0 8px 12px; border-radius:9px; background:var(--card); max-width:30%; }
-.device-hashtag{color:var(--acc);font-weight:650;overflow-wrap:anywhere}.device-hashtag:hover{text-decoration:underline}
+.story-content.has-photo { display:grid; grid-template-columns:minmax(0,1fr) 84px; gap:4px 14px; align-items:center; }
+.story-text { min-width:0; }
+.story-photo { width:84px; height:64px; object-fit:contain; padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--fill,var(--card)); display:block; }
+.device-hashtag{display:inline-block;margin:0 0 4px;color:var(--acc);font-weight:650;overflow-wrap:anywhere}.device-hashtag:hover{text-decoration:underline}
 .article-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:24px}.article-layout.has-device{grid-template-columns:minmax(0,1fr) 300px}.article-main{min-width:0}.story-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.article-meta{flex-wrap:wrap}
 @media(max-width:850px){.article-layout.has-device{grid-template-columns:minmax(0,1fr)}}
 .editorial { max-width:1240px; padding-top:36px; padding-bottom:80px; }

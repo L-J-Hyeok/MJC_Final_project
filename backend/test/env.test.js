@@ -20,3 +20,26 @@ test('DB 환경 파일: 환경 우선·인용부호·DB 키만 허용·누락·�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('커뮤니티 사진 선택 키 로딩·환경 우선·미허용 키 차단', function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mvp-env-photo-test-'));
+  var file = path.join(dir, '.env');
+  try {
+    fs.writeFileSync(
+      file,
+      'COMMUNITY_PHOTOS_ENABLED=true\r\n' +
+      'SUPABASE_URL=https://example.invalid\r\n' +
+      'SUPABASE_SERVICE_ROLE_KEY=dummy-service-key\r\n' +
+      'UNALLOWED_STORAGE_KEY=blocked\r\n'
+    );
+    var env = { COMMUNITY_PHOTOS_ENABLED: 'false' };
+    loadEnv(file, env);
+    assert.deepEqual(env, {
+      COMMUNITY_PHOTOS_ENABLED: 'false',
+      SUPABASE_URL: 'https://example.invalid',
+      SUPABASE_SERVICE_ROLE_KEY: 'dummy-service-key'
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
