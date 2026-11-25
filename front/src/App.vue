@@ -439,27 +439,6 @@
     </header>
 
     <v-main>
-      <div
-        v-if="!isFullBleed && !isAdminWorkspace && route.path !== boards.notices.path && activeAnnouncement && !announcementDismissed"
-        class="site-announcement-bar"
-        :class="`is-${activeAnnouncement.level || 'info'}`"
-        role="status"
-      >
-        <div class="site-announcement-bar__inner section-wrap">
-          <span class="site-announcement-bar__badge">{{ announcementLevelLabel(activeAnnouncement.level) }}</span>
-          <strong class="site-announcement-bar__title">{{ activeAnnouncement.title }}</strong>
-          <span class="site-announcement-bar__body">{{ activeAnnouncement.body }}</span>
-          <router-link to="/notices" class="announcement-link">공지사항</router-link>
-          <button
-            type="button"
-            class="site-announcement-bar__close"
-            aria-label="공지 닫기"
-            @click="announcementDismissed = true"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
       <p v-if="logoutError" class="auth-error section-wrap" role="alert">{{ logoutError }}</p>
       <div id="main-content" tabindex="-1">
         <StatusPanel
@@ -532,8 +511,6 @@ const accountPinned = ref(false)
 const accountDropdownRef = ref(null)
 const renderError = ref(false)
 const publicAnnouncements = ref([])
-const activeAnnouncement = ref(null)
-const announcementDismissed = ref(false)
 
 function announcementLevelLabel(level) {
   if (level === 'maintenance') return '점검'
@@ -546,13 +523,8 @@ async function loadPublicAnnouncement() {
     const res = await fetchPublicAnnouncements()
     const items = Array.isArray(res?.data) ? res.data.filter((item) => item && item.title) : []
     publicAnnouncements.value = items
-    const next = items[0] || null
-    if (!next || next.id !== activeAnnouncement.value?.id) {
-      announcementDismissed.value = false
-    }
-    activeAnnouncement.value = next
   } catch {
-    // Non-critical public announcement banner
+    // Non-critical home announcement ticker
   }
 }
 
@@ -862,7 +834,6 @@ onErrorCaptured(() => {
   font-size: 14px;
   white-space: nowrap;
 }
-.announcement-link { white-space:nowrap; text-decoration:underline; font-size:12px; }
 
 .desktop-nav__link {
   display: inline-flex;
@@ -1344,55 +1315,6 @@ onErrorCaptured(() => {
   padding-bottom: 10px;
 }
 
-.site-announcement-bar {
-  background: var(--fill, #eef4ff);
-  border-bottom: 1px solid var(--line, rgba(148, 163, 184, 0.28));
-  color: var(--text, #0f172a);
-  font-size: 13px;
-}
-.site-announcement-bar.is-notice {
-  background: color-mix(in srgb, var(--acc, #2563eb) 10%, var(--bg, #ffffff));
-}
-.site-announcement-bar.is-maintenance {
-  background: rgba(245, 158, 11, 0.14);
-}
-.site-announcement-bar__inner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  flex-wrap: wrap;
-}
-.site-announcement-bar__badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  background: var(--acc, #2563eb);
-  color: #ffffff;
-}
-.site-announcement-bar.is-maintenance .site-announcement-bar__badge {
-  background: #d97706;
-}
-.site-announcement-bar__title {
-  font-weight: 700;
-}
-.site-announcement-bar__body {
-  color: var(--text2, #475569);
-  flex: 1 1 200px;
-}
-.site-announcement-bar__close {
-  border: 0;
-  background: transparent;
-  color: var(--mute, #64748b);
-  cursor: pointer;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-
 /* 메인페이지 네비바 하단 공지사항 티커 (오른쪽 → 왼쪽 순차 스크롤) */
 .home-notice-ticker {
   border-top: 1px solid var(--divider);
@@ -1584,19 +1506,6 @@ onErrorCaptured(() => {
 }
 
 @media (max-width: 700px) {
-  .site-announcement-bar__inner {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 7px;
-  }
-
-  .site-announcement-bar__title {
-    overflow-wrap: anywhere;
-  }
-
-  .site-announcement-bar__body {
-    display: none;
-  }
 
   .site-footer__inner {
     grid-template-columns: minmax(0, 1fr);

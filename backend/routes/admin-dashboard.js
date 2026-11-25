@@ -33,6 +33,7 @@ function createPublicAnnouncementsRouter(options = {}) {
   const posts = options.editorialStore || editorial;
   const storage = createStorage(getDb);
   const details = require('../services/community-details').createDetails(getDb);
+  const news = require('../services/news-metadata').createNewsMetadata(getDb);
   router.get('/navigation-settings', wrap(async (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ data: options.menuFile ? await readMenu(options.menuFile) : await storage.readMenu() });
   }));
@@ -42,11 +43,11 @@ function createPublicAnnouncementsRouter(options = {}) {
   }));
   router.get('/editorial/:channel', wrap(async (req, res) => {
     const rows = await posts.list(req.params.channel);
-    res.set('Cache-Control', 'no-store').json({ data: req.params.channel === 'community' && !options.editorialStore ? await details.decorate(rows,req.session?.user_id) : rows });
+    res.set('Cache-Control', 'no-store').json({ data: req.params.channel === 'community' && !options.editorialStore ? await details.decorate(rows,req.session?.user_id) : req.params.channel === 'news' && !options.editorialStore ? await news.decorate(rows) : rows });
   }));
   router.get('/editorial/:channel/:id', wrap(async (req, res) => {
     const row = await posts.detail(req.params.channel, req.params.id);
-    res.set('Cache-Control', 'no-store').json({ data: req.params.channel === 'community' && !options.editorialStore ? (await details.decorate([row],req.session?.user_id))[0] : row });
+    res.set('Cache-Control', 'no-store').json({ data: req.params.channel === 'community' && !options.editorialStore ? (await details.decorate([row],req.session?.user_id))[0] : req.params.channel === 'news' && !options.editorialStore ? (await news.decorate([row]))[0] : row });
   }));
   return router;
 }

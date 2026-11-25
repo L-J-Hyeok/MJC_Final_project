@@ -1,0 +1,65 @@
+{
+  "smartphone": {
+    "url": "/images/news/smartphone.jpg",
+    "title": "File:Smartphone and coffee (Unsplash).jpg",
+    "author": "Maliha Mannan maliha",
+    "source": "https://commons.wikimedia.org/wiki/File:Smartphone_and_coffee_(Unsplash).jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  },
+  "laptop": {
+    "url": "/images/news/laptop.jpg",
+    "title": "File:Half closed laptop (Unsplash).jpg",
+    "author": "Thom thomweerd",
+    "source": "https://commons.wikimedia.org/wiki/File:Half_closed_laptop_(Unsplash).jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  },
+  "tablet": {
+    "url": "/images/news/tablet.jpg",
+    "title": "File:Ipad and mac (Unsplash).jpg",
+    "author": "William Iven firmbee",
+    "source": "https://commons.wikimedia.org/wiki/File:Ipad_and_mac_(Unsplash).jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  },
+  "smartwatch": {
+    "url": "/images/news/smartwatch.jpg",
+    "title": "File:Smartwatch-828786.jpg",
+    "author": "Crew",
+    "source": "https://commons.wikimedia.org/wiki/File:Smartwatch-828786.jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  },
+  "pc": {
+    "url": "/images/news/pc.jpg",
+    "title": "File:Computer motherboard 2.jpg",
+    "author": "Kurt Kaiser",
+    "source": "https://commons.wikimedia.org/wiki/File:Computer_motherboard_2.jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  },
+  "earbuds": {
+    "url": "/images/news/earbuds.jpg",
+    "title": "File:Headphones and smartphone (Unsplash).jpg",
+    "author": "wu yi takeshi2",
+    "source": "https://commons.wikimedia.org/wiki/File:Headphones_and_smartphone_(Unsplash).jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  },
+  "speaker": {
+    "url": "/images/news/speaker.jpg",
+    "title": "File:Headphones on a loudspeaker (Unsplash).jpg",
+    "author": "Alphacolor 13 duck58cth",
+    "source": "https://commons.wikimedia.org/wiki/File:Headphones_on_a_loudspeaker_(Unsplash).jpg",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "kind": "illustrative"
+  }
+}

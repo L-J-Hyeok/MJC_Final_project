@@ -245,15 +245,15 @@ test("device references validate table/category/variant namespaces, current publ
     variant_id: "17",
   });
   assert.deepEqual(phone.info_route, {
-    path: "/compare",
-    query: { category: "smartphone", variants: "17" },
+    path: "/products/smartphone/8",
+    query: { variant: "17" },
   });
   await s.saveDevice(id, { category: "speaker", model_id: "17" }, {});
   assert.equal(f.device.catalog_model_id, "17");
   const [decorated] = await s.decorate([f.post], "8");
   assert.deepEqual(decorated.related_device.info_route, {
-    path: "/compare",
-    query: { category: "speaker", model_id: "17" },
+    path: "/products/speaker/17",
+    query: {},
   });
   f.catalogPublic = false;
   assert.equal((await s.decorate([f.post], "8"))[0].related_device, null);

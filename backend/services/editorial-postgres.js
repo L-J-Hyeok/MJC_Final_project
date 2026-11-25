@@ -7,8 +7,9 @@ const uuid = (v) =>
   typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const visible = "active=true AND hidden=false AND deleted_at IS NULL";
-function createStore(getDb = () => connection.getDatabase()) {
+function createStore(getDb = () => connection.getDatabase(), options = {}) {
   const details = require("./community-details").createDetails(getDb);
+  const photos = options.photos || require('./community-photos').createPhotos(getDb);
   const query = async (sql, values = {}, transaction) => {
     const [rows] = await getDb().query(sql, {
       replacements: values,
@@ -68,17 +69,17 @@ function createStore(getDb = () => connection.getDatabase()) {
         } ORDER BY published_at DESC NULLS LAST,created_at DESC`,
         { c }
       );
-      return admin ? rows : rows.map(dto);
+      return c === 'community' ? photos.decorate(admin ? rows : rows.map(dto),admin) : admin ? rows : rows.map(dto);
     },
-    async detail(c, id) {
+    async detail(c, id, {admin=false}={}) {
       identity(id);
       channel(c);
       const [r] = await query(
-        `SELECT * FROM public.editorial_posts WHERE channel=:c AND id=:id AND ${visible}`,
+        `SELECT * FROM public.editorial_posts WHERE channel=:c AND id=:id ${admin?'':`AND ${visible}`}`,
         { c, id }
       );
       if (!r) throw policy.fail("NOT_FOUND", 404);
-      return dto(r);
+      return c === 'community' ? (await photos.decorate([admin?r:dto(r)],admin))[0] : dto(r);
     },
     save(c, input, id, uid = null) {
       channel(c);
@@ -97,7 +98,12 @@ function createStore(getDb = () => connection.getDatabase()) {
           t
         );
         if (id) {
-          await post(c, id, t, true);
+          const previous = await post(c, id, t, true);
+          if(c==='community' && previous.author_id!=null)throw policy.fail('FORBIDDEN',403);
+          if (c === 'news' && previous.source_url !== f.source_url) {
+            const [state] = await query("SELECT to_regclass('public.editorial_news_metadata') IS NOT NULL AS ready", {}, t);
+            if (state.ready) await query('DELETE FROM public.editorial_news_metadata WHERE post_id=:id', { id }, t);
+          }
           const [r] = await query(
             "UPDATE public.editorial_posts SET title=:title,body=:body,category=:category,active=:active,source_url=:source_url,updated_at=now(),published_at=CASE WHEN :active THEN COALESCE(published_at,now()) ELSE published_at END WHERE id=:id RETURNING *",
             { ...f, id },
@@ -121,7 +127,8 @@ function createStore(getDb = () => connection.getDatabase()) {
     },
     async remove(c, id) {
       return transaction(async (t) => {
-        await post(c, id, t, true);
+        const previous=await post(c, id, t, true);
+        if(c==='community' && previous.author_id!=null)throw policy.fail('FORBIDDEN',403);
         await query(
           "DELETE FROM public.editorial_posts WHERE id=:id",
           { id },
@@ -133,9 +140,11 @@ function createStore(getDb = () => connection.getDatabase()) {
     async userPost(uid, input, id, remove = false) {
       policy.fields(
         input,
-        remove ? [] : ["title", "body", "category", "device"]
+        remove ? [] : ["title", "body", "category", "device", "photo_ids"]
       );
       const hasDevice = !remove && Object.hasOwn(input, "device");
+      const hasPhotos = !remove && Object.hasOwn(input, 'photo_ids');
+      if (hasPhotos) require('./community-photos').validateIds(input.photo_ids);
       if (hasDevice) details.validateDevice(input.device);
       return transaction(async (t) => {
         if (id) {
@@ -159,6 +168,7 @@ function createStore(getDb = () => connection.getDatabase()) {
             t
           );
           if (hasDevice) await details.saveDevice(r.id, input.device, t, uid);
+          if (hasPhotos) await photos.bind(r.id, uid, input.photo_ids, t);
           return dto(r);
         }
         await query(
@@ -178,6 +188,7 @@ function createStore(getDb = () => connection.getDatabase()) {
           t
         );
         if (hasDevice) await details.saveDevice(r.id, input.device, t, uid);
+        if (hasPhotos) await photos.bind(r.id, uid, input.photo_ids, t);
         return dto(r);
       });
     },

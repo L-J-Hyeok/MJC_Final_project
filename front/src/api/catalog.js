@@ -18,6 +18,8 @@ export function createCatalogApi(request) {
 
   return {
     categories: signal => request(root + '/categories', { signal }),
+    model: (category, modelId, signal) => request(root + '/' + encodeURIComponent(category) + '/models/' +
+      encodeURIComponent(modelId), { signal }),
     models: (category, signal) => all(root + '/' + encodeURIComponent(category) + '/models', signal),
     skus: (category, modelId, signal) => all(root + '/' + encodeURIComponent(category) + '/models/' +
       encodeURIComponent(modelId) + '/skus', signal),

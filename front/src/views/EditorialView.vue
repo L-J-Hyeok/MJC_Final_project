@@ -37,8 +37,9 @@
           </div>
           <h1>{{ article.title }}</h1>
 
-          <p class="article-body"><template v-for="(part,index) in communityBodyParts(article.body, channel === 'community' ? article.related_device : null)" :key="index"><router-link v-if="part.linked" class="device-hashtag" :to="article.related_device.info_route">{{ part.text }}</router-link><span v-else>{{ part.text }}</span></template></p>
-          <router-link v-if="channel === 'community' && article.related_device" class="device-hashtag" :to="article.related_device.info_route">{{ article.related_device.hashtag }}</router-link>
+          <p class="article-body"><template v-for="(part,index) in communityBodyParts(article.body, channel === 'community' ? article.related_device : null)" :key="index"><router-link v-if="part.linked" class="device-hashtag" :to="deviceInfoRoute(article.related_device)">{{ part.text }}</router-link><span v-else>{{ part.text }}</span></template></p>
+          <router-link v-if="channel === 'community' && article.related_device" class="device-hashtag" :to="deviceInfoRoute(article.related_device)">{{ article.related_device.hashtag }}</router-link>
+          <CommunityPhotoGallery v-if="channel === 'community'" :photos="article.photos || []" :title="article.title" />
           <a v-if="article.source_url" class="return-link" :href="article.source_url" target="_blank" rel="noopener noreferrer">원문 · 출처 보기 ↗</a>
           <CommunityEditor v-if="channel === 'community'" class="article-management" mode="post" :article="article" @changed="load" />
         </article>
@@ -81,6 +82,7 @@
               <router-link :to="board.path + '/' + post.id" class="story-row">
                 <span class="story-topic">{{ board.categories[post.category] }}</span>
                 <div class="story-content">
+                  <img v-if="post.photos?.length" class="story-photo" :src="post.photos[0].src" :alt="post.title + ' 대표 사진'" loading="lazy" @error="$event.target.alt='사진을 불러오지 못했습니다.'" />
                   <h3>
                     {{ post.title }}
                   </h3>
@@ -128,9 +130,10 @@ import { useRoute } from 'vue-router'
 import { fetchEditorial, fetchPublicAnnouncements } from '../api/admin'
 import { boards, editorialDate } from '../data/editorial'
 import CommunityEditor from '../components/CommunityEditor.vue'
+import CommunityPhotoGallery from '../components/CommunityPhotoGallery.vue'
 import CommunityEngagement from '../components/CommunityEngagement.vue'
 import CommunityDeviceCard from '../components/CommunityDeviceCard.vue'
-import {communityTime,communityBodyParts} from '../utils/communityPresentation'
+import {communityTime,communityBodyParts,deviceInfoRoute} from '../utils/communityPresentation'
 
 const props = defineProps({ channel: { type: String, required: true } })
 const route = useRoute()
@@ -185,6 +188,7 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
 </script>
 
 <style scoped>
+.story-photo { float:right; width:88px; height:76px; object-fit:cover; margin:0 0 8px 12px; border-radius:9px; background:var(--card); max-width:30%; }
 .device-hashtag{color:var(--acc);font-weight:650;overflow-wrap:anywhere}.device-hashtag:hover{text-decoration:underline}
 .article-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:24px}.article-layout.has-device{grid-template-columns:minmax(0,1fr) 300px}.article-main{min-width:0}.story-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.article-meta{flex-wrap:wrap}
 @media(max-width:850px){.article-layout.has-device{grid-template-columns:minmax(0,1fr)}}

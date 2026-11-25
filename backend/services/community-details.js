@@ -115,11 +115,11 @@ function createDetails(
         color: r.color,
       }),
       info_route: {
-        path: "/compare",
+        path: "/products/" + d.category + "/" + String(r.model_id),
         query:
           d.category === "smartphone"
-            ? { category: "smartphone", variants: String(r.variant_id) }
-            : { category: d.category, model_id: String(r.model_id) },
+            ? { variant: String(r.variant_id) }
+            : {},
       },
     };
   }

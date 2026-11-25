@@ -32,10 +32,14 @@
 
 선택한 DB 제품명에서 공백을 제거한 `#기기명`을 표시한다. 본문에 그 정확한 태그가 있으면 제품 링크로 렌더링한다. 다른 일반 태그와 더 긴 모델명의 일부는 링크로 만들지 않는다. HTML은 실행하지 않고 Vue 텍스트 보간을 사용한다.
 
-현재 프로젝트의 ProductCard는 별도 제품 상세 라우트 대신 선택된 기기의 /compare 화면으로 이동한다. 같은 계약을 재사용한다.
+관련 기기 카드와 해시태그는 단일 기기 상세 화면으로 이동한다. 기존 ProductCard 및 저장된 `/compare` URL은 변경하지 않는다.
 
-- 스마트폰: /compare?category=smartphone&variants=<variant_id>
-- 기타: /compare?category=<category>&model_id=<model_id>
+- 스마트폰: /products/smartphone/<model_id>?variant=<variant_id>
+- 기타: /products/<category>/<model_id> (명시적인 SKU가 있는 경우 ?sku=<sku_id>)
+
+`deviceInfoRoute`는 응답의 모델·옵션 ID로 경로를 생성하므로 이전 서버가 `info_route=/compare`를 반환해도 새 상세 동선을 제공한다. 서버의 `info_route`도 동일한 상세 경로를 제공한다. 뉴스는 같은 관련 기기 카드와 서버 resolver를 재사용한다.
+
+상세 화면은 공개 카탈로그 모델 상세·SKU 목록 GET만 사용한다. 연결된 옵션을 찾지 못하면 다른 SKU로 대체하지 않는다. 여러 SKU가 있고 모델만 지정된 경우 옵션을 선택하기 전에는 개별 가격을 표시하지 않는다. 비교하기는 스마트폰 `variants`, 기타 `model_id`·`sku_id`로 기존 비교 화면에 선택값을 전달한다.
 
 오른쪽 기기 카드와 해시태그는 같은 경로로 이동한다. 임의 가격을 표시하지 않는다. 데스크톱은 본문/댓글 왼쪽·카드 오른쪽, 850px 이하에서는 카드가 아래로 배치된다.
 

@@ -1,7 +1,7 @@
 <template>
   <section class="publishing" aria-label="콘텐츠 발행 도구">
     <nav class="publishing-channels" aria-label="게시판 선택">
-      <button v-for="(item, key) in boards" :key="key" type="button" :disabled="saving" :aria-pressed="channel === key" @click="channel = key">{{ item.title }}</button>
+      <button v-for="(item, key) in boards" :key="key" type="button" :disabled="saving" :aria-pressed="channel === key" @click="chooseChannel(key)">{{ item.title }}</button>
       <router-link :to="board.path">공개 페이지 보기 ↗</router-link>
     </nav>
     <p v-if="message" role="status" class="publishing-message">{{ message }}</p>
@@ -11,7 +11,7 @@
       <v-card class="member-card publishing-card">
         <div class="publishing-header">
           <h2>{{ board.title }} 목록</h2>
-          <v-btn size="small" variant="tonal" :disabled="saving" @click="newDraft(true)">새 글</v-btn>
+          <v-btn size="small" variant="tonal" :disabled="saving" @click="startDraft">새 글</v-btn>
         </div>
         <div class="publishing-filters">
           <input v-model="query" type="search" aria-label="제목 검색" placeholder="제목 검색" />
@@ -44,7 +44,8 @@
           <small v-if="editingId">공개 상태도 함께 변경할 수 있습니다.</small>
         </div>
         <form class="member-form" @submit.prevent="save">
-          <fieldset :disabled="saving">
+          <p v-if="readOnly" role="status">사용자 이야기는 위의 이야기·댓글 관리에서 검토·숨김 처리할 수 있습니다. 원문은 수정하지 않습니다.</p>
+          <fieldset :disabled="saving || readOnly">
             <label for="editorial-category">{{ isNotice ? '공지 유형' : '주제' }}</label>
             <select id="editorial-category" v-model="draft.category" required>
               <option v-for="(label, key) in board.categories" :key="key" :value="key">{{ label }}</option>
@@ -57,6 +58,7 @@
             </template>
             <label for="editorial-body">본문</label>
             <textarea id="editorial-body" v-model.trim="draft.body" rows="7" :maxlength="bodyLimit" required />
+            <small v-if="dirty" role="status">저장하지 않은 변경사항이 있습니다.</small>
             <small class="publishing-length">{{ draft.body.length }} / {{ bodyLimit }}</small>
             <label class="publishing-toggle"><input type="checkbox" v-model="draft.active" /> 저장 후 공개</label>
             <div class="publishing-actions">
@@ -85,7 +87,7 @@ import {
 } from '../api/admin'
 import { boards, editorialDate } from '../data/editorial'
 
-const emit = defineEmits(['announcements-updated'])
+const emit = defineEmits(['announcements-updated','dirty-change'])
 const channel = ref('community')
 const board = computed(() => boards[channel.value])
 const isNotice = computed(() => channel.value === 'notices')
@@ -97,12 +99,19 @@ const retry = ref(0)
 const query = ref('')
 const visibility = ref('all')
 const editingId = ref(null)
+const readOnly = computed(()=>channel.value==='community' && editingId.value && rows.value.some(row=>row.id===editingId.value && row.author_id!=null))
 const draft = ref({})
 const titleInput = ref(null)
 const saving = ref(false)
 const message = ref('')
 const error = ref('')
 const confirmDelete = ref(false)
+const baseline = ref('{}')
+const dirty = computed(() => JSON.stringify(draft.value) !== baseline.value)
+watch(dirty,value=>emit('dirty-change',value),{immediate:true})
+function allowDiscard(){return !dirty.value || (typeof window !== 'undefined' && window.confirm('저장하지 않은 글이 있습니다. 변경사항을 버릴까요?'))}
+function chooseChannel(key){if(key!==channel.value && allowDiscard())channel.value=key}
+function startDraft(){if(allowDiscard())newDraft(true)}
 
 const filteredRows = computed(() => {
   const q = query.value.trim().toLocaleLowerCase()
@@ -120,16 +129,19 @@ function newDraft(focus = false) {
   clearFeedback()
   editingId.value = null
   draft.value = { title: '', body: '', category: Object.keys(board.value.categories)[0], source_url: '', active: false }
+  baseline.value = JSON.stringify(draft.value)
   if (focus) nextTick(() => titleInput.value?.focus())
 }
 
-function edit(row) {
+function edit(row,force=false) {
+  if (!force && !allowDiscard()) return
   clearFeedback()
   editingId.value = row.id
   draft.value = {
     title: row.title, body: row.body, category: row.category || row.level,
     source_url: row.source_url || '', active: row.active,
   }
+  baseline.value = JSON.stringify(draft.value)
 }
 
 watch([channel, retry], async ([key], [prevKey] = [], onCleanup) => {
@@ -154,7 +166,7 @@ watch([channel, retry], async ([key], [prevKey] = [], onCleanup) => {
 }, { immediate: true })
 
 async function save() {
-  if (saving.value || loading.value) return
+  if (saving.value || loading.value || readOnly.value) return
   clearFeedback()
   saving.value = true
   try {
@@ -170,7 +182,7 @@ async function save() {
     const index = rows.value.findIndex(item => item.id === row.id)
     if (index === -1) rows.value.unshift(row)
     else rows.value.splice(index, 1, row)
-    edit(row)
+    edit(row, true)
     message.value = active ? '게시물을 공개했습니다.' : '비공개 상태로 저장했습니다.'
     if (isNotice.value) emit('announcements-updated')
   } catch (err) {
@@ -183,7 +195,7 @@ async function save() {
 }
 
 async function remove() {
-  if (saving.value || !editingId.value) return
+  if (saving.value || !editingId.value || readOnly.value) return
   saving.value = true
   const id = editingId.value
   try {

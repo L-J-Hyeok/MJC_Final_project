@@ -1,5 +1,5 @@
 <template>
-  <section class="admin-review-page admin-v2" :class="test2 ? 'admin-workspace' : 'member-page section-wrap'">
+  <section class="admin-review-page admin-v2" :class="test2 ? 'admin-workspace' : 'member-page section-wrap'" :data-admin-theme="test2 ? (themeStore.isWhite ? 'white' : 'dark') : undefined">
     <p v-if="loading && !initialized && !overview" role="status" class="loading-status">
       관리자 권한과 대시보드 데이터를 불러오는 중입니다...
     </p>
@@ -52,15 +52,11 @@
       <div v-if="test2" class="workspace-toolbar">
         <span class="workspace-toolbar-label">기기로운 운영 센터</span>
         <div class="workspace-toolbar-actions">
+          <v-btn variant="tonal" size="small" :aria-current="activeAdminTab === 'settings' ? 'page' : undefined" @click="selectWorkspaceSection('settings')">관리 설정</v-btn>
           <v-btn variant="text" size="small" @click="themeStore.toggleTheme()">{{ themeStore.isWhite ? '다크 모드' : '라이트 모드' }}</v-btn>
           <v-btn variant="outlined" size="small" :loading="refreshingAll" @click="refreshAll">새로고침</v-btn>
         </div>
       </div>
-      <nav v-if="adminSession" class="version-nav" aria-label="대시보드 버전">
-        <v-btn :to="versionLocation(false)" :aria-current="!test2 ? 'page' : undefined" :variant="test2 ? 'text' : 'tonal'">test1</v-btn>
-        <v-btn :to="versionLocation(true)" :aria-current="test2 ? 'page' : undefined" :variant="test2 ? 'tonal' : 'text'">test2</v-btn>
-        <span v-if="!test2" class="version-caption">기본 대시보드</span>
-      </nav>
 
       <header v-if="test2" class="workspace-heading">
         <div><h1 ref="workspaceTitle" tabindex="-1">{{ currentSection.label }}</h1><p>{{ currentSection.description }}</p></div>
@@ -97,13 +93,15 @@
         {{ actionMessage }}
       </v-alert>
       <v-alert v-if="overviewError" type="warning" variant="tonal" role="status" class="mb-4">{{ overviewError }} <button type="button" @click="loadOverview">다시 불러오기</button></v-alert>
+      <AdminManagementSettings v-if="test2 && activeAdminTab === 'settings' && !isOfflinePreview" @open="selectWorkspaceSection" @dirty-change="settingsDirty=$event" @announcements-updated="refreshAnnouncementViews" />
+      <p v-if="test2 && activeAdminTab === 'settings' && isOfflinePreview" role="status">관리 설정은 실제 관리자 세션에서 사용할 수 있습니다.</p>
       <AdminPriceHealth
         v-if="test2 && activeAdminTab === 'price-health'"
         :categories="overview?.catalog?.by_category"
         :generated-at="overview?.generated_at"
       />
       <CommunityModeration v-if="test2 && activeAdminTab === 'editorial' && !isOfflinePreview" />
-      <AdminEditorial v-if="test2 && activeAdminTab === 'editorial'" @announcements-updated="refreshAnnouncementViews" />
+      <AdminEditorial v-if="test2 && activeAdminTab === 'editorial'" @dirty-change="editorialDirty=$event" @announcements-updated="refreshAnnouncementViews" />
       <AdminWorkspaceSignals
         v-if="test2 && ['overview', 'analytics'].includes(activeAdminTab)"
         :key="activeAdminTab"
@@ -326,11 +324,12 @@
       <div v-show="activeAdminTab === 'analytics' || activeAdminTab === 'operations'" class="admin-v2-panel">
         <v-card v-if="test2 && activeAdminTab === 'operations'" class="member-card admin-v2-card operations-card">
           <h2>기간별 운영 추이</h2>
-          <label>조회 기간 <select v-model.number="days" @change="loadActivity"><option v-for="n in [7,14,30]" :key="n" :value="n">최근 {{ n }}일</option></select></label>
+          <label>조회 기간 <select v-model.number="days" :disabled="loadingActivity" @change="loadActivity"><option v-for="n in [7,14,30]" :key="n" :value="n">최근 {{ n }}일</option></select></label>
           <p v-if="activityStatus" role="status">{{ activityStatus }}</p>
-          <table v-else class="activity-table"><caption>일별 신규 가입 및 추천 생성 · 한국 시간</caption>
+          <button v-if="activityFailed" type="button" class="workspace-retry" @click="loadActivity">다시 불러오기</button>
+          <table v-if="!activityStatus" class="activity-table"><caption>일별 신규 가입 및 추천 생성 · 한국 시간</caption>
             <thead><tr><th>날짜</th><th>신규 가입</th><th>추천 생성</th></tr></thead>
-            <tbody><tr v-for="row in activity" :key="row.date"><th>{{ row.date }}</th>
+            <tbody><tr v-if="!activity.length"><td colspan="3">조회 기간에 표시할 운영 데이터가 없습니다.</td></tr><tr v-for="row in activity" :key="row.date"><th>{{ row.date }}</th>
               <td v-for="key in ['signups','recommendations']" :key="key"><meter :aria-label="`${row.date} ${key === 'signups' ? '신규 가입' : '추천 생성'}`" :value="row[key]" :max="activityMax"></meter> {{ row[key] }}</td>
             </tr></tbody></table>
         </v-card>
@@ -789,8 +788,9 @@
         <p v-if="test2">추천·비교·업그레이드·조립 PC 링크의 표시 여부를 설정합니다. 숨긴 링크의 주소로는 계속 접속할 수 있습니다.</p>
         <p v-else>저장한 메뉴는 두 관리자 버전과 사용자 상단 메뉴에 함께 적용됩니다. 메뉴 숨김은 접근 권한을 변경하지 않습니다.</p>
         <label v-for="item in menuOptions" :key="item.to" class="menu-choice"><input type="checkbox" v-model="menuDraft" :value="item.to" :disabled="!menuReady || savingMenu"> {{ item.label }}<small v-if="test2 && item.badge">({{ item.badge }})</small></label>
-        <v-btn :disabled="!menuReady || savingMenu || !menuDirty" @click="persistMenu">{{ savingMenu ? '저장 중…' : '메뉴 저장' }}</v-btn>
-        <small role="status">{{ !menuReady ? '설정을 불러오는 중입니다.' : menuDirty ? '저장하지 않은 변경 사항이 있습니다.' : '저장된 설정과 같습니다.' }}</small>
+        <v-btn :class="{'workspace-primary-action':test2}" :loading="savingMenu" :disabled="!menuReady || savingMenu || !menuDirty" @click="persistMenu">{{ savingMenu ? '저장 중…' : '메뉴 저장' }}</v-btn>
+        <button v-if="test2 && menuLoadFailed" type="button" class="workspace-retry" @click="loadMenu">설정 다시 불러오기</button>
+        <small role="status">{{ menuLoadFailed ? '설정을 불러오지 못했습니다.' : !menuReady ? '설정을 불러오는 중입니다.' : menuDirty ? '저장하지 않은 변경 사항이 있습니다.' : '저장된 설정과 같습니다.' }}</small>
       </v-card>
       <div v-show="activeAdminTab === 'control'" class="admin-v2-panel">
         <div v-if="!test2" class="admin-v2-grid-2">
@@ -1058,7 +1058,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import { useStore } from 'vuex';
 import { useHomeTheme } from '../composables/useHomeTheme';
 import { authMessage } from '../api/messages';
@@ -1066,6 +1066,7 @@ import AppButton from '../components/AppButton.vue';
 import StatusPanel from '../components/StatusPanel.vue';
 import AdminPriceHealth from '../components/AdminPriceHealth.vue';
 import AdminEditorial from '../components/AdminEditorial.vue';
+import AdminManagementSettings from '../components/AdminManagementSettings.vue';
 import CommunityModeration from '../components/CommunityModeration.vue';
 import AdminWorkspaceSignals from '../components/AdminWorkspaceSignals.vue';
 import AdminReviewDesk from '../components/AdminReviewDesk.vue';
@@ -1120,7 +1121,10 @@ const workspaceOutcome = ref('');
 const isOfflinePreview = typeof document !== 'undefined' && Boolean(document.querySelector('meta[name="offline-admin-preview"]'));
 const mobileOpen = ref(false);
 const workspaceTitle = ref(null);
+const settingsDirty = ref(false);
+const editorialDirty = ref(false);
 const sideItems = [
+  { id: 'settings', label: '관리 설정', icon: 'mdi-tune-variant', description: '휴대폰·IT 기기, 조립 PC, 공통 서비스 설정을 관리합니다.' },
   { id: 'overview', label: '운영 홈', icon: 'mdi-view-dashboard-outline', description: '검수 대기와 추천 결과에서 먼저 볼 항목을 확인하세요.' },
   { id: 'editorial', label: '콘텐츠 발행', icon: 'mdi-file-document-edit-outline', description: '휴대폰 이야기, IT 뉴스, 공지사항을 작성하고 공개 상태를 관리하세요.' },
   { id: 'operations', label: '이용 추이', icon: 'mdi-chart-timeline-variant', description: '기간별 가입과 추천 요청 수를 확인하세요.' },
@@ -1130,10 +1134,11 @@ const sideItems = [
   { id: 'control', label: '회원 운영', icon: 'mdi-account-cog-outline', description: '계정과 회원 활동을 확인하세요.' },
   { id: 'pages', label: '메뉴 편집', icon: 'mdi-menu', description: '사용자 상단 메뉴의 서비스 링크를 편집하세요.' }
 ];
-const currentSection = computed(() => sideItems.find(item => item.id === activeAdminTab.value) || sideItems[0]);
+const currentSection = computed(() => sideItems.find(item => item.id === activeAdminTab.value) || sideItems.find(item => item.id === 'overview'));
 function normalizedTab(tab, isTest2 = props.test2) {
   if (!sideItems.some(item => item.id === tab)) return 'overview';
   if (isTest2) return tab;
+  if (tab === 'settings') return 'overview';
   if (tab === 'pages' || tab === 'editorial') return 'control';
   if (tab === 'operations' || tab === 'price-health') return 'analytics';
   return tab;
@@ -1152,10 +1157,6 @@ async function logoutAdmin() {
     loggingOut.value = false;
   }
 }
-function versionLocation(isTest2) {
-  const tab = normalizedTab(activeAdminTab.value, isTest2);
-  return { path: isTest2 ? '/admin/test2' : '/admin', query: tab === 'overview' ? {} : { tab } };
-}
 function handleAccessLost(event) {
   if (event.detail === 401) {
     router.replace({ path: '/login', query: { next: route.fullPath, expired: '1' } });
@@ -1167,10 +1168,14 @@ function handleAccessLost(event) {
 const days = ref(7);
 const activity = ref([]);
 const activityStatus = ref('');
+const loadingActivity = ref(false);
+const activityFailed = ref(false);
 const activityMax = computed(() => Math.max(1, ...activity.value.flatMap(row => [row.signups, row.recommendations])));
 let activityRequest = 0;
 async function loadActivity() {
   const current = ++activityRequest;
+  loadingActivity.value = true;
+  activityFailed.value = false;
   activityStatus.value = '추이를 불러오는 중입니다.';
   try {
     const result = await fetchActivity(days.value);
@@ -1179,16 +1184,30 @@ async function loadActivity() {
       activityStatus.value = '';
     }
   } catch {
-    if (current === activityRequest) activityStatus.value = '운영 추이를 불러오지 못했습니다.';
+    if (current === activityRequest) { activityStatus.value = '운영 추이를 불러오지 못했습니다.'; activityFailed.value = true; }
+  } finally {
+    if (current === activityRequest) loadingActivity.value = false;
   }
 }
 const menuDraft = ref([]);
 const menuReady = ref(false);
+const menuLoadFailed = ref(false);
 const savedMenu = ref([]);
 const menuDirty = computed(() => JSON.stringify([...menuDraft.value].sort()) !== JSON.stringify([...savedMenu.value].sort()));
 const savingMenu = ref(false);
+async function loadMenu() {
+  menuReady.value=false;
+  menuLoadFailed.value=false;
+  if (error.value==='사용자 메뉴 설정을 불러오지 못했습니다.') error.value='';
+  try {
+    const result=await fetchMenu();
+    if (!Array.isArray(result.data)) throw new Error('INVALID_MENU');
+    menuDraft.value=[...result.data];savedMenu.value=[...result.data];menuReady.value=true;
+  } catch { menuLoadFailed.value=true;error.value='사용자 메뉴 설정을 불러오지 못했습니다.'; }
+}
 async function persistMenu() {
   if (!menuReady.value || savingMenu.value || !menuDirty.value) return;
+  if (props.test2 && !window.confirm('메뉴 표시 변경을 모든 사용자에게 적용할까요? 숨긴 메뉴의 주소로는 계속 접속할 수 있습니다.')) return;
   savingMenu.value = true;
   error.value = '';
   actionMessage.value = '';
@@ -1482,7 +1501,24 @@ function onSelectSnapshotTarget() {
   }
 }
 
+function allowSettingsLeave() {
+  const menuChanged=props.test2 && activeAdminTab.value==='pages' && menuDirty.value;
+  if (!settingsDirty.value && !editorialDirty.value && !menuChanged) return true;
+  if (typeof window !== 'undefined' && window.confirm('저장하지 않은 변경사항이 있습니다. 변경사항을 버리고 이동할까요?')) {
+    settingsDirty.value=false;editorialDirty.value=false;
+    if (menuChanged) menuDraft.value=[...savedMenu.value];
+    return true;
+  }
+  return false;
+}
+function warnSettingsUnload(event) { if (settingsDirty.value || editorialDirty.value || (props.test2 && activeAdminTab.value==='pages' && menuDirty.value)) { event.preventDefault(); event.returnValue=''; } }
+onBeforeRouteLeave?.(() => allowSettingsLeave());
+onBeforeRouteUpdate?.((to,from) => to.fullPath === from.fullPath || allowSettingsLeave());
+onMounted(() => window.addEventListener('beforeunload',warnSettingsUnload));
+onBeforeUnmount(() => window.removeEventListener('beforeunload',warnSettingsUnload));
 async function switchAdminTab(tabId) {
+  if (normalizedTab(tabId) !== activeAdminTab.value && !allowSettingsLeave()) return;
+  const previousTab=activeAdminTab.value;
   activeAdminTab.value = normalizedTab(tabId);
   const queryTab = activeAdminTab.value === 'overview' ? undefined : activeAdminTab.value;
   if (route && route.query.tab !== queryTab) {
@@ -1491,6 +1527,7 @@ async function switchAdminTab(tabId) {
   if (props.test2 && tabId === 'operations') loadActivity();
   error.value = '';
   actionMessage.value = '';
+  if (props.test2 && activeAdminTab.value==='pages' && previousTab!=='pages') await loadMenu();
   if (tabId === 'control') {
     await Promise.all([
       adminUsers.value.length ? null : loadAdminUsers(),
@@ -1779,6 +1816,7 @@ async function refreshAll() {
       loadAnnouncements(),
       activeAdminTab.value === 'control' ? loadAdminUsers() : null,
       props.test2 && activeAdminTab.value === 'operations' ? loadActivity() : null,
+      props.test2 && activeAdminTab.value === 'pages' && !menuDirty.value ? loadMenu() : null,
     ]);
   } finally {
     refreshingAll.value = false;
@@ -1792,11 +1830,7 @@ onMounted(async () => {
   try {
     const sessionRes = await fetchAdminSession();
     adminSession.value = sessionRes?.data || null;
-    fetchMenu().then(result => {
-      menuDraft.value = result.data;
-      savedMenu.value = [...result.data];
-      menuReady.value = true;
-    }).catch(() => { error.value = '사용자 메뉴 설정을 불러오지 못했습니다.'; });
+    loadMenu();
     await Promise.all([
       loadOverview(),
       loadCandidates(),
@@ -1824,10 +1858,18 @@ onBeforeUnmount(() => window.removeEventListener('admin-access-lost', handleAcce
 </script>
 
 <style scoped>
-.version-nav { display:flex; gap:.4rem; margin:1rem 0 1.5rem; align-items:center; }
-.version-nav [aria-current] { background:var(--acc,#0077ff); color:white; }
-.version-caption { margin-left:10px; font-size:12px; color:var(--mute,var(--muted)); }
-.admin-workspace { min-height:100dvh; }
+.admin-workspace { min-height:100dvh; --panel:var(--bg-surface,#0a1224); --panel-solid:var(--bg-surface,#0a1224); }
+.admin-workspace[data-admin-theme="dark"] { color-scheme:dark; }
+.admin-workspace[data-admin-theme="white"] { color-scheme:light; }
+.admin-workspace :deep(.v-btn) { color:var(--text,#f8fafc); }
+.admin-workspace :deep(.v-btn--variant-elevated),.admin-workspace :deep(.v-btn--variant-flat),.admin-workspace :deep(.v-btn--variant-tonal) { background:var(--bg-surface,#0a1224); border:1px solid var(--line2,#334155); }
+.admin-workspace :deep(.v-btn.workspace-primary-action),.admin-workspace :deep(.v-btn[aria-current="page"]) { background:var(--btn-primary-bg,#0077ff); border-color:var(--btn-primary-bg,#0077ff); color:var(--btn-primary-ink,#fff); }
+.admin-workspace :deep(.v-btn:not(:disabled):hover) { border-color:var(--acc,#0077ff); }
+.admin-workspace :deep(.v-btn.workspace-primary-action:not(:disabled):hover) { background:var(--btn-primary-hover,#38bdf8); }
+.admin-workspace :deep(.v-btn:disabled) { opacity:.45; cursor:not-allowed; }
+.admin-workspace :deep(.v-btn:focus-visible),.admin-workspace select:focus-visible,.workspace-retry:focus-visible { outline:3px solid var(--acc,#0077ff); outline-offset:3px; }
+.admin-workspace :deep(input[type="checkbox"]) { accent-color:var(--acc,#0077ff); }
+.workspace-retry { padding:8px 12px; border:1px solid var(--line2,#334155); border-radius:8px; color:var(--text,#f8fafc); background:var(--bg-surface,#0a1224); }
 .admin-workspace > .loading-status { padding:32px; }
 .workspace-grid { display:grid; grid-template-columns:clamp(208px, 20%, 320px) minmax(0, 1fr); min-height:100dvh; align-items:start; }
 .workspace-content { min-width:0; }
@@ -1861,8 +1903,11 @@ onBeforeUnmount(() => window.removeEventListener('admin-access-lost', handleAcce
 .menu-choice { display:inline-flex; align-items:center; gap:6px; margin:12px; }
 .activity-table { width:100%; border-spacing:0 5px; font-variant-numeric:tabular-nums; }
 .activity-table meter { width:min(9vw,110px); }
-.operations-card select { color:var(--text,var(--ink)); background:var(--panel,#fff); border:1px solid var(--divider,var(--line)); border-radius:8px; padding:8px 12px; margin:0 0 18px 8px; }
-.operations-card option { color:#111; background:#fff; }
+.operations-card select { color:var(--text,#f8fafc); background:var(--bg-surface,#0a1224); border:1px solid var(--line2,#334155); border-radius:8px; padding:8px 12px; margin:0 0 18px 8px; max-width:100%; }
+.operations-card select:hover:not(:disabled) { border-color:var(--acc,#0077ff); }
+.operations-card select:disabled { opacity:.55; cursor:wait; }
+.operations-card option { color:var(--text,#f8fafc); background:var(--bg-surface,#0a1224); }
+.operations-card option:checked { color:var(--btn-primary-ink,#fff); background:var(--btn-primary-bg,#0077ff); }
 .activity-table caption { font-size:12px; color:var(--mute,var(--muted)); margin-bottom:12px; }
 .activity-table th,.activity-table td { padding:8px 4px; text-align:left; font-size:12px; }
 @media(max-width:760px) {
@@ -1874,7 +1919,6 @@ onBeforeUnmount(() => window.removeEventListener('admin-access-lost', handleAcce
   .workspace-toolbar { min-height:60px; }
   .workspace-toolbar-actions { gap:4px; }
   .workspace-heading { margin-top:20px; }
-  .version-caption { font-size:11px; }
 }
 .admin-v2-hero {
   display: flex;

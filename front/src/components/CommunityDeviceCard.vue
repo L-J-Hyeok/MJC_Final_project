@@ -11,11 +11,12 @@
     <p v-if="device.storage_gb || device.color">
       {{ device.storage_gb ? device.storage_gb + "GB" : "" }} {{ device.color }}
     </p>
-    <router-link :to="device.info_route">기기 정보 보기</router-link>
+    <router-link v-if="deviceInfoRoute(device)" :to="deviceInfoRoute(device)">기기 정보 보기</router-link>
   </aside>
 </template>
 <script setup>
 import { ref } from "vue";
+import { deviceInfoRoute } from '../utils/communityPresentation';
 defineProps({ device: { type: Object, required: true } });
 const imageFailed = ref(false);
 </script>

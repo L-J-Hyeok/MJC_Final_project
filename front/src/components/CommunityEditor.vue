@@ -2,7 +2,7 @@
   <section class="community-editor" :class="'community-editor--' + mode">
     <p v-if="message" role="alert">{{ message }}</p>
     <template v-if="mode !== 'comments' && (!article || owns(article))">
-      <button v-if="user" type="button" @click="editing = !editing">
+      <button v-if="user" type="button" :disabled="busy || photoBusy" @click="toggleEditing">
         {{ article ? "내 글 수정" : "이야기 작성" }}
       </button>
       <router-link v-else to="/login?next=/community"
@@ -23,9 +23,10 @@
           >내용<textarea v-model="draft.body" required maxlength="2500" />
         </label>
         <CommunityDevicePicker v-if="featuresEnabled" v-model="device" />
+        <CommunityPhotoEditor v-model="photoItems" :enabled="photosEnabled" :disabled="busy" :post-id="article?.id" @busy="photoBusy=$event" />
         <div class="form-actions">
-          <button :disabled="busy">저장</button
-          ><button type="button" @click="editing = false">취소</button>
+          <button :disabled="busy || photoBusy || photoItems.some(p=>!p.id)">저장</button
+          ><button type="button" :disabled="busy || photoBusy" @click="toggleEditing">취소</button>
         </div>
       </form>
       <button
@@ -103,6 +104,7 @@ import { useStore } from "vuex";
 import { useRouter } from "vue-router";
 import { request } from "../api/client";
 import CommunityDevicePicker from "./CommunityDevicePicker.vue";
+import CommunityPhotoEditor from "./CommunityPhotoEditor.vue";
 import {
   communityDeviceInput,
   communityTime,
@@ -122,14 +124,32 @@ onMounted(() => {
 });
 onBeforeUnmount(() => clearInterval(relativeTimer));
 const emit = defineEmits(["changed"]);
+const photosEnabled=ref(false),photoItems=ref([]),photoBusy=ref(false);
+async function toggleEditing(){
+  if(busy.value||photoBusy.value)return;
+  busy.value=true;
+  try{
+  if(editing.value){
+    for(const photo of photoItems.value.filter(p=>p.id&&!p.existing)){
+      try{await request('/api/editorial/community-photos/'+photo.id,{method:'DELETE'});}catch{/* Pending uploads remain tracked for cleanup. */}
+    }
+  }
+  photoItems.value=(props.article?.photos || []).map(p=>({...p,existing:true}));
+  draft.value={title:props.article?.title || '',body:props.article?.body || '',category:props.article?.category || 'buying'};
+  device.value=communityDeviceInput(props.article?.related_device);
+  editing.value=!editing.value;
+  }finally{busy.value=false;}
+}
 const device = ref(communityDeviceInput(props.article?.related_device)),
   featuresEnabled = ref(Boolean(props.article?.metrics_ready));
 onMounted(async () => {
   if (props.mode === "comments") return;
   try {
-    featuresEnabled.value = (
+    const capabilities = (
       await request("/api/editorial/community-features")
-    ).data.enabled;
+    ).data;
+    featuresEnabled.value=capabilities.enabled;
+    photosEnabled.value=Boolean(capabilities.photos?.enabled);
   } catch {
     /* Existing text posting stays available. */
   }
@@ -156,6 +176,7 @@ watch(
   () => props.article,
   async (a) => {
     device.value = communityDeviceInput(a?.related_device);
+    photoItems.value=(a?.photos || []).map(p=>({...p,existing:true}));
     draft.value = {
       title: a?.title || "",
       body: a?.body || "",
@@ -188,6 +209,8 @@ async function run(fn) {
         CSRF_INVALID: "새로고침 후 다시 시도해 주세요.",
         NOT_FOUND: "숨김·삭제되었거나 존재하지 않는 글입니다.",
         INVALID_INPUT: "입력 내용과 길이를 확인해 주세요.",
+        PHOTO_FORBIDDEN: "첨부 사진의 소유권 또는 사용 상태를 확인해 주세요.",
+        PHOTOS_UNAVAILABLE: "사진 저장소를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
         DEVICE_UNAVAILABLE:
           "선택한 기기를 연결할 수 없습니다. 다른 기기를 선택해 주세요.",
         EDITORIAL_UPGRADE_REQUIRED:
@@ -198,21 +221,25 @@ async function run(fn) {
   }
 }
 function savePost() {
+  if(photoBusy.value || photoItems.value.some(p=>!p.id))return;
   run(async () => {
     await request(base(), {
       method: props.article ? "PUT" : "POST",
       body: {
         ...draft.value,
         ...(featuresEnabled.value ? { device: device.value } : {}),
+        ...(photosEnabled.value ? { photo_ids:photoItems.value.map(p=>p.id) } : {}),
       },
     });
     editing.value = false;
+    photoItems.value=[];
     draft.value = { title: "", body: "", category: "buying" };
     device.value = null;
     emit("changed");
   });
 }
 function deletePost() {
+  if(photoBusy.value || busy.value)return;
   if (window.confirm("글을 삭제할까요? 삭제한 글은 복구할 수 없습니다."))
     run(async () => {
       await request(base(), { method: "DELETE" });

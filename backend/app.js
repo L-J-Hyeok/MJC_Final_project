@@ -56,6 +56,7 @@ app.use(function(err, req, res, next) {
       NOT_FOUND: 404, VERSION_EXHAUSTED: 409, EDITORIAL_LIMIT: 409,
       AI_INVALID_RESULT: 502, AI_RESPONSE_PARSE_FAILED: 502, AI_RESPONSE_EMPTY: 502, AI_OUTPUT_TRUNCATED: 502, AI_UNAVAILABLE: 502, AI_TIMEOUT: 504, AI_KEY_MISSING: 503, AI_CONFIG_INVALID: 503, AI_MODEL_NOT_ALLOWED: 503 };
     Object.assign(codes, { CONTENT_BLOCKED: 422, FORBIDDEN: 403, DEVICE_UNAVAILABLE: 422, EDITORIAL_UPGRADE_REQUIRED: 503, SELF_RECOMMENDATION: 403 });
+    Object.assign(codes, { INVALID_PHOTO:422, PHOTO_FORBIDDEN:403, PHOTO_CONFLICT:409, PHOTO_LIMIT:429, PHOTO_BUSY:429, PHOTOS_UNAVAILABLE:503, PHOTO_STORAGE_FAILED:503 });
     var status = codes[err.code] || (err.type === 'entity.parse.failed' ? 400 : err.type === 'entity.too.large' ? 413 : err.status === 404 ? 404 : 503);
     var code = codes[err.code] ? err.code : status === 400 ? 'INVALID_JSON' : status === 413 ? 'BODY_TOO_LARGE' : status === 404 ? 'NOT_FOUND' : 'SERVICE_UNAVAILABLE';
     var adminMessages = {

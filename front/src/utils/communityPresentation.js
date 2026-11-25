@@ -34,6 +34,15 @@ export function communityDeviceInput(device) {
       : { category: device.category, model_id: String(device.model_id) }
     : null;
 }
+// Derive the destination from the actual IDs, including responses from an older server.
+export function deviceInfoRoute(device) {
+  if (!device || !['smartphone','tablet','laptop','smartwatch','earbuds','speaker'].includes(device.category)) return null;
+  const valid = value => /^[1-9][0-9]{0,18}$/.test(String(value)) && BigInt(value) <= 9223372036854775807n;
+  if (!valid(device.model_id) || (device.category === 'smartphone' && !valid(device.variant_id)) ||
+      (device.sku_id != null && !valid(device.sku_id))) return null;
+  return { path: '/products/' + device.category + '/' + device.model_id,
+    query: device.category === 'smartphone' ? {variant:String(device.variant_id)} : device.sku_id != null ? {sku:String(device.sku_id)} : {} };
+}
 export function communityBodyParts(body, device) {
   const text = String(body || ""),
     tag = device?.hashtag;

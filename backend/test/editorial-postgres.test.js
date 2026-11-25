@@ -105,6 +105,12 @@ const draft = {
   body: "기기 사용 경험",
   category: "buying",
 };
+test('photo binding failure rolls back the entire new post',async()=>{
+ const {db,posts}=fixture();
+ const store=createStore(()=>db,{photos:{bind:async()=>{throw Object.assign(Error('PHOTO_FORBIDDEN'),{code:'PHOTO_FORBIDDEN'});}}});
+ await assert.rejects(store.userPost('5',{...draft,photo_ids:['11111111-1111-4111-8111-111111111111']}),{code:'PHOTO_FORBIDDEN'});
+ assert.equal(posts.size,0);
+});
 test('device validation failure rolls back the post; non-owner cannot change its device',async()=>{
  const f=fixture(),s=f.store;
  await assert.rejects(s.userPost('8',{...draft,device:{category:'speaker',model_id:'99999'}}),{code:'DEVICE_UNAVAILABLE'});assert.equal(f.posts.size,0);
@@ -147,7 +153,9 @@ test("DB store persists across instances; ownership, hidden parent and permanent
   await s.userPost("8", {}, p.id, true);
   await s.moderate("post", p.id, p.id, { hidden: false });
   await assert.rejects(s.detail("community", p.id), { code: "NOT_FOUND" });
-  await s.remove("community", p.id);
+  await assert.rejects(s.save('community',{...draft,active:true},p.id),{code:'FORBIDDEN'});
+  await assert.rejects(s.remove("community", p.id),{code:'FORBIDDEN'});
+  await s.moderate('post',p.id,p.id,{},true);
   assert.equal(f.comments.size, 0);
 });
 test("strict fields, text filtering, length and missing IDs", async () => {
@@ -223,6 +231,7 @@ test("HTTP routes use real session, Origin and CSRF guards with offline fixtures
     "/api",
     require("../routes/community")({
       store: fixture().store,
+      photos:{capabilities:async()=>({enabled:true}),upload:async(uid,key,buffer)=>{assert(Buffer.isBuffer(buffer));if(buffer.length!==10*1024*1024)assert.equal(buffer.toString(),'offline-image');return {id:key};},adminFile:async(_id,actor)=>{assert(actor.id);return Buffer.from('review-image');}},
       admin: require("../auth/admin").requireAdmin({
         getDatabase: () => db,
         getEnv: () => ({ ADMIN_USER_IDS: "5,9" }),
@@ -250,17 +259,17 @@ test("HTTP routes use real session, Origin and CSRF guards with offline fixtures
         {
           method,
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type": Buffer.isBuffer(body) ? "application/octet-stream" : "application/json",
             Origin: origin,
             ...(cookie ? { Cookie: cookie } : {}),
             ...(csrf ? { "X-CSRF-Token": token } : {}),
           },
-          body: body === undefined ? undefined : JSON.stringify(body),
+          body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body),
         }
       );
       const set = res.headers.get("set-cookie");
       if (set) cookie = set.split(";")[0];
-      const data = await res.json();
+      const data = res.headers.get('Content-Type')?.startsWith('image/') ? {data:Buffer.from(await res.arrayBuffer()).toString()} : await res.json();
       if (data.data?.csrf_token) token = data.data.csrf_token;
       return { status: res.status, data: data.data };
     };
@@ -277,6 +286,18 @@ test("HTTP routes use real session, Origin and CSRF guards with offline fixtures
   };
   await login(member, "member@example.com", "user-password-123");
   await login(admin, "mjc", "123456789");
+  const photoPath='/editorial/community-photos/11111111-1111-4111-8111-111111111111',image=Buffer.from('offline-image');
+  assert.equal((await member('PUT',photoPath,image)).status,200);
+  assert.equal((await member('PUT',photoPath,Buffer.alloc(10*1024*1024))).status,200);
+  assert.equal((await member('PUT',photoPath,Buffer.alloc(10*1024*1024+1))).status,413);
+  assert.equal((await member('PUT',photoPath,image,undefined,false)).status,403);
+  assert.equal((await member('PUT',photoPath,image,'https://untrusted.invalid')).status,403);
+  const photoGuest=client();await photoGuest('GET','/auth/csrf');
+  assert.equal((await photoGuest('PUT',photoPath,image)).status,401);
+  const adminPhotoPath='/admin/community-photos/11111111-1111-4111-8111-111111111111';
+  assert.equal((await photoGuest('GET',adminPhotoPath)).status,401);
+  assert.equal((await member('GET',adminPhotoPath)).status,403);
+  assert.equal((await admin('GET',adminPhotoPath)).data,'review-image');
   assert.equal(
     (await guest("POST", "/editorial/community", draft)).status,
     403

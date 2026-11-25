@@ -12,7 +12,7 @@ const { renderToString } = require('@vue/server-renderer')
 // browser navigation or request cancellation.
 const renderingVue = { ...vue, watch(source, callback, options) {
   assert.equal(options?.immediate, true)
-  const value = typeof source === 'function' ? source() : source.map(vue.unref)
+  const value = typeof source === 'function' ? source() : Array.isArray(source) ? source.map(vue.unref) : vue.unref(source)
   let cleanup
   const task = callback(value, undefined, fn => { cleanup = fn })
   vue.onServerPrefetch(() => task)
@@ -45,7 +45,8 @@ const editor=load('components/CommunityEditor.vue',{
  vue:renderingVue,vuex:{useStore:()=>({state:{user:{id:'5'}}})},'vue-router':{useRouter:()=>({push:async()=>{}})},
  '../api/client':{request:async()=>({data:[{id:'comment',body:'댓글 본문',author_name:'익명 1',created_at:'2026-11-19T00:00:00Z',can_edit:false}]})},
  '../utils/communityPresentation':presentation,
- './CommunityDevicePicker.vue':{__esModule:true,default:{render:()=>null}}
+ './CommunityDevicePicker.vue':{__esModule:true,default:{render:()=>null}},
+ './CommunityPhotoEditor.vue':{__esModule:true,default:{render:()=>null}}
 }).default
 const engagement={__esModule:true,default:{render:()=>vue.h('button','도움됐어요')}}
 const deviceCard={__esModule:true,default:{render:()=>null}}
@@ -53,6 +54,7 @@ function publicView(api, id = '') {
   return load('views/EditorialView.vue', {
     vue: renderingVue, 'vue-router': { useRoute: () => ({ params: { id } }) },
     '../api/admin': api, '../data/editorial': data,
+    '../components/CommunityPhotoGallery.vue':{__esModule:true,default:{render:()=>null}},
     '../components/CommunityComments.vue': { __esModule: true, default: comments },
     '../components/CommunityEditor.vue': {__esModule:true,default:editor},'../components/CommunityEngagement.vue':engagement,'../components/CommunityDeviceCard.vue':deviceCard,'../utils/communityPresentation':presentation
   }).default

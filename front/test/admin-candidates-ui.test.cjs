@@ -40,6 +40,8 @@ const adminView = load('views/AdminCandidatesView.vue', {
   '../components/AdminPriceHealth.vue': { __esModule: true, default: priceHealthComponent },
   '../components/AdminWorkspaceSignals.vue': { __esModule: true, default: workspaceSignalsComponent },
   '../components/AdminReviewDesk.vue': { __esModule: true, default: reviewDeskComponent },
+  '../components/AdminManagementSettings.vue': { __esModule: true, default: {render:()=>null} },
+  '../components/CommunityModeration.vue': { __esModule: true, default: {render:()=>null} },
   '../components/AdminEditorial.vue': { __esModule: true, default: { render: () => null } },
   '../components/AppButton.vue': { __esModule: true, default: appButtonComponent },
   '../components/StatusPanel.vue': { __esModule: true, default: statusPanelComponent },
@@ -82,7 +84,7 @@ test('test2 retains shared controls and exposes accessible sidebar and selected 
   for (const label of ['운영 홈', '콘텐츠 발행', '이용 추이', '추천 결과 점검', '기기목록 검수 작업함', '회원 운영', '메뉴 편집', '공개 모델']) assert.ok(html.includes(label), label)
   assert.ok(html.includes('aria-controls="admin-side-nav"'))
   assert.ok(html.includes('aria-expanded="false"'))
-  assert.match(html, /aria-current="page"[^>]*>test2/)
+  assert.ok(!html.includes('대시보드 버전')); assert.ok(!html.includes('>test1<'))
   assert.match(html, /<aside class="workspace-side">/)
   assert.ok(html.includes('가격 수집 상태'))
   assert.ok(html.includes('먼저 확인할 일'))
