@@ -245,6 +245,17 @@
 4. **`verified` / `reviewed` 공개 게이트**:
    - 기본값은 `'pending'`이며 검토 완료(`reviewed: true`, `verification_status = 'verified'`) 행만 추천·비교·업그레이드 엔진에 반영됩니다.
 
+### 4.3.1 완제품 실측 벤치마크 조건부 오차 허용 및 지표별 SKU 매칭 기준 (`2026-11-25` 보완)
+기존 4.3절의 엄격 매칭 원칙(출처 URL·원본 실측 보존·`protocol_key` 격리·칩셋 참고값 `chipset_reference`의 완제품 실측 전용 금지)을 유지하되, **동일 완제품 또는 핵심 하드웨어 구성이 동등한 국내·해외 SKU**에서 측정된 완제품 실측 자료는 아래 지표별 기준을 충족할 때 조건부로 활용할 수 있습니다.
+- **CPU (`cpu`, `cpu_single`, `cpu_multi`)**: CPU 모델·코어 구성·전력/냉각 설계·측정 프로토콜 일치 확인. 동일 섀시·동일 P-코어 클럭에서 코어 수만 다른 파생형(예: M3 Pro 11C vs 12C, M4 Max 14C vs 16C)은 **`cpu_single`에 한해** 조건부 허용하며 `cpu_multi`는 제외.
+- **GPU (`gpu`)**: GPU 모델·코어 수·TGP·전력 설정·동일 냉각 섀시·측정 프로토콜 일치 필수. GPU 코어 수나 등급이 다르면(예: M3 8C vs 10C GPU, RTX 4080 vs 4090, M4 Max 32C vs 40C) **절대 공유 금지**. 반대로 동일 섀시에서 GPU·TGP가 완전 일치하는 경우(`MSI Prestige 16` Arc B390 12 Xe3 @ 2500MHz, `HP OMEN 16` RTX 5060 115W, `TUF A15` RTX 4060 140W, `HP Victus 16` RTX 4060 120W)는 GPU 지표(`3DMark Time Spy Graphics`)에 한해 조건부 허용.
+- **배터리 (`battery_runtime`)**: 배터리 용량(Wh/mAh)·디스플레이 크기/패널/주사율·동일 아키텍처·측정 프로토콜 일치 필수. 배터리 용량이 크게 다르거나(`Acer Swift Go 14` 53Wh vs 65Wh, `HP Victus 16` 70Wh vs 83Wh), 아키텍처 세대가 다르거나(Lunar Lake-V vs Arrow Lake-H, Arrow Lake-HX vs Panther Lake-H), 동일 세대라도 iGPU 타일·제조 공정 차이가 큰 경우(`Galaxy Book6 Pro 16` `Core Ultra X7 338H` 10-Xe3/TSMC N3E vs 리뷰 `356H` 4-Xe3/Intel 3)는 제외.
+- **RAM · SSD 옵션 차이**: 동일 완제품·동등 국내/해외 SKU(`Galaxy Tab A9+` 4GB/64GB vs 8GB/128GB, `Galaxy Buddy3/5` 6GB vs 4GB, `Galaxy Wide9` `SM-M176S` ≡ `Galaxy A17 5G`)에서 측정 지표 영향이 작은 RAM·SSD 차이는 조건부 허용하되, **원본 실측 점수와 출처는 임의 보정·평균·추정 없이 그대로 보존**합니다.
+- **기존 엔진 및 타 문서와의 정합성 주의**:
+  - `battery_condition`은 제조사별 시험 조건 원문을 보존하며, 서로 다른 브랜드의 시험 조건을 동일 문구로 덮어쓰지 않습니다(`DECISIONS.md` §8-2, `ALGORITHM_MODIFY.md`, `catalog-comparison.js:231-249`).
+  - `released_on`은 국내 일반 소비자 정식 판매 시작일만 입력하며 글로벌 출시일로 대체하지 않습니다(`DECISIONS.md` D-030).
+  - `docs/BACKEND.md`, `docs/DB_SCHEMA.md`, `docs/CATALOG_FIELD_MAP.md` 등 기존 설계 문서는 과거 기준(15테이블·433건)을 포함하고 있으므로, 완제품 DB 최신 기준선 및 보강 정책은 본 문서를 우선 기준으로 삼고 타 문서는 임의 수정하지 않습니다.
+
 ### 4.4 AI 추천 · 기기 비교 · 업그레이드 엔진 활용 방식
 - **AI 추천 랭킹** (`recommendation-ranker.js`, `catalog-recommendation-engine.js`): 후보 전체가 동일 `protocol_key` 보유 시 정규화 점수 블렌딩, 일부만 보유 시 `±0.025` 제한 보정(미측정 기기 임의 점수 생성 금지; 실측 0건 시 기존 랭킹 100% 불변). 공식 배터리 스펙이 `null`인 모델도 검증된 `battery_runtime` 실측 점수를 반영(`6e3576f` 보정).
 - **기기 비교 API** (`catalog-comparison.js`, `GET /api/catalog/:category/compare`): 개인화 없이 동일 `protocol_key` 기반 `performance_comparisons` 반환 및 서로 다른 프로토콜 간 `not_comparable` 차단.
@@ -290,7 +301,30 @@
 
 ## 6. 현재 DB 상태
 
-### 6.0 `2026-11-24 02:18 KST` 실조회 검증 기준 Supabase 가격·성능 요약
+### 6.0.1 `2026-11-25` 최신 확정 DB 기준선 (1차 보강 + 2차 Track A + 3차 노트북 실측 18건 반영 완료)
+
+공용 Supabase 읽기 전용 실조회 기준 확정 현황입니다.
+
+| 항목 | 확정 실적 (`2026-11-25`) | 비고 |
+|---|---:|---|
+| **공개 완제품 모델** | **190모델** | 스마트폰 51 + 공통 카탈로그 139 (전체 194모델 중 비공개/pending 4 제외) |
+| **실측 벤치마크 보유 모델** | **142모델 (74.7%)** | 기존 113모델(58.2%) → 1차 127모델(66.8%) → 2차 Track A 133모델(70.0%) → 3차 노트북 18건 후 **142모델(74.7%)** |
+| **verified 완제품 실측 벤치마크** | **484건** | 스마트폰 **197건** + 공통 카탈로그 **287건** (전건 `loadVerified()` 통과, 칩셋 참고값 미등록) |
+| **가격 관측치 총합** | **230건** | `price_observations` 94건 + `catalog_price_observations` 136건 (`2026-11-24` 기준 100% 보존) |
+| **보호 테이블 MD5 무결성** | **13 / 13 PASS** | PC-FIT 7테이블 · 가격 2테이블 · 사용자 4테이블 및 기존 verified 466행 MD5 전후 100% 일치 |
+
+#### 제품군별 실측 커버리지 (`2026-11-25` 확정 기준선)
+| 제품군 (`category_code`) | 공개 모델 | 실측 보유 모델 | 커버리지 | verified 실측 행 수 | 주요 보강 완료 내역 |
+|---|---:|---:|---:|---:|---|
+| **스마트폰** (`smartphone`) | 51 | **47** | **92.2%** | 197 | 크기(`dimensions`) **51/51 (100%)**, 망원 광학 줌 배열 5종 정규화, 통신사 6모델(+18행) 실측 보강 |
+| **노트북** (`laptop`) | 49 | **33** | **67.3%** | 145 | `MacBook Air 13 (M5)` 스코프 해소, 국내 출시일·월 7종 보강, **3차 완제품 실측 +18건 반영** (신규 9모델 확보 + 부분 3모델 보강; `Galaxy Book6 Pro 16` 제외 유지) |
+| **태블릿** (`tablet`) | 31 | **30** | **96.8%** | 110 | `iPad Air 11 (M4)` SKU 122 · `Galaxy Tab A9+` SKU 132 벤치마크 스코프 연결 개선 |
+| **스마트워치** (`smartwatch`) | 15 | **3** | **20.0%** | 3 | 서술형 추정치·LTE/BT 규격 불일치 후보 2건 보류 유지 |
+| **무선이어폰** (`earbuds`) | 30 | **25** | **83.3%** | 25 | 국내 정식 출시일 3종 보강, 기존 `battery_condition` 원문 100% 보존 |
+| **스피커** (`speaker`) | 14 | **4** | **28.6%** | 4 | `audio_formats` **14/14 (100%)**, `JBL Charge 6` 비부스트 24h 정정, `Onyx Studio 9` 국내 출시일 보강 |
+| **전체 합계** | **190** | **142** | **74.7%** | **484** | 기존 추천·비교·업그레이드 엔진 코드 수정 **0건**으로 전건 활용 검증 완료 |
+
+### 6.0 `2026-11-24 02:18 KST` 실조회 검증 기준 Supabase 가격·성능 요약 (이전 스냅샷)
 
 | 항목 | 테이블 | 검증 건수 (`2026-11-24`) | 비고 |
 |---|---|---:|---|
@@ -363,6 +397,20 @@
    - `iPhone 17` (`A3520`, 공개 변형 7개 `90001493~90001499`): 오매칭 관측치 `865`·`866` 제거 완료로 현재 `price: null` 상태 → 향후 실제 다나와 `iPhone 17` 가격 확인 후 신규 `INSERT` 필요
    - `Galaxy S26`, `S26+`, `S26 Ultra`, `S26 FE`, `Z Fold8`, `iPhone 17e` 및 `Galaxy S25`/`S25+` 일부 변형의 `[scope:exact_color]` / `[scope:capacity_common]` 정합성 확인 필요
    - `iPhone 15/16` 시리즈 8종(15개 용량 그룹, 원본 `ram_gb = NULL` 15개 → 공유 대상 `ram_gb = 6/8` 43개 SKU): 현재 전 그룹 단일 RAM 구성으로 실제 오공유는 없으나, `price-history.js:128`(`peer_v.ram_gb = target_v.ram_gb`)로 인해 43개 SKU의 가격 추이 그래프가 누락되고 `routes/smartphones.js:168`(`OR ... IS NULL`)는 향후 복수 RAM 모델에서 교차 공유 위험이 있음 *(운영 SQL 최소 수정 승인 대기)*
+4. **Track B 조건부 보강 90건 보류 (`catalog-validation.js` 허용 키 불일치 — 엔진 담당 조원 전달 완료)**
+   - 수집 완료된 90개 모델의 엔진 참조 필드가 [`backend/data/engine-enrichment-v2-conditional-2026-11-25.json`](../backend/data/engine-enrichment-v2-conditional-2026-11-25.json)에 별도 보존되어 있습니다.
+   - | 제품군 | 엔진 참조 필드 | 보류 모델 수 |
+     |---|---|---:|
+     | 태블릿 (`tablet`) | `refresh_hz` | 31 |
+     | 스마트워치 (`smartwatch`) | `battery_hours`, `battery_condition` | 15 |
+     | 무선이어폰 (`earbuds`) | `case_battery_hours`, `multipoint` | 30 |
+     | 스피커 (`speaker`) | `multipairing` | 14 |
+   - 기존 추천·업그레이드 엔진(`catalog-recommendation-engine.js`, `catalog-upgrade-advisor.js`)은 위 6개 키를 읽지만, `backend/services/catalog-validation.js` 및 `CATALOG_FIELD_MAP.md`의 허용 키 목록에 빠져 있어 Sequelize `beforeValidate`·임포터·단위 테스트에서 **90/90 `INVALID_INPUT`**이 발생합니다.
+   - **조치 상태**: 엔진 담당 조원에게 전달 완료된 상태이며, 별도 코드 합의 전까지 DB에 임의 입력하거나 `catalog-validation.js`·엔진·관련 MD를 수정하지 않습니다.
+5. **향후 DB 데이터 보강 작업 현황 (`2026-11-25` 노트북 실측 18건 반영 완료 및 잔여 미측정 대상)**
+   - 노트북 완제품 실측 집중 보강 **18 INSERT / 0 UPDATE**(`backend/data/laptop-benchmark-enrichment-2026-11-25.json`, `USER-APPROVAL-2026-11-25-LAPTOP-18I`)가 공용 Supabase에 단일 트랜잭션 반영 완료되어, 노트북 실측 커버리지가 **24/49(49.0%) → 33/49(67.3%, 145행)**(+9모델 신규 확보, +3부분 모델 보강), 전체 6개 제품군 커버리지가 **133/190(70.0%) → 142/190(74.7%)**, verified 벤치마크 총건수가 **466건 → 484건**으로 상승했습니다.
+   - `Galaxy Book6 Pro 16`(`id=95`, WiFi 978분 후보)은 최종 정밀 검증에서 DB 등록 SKU(`Core Ultra X7 338H`, 10-Xe3, TSMC N3E)와 리뷰 SKU(`356H`, 4-Xe3, Intel 3) 간 iGPU 타일 및 제조 공정 차이로 인해 **제외·보류(`held_models_audit`)** 상태를 유지합니다.
+   - 잔여 노트북 미측정 **16개 모델**(LG gram 9종, `Galaxy Book6 Pro 16`, `Galaxy Book4 360`, `Galaxy Book5 Pro 16`, `MacBook Pro 14 (M4 Max)`, `ASUS TUF Gaming A14`, `Acer Swift Go 14`, `Lenovo Legion 5i Gen 11`)은 정확 일치 완제품 리뷰 확보 시 후속 보강 대상입니다.
    - `smartphones` `pending` 4종(`iPhone 17 Pro`, `iPhone 17 Pro Max`, `Galaxy Z Fold Special Edition`, `Galaxy Z TriFold`)의 승인/공개 여부 판단 보류
 4. **필수 사양 누락 및 비공개 사양 처리**
    - Apple 기기의 `ram_gb`, `battery_mah` 공식 미공개 `null` 유지 원칙 준수 중(추정 입력 금지).
@@ -554,6 +602,37 @@
   - 카탈로그 5종은 `expires_at`/`is_expired` 컬럼·필드가 없어 24시간 경과 전용 배지 미표시(수집 연·월과 KST 시각으로 참고가 구분)
   - 로그인 전용 `/recommend`·`/upgrade` 화면의 실제 브라우저 가격 표시는 별도 로그인 세션 검증 필요
 - **코드 변경 여부**: 가격 수집·매칭·동기화·자동화 워크플로·테스트 및 문서(`DEVICE_DATA_MANAGEMENT.md`, `README.md`)만 수정. 추천·비교·업그레이드 엔진, 프론트엔드, PC-FIT, DB 스키마, `.env` 변경 **0건**.
+
+### [2026-11-25] 완제품 6개 제품군 DB 1차 보강(`182U+18I`), 2차 Track A(`69U+18I`) 및 3차 노트북 실측 집중 보강(`18I`) 반영 완료
+- **작업 날짜**: 2026-11-25 (Asia/Seoul)
+- **작업 목적**: 기존 추천·비교·업그레이드 엔진 코드를 수정하지 않고 6개 완제품 DB의 사양 오류 정정·누락 보완 및 완제품 실측 벤치마크(특히 노트북 커버리지) 집중 확충
+- **변경 전후 데이터 현황**:
+  - **1차 보강 (`USER-APPROVAL-2026-11-25-REC-182U-18I`)**: 사양·정합성 **182 UPDATE** + 완제품 실측 벤치마크 **18 INSERT** 반영 → verified 벤치마크 `433건 → 448건`, 실측 보유 모델 `127/190 (66.8%)`. (칩셋 참고값 Grade C 144건 및 Grade B2 7건 미반영)
+  - **2차 Track A (`USER-APPROVAL-2026-11-25-TRACK-A-69U-18I`)**: **69 UPDATE + 18 INSERT** 단일 트랜잭션 반영 → verified 벤치마크 `448건 → 466건`, 실측 보유 모델 `133/190 (70.0%)`:
+    - 스마트폰 `details_json` **32 UPDATE**: 공개 51종 크기(`dimensions`) 51/51(100%) 완성, `Galaxy S26/S26+/S26 Ultra`·`iPhone 18 Pro/18 Pro Max` 망원 광학 줌 정규 배열 정정
+    - `catalog_models` **24 UPDATE**: 국내 공식 판매 시작일(`DECISIONS.md` D-030) 10종 보강, 스피커 `audio_formats` 14/14(100%) 보강, `JBL Charge 6` 비부스트 기본 24h 정정(Boost 28h 조건 명시, 타 모델 `battery_condition` 원문 100% 보존)
+    - `catalog_performance_measurements` SKU 스코프 **13 UPDATE**: `iPad Air 11 (M4)` 4건(`sku 121→NULL`), `MacBook Air 13 (M5)` CPU·배터리 5건(`sku 3→NULL`, GPU 2건 `id=159,160`은 `sku 3` 고정 유지), `Galaxy Tab A9+` 4건(`sku 131→NULL`)
+    - `smartphone_performance_measurements` **18 INSERT**: 국내 통신사 6모델(`Galaxy Buddy3/5`, `Quantum5/6/7`, `Wide9`) × 3지표(CPU·GPU·배터리)
+  - **3차 노트북 실측 집중 보강 (`USER-APPROVAL-2026-11-25-LAPTOP-18I`)**: **18 INSERT / 0 UPDATE** 단일 트랜잭션 반영 → verified 벤치마크 **`466건 → 484건`**(스마트폰 197 + 카탈로그 287), 노트북 실측 **`24/49(49.0%) → 33/49(67.3%, 145행)`**, 전체 6개 제품군 커버리지 **`133/190(70.0%) → 142/190(74.7%)`**:
+    - 신규 실측 확보 **9모델 (14 INSERT)**: `MacBook Pro 14 (M3 Pro)` 3건(GB6 Single `3113`, CB24 Single `144`, WiFi `979분`), `MacBook Pro 16 (M4 Max)` 3건(GB6 Single `3880`, CB24 Single `178`, WiFi `1078분`), `Galaxy Book4 Ultra` WiFi `656분`, `Galaxy Book4 Pro 14` WiFi `458분`, `Galaxy Book3 Pro 16` WiFi `613분`, `Galaxy Book5 Pro 360` WiFi `646분`, `Dell XPS 13 (9340)` WiFi `769분`, `MSI Prestige 16 AI+ (C3M)` 2건(Time Spy Graphics `6178`, WiFi `753분`), `HP OMEN 16` Time Spy Graphics `11655`
+    - 부분 모델 보강 **3모델 (4 INSERT)**: `ROG Zephyrus G16 (2024)` WiFi `391분`, `TUF Gaming A15 (2023)` 2건(WiFi `701분`, Time Spy Graphics `10189`), `HP Victus 16` Time Spy Graphics `9937`
+    - **최종 제외 유지 (1건)**: `Galaxy Book6 Pro 16`(`id=95`, WiFi `978분` 후보)은 DB SKU(`338H`, 10-Xe3, TSMC N3E)와 리뷰 SKU(`356H`, 4-Xe3, Intel 3)의 iGPU 타일·공정 불일치로 `held_models_audit` 보류 유지
+- **관련 JSON · JS**:
+  - 1차 보강: `backend/data/spec-benchmark-enrichment-2026-11-25.json`, `backend/scripts/apply-spec-benchmark-enrichment.js`
+  - 2차 Track A / Track B(보류): `backend/data/engine-enrichment-v2-compat-2026-11-25.json`, `backend/data/engine-enrichment-v2-conditional-2026-11-25.json`, `backend/scripts/apply-engine-enrichment-v2.js`
+  - 3차 노트북 집중 보강(반영 완료): `backend/data/laptop-benchmark-enrichment-2026-11-25.json`, `backend/scripts/apply-laptop-benchmark-enrichment.js`
+- **검증 및 테스트 결과**:
+  - 2차 Track A 및 3차 노트북 18건 사후 멱등성 Dry-run 모두 `planned_inserts: 0`, `validation_errors: 0` 확인 (3차 기준 `already_exists_duplicates: 18`, `existing_laptop_rows_preserved: 145`)
+  - `catalogPerformance.loadVerified(seq, 'laptop', ...)` 전건 해시 통과 확인(신규 18행 중 18/18 정상 로드, 전체 공개 노트북 145행 정상 로드)
+  - 운영 백엔드 실시간 HTTP 200 및 엔진 서비스 검증 완료:
+    - `/api/catalog/laptop/compare`: `MBP 14 M3 Pro vs MBP 16 M4 Max` 3지표(`979 vs 1078분`, `144 vs 178`, `3113 vs 3880`), `MSI Prestige 16 vs HP OMEN 16 vs TUF A15` 4지표(Time Spy Graphics `6178 vs 11655 vs 10189`, WiFi `753 vs null vs 701`), `Book4 Pro 14 vs Book5 Pro 360` WiFi `458 vs 646분`, `HP Victus 16 vs TUF A15` Time Spy `9937 vs 10189`
+    - `catalog-recommendation-engine.js` (`rankCatalogCandidates` + `comparableScores`): 실시간 DB 145행 로드 후 `performance` 우선순위 랭킹에서 신규 확보 `HP OMEN 16` 2위, `TUF Gaming A15 (2023)` 4위, `HP Victus 16` 5위 반영 확인 (`comparableScores` 4/4 SKU 산출)
+    - `catalog-upgrade-advisor.js` (`compareCatalogOwnedAndCandidate`): `Galaxy Book4 Pro 14 → Galaxy Book5 Pro 360` 실측 개선 근거(`458 → 646 minutes, +41.05%`) 정상 산출 확인
+  - 보호 데이터 무결성 검증: 기존 verified 벤치마크 466행(스마트폰 197 + 기존 카탈로그 269) MD5 100% 일치 + PC-FIT 7테이블·가격 2테이블·사용자 4테이블 전후 행 수 및 MD5 해시 **13/13 완전 일치(PASS)**
+- **미해결 문제**:
+  - Track B 90건(`catalog-validation.js` 허용 키 불일치)은 엔진 담당 조원에게 전달 완료 후 별도 분리 보관 중
+  - 노트북 잔여 미측정 16개 모델(LG gram 9종, `Galaxy Book6 Pro 16`, `Book4 360`, `Book5 Pro 16`, `MBP 14 M4 Max`, `TUF A14`, `Swift Go 14`, `Legion 5i Gen 11`)은 정확 일치 완제품 리뷰 확보 시 후속 보강 필요
+- **코드 변경 여부**: DB 데이터 조사·검증·등록 전용 JS/JSON 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)·`README.md` 안내 링크만 수정. 추천·비교·업그레이드 엔진, `catalog-validation.js`, 운영 API, 프론트엔드, PC-FIT, DB 스키마, 타 MD, `.env` 변경 **0건**.
 
 #### (향후 작업 이력 추가 템플릿)
 ```markdown
