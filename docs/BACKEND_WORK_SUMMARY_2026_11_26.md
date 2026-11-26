@@ -85,3 +85,22 @@
    - **추천·PC-FIT 알고리즘 공통화 및 분해**: [backend/services/scoring-utils.js](../backend/services/scoring-utils.js) + [backend/test/scoring-utils.test.js](../backend/test/scoring-utils.test.js)(5/5 pass) 신설로 5개 엔진 파일의 중복 유틸 제거, `catalog-recommendation-engine.js`의 `evaluateCategoryCandidate`를 카테고리별 5개 순수 함수(`CATEGORY_METRIC_EVALUATORS`)로 분리 (알고리즘 테스트 52/52 pass)
    - **프론트엔드 초기 번들 경량화**: [front/src/router/index.js](../front/src/router/index.js) `HomeView.vue` 지연 로딩 + [front/src/components/home/HeroTrophyStage.vue](../front/src/components/home/HeroTrophyStage.vue) `three` 동적 임포트 적용 → 초기 진입 JS **1,194.3 KB → 312.4 KB (-73.8%)**, `app.js` **349.6 KB → 38.9 KB (-88.9%)**, `app.css` **65.8 KB → 43.0 KB (-34.7%)**. 실브라우저 E2E(`/`, `/community`, `/products`, `/compare?category=tablet`) 콘솔 에러 0건 및 슬라이드 2 `chunk-three.js` 지연 로드·3D 캔버스 렌더링 확인
    - **`docs/` 정리**: 구형 계획서·작업로그 9건 삭제, [docs/README.md](README.md) 목차 신설, 전체 깨진 내부 링크 복구 (`DOCS_COUNT: 21`, `BROKEN_DELETED_REFS: 0`, `BROKEN_MD_LINKS: 0`)
+
+---
+
+## 6. 최소 예산 하한(`budget_min_krw`) · `~만원대`(`±10만원`) · 우선순위 정렬 · 추천 UI 수정 (2026-11-26 추가)
+
+1. **추천 화면(`/recommend`) UI 및 상담 조건 확인 카드 레이아웃 수정**:
+   - [front/src/views/RecommendView.vue](../front/src/views/RecommendView.vue): 상단 안내 문구(`.recommend-page .member-heading p`)의 `max-width: 640px` 제한을 해제하고 `word-break: keep-all`을 적용해 마지막 `"려요."`만 줄바꿈되던 현상 해결
+   - [front/src/components/RecommendationQuestions.vue](../front/src/components/RecommendationQuestions.vue): 누락되어 있던 `<style scoped>` 및 블록 폼 레이아웃(`.rq-card`, `.rq-confirmed-list`, `.rq-chip`, `.rq-control`, `.rq-actions`, `.rq-secondary-btn`)을 추가해 질문 `<select>`·`<input>`·`<AppButton>`·보조 버튼 간 겹침을 해소하고 라이트/다크 듀얼 테마 및 모바일 반응형 적용 (`최소 예산 N원` 칩 표시 추가)
+2. **최소 예산 하한(`hard.budget_min_krw`) 전 구간 정식 도입**:
+   - [backend/services/nl-parser.js](../backend/services/nl-parser.js): `"100만원 넘고/초과/이상 150만원 이하"`, `"최소 90만원 최대 130만원"`, 하한 단독(`"100만원 이상"`), 그리고 `"~만원대"` 전 가격대 `±10만 원` 여유 범위(`150만원대 → 140~160만 원`, `80만원대 → 70~90만 원`, `20만원대 → 10~30만 원`, `100만원대 → 90~190만 원`) 파싱 적용
+   - [backend/services/ai-adapter.js](../backend/services/ai-adapter.js) & [backend/services/recommendation-validator.js](../backend/services/recommendation-validator.js): `ANALYSIS_PURCHASE_SCHEMA` 및 `mock` 분석기에 `budget_min_krw`를 추가하고, 실제 Gemini 응답에서도 원문(`sourceText`)의 범위·`~만원대`를 `parseBudgetRangeKrw()`로 사후 보정
+   - [backend/services/smartphone-catalog.js](../backend/services/smartphone-catalog.js), [backend/services/recommendation-ranker.js](../backend/services/recommendation-ranker.js), [backend/services/catalog-recommendation-engine.js](../backend/services/catalog-recommendation-engine.js), [front/src/views/RecommendView.vue](../front/src/views/RecommendView.vue): 6개 전 제품군 후보 필터링에서 `budget_min_krw` 미만 후보 제외(`UNDER_BUDGET`) 및 `no_match` 완화 질문 연동
+3. **다중 우선순위(`soft.priorities`) 강조 + 등장 순서 1·2·3순위 정렬**:
+   - [backend/services/nl-parser.js](../backend/services/nl-parser.js) `extractOrderedPriorities()` 신설: 강조 표현(`제일/가장/젤 중요`, `최우선`, `무엇보다`, `특히`, `1순위`, `핵심`, `위주/중심/우선` 및 구어체 강조 부사 `겁나/존나/엄청/완전/무조건`)이 붙은 항목을 1순위로 승격하고 나머지는 문장 내 등장 순서(`index`)대로 정렬 (`겜폰/겜용/겜트북` 줄임말 인식 추가)
+   - [backend/services/ai-adapter.js](../backend/services/ai-adapter.js) Gemini 시스템 프롬프트 및 `mock` 분석기, [backend/services/recommendation-validator.js](../backend/services/recommendation-validator.js) 사후 보정에 연동
+4. **검증 결과**:
+   - [backend/test/recommendation.test.js](../backend/test/recommendation.test.js): 신규 회귀 테스트 포함 **18/18 통과** (`0 fail`)
+   - [front/test/recommendation-ui.test.cjs](../front/test/recommendation-ui.test.cjs): **16/16 통과** (`0 fail`)
+   - **100개 사용자 프롬프트 실DB(읽기 전용) 시뮬레이션**: 추천 84건 / 의도된 `clarify`·`no_match` 16건, 필수 조건(하한·상한·브랜드·OS·스펙) 위반 **0건 (`HARD_VIOLATIONS: 0`)** 확인

@@ -284,7 +284,7 @@ test('Stage 1 NL multi-case verification: budgets (ranges, commas, bands, Korean
     ['120만 원에서 150만 원 이하 게임용', 1500000],
     ['1,500,000원 이하 유튜브용', 1500000],
     ['850,000원 이하 연락용', 850000],
-    ['80만원대 사진 잘 나오는 폰', 890000],
+    ['80만원대 사진 잘 나오는 폰', 900000],
     ['100만원 초반 업무용 폰', 1300000],
     ['100만원 중반 게임용 폰', 1600000],
     ['100만원 후반 카메라 폰', 1900000],
@@ -466,7 +466,8 @@ test('Stage 4 NL exhaustive matrix verification: 25+ complex multi-condition use
       category: 'smartphone',
       text: '80만원대 부모님 카톡이랑 유튜브 보실 폰. 게임은 전혀 안 하고 사진도 안 중요해. 배터리 오래 가는 삼성 선호, 5G 필수.',
       check: v => {
-        assert.equal(v.draft.hard.budget_max_krw, 890000);
+        assert.equal(v.draft.hard.budget_min_krw, 700000);
+        assert.equal(v.draft.hard.budget_max_krw, 900000);
         assert.deepEqual(v.draft.hard.usages.sort(), ['communication', 'video']);
         assert.equal(v.draft.hard.require_5g, true);
         assert.deepEqual(v.draft.soft.preferred_brands, ['samsung']);
@@ -553,7 +554,8 @@ test('Stage 4 NL exhaustive matrix verification: 25+ complex multi-condition use
       text: '20만원대 캠핑 야외 음악 감상용 방수 블루투스 스피커, 무조건 JBL만.',
       check: v => {
         assert.equal(v.draft.category, 'speaker');
-        assert.equal(v.draft.hard.budget_max_krw, 290000);
+        assert.equal(v.draft.hard.budget_min_krw, 100000);
+        assert.equal(v.draft.hard.budget_max_krw, 300000);
         assert.equal(v.draft.hard.require_water_resistance, true);
         assert.deepEqual(v.draft.hard.allowed_brands, ['jbl']);
       }
@@ -1096,4 +1098,85 @@ test('Audit regression guards: budget_limit_met, budget_unlimited, Korean numera
   });
   assert.equal(amdRank.top_candidates[0]._internal_metric_scores.cpu_gpu, 1.0);
   assert.ok(amdRank.top_candidates[0].candidate.eligible_reasons.some(r => r.code === 'discrete_gpu_equipped'));
+});
+
+test('Budget lower-bound (budget_min_krw), band ±100k parsing, Gemini post-validation override, and smartphone/catalog filtering', () => {
+  const validator = require('../services/recommendation-validator');
+  const smartphoneCatalog = require('../services/smartphone-catalog');
+  const catalogEngine = require('../services/catalog-recommendation-engine');
+
+  // 1. "100만원 넘고 150만원 이하 가성비 모델" even when Gemini only returns budget_max_krw: 1500000
+  const explicitRange = validator.validateAnalysisOutput('purchase', {
+    draft: { hard: { budget_max_krw: 1500000, usages: ['video'] }, soft: {} },
+    questions: [],
+    uncertainties: []
+  }, '100만원 넘고 150만원 이하 가성비 모델');
+  assert.equal(explicitRange.draft.hard.budget_min_krw, 1000000);
+  assert.equal(explicitRange.draft.hard.budget_max_krw, 1500000);
+
+  // 2. "150만원대 가성비 모델" overrides Gemini's 1500000 ceiling to 1400000~1600000 (±10만원)
+  const band150 = validator.validateAnalysisOutput('purchase', {
+    draft: { hard: { budget_max_krw: 1500000, usages: ['video'] }, soft: {} },
+    questions: [],
+    uncertainties: []
+  }, '150만원대 가성비 모델');
+  assert.equal(band150.draft.hard.budget_min_krw, 1400000);
+  assert.equal(band150.draft.hard.budget_max_krw, 1600000);
+
+  // 3. "100만원대 노트북" -> 900000~1900000 (하한 -10만 여유 포함)
+  const band100Laptop = validator.validateAnalysisOutput('purchase', {
+    draft: { category: 'laptop', hard: { budget_max_krw: 1000000, usages: ['work'] }, soft: {} },
+    questions: [],
+    uncertainties: []
+  }, '100만원대 업무용 노트북', 'laptop');
+  assert.equal(band100Laptop.draft.hard.budget_min_krw, 900000);
+  assert.equal(band100Laptop.draft.hard.budget_max_krw, 1900000);
+
+  // 4. Smartphone hard filter excludes under-budget candidates (< budget_min_krw)
+  const validatedHard = smartphoneCatalog.validateCandidateInput({
+    expected_profile_version: 1,
+    hard: { budget_min_krw: 1000000, budget_max_krw: 1500000, usages: ['gaming'] }
+  }).hard;
+  assert.equal(validatedHard.budget_min_krw, 1000000);
+  const now = new Date('2026-11-26T00:00:00Z');
+  const makePhone = (price) => ({
+    brand: 'samsung', phone_verified: true, variant_verified: true,
+    domestic_model_number: 'SM-S741N', released_on_kr: '2026-01-10', os: 'android',
+    model_name: 'Galaxy Test', storage_gb: 256,
+    price: { eligible: true, total_krw: price, is_expired: false, expires_at: '2026-11-27T00:00:00Z' }
+  });
+  assert.equal(smartphoneCatalog.matchesHardConditions(makePhone(844330), validatedHard, now), false);
+  assert.equal(smartphoneCatalog.matchesHardConditions(makePhone(1463000), validatedHard, now), true);
+  assert.equal(smartphoneCatalog.matchesHardConditions(makePhone(1600000), validatedHard, now), false);
+
+  // 5. Common catalog hard filter returns UNDER_BUDGET when below budget_min_krw
+  const catHard = catalogEngine.validateCatalogRecommendationInput({
+    expected_profile_version: 1,
+    hard: { budget_min_krw: 1400000, budget_max_krw: 1600000, usages: ['work'] }
+  }, 'laptop').hard;
+  const cheapLaptop = {
+    category: 'laptop', brand_lower: 'lg', model_name: 'LG gram', storage_gb: 512, ram_gb: 16,
+    specifications: { os: 'Windows 11' }, options: { cpu: 'Core Ultra 5' },
+    price: { amount_krw: 1100000, price_source: 'danawa_reference' }
+  };
+  assert.deepEqual(catalogEngine.checkHardEligibility(cheapLaptop, catHard), { eligible: false, reason: 'UNDER_BUDGET' });
+});
+
+test('Ordered priority extraction preserves mention order and promotes explicitly emphasized priority to #1', async () => {
+  const ai = require('../services/ai-adapter');
+  const validator = require('../services/recommendation-validator');
+  const adapter = ai.createAiAdapter();
+  const env = { AI_PROVIDER: 'mock' };
+
+  const mentionRes = await adapter.analyze({ purpose: 'purchase', text: '150만원 이하 디스플레이, 카메라, 배터리 좋은 스마트폰' }, env);
+  const mentionVal = validator.validateAnalysisOutput('purchase', mentionRes.output, '150만원 이하 디스플레이, 카메라, 배터리 좋은 스마트폰');
+  assert.deepEqual(mentionVal.draft.soft.priorities, ['display', 'camera', 'battery']);
+
+  const emphasisRes = await adapter.analyze({ purpose: 'purchase', text: '150만원 이하 배터리도 좋고 카메라가 제일 중요하고 디스플레이도 좋은 폰' }, env);
+  const emphasisVal = validator.validateAnalysisOutput('purchase', emphasisRes.output, '150만원 이하 배터리도 좋고 카메라가 제일 중요하고 디스플레이도 좋은 폰');
+  assert.deepEqual(emphasisVal.draft.soft.priorities, ['camera', 'battery', 'display']);
+
+  const laptopRes = await adapter.analyze({ purpose: 'purchase', text: '180만원 이하 특히 휴대성이 좋고 배터리랑 성능도 챙긴 노트북', category: 'laptop' }, env);
+  const laptopVal = validator.validateAnalysisOutput('purchase', laptopRes.output, '180만원 이하 특히 휴대성이 좋고 배터리랑 성능도 챙긴 노트북', 'laptop');
+  assert.deepEqual(laptopVal.draft.soft.priorities.slice(0, 3), ['portability', 'battery', 'performance']);
 });

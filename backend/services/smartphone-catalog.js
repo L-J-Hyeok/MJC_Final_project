@@ -285,6 +285,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
   const expected_profile_version = integer(body.expected_profile_version, 1, 4294967295);
   if (!isPlainObject(body.hard)) throw fail();
   object(body.hard, [
+    'budget_min_krw',
     'budget_max_krw',
     'budget_unlimited',
     'unsupported_requirements',
@@ -309,6 +310,10 @@ function validateCandidateInput(body, profileSmartphone = {}) {
     if (!budgetUnlimited) questions.push('최대 예산(원)을 확인해 주세요.');
   } else {
     budget_max_krw = integer(h.budget_max_krw, 1, 10000000);
+  }
+  const budget_min_krw = h.budget_min_krw === undefined || h.budget_min_krw === null ? null : integer(h.budget_min_krw, 1, 10000000);
+  if (budget_min_krw !== null && budget_max_krw !== null && budget_min_krw > budget_max_krw) {
+    questions.push('최소 예산이 최대 예산보다 큽니다. 예산 범위를 다시 확인해 주세요.');
   }
 
   let usages = null;
@@ -397,6 +402,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
   return {
     expected_profile_version,
     hard: {
+      ...(budget_min_krw !== null ? { budget_min_krw } : {}),
       budget_max_krw,
       ...(budgetUnlimited ? { budget_unlimited: true } : {}),
       ...(unsupported_requirements.length ? { unsupported_requirements } : {}),
@@ -459,6 +465,7 @@ function matchesHardConditions(candidate, hard, nowInput = new Date()) {
   if (hard.exclude_foldable && isFoldableModel(candidate.model_name)) return false;
   const basisPrice = effectiveBudgetPriceKrw(candidate.price, nowInput);
   if (basisPrice === null) return false;
+  if (hard.budget_min_krw != null && basisPrice < hard.budget_min_krw) return false;
   if (hard.budget_max_krw !== null && basisPrice > hard.budget_max_krw) return false;
   return true;
 }
@@ -509,6 +516,9 @@ function buildEligibleReasons(candidate, hard, soft, replacementDevice, now = ne
 
 function buildRelaxationQuestions(hard) {
   const questions = ['조건을 모두 만족하는 스마트폰 후보가 없습니다. 완화가 가능한 조건을 선택해 주세요.'];
+  if (hard.budget_min_krw != null) {
+    questions.push(`최소 예산(${hard.budget_min_krw.toLocaleString('ko-KR')}원) 조건을 낮출 수 있나요?`);
+  }
   if (hard.budget_max_krw !== null) {
     questions.push(`예산 상한(${hard.budget_max_krw.toLocaleString('ko-KR')}원)을 조정할 수 있나요?`);
   }

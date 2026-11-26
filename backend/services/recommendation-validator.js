@@ -197,10 +197,19 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
 
     const rawBudget = cleanOptionalInt(rawHard.budget_max_krw, 1, 20000000);
     const budget = rawBudget !== undefined && (rawBudget + 1) % 10000 === 0 && rawBudget < 20000000 ? rawBudget + 1 : rawBudget;
+    const rawMinBudget = cleanOptionalInt(rawHard.budget_min_krw, 1, 20000000);
     const text = sourceText || '';
+    const parsedRange = text ? nlParser.parseBudgetRangeKrw(text) : { minKrw: null, maxKrw: null };
+    const parsedMin = parsedRange.minKrw !== null && parsedRange.minKrw >= 1 && parsedRange.minKrw <= 20000000 ? parsedRange.minKrw : undefined;
+    const parsedMax = parsedRange.maxKrw !== null && parsedRange.maxKrw >= 1 && parsedRange.maxKrw <= 20000000 ? parsedRange.maxKrw : undefined;
     const explicitlyUnlimited = /(?:가격|예산)(?:은|이|에)?\s*(?:상관\s*없|관계\s*없|제한(?:이|은)?\s*없|무제한)/.test(text);
     if (explicitlyUnlimited && !/\d[\d,.]*\s*(?:만\s*원|원)/.test(text)) hard.budget_unlimited = true;
+    else if (parsedMax !== undefined && (parsedMin !== undefined || budget === undefined)) hard.budget_max_krw = parsedMax;
     else if (budget !== undefined) hard.budget_max_krw = budget;
+    const resolvedMin = parsedMin !== undefined ? parsedMin : rawMinBudget;
+    if (resolvedMin !== undefined && (hard.budget_max_krw === undefined || resolvedMin <= hard.budget_max_krw)) {
+      hard.budget_min_krw = resolvedMin;
+    }
 
     const persona = sourceText
       ? nlParser.detectImplicitPersonaScenarios(sourceText, detectedCategory, neg)
@@ -300,6 +309,9 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     if (prefBrands.length) soft.preferred_brands = prefBrands;
 
     const priorities = cleanEnumArray(rawSoft.priorities, PRIORITIES, 5) || [];
+    for (const p of (text ? nlParser.extractOrderedPriorities(text, detectedCategory, neg) : [])) {
+      if (!priorities.includes(p)) priorities.push(p);
+    }
     if ((optionalPortability.test(text) || neg.dislikesHeavy) && !priorities.includes('portability')) priorities.unshift('portability');
     for (const p of persona.inferredPriorities) {
       if (!priorities.includes(p)) priorities.push(p);
@@ -384,10 +396,19 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   if (requirements.length) hard.unsupported_requirements = [...new Set(requirements)].slice(0, 10);
   const rawBudget = cleanOptionalInt(rawHard.budget_max_krw, 1, 10000000);
   const budget = rawBudget !== undefined && (rawBudget + 1) % 10000 === 0 && rawBudget < 10000000 ? rawBudget + 1 : rawBudget;
+  const rawMinBudget = cleanOptionalInt(rawHard.budget_min_krw, 1, 10000000);
   const text = sourceText || '';
+  const parsedRange = text ? nlParser.parseBudgetRangeKrw(text) : { minKrw: null, maxKrw: null };
+  const parsedMin = parsedRange.minKrw !== null && parsedRange.minKrw >= 1 && parsedRange.minKrw <= 10000000 ? parsedRange.minKrw : undefined;
+  const parsedMax = parsedRange.maxKrw !== null && parsedRange.maxKrw >= 1 && parsedRange.maxKrw <= 10000000 ? parsedRange.maxKrw : undefined;
   const explicitlyUnlimited = /(?:가격|예산)(?:은|이|에)?\s*(?:상관\s*없|관계\s*없|제한(?:이|은)?\s*없|무제한)/.test(text);
   if (explicitlyUnlimited && !/\d[\d,.]*\s*(?:만\s*원|원)/.test(text)) hard.budget_unlimited = true;
+  else if (parsedMax !== undefined && (parsedMin !== undefined || budget === undefined)) hard.budget_max_krw = parsedMax;
   else if (budget !== undefined) hard.budget_max_krw = budget;
+  const resolvedMin = parsedMin !== undefined ? parsedMin : rawMinBudget;
+  if (resolvedMin !== undefined && (hard.budget_max_krw === undefined || resolvedMin <= hard.budget_max_krw)) {
+    hard.budget_min_krw = resolvedMin;
+  }
   const persona = sourceText
     ? nlParser.detectImplicitPersonaScenarios(sourceText, 'smartphone', neg)
     : { inferredUsages: [], fallbackUsages: [], inferredPriorities: [], inferredFlags: {} };
@@ -429,6 +450,9 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   const prefBrands = (cleanEnumArray(rawSoft.preferred_brands, BRANDS, 2) || []).filter(b => !neg.negatedBrands.has(b));
   if (prefBrands.length) soft.preferred_brands = prefBrands;
   const priorities = cleanEnumArray(rawSoft.priorities, PRIORITIES, 3) || [];
+  for (const p of (text ? nlParser.extractOrderedPriorities(text, 'smartphone', neg) : [])) {
+    if (!priorities.includes(p)) priorities.push(p);
+  }
   if ((optionalPortability.test(text) || neg.dislikesHeavy) && !priorities.includes('portability')) priorities.unshift('portability');
   for (const p of persona.inferredPriorities) {
     if (!priorities.includes(p)) priorities.push(p);

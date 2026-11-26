@@ -152,6 +152,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
   }
 
   const allowedHardKeys = [
+    'budget_min_krw',
     'budget_max_krw',
     'budget_unlimited',
     'usages',
@@ -202,6 +203,17 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
       throw catalog.fail('INVALID_INPUT', 422);
     }
     budget_max_krw = h.budget_max_krw;
+  }
+
+  let budget_min_krw = null;
+  if (h.budget_min_krw !== undefined && h.budget_min_krw !== null) {
+    if (!Number.isInteger(h.budget_min_krw) || h.budget_min_krw < 1 || h.budget_min_krw > 20000000) {
+      throw catalog.fail('INVALID_INPUT', 422);
+    }
+    budget_min_krw = h.budget_min_krw;
+  }
+  if (budget_min_krw !== null && budget_max_krw !== null && budget_min_krw > budget_max_krw) {
+    clarify_questions.push('최소 예산이 최대 예산보다 큽니다. 예산 범위를 다시 확인해 주세요.');
   }
 
   let usages = null;
@@ -393,6 +405,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
     category,
     expected_profile_version: body.expected_profile_version,
     hard: {
+      ...(budget_min_krw !== null ? { budget_min_krw } : {}),
       budget_max_krw,
       ...(budget_unlimited ? { budget_unlimited: true } : {}),
       usages,
@@ -626,6 +639,9 @@ function checkHardEligibility(cand, hard = {}) {
     : null;
   if (priceKrw === null) {
     return { eligible: false, reason: 'MISSING_PRICE' };
+  }
+  if (hard.budget_min_krw != null && priceKrw < hard.budget_min_krw) {
+    return { eligible: false, reason: 'UNDER_BUDGET' };
   }
   if (!hard.budget_unlimited && hard.budget_max_krw != null && priceKrw > hard.budget_max_krw) {
     return { eligible: false, reason: 'OVER_BUDGET' };
@@ -1851,6 +1867,7 @@ function buildCatalogRelaxationQuestions(category, hard, excludedCandidates = []
 
   const reasonSummaryMap = [
     ['OVER_BUDGET', '예산 초과'],
+    ['UNDER_BUDGET', '최소 예산 미만'],
     ['RAM_BELOW_MIN', '최소 RAM 미달'],
     ['STORAGE_BELOW_MIN', '저장 용량 미달'],
     ['WEIGHT_ABOVE_MAX', '무게 제한 초과'],
@@ -1879,6 +1896,12 @@ function buildCatalogRelaxationQuestions(category, hard, excludedCandidates = []
   const questions = [`조건을 모두 만족하는 ${catLabel} 후보가 없습니다.${summarySuffix} 완화가 가능한 조건을 선택해 주세요.`];
 
   const candidatePrompts = [];
+  if (hard.budget_min_krw !== null && hard.budget_min_krw !== undefined) {
+    candidatePrompts.push({
+      count: counts.get('UNDER_BUDGET') || 0,
+      text: `최소 예산(${hard.budget_min_krw.toLocaleString('ko-KR')}원) 조건을 낮출 수 있나요?`
+    });
+  }
   if (hard.budget_max_krw !== null && hard.budget_max_krw !== undefined) {
     candidatePrompts.push({
       count: counts.get('OVER_BUDGET') || 0,

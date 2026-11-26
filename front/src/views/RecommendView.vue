@@ -812,6 +812,7 @@ async function startConversation() {
     }
 
     const hard = {
+      ...(draft.hard?.budget_min_krw ? { budget_min_krw: draft.hard.budget_min_krw } : {}),
       ...(isBudgetUnlimited ? { budget_unlimited: true } : (resolvedBudget ? { budget_max_krw: resolvedBudget } : {})),
       usages: (draft.hard?.usages && draft.hard.usages.length) ? draft.hard.usages : (form.usages.length ? form.usages : ['video']),
       ...(draft.hard?.required_os ? { required_os: draft.hard.required_os } : {}),
@@ -1014,6 +1015,11 @@ onBeforeUnmount(() => controller.abort())
 </script>
 
 <style scoped>
+.recommend-page .member-heading p {
+  max-width: none;
+  word-break: keep-all;
+}
+
 .status-note {
   margin-bottom: 16px;
   font-size: 14px;

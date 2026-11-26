@@ -215,8 +215,11 @@ function validateCandidateEligibility(cand, hard = {}, upgradeDecision = null, n
   const validPriceKrw = rawPriceKrw !== null && !priceExpired ? rawPriceKrw : null;
 
   // 엄격한 예산 상한 조건이 있는 경우, 가격 누락·만료 후보는 조건 충족 근거가 없으므로 제외
-  if ((hard.budget_unlimited || hard.budget_max_krw != null) && validPriceKrw === null) {
+  if ((hard.budget_unlimited || hard.budget_max_krw != null || hard.budget_min_krw != null) && validPriceKrw === null) {
     return { eligible: false, reason: 'PRICE_MISSING_OR_EXPIRED' };
+  }
+  if (hard.budget_min_krw != null && validPriceKrw < hard.budget_min_krw) {
+    return { eligible: false, reason: 'UNDER_BUDGET' };
   }
   if (hard.budget_max_krw != null && validPriceKrw > hard.budget_max_krw) {
     return { eligible: false, reason: 'OVER_BUDGET' };

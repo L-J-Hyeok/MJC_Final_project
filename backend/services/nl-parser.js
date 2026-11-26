@@ -96,8 +96,8 @@ function parseBudgetRangeKrw(text) {
   // 과거 기기 구매 금액("2년 전에 80만원 주고 산 폰인데...")을 현재 목표 예산으로 오인하지 않도록 과거 구매 문구 제거
   const t = raw.replace(/(?:작년|재작년|예전|옛날|기존|원래|\d+\s*년\s*전)에?\s*(?:약\s*)?(?:\d{1,4}(?:\.\d+)?\s*만\s*원?|\d[\d,]*\s*원)(?:에|으로|쯤|정도)?\s*(?:주고\s*산|구매한|샀던|산|쓰던|쓰는)/gi, ' ');
 
-  // 1a. 명시적 최소~최대 문구 ("80만원 이상 130만원 이하", "최소 80만원 최대 130만원")
-  const minMaxManMatch = t.match(/(?:최소\s*)?(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이상|부터)[\s,]*(?:최대\s*)?(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이하|미만|까지|안쪽|내외|선|정도)?/);
+  // 1a. 명시적 최소~최대 문구 ("80만원 이상 130만원 이하", "100만원 넘고 150만원 이하", "최소 80만원 최대 130만원")
+  const minMaxManMatch = t.match(/(?:최소\s*)?(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:(?:이상|초과|넘고|넘는|넘어|넘게|부터)[\s,]*(?:최대\s*)?|[\s,]*최대\s*)(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이하|미만|까지|안쪽|내외|선|정도)?/);
   if (minMaxManMatch) {
     const a = Math.round(Number(minMaxManMatch[1]) * 10000);
     const b = Math.round(Number(minMaxManMatch[2]) * 10000);
@@ -120,23 +120,47 @@ function parseBudgetRangeKrw(text) {
     return { minKrw: Math.min(a, b), maxKrw: Math.max(a, b) };
   }
 
+  // 1d. 하한선만 명시된 표현 ("100만원 이상", "100만원 넘는", "최소 100만원")
+  if (!/(?:이하|미만|까지|언더|밑으로)/.test(t)) {
+    const minOnlyManMatch = t.match(/(?:최소\s*(\d{1,4}(?:\.\d+)?)\s*만\s*원?|(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이상|초과|넘고|넘는|넘어|넘게))/);
+    if (minOnlyManMatch) {
+      const val = Number(minOnlyManMatch[1] || minOnlyManMatch[2]);
+      return { minKrw: Math.round(val * 10000), maxKrw: null };
+    }
+  }
+
   // 2. 만원 + 천원 복합 표현 ("120만 5천원", "85만 5천 원")
   const manCheonMatch = t.match(/(\d{1,4})\s*만\s*(\d)\s*천\s*원?/);
   if (manCheonMatch) {
     return { minKrw: null, maxKrw: Number(manCheonMatch[1]) * 10000 + Number(manCheonMatch[2]) * 1000 };
   }
 
-  // 3. 만원대 / 초반 / 중반 / 후반 표현 ("80만원대", "100만원 초반", "100만원 중반", "100만원 후반")
+  // 3. 만원대 / 초반 / 중반 / 후반 표현 ("80만원대", "150만원대", "100만원 초반", "100만원 중반", "100만원 후반")
   const bandManMatch = t.match(/(\d{1,4})\s*만\s*원?\s*(초반|중반|후반|대)/);
   if (bandManMatch) {
     const base = Number(bandManMatch[1]);
     const mod = bandManMatch[2];
     const unit = (base >= 100 && base % 100 === 0) ? 10 : 1;
+    if (mod === '대') {
+      if (base >= 100 && base % 100 === 0) {
+        return { minKrw: Math.max(10000, (base - 10) * 10000), maxKrw: (base + 90) * 10000 };
+      }
+      const cushion = base >= 20 ? 10 : Math.max(1, Math.floor(base / 2));
+      return { minKrw: Math.max(10000, (base - cushion) * 10000), maxKrw: (base + cushion) * 10000 };
+    }
+    let minKrw = base * 10000;
     let maxKrw = base * 10000;
-    if (mod === '초반') maxKrw = (base + unit * 3) * 10000;
-    else if (mod === '중반') maxKrw = (base + unit * 6) * 10000;
-    else if (mod === '후반' || mod === '대') maxKrw = (base + unit * 9) * 10000;
-    return { minKrw: base * 10000, maxKrw };
+    if (mod === '초반') {
+      minKrw = base * 10000;
+      maxKrw = (base + unit * 3) * 10000;
+    } else if (mod === '중반') {
+      minKrw = (base + unit * 3) * 10000;
+      maxKrw = (base + unit * 6) * 10000;
+    } else if (mod === '후반') {
+      minKrw = (base + unit * 6) * 10000;
+      maxKrw = (base + unit * 9) * 10000;
+    }
+    return { minKrw, maxKrw };
   }
 
   // 4. 일반 만원 표현 ("150만원", "150만 원", "120.5만원", "150만원 안팎/전후/선/정도/까지/언더")
@@ -366,7 +390,7 @@ function detectImplicitPersonaScenarios(text, category = 'smartphone', neg = nul
     addPriority('battery');
   }
 
-  if (/원신|배그|배틀그라운드|붕괴|스타레일|명조|젠레스|로블록스|롤체|와일드\s*리프트|리그\s*오브\s*레전드|오버워치|발로란트|스팀\s*게임|디아블로|사이버펑크|사펑|몬헌|몬스터\s*헌터|로스트\s*아크|메이플|엘든\s*링|발더스\s*게이트|GTA\s*5|마인크래프트|브롤\s*스타즈|쿠키런|포켓몬\s*고/i.test(t) || extractTargetGames(t, category).target_games.length > 0) {
+  if (/겜(?:폰|용|트북|노트북|태블릿)|원신|배그|배틀그라운드|붕괴|스타레일|명조|젠레스|로블록스|롤체|와일드\s*리프트|리그\s*오브\s*레전드|오버워치|발로란트|스팀\s*게임|디아블로|사이버펑크|사펑|몬헌|몬스터\s*헌터|로스트\s*아크|메이플|엘든\s*링|발더스\s*게이트|GTA\s*5|마인크래프트|브롤\s*스타즈|쿠키런|포켓몬\s*고/i.test(t) || extractTargetGames(t, category).target_games.length > 0) {
     addUsage('gaming');
     addPriority('performance');
     addPriority('display');
@@ -466,6 +490,52 @@ function detectImplicitPersonaScenarios(text, category = 'smartphone', neg = nul
   return { inferredUsages, fallbackUsages, inferredPriorities, inferredFlags };
 }
 
+function extractOrderedPriorities(text, category = 'smartphone', neg = null) {
+  const t = String(text || '');
+  if (!t.trim()) return [];
+  const n = neg || detectNegations(t);
+
+  const isCommon = category !== 'smartphone';
+  const patterns = [
+    ['battery', isCommon ? /배터리|오래\s*가는|장시간/i : /배터리|오래\s*가는/i],
+    ['camera', !n.negatedUsages.has('camera') ? /카메라|사진/i : null],
+    ['performance', isCommon
+      ? (!n.negatedUsages.has('gaming') ? /성능|속도|칩셋|고출력|음질|고사양/i : /성능|속도|칩셋|고출력|음질/i)
+      : (!n.negatedUsages.has('gaming') ? /성능|속도|칩셋|고사양/i : /성능|속도|칩셋/i)],
+    ['portability', isCommon
+      ? /가벼운|가볍|무게|휴대성|초경량|슬림|무거운\s*(?:건|거|폰|기기|노트북|태블릿)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰/i
+      : /가벼운|가볍|무게|휴대성|무거운\s*(?:건|거|폰|기기)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰/i],
+    ['display', isCommon ? /화면|디스플레이|주사율|화질|OLED/i : /화면|디스플레이|주사율/i]
+  ];
+
+  const emphasisAfter = /^(?:이|가|은|는|을|를|도|로|으로)?\s*(?:정말|진짜|아주|매우|겁나|존나|엄청|완전|무조건)?\s*(?:제일|가장|젤|최우선|무엇보다|1순위|일순위|핵심|중요|위주|중심|우선)/i;
+  const emphasisBefore = /(?:(?:제일|가장|젤)\s*(?:중요한|좋은)?|최우선(?:은|으로)?|무엇보다|특히|무조건|1순위(?:는|로)?|일순위(?:는|로)?)\s*$/i;
+
+  const hits = [];
+  for (const [key, rx] of patterns) {
+    if (!rx) continue;
+    const m = rx.exec(t);
+    if (!m) continue;
+    const start = m.index;
+    const end = start + m[0].length;
+    const beforeSlice = t.slice(Math.max(0, start - 20), start);
+    const afterSlice = t.slice(end, Math.min(t.length, end + 24));
+    const emphasized = emphasisBefore.test(beforeSlice) || emphasisAfter.test(afterSlice);
+    hits.push({ key, index: start, emphasized });
+  }
+
+  if (n.dislikesHeavy && !hits.some(h => h.key === 'portability')) {
+    hits.push({ key: 'portability', index: t.length, emphasized: false });
+  }
+
+  hits.sort((a, b) => {
+    if (a.emphasized !== b.emphasized) return a.emphasized ? -1 : 1;
+    return a.index - b.index;
+  });
+
+  return hits.map(h => h.key);
+}
+
 module.exports = {
   GIFT_RECIPIENT_REGEX,
   EXPLICIT_UNLIMITED_BUDGET_REGEX,
@@ -485,5 +555,6 @@ module.exports = {
   detectLogicalConflicts,
   detectSpendingIntent,
   detectImplicitPersonaScenarios,
+  extractOrderedPriorities,
   extractTargetGames
 };
