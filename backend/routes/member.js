@@ -303,23 +303,36 @@ async function deviceViews(rows,t){
 router.get('/owned-device-options',wrap(async(req,res)=>{
  const p=v.pagination(req.query,true);
  const cat=p.category==='watch'?'smartwatch':p.category;
- if(cat&&['tablet','laptop','smartwatch','earbuds','speaker'].includes(cat)){
-  const rows=await db().query(`
+ const queryText=String(p.q||'').trim();
+ const hasQ=queryText.length>0;
+ const catFilter=(cat&&cat!=='all')?'m.category_code=:cat':'1=1';
+ const catQFilter=hasQ?'AND (POSITION(LOWER(:q) IN LOWER(m.model_name))>0 OR POSITION(LOWER(:q) IN LOWER(m.brand))>0 OR POSITION(LOWER(:q) IN LOWER(m.model_number))>0 OR POSITION(LOWER(:q) IN LOWER(k.sku_code))>0)':'';
+ const spQFilter=hasQ?'AND (POSITION(LOWER(:q) IN LOWER(s.model_name))>0 OR POSITION(LOWER(:q) IN LOWER(s.brand))>0 OR POSITION(LOWER(:q) IN LOWER(s.domestic_model_number))>0)':'';
+ const catalogSql=`
    SELECT NULLIF(CONCAT('', k.id), '') id, NULLIF(CONCAT('', k.id), '') catalog_sku_id, NULLIF(CONCAT('', m.id), '') catalog_model_id,
           m.category_code AS category, m.brand, m.model_name, m.model_number, m.released_on,
           k.sku_code, k.storage_gb, k.ram_gb, k.color, k.connectivity,
           (m.verification_status='verified' AND k.verification_status='verified') verified, m.is_test
    FROM catalog_skus k JOIN catalog_models m ON m.id=k.model_id
-   WHERE m.category_code=:cat AND m.publication_status='public' AND m.verification_status='verified' AND m.is_test IS FALSE
+   WHERE ${catFilter} AND m.publication_status='public' AND m.verification_status='verified' AND m.is_test IS FALSE
      AND k.publication_status='public' AND k.verification_status='verified'
-     AND k.id>:cursor AND (POSITION(LOWER(:q) IN LOWER(m.model_name))>0 OR POSITION(LOWER(:q) IN LOWER(m.brand))>0 OR POSITION(LOWER(:q) IN LOWER(m.model_number))>0 OR POSITION(LOWER(:q) IN LOWER(k.sku_code))>0)
+     AND k.id>:cursor ${catQFilter}
    ORDER BY k.id ASC LIMIT :limit
-  `,{replacements:{cat,q:p.q,cursor:p.cursor,limit:p.limit+1},type:QueryTypes.SELECT});
+ `;
+ if(cat&&['tablet','laptop','smartwatch','earbuds','speaker'].includes(cat)){
+  const rows=await db().query(catalogSql,{replacements:{cat,q:queryText,cursor:p.cursor,limit:p.limit+1},type:QueryTypes.SELECT});
   const more=rows.length>p.limit;
   return res.json({data:rows.slice(0,p.limit),next_cursor:more?rows[p.limit-1].id:null});
  }
+ if(cat==='all'){
+  const spRows=await db().query(`SELECT NULLIF(CONCAT('', v.id), '') id, 'smartphone' AS category, s.brand,s.model_name,s.domestic_model_number,s.released_on_kr,v.storage_gb,v.ram_gb,v.color,(s.verified AND v.verified) verified,s.is_test FROM smartphone_variants v JOIN smartphones s ON s.id=v.smartphone_id WHERE ${await publication.sql(db())} ${spQFilter} ORDER BY v.id ASC LIMIT :limit`,{replacements:{q:queryText,limit:p.limit},type:QueryTypes.SELECT});
+  const catRows=await db().query(catalogSql,{replacements:{q:queryText,cursor:'0',limit:p.limit},type:QueryTypes.SELECT});
+  const half=Math.max(10,Math.floor(p.limit/2));
+  const combined=[...spRows.slice(0,half),...catRows.slice(0,p.limit-Math.min(spRows.length,half))];
+  return res.json({data:combined,next_cursor:null});
+ }
  // LOCATE treats user input as literal text rather than LIKE wildcards.
- const rows=await db().query(`SELECT NULLIF(CONCAT('', v.id), '') id, s.brand,s.model_name,s.domestic_model_number,s.released_on_kr,v.storage_gb,v.ram_gb,v.color,(s.verified AND v.verified) verified,s.is_test FROM smartphone_variants v JOIN smartphones s ON s.id=v.smartphone_id WHERE ${await publication.sql(db())} AND v.id>:cursor AND (POSITION(LOWER(:q) IN LOWER(s.model_name))>0 OR POSITION(LOWER(:q) IN LOWER(s.brand))>0 OR POSITION(LOWER(:q) IN LOWER(s.domestic_model_number))>0) ORDER BY v.id ASC LIMIT :limit`,{replacements:{q:p.q,cursor:p.cursor,limit:p.limit+1},type:QueryTypes.SELECT});
+ const rows=await db().query(`SELECT NULLIF(CONCAT('', v.id), '') id, 'smartphone' AS category, s.brand,s.model_name,s.domestic_model_number,s.released_on_kr,v.storage_gb,v.ram_gb,v.color,(s.verified AND v.verified) verified,s.is_test FROM smartphone_variants v JOIN smartphones s ON s.id=v.smartphone_id WHERE ${await publication.sql(db())} AND v.id>:cursor ${spQFilter} ORDER BY v.id ASC LIMIT :limit`,{replacements:{q:queryText,cursor:p.cursor,limit:p.limit+1},type:QueryTypes.SELECT});
  const more=rows.length>p.limit;res.json({data:rows.slice(0,p.limit),next_cursor:more?rows[p.limit-1].id:null});
 }));
 router.get('/owned-devices',wrap(async(req,res)=>{

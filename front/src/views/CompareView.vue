@@ -62,87 +62,69 @@
 
       <!-- Compare Controls Toolbar -->
       <div class="compare-toolbar">
-        <div class="toolbar-left">
-          <span>{{ currentCategoryLabel }} 비교</span>
-          <small>검증된 정규 DB 연동</small>
-        </div>
+        <div class="toolbar-top">
+          <div class="toolbar-left">
+            <span>{{ currentCategoryLabel }} 비교</span>
+            <small>검증된 정규 DB 연동</small>
+          </div>
 
-        <div class="toolbar-center">
-          <!-- Quick Slot Selectors for fast switching -->
-          <div class="quick-pickers" v-if="groupedSmartphoneModels.length">
-            <label class="quick-field">
-              <span class="quick-label">기기 1</span>
-              <select
-                v-model="quickSlot1"
-                class="quick-select"
-                :data-brand="selectedProducts[0]?.brand || ''"
-                @change="onQuickSelect(0, $event.target.value)"
-              >
-                <option value="">선택 안 됨</option>
-                  <option v-for="m in groupedSmartphoneModels" :key="m.modelKey" :value="m.modelKey">
-                    [{{ m.brand === 'samsung' ? '삼성' : '애플' }}] {{ m.model_name }}
-                  </option>
-              </select>
+          <div class="toolbar-right">
+            <button
+              type="button"
+              class="spec-help-pill"
+              aria-label="스마트폰 스펙 용어 쉽게 보기"
+              @click="specHelpOpen = true"
+            >
+              <span class="spec-qmark" aria-hidden="true">?</span> 스펙 용어 쉽게 보기
+            </button>
+
+            <!-- Diff Toggle -->
+            <label class="diff-toggle">
+              <input v-model="showDiffOnly" type="checkbox">
+              <span>차이 있는 항목만 보기</span>
             </label>
 
-            <span class="quick-vs">VS</span>
-
-            <label class="quick-field">
-              <span class="quick-label">기기 2</span>
-              <select
-                v-model="quickSlot2"
-                class="quick-select"
-                :data-brand="selectedProducts[1]?.brand || ''"
-                @change="onQuickSelect(1, $event.target.value)"
+            <!-- Slot Count Buttons -->
+            <div role="group" aria-label="비교 열 수" class="count-buttons">
+              <v-btn
+                v-for="n in [2, 3]"
+                :key="n"
+                :variant="count === n ? 'flat' : 'outlined'"
+                :color="count === n ? 'primary' : 'secondary'"
+                size="small"
+                rounded="pill"
+                :aria-pressed="count === n"
+                @click="setCount(n)"
               >
-                <option value="">선택 안 됨</option>
-                  <option v-for="m in groupedSmartphoneModels" :key="m.modelKey" :value="m.modelKey">
-                    [{{ m.brand === 'samsung' ? '삼성' : '애플' }}] {{ m.model_name }}
-                  </option>
-              </select>
-            </label>
-
-            <template v-if="count === 3">
-              <span class="quick-vs">VS</span>
-              <label class="quick-field">
-                <span class="quick-label">기기 3</span>
-                <select
-                  v-model="quickSlot3"
-                  class="quick-select"
-                  :data-brand="selectedProducts[2]?.brand || ''"
-                  @change="onQuickSelect(2, $event.target.value)"
-                >
-                  <option value="">선택 안 됨</option>
-                    <option v-for="m in groupedSmartphoneModels" :key="m.modelKey" :value="m.modelKey">
-                      [{{ m.brand === 'samsung' ? '삼성' : '애플' }}] {{ m.model_name }}
-                    </option>
-                </select>
-              </label>
-            </template>
+                {{ n }}개 비교
+              </v-btn>
+            </div>
           </div>
         </div>
 
-        <div class="toolbar-right">
-          <!-- Diff Toggle -->
-          <label class="diff-toggle">
-            <input v-model="showDiffOnly" type="checkbox">
-            <span>차이 있는 항목만 보기</span>
-          </label>
-
-          <!-- Slot Count Buttons -->
-          <div role="group" aria-label="비교 열 수" class="count-buttons">
-            <v-btn
-              v-for="n in [2, 3]"
-              :key="n"
-              :variant="count === n ? 'flat' : 'outlined'"
-              :color="count === n ? 'primary' : 'secondary'"
-              size="small"
-              rounded="pill"
-              :aria-pressed="count === n"
-              @click="setCount(n)"
-            >
-              {{ n }}개 비교
-            </v-btn>
+        <div v-if="groupedSmartphoneModels.length" class="toolbar-pickers">
+          <div class="quick-pickers">
+            <template v-for="idx in (count === 3 ? [0, 1, 2] : [0, 1])" :key="'qp-' + idx">
+              <span v-if="idx > 0" class="quick-vs">VS</span>
+              <div class="quick-field">
+                <span class="quick-label">기기 {{ idx + 1 }}</span>
+                <button
+                  type="button"
+                  class="quick-select quick-select-btn"
+                  :data-brand="selectedProducts[idx]?.brand || ''"
+                  :aria-label="`기기 ${idx + 1} 선택 또는 변경`"
+                  @click="openPicker(idx)"
+                >
+                  <span class="quick-select-text">
+                    <template v-if="selectedProducts[idx]">
+                      [{{ selectedProducts[idx].brand === 'samsung' ? '삼성' : '애플' }}] {{ selectedProducts[idx].model_name }}
+                    </template>
+                    <template v-else>선택 안 됨</template>
+                  </span>
+                  <span class="quick-select-caret" aria-hidden="true">▾</span>
+                </button>
+              </div>
+            </template>
           </div>
         </div>
       </div>
@@ -184,6 +166,28 @@
         <p>• 일반 스펙 비교는 AI를 호출하지 않으며, 공개 제품 카탈로그에서 직접 불러옵니다.</p>
         <p>• 표시된 출고가 및 개발용 참고 가격은 실제 판매처의 현재 판매가 및 재고와 다를 수 있습니다.</p>
       </div>
+
+      <!-- Smartphone Spec Guide Dialog -->
+      <v-dialog v-model="specHelpOpen" max-width="640">
+        <v-card class="picker-card">
+          <div class="picker-header">
+            <h2>스마트폰 핵심 스펙 쉽게 보기</h2>
+            <button type="button" class="close-btn" @click="specHelpOpen = false" aria-label="닫기">✕</button>
+          </div>
+          <p class="spec-guide-intro">
+            비교표에 나오는 스마트폰 핵심 사양을 어려운 용어 없이 쉽게 정리했습니다.
+          </p>
+          <div class="spec-guide-grid">
+            <div v-for="item in SMARTPHONE_SPEC_GUIDE" :key="item.name" class="spec-guide-item">
+              <strong>{{ item.name }}</strong>
+              <p>{{ item.desc }}</p>
+            </div>
+          </div>
+          <div class="picker-footer" style="margin-top: 18px">
+            <button type="button" class="picker-cancel-btn" @click="specHelpOpen = false">닫기</button>
+          </div>
+        </v-card>
+      </v-dialog>
 
       <!-- Product Selection Dialog Modal -->
       <v-dialog v-model="pickerOpen" max-width="640">
@@ -315,6 +319,15 @@ const quickSlot2 = ref('')
 const quickSlot3 = ref('')
 
 // Dialog state
+const specHelpOpen = ref(false)
+const SMARTPHONE_SPEC_GUIDE = [
+  { name: '칩셋 (AP · 두뇌)', desc: '앱 실행 속도, 게임 프레임, 사진 보정, AI 기능 속도를 결정하는 스마트폰의 핵심 두뇌입니다.' },
+  { name: '주사율 (Hz · 화면 부드러움)', desc: '1초에 화면을 몇 번 새로 그리는지 뜻합니다. 120Hz는 60Hz보다 스크롤과 화면 전환이 훨씬 부드럽습니다.' },
+  { name: 'RAM (메모리)', desc: '여러 앱을 동시에 켜둘 때 버벅이지 않게 해주는 작업 공간입니다. 클수록 멀티태스킹과 AI 기능에 유리합니다.' },
+  { name: '저장용량 (GB)', desc: '사진·동영상·앱을 저장하는 공간입니다. 사진과 영상을 많이 찍거나 게임을 즐기면 256GB 이상이 여유롭습니다.' },
+  { name: '배터리 (mAh)', desc: '배터리 크기를 뜻합니다. 숫자가 클수록 오래 가지만, 칩셋 전력 효율과 화면 크기에 따라서도 실제 사용 시간이 달라집니다.' },
+  { name: '무게 · 5G / 무선충전', desc: '한 손 휴대성을 원하면 170~190g대가 편하며, 무선충전과 5G 지원 여부로 충전·통신 편의성을 확인할 수 있습니다.' }
+]
 const pickerOpen = ref(false)
 const pickerSlotIndex = ref(0)
 const pickerQuery = ref('')
@@ -744,15 +757,26 @@ onBeforeUnmount(() => {
 }
 .compare-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 18px 22px;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 22px;
   background: var(--card, #f5f5f7);
   border: 1px solid var(--line, #e5e5e7);
   border-radius: 16px;
   margin-bottom: 24px;
+}
+.toolbar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+.toolbar-left {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .toolbar-left span {
   font-size: 16px;
@@ -760,39 +784,62 @@ onBeforeUnmount(() => {
   color: var(--text, #111111);
 }
 .toolbar-left small {
-  display: block;
   font-size: 12.5px;
   color: var(--mute, #71717a);
-  margin-top: 4px;
 }
-.toolbar-center {
-  display: flex;
-  align-items: center;
+.toolbar-pickers {
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e5e5e7);
 }
 .quick-pickers {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 12px 16px;
 }
 .quick-field {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
   color: var(--text2, #52525b);
 }
+.quick-label {
+  white-space: nowrap;
+}
 .quick-select {
-  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
   font-size: 14px;
+  font-weight: 600;
   font-family: inherit;
   border: 1px solid var(--line2, #d4d4d8);
   border-radius: 10px;
   background: var(--card-inner, #ffffff);
   color: var(--text, #111111);
-  max-width: 220px;
+  min-width: 210px;
+  max-width: 270px;
   cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.quick-select:hover {
+  border-color: var(--acc, #111111);
+}
+.quick-select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-select-caret {
+  font-size: 11px;
+  color: var(--mute, #71717a);
+  flex-shrink: 0;
 }
 .quick-select[data-brand="samsung"] {
   border-left: 4px solid #2563eb;
@@ -1030,5 +1077,70 @@ onBeforeUnmount(() => {
 .picker-cancel-btn:hover {
   background: var(--fill2, #f5f5f7);
   color: var(--text, #111111);
+}
+.spec-help-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
+  border-radius: 9999px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.spec-help-pill:hover {
+  border-color: var(--acc, #0077ff);
+  color: var(--acc, #0077ff);
+}
+.spec-qmark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(0, 119, 255, 0.14);
+  color: var(--acc, #0077ff);
+  font-size: 11px;
+  font-weight: 800;
+}
+.spec-guide-intro {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--mute, #71717a);
+  line-height: 1.5;
+}
+.spec-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .spec-guide-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.spec-guide-item {
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--fill, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
+}
+.spec-guide-item strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--acc, #0077ff);
+  margin-bottom: 4px;
+}
+.spec-guide-item p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text2, #52525b);
 }
 </style>

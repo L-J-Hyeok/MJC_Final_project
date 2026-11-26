@@ -237,9 +237,8 @@ test('Differences between products trigger spec-difference and showDiffOnly filt
   assert.ok(htmlDiffOnly.includes('spec-difference'))
 })
 
-test('SpecComparison renders Apple-style independent vertical columns, sticky header, and collapsed detailed accordion by default', async () => {
+test('SpecComparison renders Apple-style independent vertical columns, and collapsed detailed accordion by default', async () => {
   const html = await renderTable({ products: [mockSamsungPhone, mockApplePhone], count: 2, category: 'smartphone' })
-  assert.ok(html.includes('sticky-compare-bar'))
   assert.ok(html.includes('apple-columns-grid hero-row'))
   assert.ok(html.includes('product-visual-pedestal'))
   assert.ok(html.includes('visual-specs-area'))
@@ -714,8 +713,8 @@ test('CatalogComparison compiles cleanly and exposes verdict & performance compa
 })
 
 test('comparison detailed table rowheaders and group headings use dual-theme tokens to preserve dark-mode contrast', () => {
-  const globalCss = fs.readFileSync(path.join(root, 'styles/global.css'), 'utf8')
-  const catalogVue = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8')
+  const globalCss = fs.readFileSync(path.join(root, 'styles/global.css'), 'utf8').replace(/\r\n/g, '\n')
+  const catalogVue = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8').replace(/\r\n/g, '\n')
 
   const legacyIdx = globalCss.indexOf('.comparison-table tbody th{background:#f7f8fa')
   const overrideIdx = globalCss.indexOf('.comparison-table tbody th {\n  background: var(--card-inner, #f7f8fa);')

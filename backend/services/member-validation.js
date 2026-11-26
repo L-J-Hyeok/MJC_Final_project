@@ -143,5 +143,5 @@ function device(x){
  result.manual_specs_json=specsObj;
  return result;
 }
-function pagination(q,search=false){object(q,search?['q','limit','cursor','category']:['limit','cursor']);let limit=20;if(q.limit!==undefined){if(typeof q.limit!=='string'||! /^[1-9][0-9]?$/.test(q.limit))throw fail();limit=integer(Number(q.limit),50);}const category=search&&q.category!==undefined?str(q.category,20):null;return {limit,cursor:q.cursor===undefined?'0':id(q.cursor),q:search?str(q.q,100):null,...(category?{category}:{})};}
+function pagination(q,search=false){object(q,search?['q','limit','cursor','category']:['limit','cursor']);let limit=20;if(q.limit!==undefined){if(typeof q.limit!=='string'||! /^[1-9][0-9]?$/.test(q.limit))throw fail();limit=integer(Number(q.limit),50);}const category=search&&q.category!==undefined?str(q.category,20):null;const qVal=search?(q.q===undefined||String(q.q).trim()===''?'':str(q.q,100)):null;return {limit,cursor:q.cursor===undefined?'0':id(q.cursor),q:qVal,...(category?{category}:{})};}
 module.exports={fail,object,str,integer,id,version,profile,device,pagination,toDbCategory};

@@ -1,35 +1,6 @@
 <template>
   <div class="apple-compare-root">
-    <!-- 1. Compact Sticky Header (Always identifies slots while scrolling) -->
-    <div class="sticky-compare-bar" role="region" aria-label="비교 중인 제품 고정 헤더">
-      <div class="sticky-cols" :class="`cols-${slots.length}`">
-        <div v-for="(product, i) in slots" :key="'sticky-' + i" class="sticky-col-item">
-          <template v-if="product">
-            <span class="sticky-model-name">{{ product.model_name }}</span>
-            <button
-              type="button"
-              class="sticky-change-link"
-              :aria-label="`${product.model_name} 기기 변경`"
-              @click="$emit('change', i)"
-            >
-              변경
-            </button>
-          </template>
-          <template v-else>
-            <span class="sticky-empty-label">기기 {{ i + 1 }}</span>
-            <button
-              type="button"
-              class="sticky-change-link"
-              @click="$emit('select', i)"
-            >
-              선택
-            </button>
-          </template>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. Apple-Style Independent Vertical Product Columns (Hero Header Row) -->
+    <!-- Apple-Style Independent Vertical Product Columns (Hero Header Row) -->
     <div class="apple-columns-grid hero-row" :class="`cols-${slots.length}`">
       <div v-for="(product, i) in slots" :key="'hero-' + i" class="apple-hero-col">
         <div class="col-utility-row">

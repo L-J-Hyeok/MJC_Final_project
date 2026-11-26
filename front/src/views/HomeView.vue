@@ -214,6 +214,27 @@ const selectedDbCat = computed(() => dbRows.value[selectedCatIdx.value] ?? dbRow
 const aiPrompt = ref('촬영과 배터리가 뛰어난 플래그십 스마트폰 추천해줘')
 const aiObjective = ref('flagship')
 const activePresetIdx = ref(0)
+const aiPanelRef = ref(null)
+const aiCursorRef = ref(null)
+const aiDemoPaused = ref(false)
+const aiDemoActive = ref(false)
+const aiDemoClicking = ref(false)
+const aiDemoTyping = ref(false)
+const aiDemoAnalyzing = ref(false)
+const aiSelectedCat = ref('smartphone')
+
+const AI_CATEGORY_TABS = [
+  { slug: 'smartphone', label: '스마트폰', prompt: '150만 원 이하에서 사진 잘 나오는 스마트폰 추천해줘', objective: 'flagship', presetIdx: 0 },
+  { slug: 'tablet', label: '태블릿', prompt: '대화면 필기 및 영상 시청용 태블릿 추천해줘', objective: 'flagship', presetIdx: 2 },
+  { slug: 'laptop', label: '노트북', prompt: '이동 작업용 가벼운 고성능 노트북 추천해줘', objective: 'portable', presetIdx: 1 },
+  { slug: 'smartwatch', label: '스마트워치', prompt: '러닝과 건강 측정하기 좋은 스마트워치 추천해줘', objective: 'balanced', presetIdx: 0 },
+  { slug: 'earbuds', label: '무선이어폰', prompt: '출퇴근용 노이즈캔슬링 무선 이어폰 비교해줘', objective: 'value', presetIdx: 3 },
+  { slug: 'speaker', label: '스피커', prompt: '야외에서도 쓰기 좋은 블루투스 스피커 추천해줘', objective: 'value', presetIdx: 3 },
+]
+
+const aiActiveCatLabel = computed(
+  () => AI_CATEGORY_TABS.find((t) => t.slug === aiSelectedCat.value)?.label || '스마트폰',
+)
 
 const AI_PRESETS = [
   {
@@ -273,17 +294,146 @@ const AI_OBJECTIVE_LABELS = [
   { id: 'portable', label: '최신·휴대성' },
 ]
 
-function applyAiPreset(idx) {
+function applyAiPreset(idx, fromDemo = false) {
   const p = AI_PRESETS[idx]
   if (!p) return
+  if (!fromDemo) pauseAiDemo()
   activePresetIdx.value = idx
+  aiSelectedCat.value = p.cat || 'smartphone'
   aiPrompt.value = p.prompt
   aiObjective.value = p.objective
 }
 
+function selectAiCategory(slug, fromDemo = false) {
+  const tab = AI_CATEGORY_TABS.find((t) => t.slug === slug)
+  if (!tab) return
+  if (!fromDemo) pauseAiDemo()
+  aiSelectedCat.value = tab.slug
+  activePresetIdx.value = tab.presetIdx
+  aiPrompt.value = tab.prompt
+  aiObjective.value = tab.objective
+}
+
+function selectAiObjective(id) {
+  pauseAiDemo()
+  aiObjective.value = id
+}
+
 function submitAiPrompt() {
+  pauseAiDemo()
   if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
     document.activeElement.blur()
+  }
+}
+
+let aiDemoRunId = 0
+let aiPanelObserver = null
+const sleepDemo = (ms) => new Promise((r) => setTimeout(r, ms))
+
+function moveAiCursorTo(el) {
+  const panel = aiPanelRef.value
+  const cursor = aiCursorRef.value
+  if (!panel || !cursor || !el) return
+  const pRect = panel.getBoundingClientRect()
+  const eRect = el.getBoundingClientRect()
+  if (!pRect.width || !eRect.width) return
+  const x = eRect.left - pRect.left + eRect.width * 0.55
+  const y = eRect.top - pRect.top + eRect.height * 0.55
+  cursor.style.opacity = '1'
+  cursor.style.transform = `translate(${x}px, ${y}px)`
+}
+
+function triggerAiCursorClick() {
+  aiDemoClicking.value = false
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      aiDemoClicking.value = true
+      setTimeout(() => {
+        aiDemoClicking.value = false
+      }, 420)
+    })
+  }
+}
+
+function pauseAiDemo() {
+  if (aiDemoPaused.value) return
+  aiDemoPaused.value = true
+  aiDemoActive.value = false
+  aiDemoTyping.value = false
+  aiDemoAnalyzing.value = false
+  aiDemoRunId++
+  if (aiCursorRef.value) aiCursorRef.value.style.opacity = '0'
+}
+
+function toggleAiDemo() {
+  if (aiDemoPaused.value) {
+    aiDemoPaused.value = false
+    runAiDemoLoop()
+  } else {
+    pauseAiDemo()
+  }
+}
+
+async function runAiDemoLoop() {
+  if (typeof window === 'undefined' || aiDemoPaused.value) return
+  const id = ++aiDemoRunId
+  aiDemoActive.value = true
+  const demoSteps = [
+    { slug: 'smartphone', obj: 'flagship', prompt: '150만 원 이하에서 사진 잘 나오는 스마트폰 추천해줘' },
+    { slug: 'laptop', obj: 'portable', prompt: '이동 작업용 1.3kg 이하 가벼운 노트북 추천해줘' },
+    { slug: 'tablet', obj: 'value', prompt: '대학생 필기 및 PDF 보기 좋은 태블릿 추천해줘' },
+  ]
+  let idx = 0
+  while (!aiDemoPaused.value && id === aiDemoRunId) {
+    const step = demoSteps[idx % demoSteps.length]
+    const panel = aiPanelRef.value
+    if (!panel) break
+
+    const catBtn = panel.querySelector(`[data-ai-cat="${step.slug}"]`)
+    if (catBtn) {
+      moveAiCursorTo(catBtn)
+      await sleepDemo(650)
+      if (aiDemoPaused.value || id !== aiDemoRunId) break
+      triggerAiCursorClick()
+      aiSelectedCat.value = step.slug
+    }
+
+    const inputEl = panel.querySelector('.ai-input')
+    if (inputEl) {
+      moveAiCursorTo(inputEl)
+      aiDemoTyping.value = true
+      aiPrompt.value = ''
+      for (let c = 1; c <= step.prompt.length; c++) {
+        if (aiDemoPaused.value || id !== aiDemoRunId) break
+        aiPrompt.value = step.prompt.slice(0, c)
+        await sleepDemo(36)
+      }
+      aiDemoTyping.value = false
+      if (aiDemoPaused.value || id !== aiDemoRunId) break
+    }
+
+    const objBtn = panel.querySelector(`[data-ai-obj="${step.obj}"]`)
+    if (objBtn) {
+      moveAiCursorTo(objBtn)
+      await sleepDemo(420)
+      if (aiDemoPaused.value || id !== aiDemoRunId) break
+      triggerAiCursorClick()
+      aiObjective.value = step.obj
+    }
+
+    const runBtn = panel.querySelector('.ai-run-btn')
+    if (runBtn) {
+      moveAiCursorTo(runBtn)
+      await sleepDemo(420)
+      if (aiDemoPaused.value || id !== aiDemoRunId) break
+      triggerAiCursorClick()
+      aiDemoAnalyzing.value = true
+      await sleepDemo(450)
+      aiDemoAnalyzing.value = false
+    }
+
+    await sleepDemo(2800)
+    idx++
   }
 }
 
@@ -318,7 +468,7 @@ const aiAnalysis = computed(() => {
   const wFresh = prof === 'portable' ? 38 : prof === 'balanced' ? 26 : 20
   const wIntent = 100 - (wSpec + wBudget + wFresh)
 
-  const targetCat = cat || AI_PRESETS[activePresetIdx.value]?.cat || 'smartphone'
+  const targetCat = cat || aiSelectedCat.value || AI_PRESETS[activePresetIdx.value]?.cat || 'smartphone'
   const poolBase = allProducts.value.filter((p) => p.category?.dbCategory === targetCat)
   const poolWithBrand =
     brandPref && poolBase.some((p) => p.brand?.slug === brandPref)
@@ -567,6 +717,17 @@ onMounted(async () => {
   } catch (_) {
     // Graceful fallback counts remain ready
   }
+  if (typeof IntersectionObserver !== 'undefined' && aiPanelRef.value) {
+    aiPanelObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting) && !aiDemoPaused.value && !aiDemoActive.value) {
+          runAiDemoLoop()
+        }
+      },
+      { threshold: 0.3 },
+    )
+    aiPanelObserver.observe(aiPanelRef.value)
+  }
 })
 
 watch(
@@ -582,6 +743,8 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  pauseAiDemo()
+  aiPanelObserver?.disconnect()
   clearMemberState()
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('snap-lock')
@@ -800,58 +963,97 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div id="aiPanel" class="glass zpanel">
-              <div class="ph">
-                <b>조건 프리뷰 · 빠른 후보 탐색</b>
-                <span class="chip">{{ aiAnalysis.detectedSummary }}</span>
+            <div id="aiPanel" ref="aiPanelRef" class="glass zpanel ai-demo-panel">
+              <div
+                ref="aiCursorRef"
+                class="ai-demo-cursor"
+                :class="{ 'is-clicking': aiDemoClicking }"
+                aria-hidden="true"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff" stroke="#0f172a" stroke-width="1.7">
+                  <path d="M4 3l7.5 17 2.6-6.2L20.5 11 4 3z" />
+                </svg>
               </div>
 
-              <!-- Objective Quick Questions -->
-              <div id="aiTabs" class="ai-tabs">
+              <div class="ph ai-panel-head">
+                <div>
+                  <span class="ai-eyebrow">AI RECOMMENDATION · {{ aiActiveCatLabel }} 구매 가이드</span>
+                  <h3 class="ai-guide-title">나에게 맞는 {{ aiActiveCatLabel }} 찾기</h3>
+                </div>
                 <button
-                  v-for="(c, i) in AI_PRESETS"
-                  :key="c.label"
                   type="button"
+                  class="ai-demo-toggle"
+                  :class="{ 'is-paused': aiDemoPaused }"
+                  @click="toggleAiDemo"
+                >
+                  <span class="ai-demo-dot" aria-hidden="true" />
+                  <span>{{ aiDemoPaused ? '자동 시연 재개' : '자동 시연 중 · 직접 조작 가능' }}</span>
+                </button>
+              </div>
+
+              <p class="ai-guide-sub">
+                단계별로 조건을 선택하면 저장된 프로필과 내부 제품 데이터를 바탕으로 AI가 추천해 드려요.
+              </p>
+
+              <!-- 6 Category Selector Pills (matches RecommendView) -->
+              <div id="aiTabs" class="ai-tabs ai-rec-tabs" role="tablist" aria-label="추천 가이드 카테고리">
+                <button
+                  v-for="tab in AI_CATEGORY_TABS"
+                  :key="tab.slug"
+                  type="button"
+                  role="tab"
                   class="ai-tab"
-                  :class="{ on: activePresetIdx === i && aiPrompt === c.prompt }"
-                  @click="applyAiPreset(i)"
+                  :data-ai-cat="tab.slug"
+                  :class="{ on: aiSelectedCat === tab.slug }"
+                  :aria-selected="aiSelectedCat === tab.slug"
+                  @click="selectAiCategory(tab.slug)"
                 >
-                  {{ c.label }}
+                  {{ tab.label }}
                 </button>
               </div>
 
-              <!-- Natural Language Prompt Box -->
-              <form class="ai-q ai-prompt-form" @submit.prevent="submitAiPrompt">
-                <input
-                  v-model="aiPrompt"
-                  type="text"
-                  class="ai-input"
-                  placeholder="예: 150만원 이하 사진 잘 나오는 스마트폰 추천해줘"
-                  aria-label="추천 조건 프리뷰 입력"
-                />
-                <button type="submit" class="ai-run-btn">조건 적용</button>
-              </form>
+              <!-- RecommendView-style Consultation Card -->
+              <div class="ai-rec-card">
+                <div class="ai-question-label">어떤 {{ aiActiveCatLabel }}이 필요한가요?</div>
+                <span class="ai-field-label">구매 목적·예산·필수 조건</span>
+                <form class="ai-q ai-prompt-form ai-rec-form" :class="{ 'is-typing': aiDemoTyping }" @submit.prevent="submitAiPrompt">
+                  <input
+                    v-model="aiPrompt"
+                    type="text"
+                    class="ai-input"
+                    placeholder="예: 150만 원 이하에서 사진을 많이 찍을 스마트폰이 필요해요."
+                    aria-label="추천 조건 프리뷰 입력"
+                    @focus="pauseAiDemo"
+                    @input="pauseAiDemo"
+                  />
+                  <button type="submit" class="ai-run-btn" :class="{ 'is-analyzing': aiDemoAnalyzing }">
+                    {{ aiDemoAnalyzing ? '분석 중...' : 'AI 상담 시작' }}
+                  </button>
+                </form>
 
-              <!-- Objective Weight Selector -->
-              <div class="ai-weights" role="group" aria-label="우선 고려 기준">
-                <button
-                  v-for="obj in AI_OBJECTIVE_LABELS"
-                  :key="obj.id"
-                  type="button"
-                  class="ai-weight-pill"
-                  :class="{ on: aiObjective === obj.id }"
-                  @click="aiObjective = obj.id"
-                >
-                  {{ obj.label }}
-                </button>
-              </div>
+                <!-- Step Wizard Preview (matches RecommendView's 3-step bar) -->
+                <div class="ai-wizard-bar" aria-label="조건을 직접 선택하기 미리보기">
+                  <span class="ai-wizard-title">조건을 직접 선택하기</span>
+                  <div class="ai-wizard-steps">
+                    <span class="ai-wstep" :class="{ active: aiObjective === 'value' }"><b>01</b> 예산 설정</span>
+                    <span class="ai-wstep" :class="{ active: aiObjective === 'flagship' || aiObjective === 'balanced' }"><b>02</b> 사용 목적</span>
+                    <span class="ai-wstep" :class="{ active: aiObjective === 'portable' }"><b>03</b> 선호 제조사</span>
+                  </div>
+                </div>
 
-              <!-- Condition Weight Breakdown -->
-              <div id="aiScores" class="ai-scores">
-                <div v-for="[lb, sv, w] in aiAnalysis.rows" :key="lb" class="srow">
-                  <span>{{ lb }}</span>
-                  <div class="sbar"><i :style="{ width: w + '%' }" /></div>
-                  <span class="sv">{{ sv }}</span>
+                <div class="ai-weights" role="group" aria-label="조건을 직접 선택하기">
+                  <button
+                    v-for="obj in AI_OBJECTIVE_LABELS"
+                    :key="obj.id"
+                    type="button"
+                    class="ai-weight-pill"
+                    :data-ai-obj="obj.id"
+                    :class="{ on: aiObjective === obj.id }"
+                    @click="selectAiObjective(obj.id)"
+                  >
+                    {{ obj.label }}
+                  </button>
+                  <span class="chip ai-summary-chip">{{ aiAnalysis.detectedSummary }}</span>
                 </div>
               </div>
 
@@ -1536,6 +1738,191 @@ em {
   display: flex;
   align-items: center;
   gap: 8px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.ai-prompt-form.is-typing {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px var(--a15);
+}
+
+.ai-demo-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.ai-demo-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  transform: translate(-30px, -30px);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+
+.ai-demo-cursor svg {
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
+}
+
+.ai-demo-cursor.is-clicking::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--acc);
+  animation: aiCursorRipple 0.42s ease-out forwards;
+}
+
+@keyframes aiCursorRipple {
+  from { transform: scale(0.5); opacity: 1; }
+  to { transform: scale(2.2); opacity: 0; }
+}
+
+.ai-panel-head {
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ai-eyebrow {
+  display: block;
+  font: 700 10.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--acc2);
+  margin-bottom: 3px;
+}
+
+.ai-guide-sub {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--mute);
+  line-height: 1.45;
+}
+
+.ai-question-label {
+  font: 700 13px var(--font-sans);
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.ai-demo-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line2);
+  background: var(--a15);
+  color: var(--acc2);
+  font: 600 11.5px var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ai-demo-toggle.is-paused {
+  background: var(--fill);
+  color: var(--mute);
+}
+
+.ai-demo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acc);
+  animation: aiPulse 1.4s infinite;
+}
+
+.ai-demo-toggle.is-paused .ai-demo-dot {
+  background: var(--dim);
+  animation: none;
+}
+
+@keyframes aiPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.35); }
+}
+
+.ai-summary-chip {
+  margin-left: auto;
+}
+
+.ai-guide-title {
+  margin: 0;
+  font: 800 18px var(--font-sans);
+  color: var(--text);
+}
+
+.ai-rec-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+
+.ai-field-label {
+  display: block;
+  font: 600 11.5px var(--font-sans);
+  color: var(--mute);
+  margin-bottom: 6px;
+}
+
+.ai-rec-form {
+  background: var(--card-inner, var(--chip));
+  margin-bottom: 10px;
+}
+
+.ai-wizard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--chip);
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+}
+
+.ai-wizard-title {
+  font: 700 11.5px var(--font-sans);
+  color: var(--text2);
+}
+
+.ai-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-wstep {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 600 11px var(--font-sans);
+  color: var(--mute);
+  border: 1px solid var(--line);
+}
+
+.ai-wstep b {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.ai-wstep.active {
+  border-color: var(--acc);
+  background: var(--a15);
+  color: var(--acc2);
 }
 
 .ai-input {

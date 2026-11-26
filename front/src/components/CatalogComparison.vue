@@ -1,86 +1,65 @@
 <template>
   <div class="catalog-comparison">
     <div class="compare-toolbar">
-      <div class="toolbar-left">
-        <span>{{ label }} 비교</span>
-        <small>검증된 정규 DB 연동</small>
-      </div>
+      <div class="toolbar-top">
+        <div class="toolbar-left">
+          <span>{{ label }} 비교</span>
+          <small>검증된 정규 DB 연동</small>
+        </div>
 
-      <div class="toolbar-center">
-        <div v-if="models.length" class="quick-pickers">
-          <label class="quick-field">
-            <span class="quick-label">기기 1</span>
-            <select
-              :value="slots[0]?.modelId || ''"
-              class="quick-select"
-              :data-brand="brandSlug(modelFor(slots[0])?.brand)"
-              aria-label="기기 1 선택"
-              @change="selectModel(0, $event.target.value || null)"
-            >
-              <option value="">선택 안 됨</option>
-              <option v-for="m in models" :key="'q0-' + m.model_id" :value="m.model_id">
-                [{{ displayBrand(m.brand) }}] {{ m.model_name }}
-              </option>
-            </select>
+        <div class="toolbar-right">
+          <button
+            type="button"
+            class="spec-help-pill"
+            :aria-label="`${label || '제품'} 스펙 용어 쉽게 보기`"
+            @click="specHelpOpen = true"
+          >
+            <span class="spec-qmark" aria-hidden="true">?</span> 스펙 용어 쉽게 보기
+          </button>
+          <label class="diff-toggle">
+            <input v-model="onlyDifferences" type="checkbox">
+            <span>차이 있는 항목만 보기</span>
           </label>
-
-          <span class="quick-vs">VS</span>
-
-          <label class="quick-field">
-            <span class="quick-label">기기 2</span>
-            <select
-              :value="slots[1]?.modelId || ''"
-              class="quick-select"
-              :data-brand="brandSlug(modelFor(slots[1])?.brand)"
-              aria-label="기기 2 선택"
-              @change="selectModel(1, $event.target.value || null)"
+          <div role="group" aria-label="비교 열 수" class="count-buttons">
+            <v-btn
+              v-for="number in [2, 3]"
+              :key="number"
+              :variant="count === number ? 'flat' : 'outlined'"
+              :color="count === number ? 'primary' : 'secondary'"
+              size="small"
+              rounded="pill"
+              :aria-pressed="count === number"
+              @click="setCount(number)"
             >
-              <option value="">선택 안 됨</option>
-              <option v-for="m in models" :key="'q1-' + m.model_id" :value="m.model_id">
-                [{{ displayBrand(m.brand) }}] {{ m.model_name }}
-              </option>
-            </select>
-          </label>
-
-          <template v-if="count === 3">
-            <span class="quick-vs">VS</span>
-            <label class="quick-field">
-              <span class="quick-label">기기 3</span>
-              <select
-                :value="slots[2]?.modelId || ''"
-                class="quick-select"
-                :data-brand="brandSlug(modelFor(slots[2])?.brand)"
-                aria-label="기기 3 선택"
-                @change="selectModel(2, $event.target.value || null)"
-              >
-                <option value="">선택 안 됨</option>
-                <option v-for="m in models" :key="'q2-' + m.model_id" :value="m.model_id">
-                  [{{ displayBrand(m.brand) }}] {{ m.model_name }}
-                </option>
-              </select>
-            </label>
-          </template>
+              {{ number }}개 비교
+            </v-btn>
+          </div>
         </div>
       </div>
 
-      <div class="toolbar-right">
-        <label class="diff-toggle">
-          <input v-model="onlyDifferences" type="checkbox">
-          <span>차이 있는 항목만 보기</span>
-        </label>
-        <div role="group" aria-label="비교 열 수" class="count-buttons">
-          <v-btn
-            v-for="number in [2, 3]"
-            :key="number"
-            :variant="count === number ? 'flat' : 'outlined'"
-            :color="count === number ? 'primary' : 'secondary'"
-            size="small"
-            rounded="pill"
-            :aria-pressed="count === number"
-            @click="setCount(number)"
-          >
-            {{ number }}개 비교
-          </v-btn>
+      <div v-if="models.length" class="toolbar-pickers">
+        <div class="quick-pickers">
+          <template v-for="idx in (count === 3 ? [0, 1, 2] : [0, 1])" :key="'qp-' + idx">
+            <span v-if="idx > 0" class="quick-vs">VS</span>
+            <div class="quick-field">
+              <span class="quick-label">기기 {{ idx + 1 }}</span>
+              <button
+                type="button"
+                class="quick-select quick-select-btn"
+                :data-brand="brandSlug(modelFor(slots[idx])?.brand)"
+                :aria-label="`기기 ${idx + 1} 선택 또는 변경`"
+                @click="openPicker(idx)"
+              >
+                <span class="quick-select-text">
+                  <template v-if="modelFor(slots[idx])">
+                    [{{ displayBrand(modelFor(slots[idx]).brand) }}] {{ modelFor(slots[idx]).model_name }}
+                  </template>
+                  <template v-else>선택 안 됨</template>
+                </span>
+                <span class="quick-select-caret" aria-hidden="true">▾</span>
+              </button>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -91,34 +70,6 @@
     <p v-else-if="loading" role="status">제품 목록을 불러오는 중이에요.</p>
     <p v-else-if="!models.length">등록된 공개 제품이 없어요.</p>
     <template v-else>
-      <div class="sticky-compare-bar" role="region" aria-label="비교 중인 제품 고정 헤더">
-        <div class="sticky-cols" :class="`cols-${visibleSlots.length}`">
-          <div v-for="(slot, index) in visibleSlots" :key="'sticky-' + index" class="sticky-col-item">
-            <template v-if="modelFor(slot)">
-              <span class="sticky-model-name">{{ modelFor(slot).model_name }}</span>
-              <button
-                type="button"
-                class="sticky-change-link"
-                :aria-label="`${modelFor(slot).model_name} 기기 변경`"
-                @click="openPicker(index)"
-              >
-                변경
-              </button>
-            </template>
-            <template v-else>
-              <span class="sticky-empty-label">기기 {{ index + 1 }}</span>
-              <button
-                type="button"
-                class="sticky-change-link"
-                :aria-label="`기기 ${index + 1} 선택`"
-                @click="openPicker(index)"
-              >
-                선택
-              </button>
-            </template>
-          </div>
-        </div>
-      </div>
       <div class="device-grid hero-row" :style="columnStyle">
         <article v-for="(slot, index) in visibleSlots" :key="index" class="device-column">
           <div class="col-utility">
@@ -341,6 +292,29 @@
       </div>
     </template>
     <p v-else-if="!loading && models.length" role="status">서로 다른 옵션 2개를 선택하면 사양을 비교할 수 있어요.</p>
+
+    <v-dialog v-model="specHelpOpen" max-width="640">
+      <v-card class="picker-card" :data-home-theme="themeStore.current">
+        <div class="spec-guide-head">
+          <h2>{{ label || '제품' }} 핵심 스펙 쉽게 보기</h2>
+          <button type="button" class="spec-guide-close" aria-label="닫기" @click="specHelpOpen = false">✕</button>
+        </div>
+        <v-card-text style="padding-top: 0">
+          <p class="spec-guide-intro">
+            비교표에 나오는 {{ label || '제품' }} 핵심 사양을 어려운 용어 없이 쉽게 정리했습니다.
+          </p>
+          <div class="spec-guide-grid">
+            <div v-for="item in specGuideItems" :key="item.name" class="spec-guide-item">
+              <strong>{{ item.name }}</strong>
+              <p>{{ item.desc }}</p>
+            </div>
+          </div>
+          <div class="spec-guide-foot">
+            <button type="button" class="spec-guide-ok" @click="specHelpOpen = false">닫기</button>
+          </div>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -370,6 +344,51 @@ function displayBrand(brand) {
 function brandSlug(brand) {
   return String(brand || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'default'
 }
+
+const SPEC_GUIDE_BY_CATEGORY = {
+  tablet: [
+    { name: '칩셋 (AP · 두뇌)', desc: '앱 실행, 필기 반응 속도, 영상 편집 및 게임 성능을 좌우하는 태블릿의 핵심 프로세서입니다.' },
+    { name: '디스플레이 · 주사율', desc: '화면 크기(인치)와 초당 화면 전환 횟수(Hz)입니다. 120Hz는 필기와 스크롤이 훨씬 매끄럽습니다.' },
+    { name: 'RAM (메모리)', desc: '여러 창을 띄우는 화면 분할 작업이나 대용량 PDF·드로잉 앱을 동시에 돌릴 때 여유로움을 결정합니다.' },
+    { name: '저장용량 (GB)', desc: '강의 자료, PDF, 사진, 영상을 저장하는 공간입니다. 장기 사용 시 256GB 이상이 넉넉합니다.' },
+    { name: '전용 펜 지원', desc: '애플 펜슬·S펜 등 필기와 드로잉에 필수인 스타일러스 펜 지원 여부를 나타냅니다.' },
+    { name: '배터리 · 무게', desc: 'mAh가 클수록 오래 가며, 500g 이하는 한 손으로 들거나 매일 가방에 넣고 다니기에 부담이 적습니다.' }
+  ],
+  laptop: [
+    { name: 'CPU (프로세서)', desc: '문서 작업, 코딩, 영상 인코딩 등 전체 연산 속도를 담당하는 노트북의 두뇌입니다.' },
+    { name: 'GPU (그래픽카드)', desc: '게임, 3D 작업, 영상 편집·AI 연산 성능을 결정합니다. 내장그래픽은 사무·학습용에 적합합니다.' },
+    { name: 'RAM (메모리)', desc: '브라우저 탭, 개발 툴, 편집 프로그램을 동시에 여러 개 띄워도 느려지지 않게 하는 작업 공간입니다.' },
+    { name: '저장장치 (SSD · GB)', desc: '프로그램과 파일을 저장하는 공간입니다. 512GB가 기본, 게임·영상 작업용은 1TB 이상이 편합니다.' },
+    { name: '배터리 용량 (Wh)', desc: '숫자(Wh)가 클수록 충전기 없이 오래 씁니다. 70Wh 이상이면 외출 시 하루 작업에 유리합니다.' },
+    { name: '무게 · 디스플레이', desc: '휴대 위주라면 1.3kg 이하가 편하고, 화면 크기는 14인치(휴대) vs 16인치(작업 공간)로 나뉩니다.' }
+  ],
+  smartwatch: [
+    { name: '호환 OS', desc: '아이폰(iOS) 전용인지 갤럭시·안드로이드 전용인지 확인하는 항목입니다. 보유 스마트폰과 꼭 맞춰야 합니다.' },
+    { name: '디스플레이 · 케이스 크기', desc: '화면 크기와 손목 착용감(40~46mm 등)을 결정합니다. 손목이 얇으면 작은 mm가 편합니다.' },
+    { name: 'GPS (단독 경로 측정)', desc: '스마트폰 없이 시계만 차고 러닝·등산을 해도 이동 거리와 경로를 정확히 기록해 줍니다.' },
+    { name: '건강 · 운동 센서', desc: '심박수, 혈중 산소, 수면, 체성분, 심전도 등 측정할 수 있는 건강 지표 종류를 뜻합니다.' },
+    { name: '방수 등급 (ATM · IP)', desc: '5ATM 이상이면 수영장·샤워 시에도 안심할 수 있고, IP68은 생활 방수·먼지 차단에 강합니다.' },
+    { name: '배터리 (mAh)', desc: '숫자가 클수록 충전 주기가 깁니다. 1~2일 충전형과 수 일 이상 가는 장시간 모델로 나뉩니다.' }
+  ],
+  earbuds: [
+    { name: 'ANC (노이즈 캔슬링)', desc: '지하철·카페 등 주변 소음을 줄여 음악이나 인강에 집중할 수 있게 해주는 기능입니다.' },
+    { name: '오디오 코덱', desc: '블루투스로 소리를 전달하는 규격입니다. LDAC·SSC 등 고음질 코덱은 지원 기기와 함께 쓸 때 음질이 좋습니다.' },
+    { name: '드라이버', desc: '이어폰 안에서 소리를 만드는 스피커 유닛 크기(mm)로, 저음과 해상력 특성에 영향을 줍니다.' },
+    { name: '재생 시간 (배터리)', desc: '이어버드 단독 사용 시간과 충전 케이스 포함 총 사용 시간(시간)을 보여줍니다.' },
+    { name: '무선 충전', desc: '충전 케이스를 무선 충전 패드에 올려 간편하게 충전할 수 있는지 여부입니다.' },
+    { name: '방수 등급 (IPX)', desc: '비 오는 날이나 운동 중 땀으로부터 보호되는 정도입니다. IPX4 이상이면 운동 시 안심입니다.' }
+  ],
+  speaker: [
+    { name: '출력 (W · 와트)', desc: '소리의 최대 크기와 힘입니다. 실내 책상용은 10~30W, 거실·야외 파티용은 40W 이상이 넉넉합니다.' },
+    { name: '연결 방식', desc: '블루투스, Wi-Fi, AUX 등 기기와 연결하는 방법입니다. Wi-Fi 지원 시 끊김 없이 고음질 재생이 가능합니다.' },
+    { name: '배터리 시간', desc: '충전 없이 야외에서 연속 재생할 수 있는 시간입니다. 휴대용이라면 12시간 이상이 편합니다.' },
+    { name: '방수 · 방진 (IP 등급)', desc: '캠핑·욕실·물가에서 쓸 경우 IP67 등급이면 물과 먼지에 강해 안전하게 사용할 수 있습니다.' },
+    { name: '무게 · 휴대성', desc: '가방에 걸고 다니는 초경량(500g 미만)과 묵직한 저음 위주의 거치형(2kg 이상)을 구분하는 기준입니다.' }
+  ]
+}
+
+const specHelpOpen = ref(false)
+const specGuideItems = computed(() => SPEC_GUIDE_BY_CATEGORY[props.category] || SPEC_GUIDE_BY_CATEGORY.tablet)
 
 const props = defineProps({
   api: { type: Object, required: true },
@@ -741,32 +760,50 @@ onBeforeUnmount(() => {
 .col-utility { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .compare-toolbar {
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 22px;
+  border-radius: 16px;
+  background: var(--card, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
+  margin-bottom: 4px;
+}
+.toolbar-top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 18px 22px;
-  background: var(--card, #f5f5f7);
-  border: 1px solid var(--line, #e5e5e7);
-  border-radius: 16px;
-  margin-bottom: 4px;
+  gap: 12px 18px;
 }
+.toolbar-left { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
 .toolbar-left span { font-size: 16px; font-weight: 750; color: var(--text, #111111); }
-.compare-toolbar .toolbar-left small { display: block; font-size: 12.5px; color: var(--mute, #71717a); margin-top: 4px; }
-.toolbar-center { display: flex; align-items: center; }
-.quick-pickers { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.quick-field { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text2, #52525b); }
+.compare-toolbar .toolbar-left small { font-size: 12.5px; color: var(--mute, #71717a); }
+.toolbar-pickers { padding-top: 14px; border-top: 1px solid var(--line, #e5e5e7); }
+.quick-pickers { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px 16px; }
+.quick-field { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; color: var(--text2, #52525b); }
+.quick-label { white-space: nowrap; }
 .quick-select {
-  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
   font-size: 14px;
+  font-weight: 600;
   font-family: inherit;
   border: 1px solid var(--line2, #d4d4d8);
   border-radius: 10px;
   background: var(--card-inner, #ffffff);
   color: var(--text, #111111);
-  max-width: 220px;
+  min-width: 210px;
+  max-width: 270px;
   cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
+.quick-select:hover { border-color: var(--acc, #111111); }
+.quick-select-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-select-caret { font-size: 11px; color: var(--mute, #71717a); flex-shrink: 0; }
 .quick-select[data-brand="samsung"] { border-left: 4px solid #2563eb; }
 .quick-select[data-brand="apple"] { border-left: 4px solid #18181b; }
 .quick-select[data-brand="lg"] { border-left: 4px solid #a50034; }
@@ -1092,5 +1129,69 @@ td a, th small { display: block; }
   .device-select { padding-inline: 8px; font-size: .8rem; }
   th, td { padding: 8px; }
   .option-chips button { padding-inline: 6px; }
+  .spec-guide-grid { grid-template-columns: 1fr; }
+}
+.spec-help-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
+  border-radius: 9999px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.spec-help-pill:hover { border-color: var(--acc, #0077ff); color: var(--acc, #0077ff); }
+.spec-qmark {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(0, 119, 255, 0.14);
+  color: var(--acc, #0077ff);
+  font-size: 11px;
+  font-weight: 800;
+}
+.spec-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 12px;
+}
+.spec-guide-head h2 { margin: 0; font-size: 18px; font-weight: 750; color: var(--text, #111111); }
+.spec-guide-close {
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  color: var(--mute, #71717a);
+  cursor: pointer;
+  padding: 4px 8px;
+}
+.spec-guide-intro { margin: 0 0 14px; font-size: 13px; color: var(--mute, #71717a); line-height: 1.5; }
+.spec-guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.spec-guide-item {
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--fill, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
+}
+.spec-guide-item strong { display: block; font-size: 13px; font-weight: 700; color: var(--acc, #0077ff); margin-bottom: 4px; }
+.spec-guide-item p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text2, #52525b); }
+.spec-guide-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
+.spec-guide-ok {
+  padding: 8px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  border-radius: 9999px;
+  cursor: pointer;
+  color: var(--text2, #52525b);
 }
 </style>

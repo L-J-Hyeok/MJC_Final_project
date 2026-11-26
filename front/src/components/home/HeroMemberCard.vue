@@ -69,6 +69,7 @@ const CATEGORY_LABELS = {
 }
 
 const imgBroken = ref(false)
+const activeDeviceIndex = ref(0)
 
 // Mask email local-part if no explicit display name is provided (minimize PII exposure)
 const displayName = computed(() => {
@@ -105,7 +106,19 @@ const orderedDevices = computed(() => {
   return list
 })
 
-const spotlightDevice = computed(() => orderedDevices.value[0] || null)
+const spotlightDevice = computed(() => orderedDevices.value[activeDeviceIndex.value] || orderedDevices.value[0] || null)
+
+watch(orderedDevices, (list) => {
+  if (!list.length || activeDeviceIndex.value >= list.length) {
+    activeDeviceIndex.value = 0
+  }
+})
+
+function stepDevice(delta) {
+  const len = orderedDevices.value.length
+  if (len <= 1) return
+  activeDeviceIndex.value = (activeDeviceIndex.value + delta + len) % len
+}
 
 const isSpotlightCurrent = computed(() => {
   const d = spotlightDevice.value
@@ -342,9 +355,30 @@ const upgradeRoute = computed(() => {
         </div>
 
         <div class="hmc-device-info">
-          <span class="hmc-device-cat">
-            {{ spotlightCategoryLabel }}<template v-if="spotlightBrand"> · {{ spotlightBrand }}</template>
-          </span>
+          <div class="hmc-device-top">
+            <span class="hmc-device-cat">
+              {{ spotlightCategoryLabel }}<template v-if="spotlightBrand"> · {{ spotlightBrand }}</template>
+            </span>
+            <div v-if="orderedDevices.length > 1" class="hmc-carousel-nav" role="group" aria-label="등록 기기 전환">
+              <button
+                type="button"
+                class="hmc-nav-btn"
+                aria-label="이전 기기"
+                @click="stepDevice(-1)"
+              >
+                ‹
+              </button>
+              <span class="hmc-nav-count num">{{ activeDeviceIndex + 1 }} / {{ orderedDevices.length }}</span>
+              <button
+                type="button"
+                class="hmc-nav-btn"
+                aria-label="다음 기기"
+                @click="stepDevice(1)"
+              >
+                ›
+              </button>
+            </div>
+          </div>
           <strong class="hmc-device-name">{{ spotlightTitle }}</strong>
           <span class="hmc-device-opt">{{ spotlightOptionLine }}</span>
           <div v-if="spotlightSpecChips.length" class="hmc-chips">
@@ -554,9 +588,51 @@ const upgradeRoute = computed(() => {
   gap: 4px;
 }
 
+.hmc-device-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .hmc-device-cat {
   font: 600 12px var(--font-sans);
   color: var(--acc2);
+}
+
+.hmc-carousel-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hmc-nav-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--chip, rgba(148, 163, 184, 0.14));
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.hmc-nav-btn:hover {
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.hmc-nav-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mute);
+  min-width: 28px;
+  text-align: center;
 }
 
 .hmc-device-name {
