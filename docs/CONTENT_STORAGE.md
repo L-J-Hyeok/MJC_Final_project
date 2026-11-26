@@ -1,5 +1,3 @@
-> 2026-11-22 실제 점검 및 008 적용 결과: [REGRESSION_AUDIT_2026_11_22.md](REGRESSION_AUDIT_2026_11_22.md). 기존 계획/과거 기록과 실제 실행 결과를 구분하세요.
-
 > 후속 확장: 조회수·추천·관련 기기·해시태그의 007 적용 결과는 [COMMUNITY_DETAILS.md](COMMUNITY_DETAILS.md)를 참고하세요.
 
 # 소식·관리자 Supabase 저장

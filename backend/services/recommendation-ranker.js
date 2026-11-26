@@ -5,6 +5,7 @@ const { isGiftQuery, isFoldableModel } = require('./nl-parser');
 const gameReqService = require('./game-requirements');
 const { performanceDimensions } = require('./chipset-performance');
 const { comparableScores, partialScoreAdjustments } = require('./smartphone-performance');
+const { clamp01, toFiniteNumber, normalizeWeights, computeWeightedScore: computeWeightedScoreBase } = require('./scoring-utils');
 
 const RANKING_POLICY_VERSION = 'smartphone-ranker-v2';
 const MAX_RECOMMENDED_ITEMS = 3;
@@ -32,19 +33,6 @@ const BASE_METRIC_WEIGHTS = {
   memory_spec: 0.05,
   feature_preference: 0.10
 };
-
-function clamp01(value) {
-  if (!Number.isFinite(value)) return 0;
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
-
-function toFiniteNumber(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
 
 function getEffectivePriceKrw(price) {
   if (!price || typeof price !== 'object') return null;
@@ -168,17 +156,7 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
   }
 
   // Clamp and normalize to sum = 1.0
-  let sum = 0;
-  for (const key of Object.keys(weights)) {
-    weights[key] = Math.max(0, weights[key]);
-    sum += weights[key];
-  }
-  if (sum > 0) {
-    for (const key of Object.keys(weights)) {
-      weights[key] = Number((weights[key] / sum).toFixed(6));
-    }
-  }
-  return weights;
+  return normalizeWeights(weights);
 }
 
 function validateCandidateEligibility(cand, hard = {}, upgradeDecision = null, now = new Date(), options = {}) {
@@ -435,31 +413,7 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
 }
 
 function computeWeightedScore(metricScores, weights) {
-  let weightedSum = 0;
-  let availableWeightSum = 0;
-  let activeWeightSum = 0;
-
-  for (const [metric, weight] of Object.entries(weights)) {
-    if (!weight || weight <= 0) continue;
-    const val = metricScores[metric];
-    if (val === null || val === undefined) {
-      // Only count as missing in activeWeightSum if it's an objective spec metric (not optional feature_preference)
-      if (metric !== 'feature_preference') {
-        activeWeightSum += weight;
-      }
-      continue;
-    }
-    activeWeightSum += weight;
-    availableWeightSum += weight;
-    weightedSum += weight * val;
-  }
-
-  if (availableWeightSum <= 0) return 0;
-  const rawAvailableAvg = weightedSum / availableWeightSum;
-  const coverageRatio = activeWeightSum > 0 ? availableWeightSum / activeWeightSum : 1;
-  // Penalize sparse-spec candidates gently rather than substituting 0 or inflating via full weight redistribution
-  const adjusted = rawAvailableAvg * (0.75 + 0.25 * coverageRatio);
-  return Number(adjusted.toFixed(6));
+  return computeWeightedScoreBase(metricScores, weights, { coverageFloor: 0.75 });
 }
 
 function compareRankedEntries(a, b) {

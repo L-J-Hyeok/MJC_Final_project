@@ -1,7 +1,9 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import * as THREE from 'three'
 import { useHomeTheme } from '../../composables/useHomeTheme.js'
+
+let THREE = null
+let isUnmounted = false
 
 const props = defineProps({
   paused: {
@@ -502,7 +504,12 @@ function onContextLost(e) {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  isUnmounted = false
+  if (!THREE) {
+    THREE = await import(/* webpackChunkName: "chunk-three" */ 'three')
+  }
+  if (isUnmounted || !canvasRef.value) return
   initThree()
   resize()
   canvasRef.value?.addEventListener('webglcontextlost', onContextLost)
@@ -555,6 +562,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  isUnmounted = true
   if (animationFrameId) cancelAnimationFrame(animationFrameId)
   const canvas = canvasRef.value
   if (canvas) canvas.removeEventListener('webglcontextlost', onContextLost)
@@ -569,7 +577,7 @@ onBeforeUnmount(() => {
   }
   if (resizeObserver) resizeObserver.disconnect()
   if (intersectionObserver) intersectionObserver.disconnect()
-  if (scene) {
+  if (scene && THREE) {
     scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry?.dispose()

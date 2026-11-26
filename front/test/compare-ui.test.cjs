@@ -712,3 +712,14 @@ test('CatalogComparison compiles cleanly and exposes verdict & performance compa
   assert.ok(compiled.includes('cell-lead-tag'))
   assert.ok(compiled.includes('performanceComparisons'))
 })
+
+test('comparison detailed table rowheaders and group headings use dual-theme tokens to preserve dark-mode contrast', () => {
+  const globalCss = fs.readFileSync(path.join(root, 'styles/global.css'), 'utf8')
+  const catalogVue = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8')
+
+  const legacyIdx = globalCss.indexOf('.comparison-table tbody th{background:#f7f8fa')
+  const overrideIdx = globalCss.indexOf('.comparison-table tbody th {\n  background: var(--card-inner, #f7f8fa);')
+  assert.ok(overrideIdx > legacyIdx && overrideIdx !== -1, 'global.css must override legacy #f7f8fa tbody th background with theme token')
+  assert.ok(catalogVue.includes('th[scope="row"] { min-width: 106px; background: var(--card-inner, #fafafa); color: var(--text, #111111); }'))
+  assert.ok(catalogVue.includes('.group-heading, .group-heading th { background: var(--fill2, #f5f5f7); color: var(--text, #111111); }'))
+})

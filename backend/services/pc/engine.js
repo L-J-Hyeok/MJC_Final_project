@@ -2,6 +2,7 @@
 
 const pcCatalog = require('./catalog');
 const nlParser = require('../nl-parser');
+const { clamp01 } = require('../scoring-utils');
 
 const POLICY_VERSION = 'pc-ranker-v1';
 const ALLOWED_USAGES = Object.freeze(['gaming', 'work', 'coding_ai', 'stream', 'office']);
@@ -49,11 +50,6 @@ const IGPU_PLACEHOLDER = Object.freeze({
     amount_krw: 0
   }
 });
-
-function clamp01(v) {
-  if (!Number.isFinite(v)) return 0;
-  return v <= 0 ? 0 : v >= 1 ? 1 : v;
-}
 
 function fail(code, status, message) {
   return Object.assign(new Error(message || code), { code, status });

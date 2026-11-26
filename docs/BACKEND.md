@@ -64,6 +64,7 @@
 ### 2-4. 핵심 서비스 (`backend/services/`)
 
 - **추천 · 순위 · 검증 엔진**:
+  - `scoring-utils.js`: 추천·업그레이드·PC-FIT 엔진 공통 점수/가중치/숫자 정규화 유틸(`isPlainObject`, `clamp01`, `toFiniteNumber`, `normalizeWeights`, `computeWeightedScore`).
   - `recommendation-ranker.js`: 스마트폰 가중치(`computeUserMetricWeights`), 자격 검증(`validateCandidateEligibility`), 결정적 점수/순위 산정(`rankSmartphoneCandidates`), 내부 점수 제거(`stripInternalRankingFields`), AI 실패 시 폴백(`buildFallbackRecommendationOutput`).
   - `catalog-recommendation-engine.js`: 비스마트폰 5개 제품군(`COMMON_CATEGORIES`) 및 전체 6개 제품군 입력 검증, 후보 조회(`fetchPublicCatalogCandidates`), `hard` 조건 검사, `rankCatalogCandidates`, `validateCatalogRecommendationOutput`, `buildCatalogFallbackRecommendationOutput`.
   - `recommendation-validator.js`: `validateAnalysisInput/Output`, `validateRecommendationOutput` — Gemini 응답이 서버 제공 `variant_id`, `rank`, `ALLOWED_REASON_CODES`, `ALLOWED_PROFILE_REFS`, 수치 `evidence`를 위반하면 즉시 거부.
@@ -71,7 +72,7 @@
   - `recommendation-conversation.js`: 인메모리(TTL) 기반 다중 턴 추천 질문/답변 세션 관리.
   - `ai-adapter.js`: `createAiAdapter()` — `AI_PROVIDER` (`gemini` | `mock`)에 따라 `analyze()`(요청 `AbortSignal` 전달)와 `recommend()` 제공. 허용 모델은 `gemini-3.5-flash-lite`(기본), `gemini-3.6-flash`.
   - `ai-response-cache.js`: `createAiResponseCache()` — SHA-256 정규화 키 LRU/TTL 캐시 + 참조 카운트 `AbortSignal` Singleflight (`/api/analysis`, `/api/recommendations`, 대화 시작 분석 공용).
-  - `ops-metrics.js`: `recordRequest()`, `recordAiCall()`, `recordAdminAudit()`, `snapshot()` — PII-safe HTTP/AI P50·P95 지연, 캐시 히트·폴백, 슬로우/5xx 알림 및 관리자 감사 로그 링 버퍼(`/api/admin/ops-health` 노출).
+  - `ops-metrics.js`: `recordRequest()`, `recordAiCall()`, `recordAdminAudit()`, `snapshot()` — PII-safe HTTP/AI P50·P95 지연, 캐시 히트·폴백, 슬로우/5xx 알림 및 관리자 감사 로그 링 버퍼(`/api/admin/ops-health`에서 DB 풀·커버리지·`community_photos` 집계와 함께 노출).
   - `gemini-check.js`: 팀원용 `GEMINI_API_KEY` 모델 접근 확인 CLI 스크립트 (`node services/gemini-check.js`).
 - **업그레이드 · 성능 분석**:
   - `upgrade-advisor.js`: 스마트폰 출시 3년 경과 판정(`evaluateReleaseElapsed`), `KEEP`/`REPLACE`/`DEFER`/`CLARIFY` 결정(`evaluateUpgradeDecision`), 스누즈 상태 검증.
@@ -152,18 +153,18 @@
 
 ## 5. DB 및 데이터 관리
 
-- **공식 DB**: 팀 공용 **Supabase PostgreSQL** (총 **33개** 운영 테이블 — 기본 15개 + 확장 마이그레이션 `002`~`008` 18개)
+- **공식 DB**: 팀 공용 **Supabase PostgreSQL** (총 **35개** 운영 테이블 — 기본 15개 + 확장 마이그레이션 `002`~`010` 20개)
   - 사용자/서비스(5): `users`, `sessions`, `profiles`, `owned_devices`, `recommendations`
   - 스마트폰 전용(4): `smartphones`, `smartphone_variants`, `price_observations`, `smartphone_performance_measurements`
   - 공통 카탈로그(6): `catalog_categories`, `catalog_models`, `catalog_price_groups`, `catalog_skus`, `catalog_price_observations`, `catalog_admin_events`
-  - 확장 마이그레이션(18, `002`~`008`): `admin_announcements`, `games`, `game_platforms`, `game_requirements`, `catalog_performance_measurements`, `editorial_posts`, `editorial_comments`, `admin_storage_documents`, `admin_candidate_review_history`, `pc_parts`, `pc_part_benchmarks`, `pc_part_price_observations`, `pc_builds`, `editorial_post_devices`, `editorial_post_metrics`, `editorial_post_views`, `editorial_post_recommendations`, `editorial_comment_aliases`
-- **데이터 구성**: 카테고리 마스터 **6건**(`catalog_categories`) + 제품 모델·SKU·가격 데이터 **695건**(스마트폰 53+352+93=498건, 공통 카탈로그 64+77+56=197건).
+  - 확장 마이그레이션(20, `002`~`010`): `admin_announcements`, `games`, `game_platforms`, `game_requirements`, `catalog_performance_measurements`, `editorial_posts`, `editorial_comments`, `admin_storage_documents`, `admin_candidate_review_history`, `pc_parts`, `pc_part_benchmarks`, `pc_part_price_observations`, `pc_builds`, `editorial_post_devices`, `editorial_post_metrics`, `editorial_post_views`, `editorial_post_recommendations`, `editorial_comment_aliases`, `editorial_news_metadata`, `community_photos`
+- **데이터 구성**: 카테고리 마스터 **6건**(`catalog_categories`) + 공개 완제품 **190모델**(실측 성능 **484건**, 가격 관측 **230건**) + 조립 PC 8대 부품 **340건**(벤치마크 **271건**, 다나와 참고가 **196건**). *(상세 최신 기준선은 [`docs/DEVICE_DATA_MANAGEMENT.md`](DEVICE_DATA_MANAGEMENT.md) 및 [`docs/PC_FIT_IMPLEMENTATION_SUMMARY.md`](PC_FIT_IMPLEMENTATION_SUMMARY.md) 참조)*
 - **Sequelize 모델 위치**: `backend/db/models.js` 및 `backend/db/catalog-models.js`.
 - **PostgreSQL 마이그레이션 및 Import 도구**:
   - DDL 실행기: `backend/db/migrate-postgres.js` (`001-supabase-schema.sql`)
   - 시드 복구: `backend/scripts/migrate-smartphones-postgres.js`, `backend/scripts/migrate-common-catalog-postgres.js`
   - 범용 Import: `backend/scripts/import-common-catalog.js`
-- **팀 Supabase에 마이그레이션·시드 재실행 금지 이유**: 공용 Supabase에는 이미 33개 운영 테이블(기본 15개 + 확장 18개)과 카탈로그·가격·벤치마크 데이터가 적재되어 있습니다. 재실행 시 중복 시도·운영 중단 위험이 있으므로 신규 빈 PostgreSQL 구축 시에만 사용합니다.
+- **팀 Supabase에 마이그레이션·시드 재실행 금지 이유**: 공용 Supabase에는 이미 35개 운영 테이블(기본 15개 + 확장 20개)과 카탈로그·가격·벤치마크 데이터가 적재되어 있습니다. 재실행 시 중복 시도·운영 중단 위험이 있으므로 신규 빈 PostgreSQL 구축 시에만 사용합니다.
 - **보류 중인 MySQL 전용 테스트 상태**: `common-catalog.mysql.test.js`, `danawa-price-integration.test.js`, `smartphone-registration-isolated.test.js` 3종은 PostgreSQL용 통합 테스트로 대체되기 전까지 검증 공백 방지를 위해 보류 중입니다.
 
 ---

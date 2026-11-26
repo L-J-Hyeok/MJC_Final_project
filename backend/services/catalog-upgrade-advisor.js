@@ -4,6 +4,7 @@ const catalog = require('./smartphone-catalog');
 const catalogEngine = require('./catalog-recommendation-engine');
 const catalogPerformance = require('./catalog-performance');
 const { parseWaterResistanceRank: parseWaterRankNullable } = require('./nl-parser');
+const { isPlainObject } = require('./scoring-utils');
 const memberRouter = require('../routes/member');
 
 const UPGRADE_DECISION_MAP = {
@@ -35,10 +36,6 @@ const NEED_LABELS = {
   os_ecosystem: '스마트폰 OS·생태계 호환성',
   price: '구매 비용'
 };
-
-function isPlainObject(x) {
-  return Boolean(x) && typeof x === 'object' && !Array.isArray(x);
-}
 
 function parseWaterResistanceRank(ratingStr) {
   return parseWaterRankNullable(ratingStr) ?? 0;

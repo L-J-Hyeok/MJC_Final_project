@@ -1048,10 +1048,10 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 .comparison-table { min-width: 0; overflow-x: auto; border-radius: 16px; border: 1px solid var(--line, #e5e5e7); background: var(--card, #ffffff); }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 12px; text-align: start; border-bottom: 1px solid var(--line, #e5e5e7); color: var(--text, #111111); }
-th[scope="row"] { min-width: 106px; }
+th[scope="row"] { min-width: 106px; background: var(--card-inner, #fafafa); color: var(--text, #111111); }
 td { min-width: 114px; overflow-wrap: anywhere; }
 td a, th small { display: block; }
-.group-heading { background: var(--fill2, #f5f5f7); }
+.group-heading, .group-heading th { background: var(--fill2, #f5f5f7); color: var(--text, #111111); }
 .picker-list { display: grid; max-height: 52vh; overflow-y: auto; }
 .picker-list button.picker-item-row {
   text-align: start;

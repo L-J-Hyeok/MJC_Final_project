@@ -215,6 +215,13 @@ button:focus-visible {
     padding: 22px !important;
   }
 }
+.comparison-table tbody th {
+  background: var(--card-inner, #f7f8fa);
+  color: var(--text, #111111);
+}
+.comparison-table td {
+  color: var(--text, #111111);
+}
 .comparison-table .spec-difference td {
   background: var(--fill, #f5f5f7) !important;
   color: var(--text, #111111);

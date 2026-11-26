@@ -7,6 +7,7 @@ const { requireAdmin, isIsolatedReviewPersistenceEnabled } = require('../auth/ad
 const discovery = require('../services/smartphone-candidate-discovery');
 const { createCandidateReviewStore } = require('../services/smartphone-candidate-review-store');
 const registrationService = require('../services/smartphone-candidate-registration');
+const opsMetrics = require('../services/ops-metrics');
 
 function fail(status, code, message) {
   return Object.assign(new Error(message || code), { status, code, publicMessage: message });
@@ -135,6 +136,14 @@ function createAdminCandidatesRouter(options = {}) {
       liveIndex,
     });
 
+    opsMetrics.recordAdminAudit({
+      requestId: req.requestId || null,
+      actorId: req.adminUser?.id ?? req.session?.user_id ?? null,
+      action: 'candidate.review',
+      target: `candidate:${req.params.candidateId}`,
+      meta: { decision: input.action },
+    });
+
     res.json({ data: result });
   }));
 
@@ -149,12 +158,21 @@ function createAdminCandidatesRouter(options = {}) {
     }
 
     const db = (options.getDatabase || connection.getDatabase)();
+    const dryRun = Boolean(req.body && req.body.dry_run);
     const result = await registrationService.registerApprovedCandidate({
       candidateId: req.params.candidateId,
       adminUser: req.adminUser,
       db,
       reviewStore: store,
-      dryRun: Boolean(req.body && req.body.dry_run),
+      dryRun,
+    });
+
+    opsMetrics.recordAdminAudit({
+      requestId: req.requestId || null,
+      actorId: req.adminUser?.id ?? req.session?.user_id ?? null,
+      action: 'candidate.register',
+      target: `candidate:${req.params.candidateId}`,
+      meta: { dry_run: dryRun },
     });
 
     res.json({ data: result });

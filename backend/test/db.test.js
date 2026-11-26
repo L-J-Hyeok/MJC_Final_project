@@ -174,3 +174,14 @@ test('PostgreSQL pool max와 statement_timeout 설정 및 범위 검증', functi
   assert.throws(function () { readConfig(Object.assign({}, fixture, { DB_POOL_MAX: '99' })); }, { code: 'DB_CONFIG_INVALID' });
   assert.throws(function () { readConfig(Object.assign({}, fixture, { DB_STATEMENT_TIMEOUT_MS: '50' })); }, { code: 'DB_CONFIG_INVALID' });
 });
+
+test('011-fk-indexes.draft.sql 초안은 18개 비파괴 CREATE INDEX IF NOT EXISTS만 포함하고 중복이 없음', function () {
+  var draftPath = path.join(__dirname, '../db/migration-drafts/011-fk-indexes.draft.sql');
+  var sql = fs.readFileSync(draftPath, 'utf8');
+  var stripped = sql.replace(/--.*$/gm, '');
+  assert.ok(!/\b(DROP|ALTER|DELETE|TRUNCATE|UPDATE|INSERT)\b/i.test(stripped), 'draft must not contain destructive or write DML/DDL');
+  var matches = [...stripped.matchAll(/CREATE\s+INDEX\s+IF\s+NOT\s+EXISTS\s+([a-z0-9_]+)\s+ON\s+public\.([a-z0-9_]+)\s*\(([^)]+)\)/gi)];
+  assert.equal(matches.length, 18);
+  var names = new Set(matches.map(function (m) { return m[1]; }));
+  assert.equal(names.size, 18, 'all 18 index names must be unique');
+});

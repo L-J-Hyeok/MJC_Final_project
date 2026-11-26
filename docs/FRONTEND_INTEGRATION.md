@@ -47,30 +47,28 @@
 
 ### 1-3. 화면(`views/`) · 컴포넌트(`components/`) · 유틸 · 디자인 · 데이터
 
-- **화면 (`front/src/views/`, 11개)**:
-  - `HomeView.vue` (`/`): 메인 랜딩 및 `HeroSlideshow.vue`
+- **화면 (`front/src/views/`, 16개)**:
+  - `HomeView.vue` (`/`): 5-슬라이드 메인 랜딩 및 3D WebGL(`AuraRibbonBg`, `HeroNeonGlobe`, `HeroTrophyStage` — 라우트 지연 로딩 및 `three` 동적 임포트로 초기 진입 JS 경량화)
+  - `CatalogView.vue` (`/products`): 6개 제품군 통합 탐색, 한/영·초성 검색, 찜 및 하단 비교함 트레이(`CompareTray.vue`)
+  - `DeviceDetailView.vue` (`/products/:category/:modelId`): 단일 기기 상세(`?variant=` / `?sku=`), 사양·참고가격·가격 추이
   - `AuthView.vue` (`/login`, `/register`): 로그인 및 회원가입
-  - `ProfileView.vue` (`/profile`): 성향 프로필 조회·수정·삭제
-  - `DevicesView.vue` (`/devices`): 보유 기기 검색·등록·수정·삭제 및 업그레이드 알림(`UpgradeNotice.vue`)
-  - `CompareView.vue` (`/compare`): 6개 제품군 선택 및 비교 (`SpecComparison.vue` / `CatalogComparison.vue`)
+  - `ProfileView.vue` (`/profile`, `/devices`는 `/profile#my-devices`로 리다이렉트): 성향 프로필 CRUD 및 보유 기기 통합 관리(`MyDevicesSection.vue`, `SavedDevicesSection.vue`, `UpgradeNotice.vue`)
+  - `DevicesView.vue`: 보유 기기 관리 레거시 뷰 (라우트는 `/profile#my-devices`로 통합)
+  - `CompareView.vue` (`/compare`): 6개 제품군 선택 및 비교 (`SpecComparison.vue` / `CatalogComparison.vue`, 4분류 객관 배지·실측 성능·가격 추이·쇼핑몰 링크)
   - `RecommendView.vue` (`/recommend`, `/upgrade`): 단계형 맞춤 추천 및 업그레이드 추천 (`RecommendationQuestions.vue`, `RecommendationResult.vue`)
   - `RecommendationDetailView.vue` (`/recommendations/:id`): 과거 추천 상세 조회 (`RecommendationResult.vue`)
   - `HistoryView.vue` (`/history`): 추천 이력 목록 조회·삭제
-  - `AdminCandidatesView.vue` (`/admin`): 관리자 후보 기기 검수·승인·등록 (`StatusPanel.vue`)
-  - `PlaceholderView.vue` (`/pc`): 향후 확장 예정 안내 화면 (조립 PC 추천 미구현)
+  - `PcBuilderView.vue` (`/pc`): 조립 PC (`PC-FIT`) 8부품 맞춤 견적·12대 호환성·2단계 비동기 AI 리포트·예산 배분 차트·게임 체감 게이지·내 저장 견적함 및 2개 견적 비교
+  - `EditorialView.vue` (`/community`, `/community/:id`, `/notices`): 휴대폰 이야기(익명 댓글·추천·조회수·관련 기기 태그·사진 첨부) 및 공지사항
+  - `NewsView.vue` (`/news`, `/news/:id`): IT 뉴스(카드 스택 헤드라인·원문 발행일·관련 기기·CC0 자료사진)
+  - `AdminCandidatesView.vue` (`/admin`, `/admin/test2`는 `/admin`으로 리다이렉트): 통합 관리자 대시보드(운영 요약·이용 추이·가격 상태·후보 검수·콘텐츠 발행·모더레이션·메뉴 설정·회원 관리)
+  - `PlaceholderView.vue`: 확장용 공통 안내 뷰
   - `ErrorView.vue` (`/error`, `/:pathMatch(.*)*`): 오류 및 404 안내 (`StatusPanel.vue`)
-- **공통 컴포넌트 (`front/src/components/`, 8개)**: `AppButton.vue`, `StatusPanel.vue`, `HeroSlideshow.vue`, `SpecComparison.vue`, `CatalogComparison.vue`, `RecommendationQuestions.vue`, `RecommendationResult.vue`, `UpgradeNotice.vue`
-- **유틸리티 (`front/src/utils/`, 3개)**:
-  - `priceDisplay.js`: 실측 최저가·다나와 참고가(`DANAWA_REFERENCE_LABEL`)·개발 폴백 구분 및 만료 판정
-  - `deviceImages.js`: `resolveDeviceImage()` — 공식 렌더 이미지(`front/public/images/official/`, `user-official-renders.json`) 엄격 매칭 (임의 대체 금지)
-  - `catalogComparison.js`: `skuValue`, `skuDimensions`, `chooseSku`, `priceStatusLabel` (공통 카탈로그 SKU 옵션 전환 및 가격 상태 라벨)
+- **테스트 (`front/test/`, 21개 `.test.cjs`)**: `admin-*`, `community-*`, `compare-ui`, `danawa-price-display`, `device-detail`, `devices-ui`, `editorial-ui`, `headline-rotation`, `history-ui`, `home-ui`, `news-*`, `notice-content`, `pc-builder-ui`, `price-trend-saved`, `recommendation-ui`, `unified-catalog` 등
 - **스타일 · 디자인 · 데이터 · 정적 자산**:
-  - `front/src/design/tokens.js` & `front/src/plugins/vuetify.js`: Vuetify 3 테마 컬러 및 타이포/여백 토큰
-  - `front/src/styles/global.css`: 전역 스타일 및 접근성 포커스 규칙
-  - `front/src/data/user-official-renders.json`: 처리된 공식 렌더 매니페스트
-  - `front/src/data/supplemental-devices.json`: `front/test/compare-ui.test.cjs`가 참조하는 테스트 보조 데이터
-  - `front/public/`: `index.html`, `favicon.ico`, `images/official/`(7개), `images/products/`(50개)
-  - `front/test/` (7개 `.cjs`): `admin-candidates-ui.test.cjs`, `compare-ui.test.cjs`, `danawa-price-display.test.cjs`, `devices-ui.test.cjs`, `history-ui.test.cjs`, `home-ui.test.cjs`, `recommendation-ui.test.cjs`
+  - `front/src/design/tokens.js`, `front/src/plugins/vuetify.js`, `front/src/styles/home-theme.css`, `front/src/styles/global.css`: Spotlight Blue Dark / Spotlight White 듀얼 테마 및 전역 스타일
+  - `front/src/data/`: `user-official-renders.json`, `product-color-image-map.json`, `editorial.js`, `news-photo-credits.json`, `globePolys.js`, `supplemental-devices.json`
+  - `front/public/`: `index.html`, `favicon.ico`, `favicon.svg`, `images/official/`, `images/products/`, `images/news/`
 
 ---
 
@@ -78,15 +76,16 @@
 
 | 화면 | URL 경로 | Vue View | 주요 컴포넌트 | 호출 API | 로그인 필요 | 사용자 수행 작업 |
 |---|---|---|---|---|:---:|---|
-| **홈** | `/` | `HomeView.vue` | `HeroSlideshow.vue` | 없음 | 아니오 | 서비스 소개 탐색, 추천/비교/보유 기기 이동 |
+| **홈** | `/` | `HomeView.vue` | `AuraRibbonBg`, `HeroNeonGlobe`, `HeroTrophyStage` | `GET /api/catalog/categories`, `/api/smartphones` 등 | 아니오 | 서비스 탐색, 빠른 검색, 추천/비교/PC 이동 |
+| **전체 기기 탐색 · 상세** | `/products`, `/products/:category/:modelId` | `CatalogView.vue`, `DeviceDetailView.vue` | `ProductCard`, `CompareTray`, `PriceTrendChart`, `MallLookupBar` | `GET /api/smartphones`, `/api/catalog/:category/models*`, `/skus`, `/price-history` | 아니오 | 한/영·초성 검색, 필터, 찜, 비교함 담기, 단일 기기 상세 확인 |
 | **로그인 · 회원가입** | `/login`, `/register` | `AuthView.vue` | `AppButton.vue` | `POST /api/auth/login`, `POST /api/auth/register` | 아니오 | 회원가입, 로그인 (비로그인 전용) |
-| **프로필** | `/profile` | `ProfileView.vue` | `AppButton.vue` | `GET/PUT/DELETE /api/profile` | **예** | 성향·예산·선호 브랜드 조회, 수정, 삭제 |
-| **보유 기기 · 업그레이드 알림** | `/devices` | `DevicesView.vue` | `UpgradeNotice.vue`, `AppButton.vue` | `GET/POST/PUT/DELETE /api/owned-devices*`, `GET /api/owned-device-options`, `GET /api/upgrade-offer`, `PUT /api/upgrade-offer/state` | **예** | 보유 기기 검색·등록·삭제, 3년 경과 알림 유예(`snooze`)/숨김(`dismiss`) |
-| **제품군별 카탈로그 · 모델/SKU 비교** | `/compare` | `CompareView.vue` | `SpecComparison.vue` (스마트폰), `CatalogComparison.vue` (기타 5개 제품군) | `GET /api/smartphones`, `GET /api/smartphones/:variantId`, `GET /api/catalog/categories`, `GET /api/catalog/:category/models`, `/skus`, `/compare` | 아니오 | 카테고리 탭 전환, 2~3개 모델/SKU 선택, 옵션 변경, 스펙·가격 비교 |
-| **맞춤형 추천 · 업그레이드 판단** | `/recommend`, `/upgrade` | `RecommendView.vue` | `RecommendationQuestions.vue`, `RecommendationResult.vue`, `AppButton.vue` | `POST /api/analysis`, `POST /api/recommendations`, `POST /api/catalog/:category/recommendations`, `GET/POST /api/recommendations/conversation`, `GET /api/upgrade-offer` | **예** | 6개 제품군 선택, 자연어/조건 입력, 추가 질문 응답, 추천 및 `KEEP`/`REPLACE`/`DEFER`/`CLARIFY` 확인 |
-| **추천 이력 · 상세** | `/history`, `/recommendations/:id` | `HistoryView.vue`, `RecommendationDetailView.vue` | `RecommendationResult.vue`, `AppButton.vue` | `GET /api/recommendations`, `GET/DELETE /api/recommendations/:id` | **예** | 과거 추천 목록 조회, 상세 결과 다시 보기, 이력 삭제 |
-| **관리자 후보 검수** | `/admin` | `AdminCandidatesView.vue` | `StatusPanel.vue`, `AppButton.vue` | `GET /api/admin/session`, `GET /api/admin/candidates*`, `POST .../review`, `POST .../register` | **예** (관리자) | 후보 기기 목록·검증 상태 확인, 승인/보류/반려 및 DB 등록 |
-| **조립 PC 추천** *(미구현)* | `/pc` | `PlaceholderView.vue` | `StatusPanel.vue` | 없음 | 아니오 | 향후 확장 안내 확인 *(실제 추천 기능 미구현)* |
+| **프로필 · 보유 기기** | `/profile` (`/devices` 리다이렉트) | `ProfileView.vue` | `MyDevicesSection`, `SavedDevicesSection`, `UpgradeNotice` | `GET/PUT/DELETE /api/profile`, `/api/owned-devices*`, `/api/upgrade-offer*` | **예** | 성향·예산·선호 브랜드 관리, 보유 기기 CRUD, 3년 경과 알림 관리 |
+| **제품군별 스펙 비교** | `/compare` | `CompareView.vue` | `SpecComparison.vue` (스마트폰), `CatalogComparison.vue` (기타 5종) | `GET /api/smartphones*`, `GET /api/catalog/:category/*`, `/compare`, `/price-history` | 아니오 | 카테고리 전환, 2~3개 모델/SKU 선택, 옵션 변경, 객관 스펙·실측·가격 추이 비교 |
+| **맞춤형 추천 · 업그레이드 판단** | `/recommend`, `/upgrade` | `RecommendView.vue` | `RecommendationQuestions.vue`, `RecommendationResult.vue` | `POST /api/analysis`, `POST /api/recommendations`, `POST /api/catalog/:category/recommendations`, `GET/POST /api/recommendations/conversation`, `GET /api/upgrade-offer` | **예** | 6개 제품군 선택, 자연어/조건 입력, 추가 질문 응답, 추천 및 `KEEP`/`REPLACE`/`DEFER`/`CLARIFY` 확인 |
+| **추천 이력 · 상세** | `/history`, `/recommendations/:id` | `HistoryView.vue`, `RecommendationDetailView.vue` | `RecommendationResult.vue` | `GET /api/recommendations`, `GET/DELETE /api/recommendations/:id` | **예** | 과거 추천 목록 조회, 상세 결과 다시 보기, 이력 삭제 |
+| **조립 PC (`PC-FIT`)** | `/pc` | `PcBuilderView.vue` | 내장 위자드·예산 차트·호환성·저장 견적 비교 모달 | `GET /api/pc/parts`, `POST /api/pc/builds/recommend`, `/explain`, `/swap`, `/compatibility`, `/compare`, `/owned/diagnosis`, `/builds/save*`, `/saved*` | 조회 공개 / 저장 **예** | 자연어/위자드 8부품 견적 산출, 12대 호환성·부품 교체, 보유 PC 진단, 견적 저장·비교·공유 |
+| **커뮤니티 · IT 뉴스 · 공지** | `/community*`, `/news*`, `/notices` | `EditorialView.vue`, `NewsView.vue` | `CommunityEditor`, `CommunityComments`, `CommunityDeviceCard`, `NewsHeadlines` | `GET /api/editorial/*`, `/api/announcements`, `POST/PUT/DELETE /api/editorial/community*` | 조회 공개 / 작성 **예** | 커뮤니티 글·익명 댓글·추천·기기 태그, IT 뉴스 탐색, 공지사항 확인 |
+| **관리자 대시보드** | `/admin` (`/admin/test2` 리다이렉트) | `AdminCandidatesView.vue` | `AdminEditorial`, `AdminManagementSettings`, `AdminMenuSettings`, `AdminPriceHealth`, `AdminReviewDesk`, `CommunityModeration` | `GET /api/admin/session`, `/overview`, `/ops-health`, `/activity`, `/users`, `/candidates*`, `/editorial*`, `/announcements*`, `/navigation-settings` | **예** (관리자) | 운영 통계·헬스 확인, 후보 검수·승인, 공지·뉴스·메뉴 관리, 커뮤니티 모더레이션 |
 
 ---
 

@@ -110,11 +110,10 @@ flowchart TD
 
 ## 5. 변경 파일 목록
 
-### 신규 생성 (5개)
+### 신규 생성 (4개)
 - `backend/db/migrations/postgres/006-pc-catalog.sql`
 - `backend/scripts/import-pc-catalog-postgres.js`
 - `backend/scripts/enrich-pc-korean-popular.js`
-- `docs/PC_FIT_PHASE3_PLAN.md`
 - `docs/PC_FIT_IMPLEMENTATION_SUMMARY.md` *(본 문서)*
 
 ### 수정 · 보강 (13개)

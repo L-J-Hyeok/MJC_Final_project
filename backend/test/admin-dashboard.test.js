@@ -450,6 +450,8 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
   // Verify admin audit trail captured privileged mutations in ops-health without leaking emails/bodies
   const auditOpsRes = await adminClient('GET', '/admin/ops-health');
   assert.equal(auditOpsRes.status, 200);
+  assert.equal(typeof auditOpsRes.body.data.community_photos?.enabled, 'boolean');
+  assert.ok(Object.hasOwn(auditOpsRes.body.data.community_photos, 'orphan_pending_cleanup'));
   const auditFeed = auditOpsRes.body.data.metrics.recent_admin_audit;
   assert.ok(Array.isArray(auditFeed) && auditFeed.length >= 5);
   const actions = auditFeed.map((e) => e.action);
@@ -459,4 +461,11 @@ test('admin login allows "mjc", enforces requireAdmin, supports >300 overview co
   assert.ok(auditFeed.every((e) => e.actor_id === '5'));
   assert.ok(!JSON.stringify(auditFeed).includes('member@example.com'));
   assert.ok(!JSON.stringify(auditFeed).includes('오늘 자정 가격 데이터 갱신 예정'));
+
+  // Reject non-canonical /admin/activity days formats (e.g., 7.0, 0x7)
+  for (const badDays of ['7.0', '0x7', '14 ', '99']) {
+    const badAct = await adminClient('GET', `/admin/activity?days=${encodeURIComponent(badDays)}`);
+    assert.equal(badAct.status, 422);
+    assert.equal(badAct.body.error.code, 'INVALID_INPUT');
+  }
 });

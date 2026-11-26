@@ -96,6 +96,12 @@ function buildShareSignature(secret, buildId, userId) {
   return createHmac('sha256', secret).update(`pc-share-v1:${buildId}:${userId}`).digest('hex');
 }
 
+function parsePositiveBuildId(raw) {
+  if (typeof raw !== 'string' || !/^[1-9][0-9]{0,15}$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 function parseShareToken(rawToken) {
   if (typeof rawToken !== 'string') return null;
   const m = /^([1-9][0-9]{0,15})\.([a-f0-9]{64})$/i.exec(rawToken.trim());
@@ -730,8 +736,8 @@ function createPcRouter(deps = {}) {
   // 9-b. POST /api/pc/builds/saved/:id/share — issue stateless HMAC read-only share token for owner's build
   router.post('/builds/saved/:id/share', wrap(async (req, res) => {
     const uid = await requireActivePcUser(req);
-    const id = Number(req.params.id);
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    const id = parsePositiveBuildId(req.params.id);
+    if (!id) {
       throw fail('INVALID_INPUT', 422, '유효한 견적 ID가 아닙니다.');
     }
     const secret = deps.shareSecret || process.env.SESSION_SECRET;
@@ -791,8 +797,8 @@ function createPcRouter(deps = {}) {
   router.delete('/builds/saved/:id', wrap(async (req, res) => {
     const uid = await requireActivePcUser(req);
 
-    const id = Number(req.params.id);
-    if (!Number.isSafeInteger(id) || id <= 0) {
+    const id = parsePositiveBuildId(req.params.id);
+    if (!id) {
       throw fail('INVALID_INPUT', 422, '유효한 견적 ID가 아닙니다.');
     }
 

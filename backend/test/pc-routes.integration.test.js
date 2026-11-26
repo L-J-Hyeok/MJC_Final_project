@@ -312,6 +312,14 @@ test('Express app integrates /api/pc/* with CSRF/Origin protection, NL + structu
 
     // 10-b. HMAC share token issuance & guest read-only view (zero user_id exposure, rejects tampering)
     assert.equal((await guest('POST', `/pc/builds/saved/${savedId}/share`, {}, csrf)).status, 401);
+    for (const badId of ['12.0', '0x10', '1e2', '01']) {
+      const badShare = await member('POST', `/pc/builds/saved/${badId}/share`, {}, memberCsrf);
+      assert.equal(badShare.status, 422);
+      assert.equal(badShare.body.error.code, 'INVALID_INPUT');
+      const badDel = await member('DELETE', `/pc/builds/saved/${badId}`, undefined, memberCsrf);
+      assert.equal(badDel.status, 422);
+      assert.equal(badDel.body.error.code, 'INVALID_INPUT');
+    }
     const shareIssue = await member('POST', `/pc/builds/saved/${savedId}/share`, {}, memberCsrf);
     assert.equal(shareIssue.status, 200);
     const shareToken = shareIssue.body.data.share_token;

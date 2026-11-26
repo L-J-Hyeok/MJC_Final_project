@@ -17,6 +17,7 @@ const menuFile = path.join(__dirname, '../data/admin-navigation.local.json');
 const menuPaths = ['/recommend', '/compare', '/upgrade', '/pc'];
 const editorial = createEditorialStore();
 const { createStorage } = require('../services/admin-storage-postgres');
+const { createPhotos } = require('../services/community-photos');
 
 async function readMenu(file = menuFile) {
   try {
@@ -62,6 +63,7 @@ function createAdminDashboardRouter(options = {}) {
   const settingsFile = options.menuFile || menuFile;
   const posts = options.editorialStore || editorial;
   const storage = createStorage(getDb);
+  const communityPhotos = options.communityPhotos || createPhotos(getDb, { getEnv });
 
   const audit = (req, action, target = null, meta = null) => {
     opsMetrics.recordAdminAudit({
@@ -116,8 +118,11 @@ function createAdminDashboardRouter(options = {}) {
   }));
 
   router.get('/activity', wrap(async (req, res) => {
-    const days = Number(req.query.days || 7);
-    if (![7, 14, 30].includes(days)) return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
+    const rawDays = req.query.days === undefined || req.query.days === '' ? '7' : req.query.days;
+    if (typeof rawDays !== 'string' || !/^(7|14|30)$/.test(rawDays)) {
+      return res.status(422).json({ error: { code: 'INVALID_INPUT' } });
+    }
+    const days = Number(rawDays);
     const [rows] = await getDb().query(`
       WITH bounds AS (
         SELECT
@@ -259,6 +264,34 @@ function createAdminDashboardRouter(options = {}) {
     const pcCat = pcCatalog.loadCatalogSync();
     const pricedParts = pcCat.parts.filter(p => Number(p?.reference_price?.amount_krw) > 0).length;
 
+    const photoCap = await communityPhotos.capabilities().catch(() => ({ enabled: false }));
+    let photoStats = { enabled: Boolean(photoCap?.enabled), total: null, attached: null, orphan_pending_cleanup: null };
+    if (photoStats.enabled && typeof db?.query === 'function') {
+      try {
+        const [photoRows] = await db.query(`
+          SELECT
+            COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE post_id IS NOT NULL)::int AS attached,
+            COUNT(*) FILTER (
+              WHERE (post_id IS NULL AND created_at < now() - interval '1 day')
+                 OR state = 'deleting'
+            )::int AS orphan_pending_cleanup
+          FROM public.community_photos
+        `);
+        const pr = Array.isArray(photoRows) ? photoRows[0] : null;
+        if (pr && typeof pr.total === 'number') {
+          photoStats = {
+            enabled: true,
+            total: pr.total,
+            attached: pr.attached,
+            orphan_pending_cleanup: pr.orphan_pending_cleanup
+          };
+        }
+      } catch {
+        // Keep enabled status without failing ops-health if stats query is unavailable.
+      }
+    }
+
     res.json({
       data: {
         db: dbStatus,
@@ -270,6 +303,7 @@ function createAdminDashboardRouter(options = {}) {
           unpriced_parts: pcCat.parts.length - pricedParts,
           games_count: pcCat.gamesBySlug.size
         },
+        community_photos: photoStats,
         memory_rss_mb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
         metrics: opsMetrics.snapshot()
       }

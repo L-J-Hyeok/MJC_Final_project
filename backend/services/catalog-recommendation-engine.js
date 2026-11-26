@@ -7,6 +7,7 @@ const { resolveProductImages } = require('./product-image-resolver');
 const catalogPerformance = require('./catalog-performance');
 const gameReqService = require('./game-requirements');
 const { isGiftQuery } = require('./nl-parser');
+const { isPlainObject, clamp01, normalizeWeights, computeWeightedScore: computeWeightedScoreBase } = require('./scoring-utils');
 
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
 const ALL_CATEGORIES = ['smartphone', ...COMMON_CATEGORIES];
@@ -72,17 +73,6 @@ const ALLOWED_CATALOG_EVIDENCE_FIELDS = Object.freeze([
   'case_size_mm',
   'power_w'
 ]);
-
-function isPlainObject(x) {
-  return Boolean(x) && typeof x === 'object' && !Array.isArray(x);
-}
-
-function clamp01(value) {
-  if (!Number.isFinite(value)) return 0;
-  if (value <= 0) return 0;
-  if (value >= 1) return 1;
-  return value;
-}
 
 function detectCategoryFromText(text) {
   const t = String(text || '');
@@ -886,6 +876,192 @@ function isModelOlderThanYears(releasedOn, years = 3, now = new Date()) {
   return (now.getTime() - relMs) >= years * 365 * 86400000;
 }
 
+function evaluateTabletMetrics({ cand, specs, common, usages, priorities, stats, metricScores, missingMetrics, notes }) {
+  // 1. Pen & productivity
+  if (specs.pen_supported === true) {
+    metricScores.pen_productivity = specs.keyboard_supported === true ? 1.0 : 0.9;
+  } else if (specs.pen_supported === false) {
+    metricScores.pen_productivity = 0.2;
+  } else {
+    metricScores.pen_productivity = null;
+    missingMetrics.push('pen_supported');
+    notes.push('제조사 사양표에 펜 지원 여부가 정형화되어 있지 않아 펜 항목 점수에서 제외했습니다.');
+  }
+
+  // 2. Memory & Storage (chipset benchmark is never fabricated)
+  const storageNorm = cand.storage_gb != null ? clamp01(Math.log2(Math.max(32, cand.storage_gb) / 32) / 4) : null;
+  const ramNorm = cand.ram_gb != null ? clamp01((cand.ram_gb - 4) / 12) : null;
+  if (storageNorm !== null && ramNorm !== null) {
+    metricScores.memory_storage = clamp01(0.55 * ramNorm + 0.45 * storageNorm);
+  } else if (storageNorm !== null) {
+    metricScores.memory_storage = storageNorm;
+    missingMetrics.push('ram_gb');
+    notes.push('제조사 공식 사양에서 RAM 용량이 비공개(null)여서 저장 용량 기준으로만 메모리 항목을 평가했습니다.');
+  } else {
+    metricScores.memory_storage = null;
+  }
+  if (priorities.includes('performance') || usages.includes('gaming')) {
+    notes.push('칩셋 이름만으로 임의 벤치마크 점수를 생성하지 않고 확인된 RAM·저장 용량 사양을 반영했습니다.');
+  }
+
+  // 3. Display
+  if (cand.screen_inches != null) {
+    const wantCompact = priorities.includes('portability') || common.mobility === 'high';
+    metricScores.display = wantCompact
+      ? clamp01(1 - Math.abs(cand.screen_inches - 10.5) / 6)
+      : clamp01((cand.screen_inches - 8) / 6.6);
+  } else {
+    metricScores.display = null;
+    missingMetrics.push('screen_inches');
+  }
+
+  // 4. Battery & Weight
+  let batScore = null;
+  if (cand.battery_mah != null && stats.maxBatteryMah > 0) {
+    batScore = normalizeOutlierScale(cand.battery_mah, stats.maxBatteryMah);
+  } else if (cand.battery_wh != null && stats.maxBatteryWh > 0) {
+    batScore = normalizeOutlierScale(cand.battery_wh, stats.maxBatteryWh);
+  } else {
+    missingMetrics.push('battery');
+    notes.push('배터리 용량(mAh/Wh) 정보가 없어 배터리 정량 비교에서 제외했습니다.');
+  }
+  const weightScore = cand.weight_g != null ? clamp01((800 - cand.weight_g) / 520) : null;
+  if (batScore !== null && weightScore !== null) {
+    metricScores.battery_portability = clamp01(0.5 * batScore + 0.5 * weightScore);
+  } else {
+    metricScores.battery_portability = batScore ?? weightScore;
+  }
+}
+
+function evaluateLaptopMetrics({ cand, specs, opts, common, priorities, stats, metricScores, notes }) {
+  const ramNorm = cand.ram_gb != null ? clamp01((cand.ram_gb - 8) / 40) : null;
+  const storageNorm = cand.storage_gb != null ? clamp01(Math.log2(Math.max(128, cand.storage_gb) / 128) / 3) : null;
+  metricScores.memory_storage = (ramNorm !== null && storageNorm !== null)
+    ? clamp01(0.6 * ramNorm + 0.4 * storageNorm)
+    : (ramNorm ?? storageNorm);
+
+  const gpuStr = String(opts.gpu || specs.gpu || '');
+  const hasDiscreteGpu = /NVIDIA|RTX|GeForce|Radeon\s+RX/i.test(gpuStr);
+  const hasIntegratedGpu = Boolean(gpuStr);
+  metricScores.cpu_gpu = hasDiscreteGpu ? 1.0 : (hasIntegratedGpu ? 0.72 : 0.60);
+  notes.push('CPU·GPU 명칭으로 임의 벤치마크 점수를 생성하지 않고 확인된 코어·외장그래픽 구성과 RAM·SSD 용량을 반영했습니다.');
+
+  const hzScore = cand.refresh_hz != null ? clamp01((cand.refresh_hz - 60) / 180) : 0.4;
+  const wantCompactLaptop = priorities.includes('portability') || common.mobility === 'high';
+  const screenScore = cand.screen_inches != null
+    ? (wantCompactLaptop && !priorities.includes('display')
+      ? clamp01(1 - Math.abs(cand.screen_inches - 14.0) / 3.5)
+      : clamp01((cand.screen_inches - 13) / 4.3))
+    : 0.5;
+  metricScores.display = clamp01(0.6 * screenScore + 0.4 * hzScore);
+
+  const batScore = cand.battery_wh != null && stats.maxBatteryWh > 0 ? clamp01(cand.battery_wh / stats.maxBatteryWh) : null;
+  const weightScore = cand.weight_g != null ? clamp01((2700 - cand.weight_g) / 1750) : null;
+  metricScores.battery_portability = (batScore !== null && weightScore !== null)
+    ? clamp01(0.45 * batScore + 0.55 * weightScore)
+    : (batScore ?? weightScore);
+}
+
+function evaluateSmartwatchMetrics({ cand, specs, common, hard, priorities, giftRequest, stats, metricScores, missingMetrics, notes }) {
+  const supportedOs = inferSmartwatchCompatibleOs(cand, specs);
+  const activeEco = !giftRequest && !hard.compatible_os && ['apple', 'android'].includes(common.ecosystem)
+    ? (common.ecosystem === 'apple' ? 'ios' : 'android')
+    : null;
+  if (supportedOs.size > 0 && activeEco && !supportedOs.has(activeEco)) {
+    metricScores.os_compatibility = 0;
+    notes.push(`프로필의 스마트폰 생태계(${common.ecosystem})와 호환되지 않는 스마트워치일 수 있으므로 사용 중인 폰 OS(iOS/Android) 호환 여부를 반드시 확인해 주세요.`);
+  } else {
+    metricScores.os_compatibility = supportedOs.size > 0 ? 1.0 : null;
+  }
+
+  let sensorScore = specs.gps === true ? 0.65 : 0.2;
+  if (Array.isArray(specs.sensors) && specs.sensors.length > 0) sensorScore += 0.2;
+  if (typeof specs.water_resistance === 'string' && specs.water_resistance.trim()) sensorScore += 0.15;
+  metricScores.gps_sensors = clamp01(sensorScore);
+
+  if (cand.battery_mah != null && stats.maxBatteryMah > 0) {
+    metricScores.battery = normalizeOutlierScale(cand.battery_mah, stats.maxBatteryMah);
+  } else {
+    metricScores.battery = null;
+    missingMetrics.push('battery_mah');
+    notes.push('제조사 공식 사양에 배터리 용량(mAh)이 비공개(null)여서 배터리 용량 점수 계산에서 제외했습니다.');
+  }
+
+  const weightScore = cand.weight_g != null ? clamp01((65 - cand.weight_g) / 40) : null;
+  const wantSmallWatch = priorities.includes('portability');
+  const wantLargeWatch = priorities.includes('display') && !wantSmallWatch;
+  const sizeScore = cand.case_size_mm != null
+    ? (wantSmallWatch
+      ? clamp01(1 - Math.max(0, cand.case_size_mm - 40) / 8)
+      : wantLargeWatch
+        ? clamp01((cand.case_size_mm - 38) / 9)
+        : clamp01(1 - Math.abs(cand.case_size_mm - 44) / 12))
+    : null;
+  metricScores.size_portability = (weightScore !== null && sizeScore !== null)
+    ? clamp01(0.6 * weightScore + 0.4 * sizeScore)
+    : (weightScore ?? sizeScore);
+}
+
+function evaluateEarbudsMetrics({ cand, specs, usages, stats, metricScores, missingMetrics, notes }) {
+  if (specs.anc === true) metricScores.anc = 1.0;
+  else if (specs.anc === false) metricScores.anc = 0.2;
+  else {
+    metricScores.anc = null;
+    missingMetrics.push('anc');
+  }
+
+  const btVer = parseFloat(specs.bluetooth_version || '5.0');
+  let connScore = Number.isFinite(btVer) ? clamp01((btVer - 5.0) / 0.4) * 0.5 + 0.3 : 0.5;
+  if (Array.isArray(specs.codecs)) {
+    if (specs.codecs.some(c => /LDAC|aptX\s*Lossless|aptX\s*Adaptive|SSC-UHQ|SSC\s*Hi-Fi/i.test(c))) {
+      connScore += 0.2;
+    }
+  }
+  const latencyMs = Number(specs.latency_ms);
+  if (usages.includes('gaming') && Number.isFinite(latencyMs) && latencyMs > 0) {
+    const lowLatencyScore = clamp01((220 - latencyMs) / 170);
+    connScore = 0.6 * clamp01(connScore) + 0.4 * lowLatencyScore;
+  }
+  metricScores.connectivity_codecs = clamp01(connScore);
+
+  const batScore = cand.battery_hours != null && stats.maxBatteryHours > 0
+    ? clamp01(cand.battery_hours / stats.maxBatteryHours)
+    : null;
+  const waterBonus = typeof specs.water_resistance === 'string' && specs.water_resistance.trim() ? 0.15 : 0;
+  const wirelessBonus = specs.wireless_charging === true ? 0.10 : 0;
+  metricScores.battery_durability = batScore !== null ? clamp01(batScore * 0.75 + waterBonus + wirelessBonus) : null;
+
+  metricScores.portability = cand.weight_g != null
+    ? clamp01((7.5 - cand.weight_g) / 3.5)
+    : null;
+  if (cand.weight_g == null) {
+    missingMetrics.push('weight_g');
+    notes.push('유닛 단일 무게가 정형 수치로 등록되지 않아 무게 평가에서 제외했습니다.');
+  }
+}
+
+function evaluateSpeakerMetrics({ cand, specs, stats, metricScores }) {
+  metricScores.power_output = cand.power_w != null && stats.maxPowerW > 0
+    ? normalizeOutlierScale(cand.power_w, stats.maxPowerW)
+    : null;
+  const btVer = parseFloat(specs.bluetooth_version || '5.0');
+  metricScores.connectivity = Number.isFinite(btVer) ? clamp01(0.5 + (btVer - 5.0)) : 0.7;
+  const batScore = cand.battery_hours != null && stats.maxBatteryHours > 0
+    ? normalizeOutlierScale(cand.battery_hours, stats.maxBatteryHours)
+    : null;
+  const waterBonus = typeof specs.water_resistance === 'string' && /IP6[78]/i.test(specs.water_resistance) ? 0.2 : 0;
+  metricScores.battery_durability = batScore !== null ? clamp01(batScore * 0.8 + waterBonus) : null;
+  metricScores.portability = cand.weight_g != null ? clamp01((1500 - cand.weight_g) / 1200) : null;
+}
+
+const CATEGORY_METRIC_EVALUATORS = Object.freeze({
+  tablet: evaluateTabletMetrics,
+  laptop: evaluateLaptopMetrics,
+  smartwatch: evaluateSmartwatchMetrics,
+  earbuds: evaluateEarbudsMetrics,
+  speaker: evaluateSpeakerMetrics
+});
+
 function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, purchaseReason = null) {
   const common = profile?.common || {};
   const giftRequest = isGiftQuery(purchaseReason);
@@ -922,174 +1098,9 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
     notes.push('출시된 지 3년 이상 경과한 모델이므로 제조사 OS·보안 업데이트 잔여 지원 기간을 확인해 주세요.');
   }
 
-  if (cand.category === 'tablet') {
-    // 1. Pen & productivity
-    if (specs.pen_supported === true) {
-      metricScores.pen_productivity = specs.keyboard_supported === true ? 1.0 : 0.9;
-    } else if (specs.pen_supported === false) {
-      metricScores.pen_productivity = 0.2;
-    } else {
-      metricScores.pen_productivity = null;
-      missingMetrics.push('pen_supported');
-      notes.push('제조사 사양표에 펜 지원 여부가 정형화되어 있지 않아 펜 항목 점수에서 제외했습니다.');
-    }
-
-    // 2. Memory & Storage (chipset benchmark is never fabricated)
-    const storageNorm = cand.storage_gb != null ? clamp01(Math.log2(Math.max(32, cand.storage_gb) / 32) / 4) : null;
-    const ramNorm = cand.ram_gb != null ? clamp01((cand.ram_gb - 4) / 12) : null;
-    if (storageNorm !== null && ramNorm !== null) {
-      metricScores.memory_storage = clamp01(0.55 * ramNorm + 0.45 * storageNorm);
-    } else if (storageNorm !== null) {
-      metricScores.memory_storage = storageNorm;
-      missingMetrics.push('ram_gb');
-      notes.push('제조사 공식 사양에서 RAM 용량이 비공개(null)여서 저장 용량 기준으로만 메모리 항목을 평가했습니다.');
-    } else {
-      metricScores.memory_storage = null;
-    }
-    if (priorities.includes('performance') || usages.includes('gaming')) {
-      notes.push('칩셋 이름만으로 임의 벤치마크 점수를 생성하지 않고 확인된 RAM·저장 용량 사양을 반영했습니다.');
-    }
-
-    // 3. Display
-    if (cand.screen_inches != null) {
-      const wantCompact = priorities.includes('portability') || common.mobility === 'high';
-      metricScores.display = wantCompact
-        ? clamp01(1 - Math.abs(cand.screen_inches - 10.5) / 6)
-        : clamp01((cand.screen_inches - 8) / 6.6);
-    } else {
-      metricScores.display = null;
-      missingMetrics.push('screen_inches');
-    }
-
-    // 4. Battery & Weight
-    let batScore = null;
-    if (cand.battery_mah != null && stats.maxBatteryMah > 0) {
-      batScore = normalizeOutlierScale(cand.battery_mah, stats.maxBatteryMah);
-    } else if (cand.battery_wh != null && stats.maxBatteryWh > 0) {
-      batScore = normalizeOutlierScale(cand.battery_wh, stats.maxBatteryWh);
-    } else {
-      missingMetrics.push('battery');
-      notes.push('배터리 용량(mAh/Wh) 정보가 없어 배터리 정량 비교에서 제외했습니다.');
-    }
-    const weightScore = cand.weight_g != null ? clamp01((800 - cand.weight_g) / 520) : null;
-    if (batScore !== null && weightScore !== null) {
-      metricScores.battery_portability = clamp01(0.5 * batScore + 0.5 * weightScore);
-    } else {
-      metricScores.battery_portability = batScore ?? weightScore;
-    }
-  } else if (cand.category === 'laptop') {
-    const ramNorm = cand.ram_gb != null ? clamp01((cand.ram_gb - 8) / 40) : null;
-    const storageNorm = cand.storage_gb != null ? clamp01(Math.log2(Math.max(128, cand.storage_gb) / 128) / 3) : null;
-    metricScores.memory_storage = (ramNorm !== null && storageNorm !== null)
-      ? clamp01(0.6 * ramNorm + 0.4 * storageNorm)
-      : (ramNorm ?? storageNorm);
-
-    const gpuStr = String(opts.gpu || specs.gpu || '');
-    const hasDiscreteGpu = /NVIDIA|RTX|GeForce|Radeon\s+RX/i.test(gpuStr);
-    const hasIntegratedGpu = Boolean(gpuStr);
-    metricScores.cpu_gpu = hasDiscreteGpu ? 1.0 : (hasIntegratedGpu ? 0.72 : 0.60);
-    notes.push('CPU·GPU 명칭으로 임의 벤치마크 점수를 생성하지 않고 확인된 코어·외장그래픽 구성과 RAM·SSD 용량을 반영했습니다.');
-
-    const hzScore = cand.refresh_hz != null ? clamp01((cand.refresh_hz - 60) / 180) : 0.4;
-    const wantCompactLaptop = priorities.includes('portability') || common.mobility === 'high';
-    const screenScore = cand.screen_inches != null
-      ? (wantCompactLaptop && !priorities.includes('display')
-        ? clamp01(1 - Math.abs(cand.screen_inches - 14.0) / 3.5)
-        : clamp01((cand.screen_inches - 13) / 4.3))
-      : 0.5;
-    metricScores.display = clamp01(0.6 * screenScore + 0.4 * hzScore);
-
-    const batScore = cand.battery_wh != null && stats.maxBatteryWh > 0 ? clamp01(cand.battery_wh / stats.maxBatteryWh) : null;
-    const weightScore = cand.weight_g != null ? clamp01((2700 - cand.weight_g) / 1750) : null;
-    metricScores.battery_portability = (batScore !== null && weightScore !== null)
-      ? clamp01(0.45 * batScore + 0.55 * weightScore)
-      : (batScore ?? weightScore);
-  } else if (cand.category === 'smartwatch') {
-    const supportedOs = inferSmartwatchCompatibleOs(cand, specs);
-    const activeEco = !giftRequest && !hard.compatible_os && ['apple', 'android'].includes(common.ecosystem)
-      ? (common.ecosystem === 'apple' ? 'ios' : 'android')
-      : null;
-    if (supportedOs.size > 0 && activeEco && !supportedOs.has(activeEco)) {
-      metricScores.os_compatibility = 0;
-      notes.push(`프로필의 스마트폰 생태계(${common.ecosystem})와 호환되지 않는 스마트워치일 수 있으므로 사용 중인 폰 OS(iOS/Android) 호환 여부를 반드시 확인해 주세요.`);
-    } else {
-      metricScores.os_compatibility = supportedOs.size > 0 ? 1.0 : null;
-    }
-
-    let sensorScore = specs.gps === true ? 0.65 : 0.2;
-    if (Array.isArray(specs.sensors) && specs.sensors.length > 0) sensorScore += 0.2;
-    if (typeof specs.water_resistance === 'string' && specs.water_resistance.trim()) sensorScore += 0.15;
-    metricScores.gps_sensors = clamp01(sensorScore);
-
-    if (cand.battery_mah != null && stats.maxBatteryMah > 0) {
-      metricScores.battery = normalizeOutlierScale(cand.battery_mah, stats.maxBatteryMah);
-    } else {
-      metricScores.battery = null;
-      missingMetrics.push('battery_mah');
-      notes.push('제조사 공식 사양에 배터리 용량(mAh)이 비공개(null)여서 배터리 용량 점수 계산에서 제외했습니다.');
-    }
-
-    const weightScore = cand.weight_g != null ? clamp01((65 - cand.weight_g) / 40) : null;
-    const wantSmallWatch = priorities.includes('portability');
-    const wantLargeWatch = priorities.includes('display') && !wantSmallWatch;
-    const sizeScore = cand.case_size_mm != null
-      ? (wantSmallWatch
-        ? clamp01(1 - Math.max(0, cand.case_size_mm - 40) / 8)
-        : wantLargeWatch
-          ? clamp01((cand.case_size_mm - 38) / 9)
-          : clamp01(1 - Math.abs(cand.case_size_mm - 44) / 12))
-      : null;
-    metricScores.size_portability = (weightScore !== null && sizeScore !== null)
-      ? clamp01(0.6 * weightScore + 0.4 * sizeScore)
-      : (weightScore ?? sizeScore);
-  } else if (cand.category === 'earbuds') {
-    if (specs.anc === true) metricScores.anc = 1.0;
-    else if (specs.anc === false) metricScores.anc = 0.2;
-    else {
-      metricScores.anc = null;
-      missingMetrics.push('anc');
-    }
-
-    const btVer = parseFloat(specs.bluetooth_version || '5.0');
-    let connScore = Number.isFinite(btVer) ? clamp01((btVer - 5.0) / 0.4) * 0.5 + 0.3 : 0.5;
-    if (Array.isArray(specs.codecs)) {
-      if (specs.codecs.some(c => /LDAC|aptX\s*Lossless|aptX\s*Adaptive|SSC-UHQ|SSC\s*Hi-Fi/i.test(c))) {
-        connScore += 0.2;
-      }
-    }
-    const latencyMs = Number(specs.latency_ms);
-    if (usages.includes('gaming') && Number.isFinite(latencyMs) && latencyMs > 0) {
-      const lowLatencyScore = clamp01((220 - latencyMs) / 170);
-      connScore = 0.6 * clamp01(connScore) + 0.4 * lowLatencyScore;
-    }
-    metricScores.connectivity_codecs = clamp01(connScore);
-
-    const batScore = cand.battery_hours != null && stats.maxBatteryHours > 0
-      ? clamp01(cand.battery_hours / stats.maxBatteryHours)
-      : null;
-    const waterBonus = typeof specs.water_resistance === 'string' && specs.water_resistance.trim() ? 0.15 : 0;
-    const wirelessBonus = specs.wireless_charging === true ? 0.10 : 0;
-    metricScores.battery_durability = batScore !== null ? clamp01(batScore * 0.75 + waterBonus + wirelessBonus) : null;
-
-    metricScores.portability = cand.weight_g != null
-      ? clamp01((7.5 - cand.weight_g) / 3.5)
-      : null;
-    if (cand.weight_g == null) {
-      missingMetrics.push('weight_g');
-      notes.push('유닛 단일 무게가 정형 수치로 등록되지 않아 무게 평가에서 제외했습니다.');
-    }
-  } else if (cand.category === 'speaker') {
-    metricScores.power_output = cand.power_w != null && stats.maxPowerW > 0
-      ? normalizeOutlierScale(cand.power_w, stats.maxPowerW)
-      : null;
-    const btVer = parseFloat(specs.bluetooth_version || '5.0');
-    metricScores.connectivity = Number.isFinite(btVer) ? clamp01(0.5 + (btVer - 5.0)) : 0.7;
-    const batScore = cand.battery_hours != null && stats.maxBatteryHours > 0
-      ? normalizeOutlierScale(cand.battery_hours, stats.maxBatteryHours)
-      : null;
-    const waterBonus = typeof specs.water_resistance === 'string' && /IP6[78]/i.test(specs.water_resistance) ? 0.2 : 0;
-    metricScores.battery_durability = batScore !== null ? clamp01(batScore * 0.8 + waterBonus) : null;
-    metricScores.portability = cand.weight_g != null ? clamp01((1500 - cand.weight_g) / 1200) : null;
+  const evaluator = CATEGORY_METRIC_EVALUATORS[cand.category];
+  if (evaluator) {
+    evaluator({ cand, specs, opts, common, hard, usages, priorities, giftRequest, stats, metricScores, missingMetrics, notes });
   }
 
   return {
@@ -1245,37 +1256,11 @@ function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}, pu
     weights.feature_preference += 0.08;
   }
 
-  let total = 0;
-  for (const k of Object.keys(weights)) {
-    weights[k] = Math.max(0, weights[k]);
-    total += weights[k];
-  }
-  if (total > 0) {
-    for (const k of Object.keys(weights)) {
-      weights[k] = Number((weights[k] / total).toFixed(6));
-    }
-  }
-  return weights;
+  return normalizeWeights(weights);
 }
 
 function computeWeightedScore(metricScores, weights) {
-  let availableWeightSum = 0;
-  let objectiveWeightSum = 0;
-  let weightedSum = 0;
-  for (const [k, w] of Object.entries(weights)) {
-    if (w <= 0) continue;
-    const score = metricScores[k];
-    if (k !== 'feature_preference') objectiveWeightSum += w;
-    if (score === null || score === undefined || !Number.isFinite(score)) continue;
-    if (k === 'feature_preference') objectiveWeightSum += w;
-    availableWeightSum += w;
-    weightedSum += score * w;
-  }
-  if (availableWeightSum <= 0) return 0;
-  const rawAvg = weightedSum / availableWeightSum;
-  // 사양 결측이 많은 후보가 남은 지표만으로 1.0점에 인플레이션되지 않도록 커버리지 완만 보정
-  const coverageRatio = objectiveWeightSum > 0 ? Math.min(1, availableWeightSum / objectiveWeightSum) : 1;
-  return Number((rawAvg * (0.78 + 0.22 * coverageRatio)).toFixed(6));
+  return computeWeightedScoreBase(metricScores, weights, { coverageFloor: 0.78 });
 }
 
 function rankCatalogCandidates({

@@ -29,7 +29,13 @@
 
 ## 검증 한계
 
-### 2026-11-25 후속 점검
+### 2026-11-26 로컬 활성화 및 검증 완료
+
+- `node scripts/check-community-photos.js` 읽기 전용 점검 결과 `table_exists: true`, `rls_enabled: true`, `decoder_available: true`, `storage_url_configured: true`, `storage_key_configured: true`, `feature_flag_enabled: true`, `private_bucket_verified: true`, **`upload_ready: true`**(최대 5장 / 입력 장당 10MiB)를 확인했다.
+- 백엔드 [community-photos.test.js](../backend/test/community-photos.test.js) **12/12 통과**(0 스킵 — 네이티브 이미지 디코더 `sharp`의 EXIF 메타데이터 제거·시그니처 검증 포함), 프론트엔드 [community-photos.test.cjs](../front/test/community-photos.test.cjs) + [community-photo-flows.test.cjs](../front/test/community-photo-flows.test.cjs) **9/9 통과**를 확인했다.
+- 공용 DB·Storage에 테스트 파일을 직접 업로드하는 쓰기 E2E 및 실제 브라우저·모바일 파일 선택 업로드는 별도 확인 대상이다.
+
+### 2026-11-25 후속 점검 (이전 상태 기록)
 
 - 공용 DB를 읽기 전용으로 다시 조회해 RLS 활성화·제약 12개·사진 행 0건을 확인했다. 이번 후속 작업에서는 DB/Storage 변경·테스트 파일 생성·정리를 실행하지 않았다.
 - 현재 런타임은 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`가 없고 기능 플래그도 꺼져 있다. `npm install sharp --save --offline=false --prefer-online --no-audit --no-fund --fetch-retries=0 --fetch-timeout=15000`은 네트워크 연결 거절로 실패했다. package.json/lock은 불일치하게 수작업 변경하지 않았다. 운영 활성화는 완료되지 않았다.

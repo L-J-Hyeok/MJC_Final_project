@@ -4,6 +4,7 @@
 const catalog = require('./smartphone-catalog');
 const catalogEngine = require('./catalog-recommendation-engine');
 const nlParser = require('./nl-parser');
+const { isPlainObject } = require('./scoring-utils');
 
 const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
 const SPENDING_STYLES = ['value', 'balanced', 'premium'];
@@ -53,10 +54,6 @@ const ALLOWED_EVIDENCE_FIELDS = [
   'brand',
   'os'
 ];
-
-function isPlainObject(x) {
-  return Boolean(x) && typeof x === 'object' && !Array.isArray(x);
-}
 
 function validateAnalysisInput(body) {
   catalog.object(body, ['purpose', 'text', 'category']);
