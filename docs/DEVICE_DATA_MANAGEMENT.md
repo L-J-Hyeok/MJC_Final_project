@@ -384,6 +384,7 @@
 - [x] **카탈로그 대표가격 목록 노출 및 누락 이미지 75종 보완** → `221a419` 커밋으로 반영 *(단, 세부 잔여 누락 여부는 최신 DB/화면 기준 재확인 필요)*
 - [x] **`iPhone 17` 가격 오매칭(`price_observations.id = 865, 866`) 제거 및 매처 재발 방지 (`2026-11-23`)** → `danawa-price-matcher.js` `e_suffix` 공백 표기(`\s*`) 보완 및 오매칭 2건 삭제 완료 (`iPhone 17e` 867·868 보존)
 - [x] **`MacBook Air 13 (M5)` 10코어 GPU 오매핑(`catalog_price_observations.id = 126`) 정정 및 재발 방지 (`2026-11-24`)** → `catalog-danawa-price-sync.js` Apple CPU/GPU 코어 수 검증 보강(`GPU_CORE_MISMATCH:expected=10,got=8` 차단) 및 기존 오매핑 행 `id = 126`을 삭제 없이 `status = 'invalid'`로 정정 (`sku_id = 3` 8코어 GPU 대조군 `id = 3` 100% 보존)
+- [x] **Track B 조건부 보강 90개 모델 및 `catalog-validation.js` 허용 키 정합성 해소 (`2026-11-26`, `f27ed8b`)** → `catalog-validation.js`에 9개 키(`tablet` `refresh_hz`/`os`/`ports`, `smartwatch` `battery_hours`/`battery_condition`, `earbuds` `case_battery_hours`/`multipoint`/`transparency_mode`, `speaker` `multipairing`) 반영 및 `engine-enrichment-v2-conditional-2026-11-25.json` 90건(`tablet` 31, `smartwatch` 15, `earbuds` 30, `speaker` 14) 공용 Supabase 반영 완료 ([`BACKEND_WORK_SUMMARY_2026_11_26.md`](BACKEND_WORK_SUMMARY_2026_11_26.md))
 
 ### 7.2 미해결 문제 (데이터 · 가격 · 성능 관리 영역)
 1. **가격 만료 및 24시간 주기 최신화 (미해결 / 운영 과제)**
@@ -397,28 +398,18 @@
    - `iPhone 17` (`A3520`, 공개 변형 7개 `90001493~90001499`): 오매칭 관측치 `865`·`866` 제거 완료로 현재 `price: null` 상태 → 향후 실제 다나와 `iPhone 17` 가격 확인 후 신규 `INSERT` 필요
    - `Galaxy S26`, `S26+`, `S26 Ultra`, `S26 FE`, `Z Fold8`, `iPhone 17e` 및 `Galaxy S25`/`S25+` 일부 변형의 `[scope:exact_color]` / `[scope:capacity_common]` 정합성 확인 필요
    - `iPhone 15/16` 시리즈 8종(15개 용량 그룹, 원본 `ram_gb = NULL` 15개 → 공유 대상 `ram_gb = 6/8` 43개 SKU): 현재 전 그룹 단일 RAM 구성으로 실제 오공유는 없으나, `price-history.js:128`(`peer_v.ram_gb = target_v.ram_gb`)로 인해 43개 SKU의 가격 추이 그래프가 누락되고 `routes/smartphones.js:168`(`OR ... IS NULL`)는 향후 복수 RAM 모델에서 교차 공유 위험이 있음 *(운영 SQL 최소 수정 승인 대기)*
-4. **Track B 조건부 보강 90건 보류 (`catalog-validation.js` 허용 키 불일치 — 엔진 담당 조원 전달 완료)**
-   - 수집 완료된 90개 모델의 엔진 참조 필드가 [`backend/data/engine-enrichment-v2-conditional-2026-11-25.json`](../backend/data/engine-enrichment-v2-conditional-2026-11-25.json)에 별도 보존되어 있습니다.
-   - | 제품군 | 엔진 참조 필드 | 보류 모델 수 |
-     |---|---|---:|
-     | 태블릿 (`tablet`) | `refresh_hz` | 31 |
-     | 스마트워치 (`smartwatch`) | `battery_hours`, `battery_condition` | 15 |
-     | 무선이어폰 (`earbuds`) | `case_battery_hours`, `multipoint` | 30 |
-     | 스피커 (`speaker`) | `multipairing` | 14 |
-   - 기존 추천·업그레이드 엔진(`catalog-recommendation-engine.js`, `catalog-upgrade-advisor.js`)은 위 6개 키를 읽지만, `backend/services/catalog-validation.js` 및 `CATALOG_FIELD_MAP.md`의 허용 키 목록에 빠져 있어 Sequelize `beforeValidate`·임포터·단위 테스트에서 **90/90 `INVALID_INPUT`**이 발생합니다.
-   - **조치 상태**: 엔진 담당 조원에게 전달 완료된 상태이며, 별도 코드 합의 전까지 DB에 임의 입력하거나 `catalog-validation.js`·엔진·관련 MD를 수정하지 않습니다.
-5. **향후 DB 데이터 보강 작업 현황 (`2026-11-25` 노트북 실측 18건 반영 완료 및 잔여 미측정 대상)**
+4. **향후 DB 데이터 보강 작업 현황 (`2026-11-25` 노트북 실측 18건 및 `2026-11-26` Track B 90건 반영 완료 / 잔여 미측정 대상)**
    - 노트북 완제품 실측 집중 보강 **18 INSERT / 0 UPDATE**(`backend/data/laptop-benchmark-enrichment-2026-11-25.json`, `USER-APPROVAL-2026-11-25-LAPTOP-18I`)가 공용 Supabase에 단일 트랜잭션 반영 완료되어, 노트북 실측 커버리지가 **24/49(49.0%) → 33/49(67.3%, 145행)**(+9모델 신규 확보, +3부분 모델 보강), 전체 6개 제품군 커버리지가 **133/190(70.0%) → 142/190(74.7%)**, verified 벤치마크 총건수가 **466건 → 484건**으로 상승했습니다.
    - `Galaxy Book6 Pro 16`(`id=95`, WiFi 978분 후보)은 최종 정밀 검증에서 DB 등록 SKU(`Core Ultra X7 338H`, 10-Xe3, TSMC N3E)와 리뷰 SKU(`356H`, 4-Xe3, Intel 3) 간 iGPU 타일 및 제조 공정 차이로 인해 **제외·보류(`held_models_audit`)** 상태를 유지합니다.
    - 잔여 노트북 미측정 **16개 모델**(LG gram 9종, `Galaxy Book6 Pro 16`, `Galaxy Book4 360`, `Galaxy Book5 Pro 16`, `MacBook Pro 14 (M4 Max)`, `ASUS TUF Gaming A14`, `Acer Swift Go 14`, `Lenovo Legion 5i Gen 11`)은 정확 일치 완제품 리뷰 확보 시 후속 보강 대상입니다.
    - `smartphones` `pending` 4종(`iPhone 17 Pro`, `iPhone 17 Pro Max`, `Galaxy Z Fold Special Edition`, `Galaxy Z TriFold`)의 승인/공개 여부 판단 보류
-4. **필수 사양 누락 및 비공개 사양 처리**
+5. **필수 사양 누락 및 비공개 사양 처리**
    - Apple 기기의 `ram_gb`, `battery_mah` 공식 미공개 `null` 유지 원칙 준수 중(추정 입력 금지).
    - 국내 전용·신규 모델의 일부 공식 사양·출시일 누락 시 `verified = TRUE` / 공개 전환 보류 상태 유지.
-5. **실측 성능 부족 모델**
-   - 전체 커버리지 `58.2%`(113/194종, `2026-11-19` 기준): 특히 **스마트워치(20.0%, 12종 미측정)**, **스피커(21.4%, 11종 미측정)**, **노트북(40.8%, 29종 미측정)**의 실측 부족이 큼.
+6. **실측 성능 부족 모델**
+   - 전체 커버리지 `58.2%`(113/194종, `2026-11-19` 기준) → `74.7%`(142/190종, `2026-11-25` 기준)로 개선되었으나, **스마트워치(20.0%, 12종 미측정)**, **스피커(28.6%, 10종 미측정)**, **노트북(67.3%, 16종 미측정)**의 추가 실측 확보 여지가 남아 있음.
    - 스마트폰 `sustained`(Notebookcheck가 `%` 안정성만 공표) 및 이어폰 `anc_attenuation`(주파수 대역 불일치·RTINGS 유료 페이월)은 프로토콜 오염 방지를 위해 미등록 상태.
-6. **프로토콜별 비교 제한**
+7. **프로토콜별 비교 제한**
    - 태블릿 GPU `metal`(Apple) vs `vulkan`(Android), 노트북 GPU `dx12` vs `metal`, 스마트폰 `DXOMARK Camera v5` vs `v6`, 이어폰 `ANC On` vs `ANC Off`, `Geekbench 5.5` vs `6.7`은 서로 다른 `protocol_key`로 교차 비교가 차단(`not_comparable`)됨.
 
 ### 7.3 정책 충돌 및 추가 확인 사항 (임의 수정 금지)
@@ -633,6 +624,20 @@
   - Track B 90건(`catalog-validation.js` 허용 키 불일치)은 엔진 담당 조원에게 전달 완료 후 별도 분리 보관 중
   - 노트북 잔여 미측정 16개 모델(LG gram 9종, `Galaxy Book6 Pro 16`, `Book4 360`, `Book5 Pro 16`, `MBP 14 M4 Max`, `TUF A14`, `Swift Go 14`, `Legion 5i Gen 11`)은 정확 일치 완제품 리뷰 확보 시 후속 보강 필요
 - **코드 변경 여부**: DB 데이터 조사·검증·등록 전용 JS/JSON 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)·`README.md` 안내 링크만 수정. 추천·비교·업그레이드 엔진, `catalog-validation.js`, 운영 API, 프론트엔드, PC-FIT, DB 스키마, 타 MD, `.env` 변경 **0건**.
+
+### [2026-11-26] Track B 90개 모델 공용 DB 반영 및 `catalog-validation.js` 정합성 해소 (`f27ed8b`)
+- **작업 날짜**: 2026-11-26 (Asia/Seoul)
+- **작업 목적**: `2026-11-25` 보류 중이던 Track B 90개 모델의 엔진 참조 필드를 `catalog-validation.js` 및 연관 계층과 정합화한 뒤 공용 Supabase에 반영 (백엔드 담당 조원 수행, 상세 기록: [`BACKEND_WORK_SUMMARY_2026_11_26.md`](BACKEND_WORK_SUMMARY_2026_11_26.md))
+- **Supabase 변경사항**:
+  - `catalog_models.specs_json` **90 UPDATE** (`backend/data/engine-enrichment-v2-conditional-2026-11-25.json`, `apply-engine-enrichment-v2.js --apply --include-conditional`):
+    - `tablet` **31건**(`refresh_hz`), `smartwatch` **15건**(`battery_hours`, `battery_condition`), `earbuds` **30건**(`case_battery_hours`, `multipoint`), `speaker` **14건**(`multipairing`)
+  - 보호 테이블(`pc_fit` 7 · `price` 2 · `user_app` 4) 쓰기 0건(`PASS`), 기존 verified 벤치마크 484건 불변
+- **검증 및 테스트 결과**:
+  - 사후 `--dry-run --include-conditional`: `already_applied: 90`, `planned_if_approved: 0`, `validator_conflicts_confirmed: 0`, `errors: []`
+  - 백엔드 테스트 346건(333 pass / 0 fail / 13 skip), 프론트 프로덕션 빌드 및 E2E 읽기 전용 점검 통과
+- **미해결 문제**:
+  - 노트북 잔여 미측정 16개 모델, `iPhone 15/16` `ram_gb = NULL` 가격 추이 공유 SQL(`price-history.js:128`)은 후속 과제로 유지
+- **코드 변경 여부**: `catalog-validation.js`(9개 키 허용), `member-validation.js`, `catalog-recommendation-engine.js`, `catalog-upgrade-advisor.js`, `CATALOG_FIELD_MAP.md` 및 테스트 동기화 포함(`f27ed8b`).
 
 #### (향후 작업 이력 추가 템플릿)
 ```markdown
