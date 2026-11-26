@@ -1,0 +1,935 @@
+{
+  "verifiedOn": "2026-11-26",
+  "scope": "public existing hardware models only",
+  "models": [
+    {
+      "category": "smartphone",
+      "id": 90000105,
+      "number": "A3296",
+      "fields": {
+        "main_resolution_px": [
+          2868,
+          1320
+        ],
+        "display_type": "Super Retina XDR OLED",
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/121032"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000106,
+      "number": "A3293",
+      "fields": {
+        "main_resolution_px": [
+          2622,
+          1206
+        ],
+        "display_type": "Super Retina XDR OLED",
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone/compare/?modelList=iphone-16-pro-max%2Ciphone-16-pro%2Ciphone-16-plus"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000107,
+      "number": "A3290",
+      "fields": {
+        "main_resolution_px": [
+          2796,
+          1290
+        ],
+        "display_type": "Super Retina XDR OLED",
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://support.apple.com/en-ca/121030"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000109,
+      "number": "A3094",
+      "fields": {
+        "main_resolution_px": [
+          2796,
+          1290
+        ],
+        "display_type": "Super Retina XDR OLED",
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone/compare/?modelList=iphone-15-pro-max%2Ciphone-15-pro%2Ciphone-15-plus"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000110,
+      "number": "A3106",
+      "fields": {
+        "main_resolution_px": [
+          2796,
+          1290
+        ],
+        "display_type": "Super Retina XDR OLED",
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/111828"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000111,
+      "number": "A3102",
+      "fields": {
+        "main_resolution_px": [
+          2556,
+          1179
+        ],
+        "display_type": "Super Retina XDR OLED",
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/111829"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000114,
+      "number": "SM-F956N",
+      "fields": {
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F956NAKEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000116,
+      "number": "SM-A356N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A356NLBWKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000119,
+      "number": "SM-S921N",
+      "fields": {
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S921NLGEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000120,
+      "number": "SM-S918N",
+      "fields": {
+        "main_resolution_px": [
+          3088,
+          1440
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S918NZEEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000121,
+      "number": "SM-A256N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A256NZYAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000122,
+      "number": "SM-A155N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A155NZKEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000123,
+      "number": "SM-A165N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A165NLGEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000124,
+      "number": "SM-S931N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000125,
+      "number": "SM-S936N",
+      "fields": {
+        "main_resolution_px": [
+          3120,
+          1440
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000127,
+      "number": "SM-S937N",
+      "fields": {
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25-edge/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000128,
+      "number": "SM-S731N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S731NLBWKOD/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000129,
+      "number": "SM-F966N",
+      "fields": {
+        "main_resolution_px": [
+          2184,
+          1968
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F966NDBFKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000130,
+      "number": "SM-F766N",
+      "fields": {
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F766NLGEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000131,
+      "number": "SM-F761N",
+      "fields": {
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F761NZWVKOD/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000132,
+      "number": "SM-A366N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A366NLVAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000134,
+      "number": "SM-S942N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000135,
+      "number": "SM-S947N",
+      "fields": {
+        "main_resolution_px": [
+          3120,
+          1440
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000136,
+      "number": "SM-S948N",
+      "fields": {
+        "main_resolution_px": [
+          3120,
+          1440
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S948NZSBKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000137,
+      "number": "SM-S741N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S741NLGWKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000138,
+      "number": "SM-A376N",
+      "fields": {
+        "main_resolution_px": [
+          2340,
+          1080
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A376NZAAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000141,
+      "number": "SM-F776N",
+      "fields": {
+        "main_resolution_px": [
+          2520,
+          1080
+        ],
+        "display_type": "Dynamic AMOLED 2X"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F776NLIEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000145,
+      "number": "A3409",
+      "fields": {
+        "main_resolution_px": [
+          2532,
+          1170
+        ],
+        "display_type": "Super Retina XDR OLED"
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/122208"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000147,
+      "number": "A3517",
+      "fields": {
+        "display_type": "Super Retina XDR OLED"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-air/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000150,
+      "number": "A3634",
+      "fields": {
+        "main_resolution_px": [
+          2532,
+          1170
+        ],
+        "display_type": "Super Retina XDR OLED"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-17e/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000151,
+      "number": "A3714",
+      "fields": {
+        "display_type": "Super Retina XDR OLED"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-18-pro/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000152,
+      "number": "A3717",
+      "fields": {
+        "display_type": "Super Retina XDR OLED"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-18-pro/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": 90000153,
+      "number": "A3720",
+      "fields": {
+        "display_type": "OLED 폴딩 디스플레이"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-duo/specs/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 1,
+      "number": "A3354",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 11,
+      "number": "A3266",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 12,
+      "number": "A3268",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 13,
+      "number": "A2925",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 14,
+      "number": "A2836",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 15,
+      "number": "A2898",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 16,
+      "number": "A2993",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 101,
+      "number": "A3459",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 102,
+      "number": "A3461",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 103,
+      "number": "A3357",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 104,
+      "number": "A3360",
+      "fields": {
+        "os": "iPadOS",
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/108043",
+        "https://support.apple.com/ko-kr/guide/ipad/ipad213a25b2/27/ipados/27",
+        "https://support.apple.com/ko-kr/108894"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 7,
+      "number": "SM-X610",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s9-fe-plus-wifi-x610/SM-X610NZSAKOO/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 8,
+      "number": "SM-X710",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s9/specs/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 9,
+      "number": "SM-X810",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s9/specs/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 17,
+      "number": "SM-X920",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s10/specs/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 18,
+      "number": "SM-X820",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s10/specs/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 19,
+      "number": "SM-X910",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s9/specs/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 20,
+      "number": "SM-X510",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s9-fe/specs/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 77,
+      "number": "SM-X730",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s11/SM-X730NZAAKOO/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 78,
+      "number": "SM-X930",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s11-ultra/SM-X930NZAAKOO/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 79,
+      "number": "SM-X520",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-s10-fe/SM-X520NZAAKOO/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 108,
+      "number": "SM-X210",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/galaxy-tab-a9-plus/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 120,
+      "number": "SM-X620",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/sm-x620nzaakoo/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 125,
+      "number": "SM-X400",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/sm-x400/",
+        "https://www.samsung.com/jp/support/mobile-devices/please-tell-us-about-the-latest-version-of-your-galaxy-tablet-devices/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 29,
+      "number": "TB-320FC",
+      "fields": {
+        "os": "Android",
+        "ports": [
+          "USB-C 3.1 Gen 2",
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://psrefstuff.lenovo.com/syspool/Sys/PDF/datasheet/Final%20Lenovo%20Legion%20Tab%20Datasheet.pdf"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 30,
+      "number": "TB-321FU",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://psrefstuff.lenovo.com/syspool/Sys/PDF/datasheet/Lenovo%20Legion%20Tab%20Gen%203%20Datasheet.pdf",
+        "https://pcsupport.lenovo.com/ng/en/products/tablets/yoga-series/yoga-tab-3-8/solutions/ht501098-android-upgrade-matrix"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 31,
+      "number": "TB-Q706F",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://support.lenovo.com/lk/en/solutions/ht501098-android-upgrade-matrix"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 32,
+      "number": "TB-132FU",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://pcsupport.lenovo.com/in/en/products/tablets/s-series/s2110-tablet/solutions/ht501098-android-upgrade-matrix"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 33,
+      "number": "TB-330FU",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://support.lenovo.com/gm/el/solutions/ht501098-android-upgrade-matrix"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": 80,
+      "number": "TB373FU",
+      "fields": {
+        "os": "Android",
+        "release_month": "2025-01"
+      },
+      "evidence": [
+        "https://psref.lenovo.com/Product/LenovoTablets/Idea_Tab_Pro",
+        "https://www.lenovo.com/kr/ko/p/tablets/android-tablets/idea-tab-series/lenovo-idea-tab-pro/zae40079kr",
+        "https://news.lenovo.com/press-kits/ces-2025/idea-tab-pro/",
+        "https://www.enuri.com/detail.jsp?modelno=131228892",
+        "https://www.ppomppu.co.kr/zboard/view.php?id=androidtab&no=200449"
+      ],
+      "expected": {
+        "release_month": "2024-08"
+      }
+    },
+    {
+      "category": "tablet",
+      "id": 133,
+      "number": "TB351FU",
+      "fields": {
+        "os": "Android"
+      },
+      "evidence": [
+        "https://support.lenovo.com/lk/en/solutions/ht501098-android-upgrade-matrix"
+      ]
+    },
+    {
+      "category": "laptop",
+      "id": 128,
+      "number": "16Z90TP-KA5WK",
+      "fields": {
+        "released_on": "2025-01-07"
+      },
+      "evidence": [
+        "https://www.lge.co.kr/story/newsroom/228824",
+        "https://www.lge.co.kr/product/notebook/16z90tp-ka5wk"
+      ]
+    },
+    {
+      "category": "laptop",
+      "id": 129,
+      "number": "17Z90T",
+      "fields": {
+        "released_on": "2025-01-07"
+      },
+      "evidence": [
+        "https://www.lge.co.kr/story/newsroom/228824",
+        "https://www.lge.co.kr/product/notebook/17z90t-ga5sk"
+      ]
+    },
+    {
+      "category": "laptop",
+      "id": 130,
+      "number": "15Z90T",
+      "fields": {
+        "released_on": "2025-01-07"
+      },
+      "evidence": [
+        "https://www.lge.co.kr/story/newsroom/228824",
+        "https://www.lge.co.kr/product/notebook/15z90t-ga5hk"
+      ]
+    },
+    {
+      "category": "laptop",
+      "id": 131,
+      "number": "14Z90T",
+      "fields": {
+        "released_on": "2025-01-07"
+      },
+      "evidence": [
+        "https://www.lge.co.kr/story/newsroom/228824",
+        "https://www.lge.co.kr/product/notebook/14z90t-ga5hk"
+      ]
+    }
+  ]
+}

@@ -634,6 +634,146 @@
   - 노트북 잔여 미측정 16개 모델(LG gram 9종, `Galaxy Book6 Pro 16`, `Book4 360`, `Book5 Pro 16`, `MBP 14 M4 Max`, `TUF A14`, `Swift Go 14`, `Legion 5i Gen 11`)은 정확 일치 완제품 리뷰 확보 시 후속 보강 필요
 - **코드 변경 여부**: DB 데이터 조사·검증·등록 전용 JS/JSON 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)·`README.md` 안내 링크만 수정. 추천·비교·업그레이드 엔진, `catalog-validation.js`, 운영 API, 프론트엔드, PC-FIT, DB 스키마, 타 MD, `.env` 변경 **0건**.
 
+### [2026-11-26] 스마트폰·태블릿·노트북 공개 카탈로그 핵심 사양 보강
+
+- 소스 기준은 팀 `main` `724c4f6`이다. 공개 범위에 현행 카탈로그의 공개·검증·테스트 제외 조건과 스마트폰 판매 채널 필터를 적용했다. 기존 Track B 데이터는 재적용하지 않았다.
+- 공용 Supabase에 모델 행 **68 UPDATE / 0 INSERT**를 한 트랜잭션으로 반영했다. 변경 값 105개 중 104개는 누락 보완이며, 1개는 Lenovo Idea Tab Pro 12.7의 출시 연월 정정(`2024-08 → 2025-01`)이다.
+
+| 제품군 | 공개 모델 / SKU | 핵심 사양 완성 모델 전 → 후 | SKU 필수 필드 충족 | 국내 출시일 일자 보유 전 → 후 |
+|---|---:|---:|---:|---:|
+| 스마트폰 | 44 / 310 | 11 → 44 (100%) | 915 / 930 (98.39%) | 44 → 44 |
+| 태블릿 | 31 / 48 | 0 → 31 (100%) | 232 / 240 (96.67%) | 30 → 30 |
+| 노트북 | 49 / 52 | 49 → 49 (100%) | 410 / 416 (98.56%) | 36 → 40 |
+
+- 완성 모델은 식별 정보·무게·출시 정보와 제품군별 핵심 항목을 모두 갖춘 모델이다. 스마트폰은 OS·칩셋·화면 크기·주사율·패널·해상도·배터리·5G·무선충전·메인/전면 카메라·OIS, 태블릿은 칩셋·OS·디스플레이·주사율·배터리·펜·키보드, 노트북은 CPU·GPU·디스플레이·주사율·배터리 Wh·OS·포트를 검사했다. 공통 카탈로그는 추천 엔진이 소비하는 `release_month`를 월 단위로 인정하고 일자는 별도로 집계했다.
+- SKU는 스마트폰 저장 용량·RAM·색상, 태블릿 저장 용량·RAM·색상·연결 방식·제조사 품번, 노트북 RAM·저장 용량·연결 방식·제조사 품번·SKU의 CPU/GPU/디스플레이/저장장치 유형을 검사했다. NULL·미확인 표기·잘못된 타입은 충족률에서 제외했다.
+- 스마트폰 해상도 24건·패널 27건·방수방진 6건, 태블릿 OS 31건·포트 12건, LG 2025년형 그램 국내 라인업 출시일 4건을 보완했다. 모델번호·확인일·원본 URL은 [보강 데이터셋](../backend/data/core-hardware-specs-2026-11-26.json)에 기록했다.
+- [DB 전용 스크립트](../backend/scripts/apply-core-hardware-specs.js)는 PostgreSQL `psql` 및 기존 팀 DB TLS 설정을 사용한다. `node backend/scripts/apply-core-hardware-specs.js --dry-run`은 읽기만 수행하며, 명시적 `--apply=<dry-run 토큰>`에서만 갱신한다. 변경 계획 또는 대상 행이 달라지면 적용을 중단한다.
+- 최종 Dry-run 검증 오류 0건, 반영 뒤 재실행 대상 0건. 세 제품군 공개 상세·SKU·비교 API 9회 HTTP 200. 실제 DB의 스마트폰 대표 2개, 태블릿 48개, 노트북 52개 SKU로 로컬 추천·업그레이드 비교를 읽기 전용으로 확인했다. 기존 잠금 파일에서 별도 설치한 의존성으로 관련 테스트 13건 통과, 3건 건너뜀.
+- 반영 트랜잭션과 반영 직전·직후에 SKU·가격·벤치마크·사용자·PC-FIT 등 보호 테이블 16개의 건수와 행 지문이 일치했다. 최초 실사와 사후 조회 사이 일반 서비스 데이터에는 변화가 관측됐다. 배치의 DML 대상은 스마트폰과 공통 카탈로그 모델 행으로 제한됐다.
+- 보류 항목은 스마트폰 RAM 15 SKU, 태블릿 RAM 4 SKU·품번 4 SKU·정확한 국내 출시일 1모델, 노트북 품번 6 SKU·정확한 국내 출시일 9모델이다. 태블릿 충전·카메라와 노트북 TGP·VRAM·메모리 확장성은 현 스키마에서 별도 구조화가 어렵거나 해당 SKU의 근거가 부족해 보류했다. 보조 사양과 실측 커버리지는 모델 완성도에 포함하지 않았다.
+
+### [2026-11-26] 공개 카탈로그 누락 스펙·성능 후속 보강
+
+- 공개 모델 183개를 기준으로 검증 가능한 제조사 사양, 분해 리뷰, 기기별 실측, 동일 CPU 참고값을 보강했다. 공용 Supabase에 모델 68개와 SKU 19개를 갱신했다. 세 트랜잭션의 합계는 **92 UPDATE / 32 INSERT**이며, 키 180개를 보완했다.
+- 스마트폰 Wi-Fi·Bluetooth 미기재는 각각 27·31개에서 0개로, 태블릿 포트 미기재는 19개에서 0개로 줄었다. 스마트폰 15 SKU와 태블릿 4 SKU의 Apple RAM을 보완했다. 태블릿 및 노트북 품번 미확인은 각각 4·6 SKU가 남았다. Apple Watch 4모델의 배터리 용량과 2모델의 화면 크기, AirPods Pro 3의 드라이버 유형을 보완했다.
+- 성능 추가는 기기 실측 8건과 CPU 참고값 24건이다. Geekbench·리뷰는 원본에서 확인 가능한 공개일을 기록하고, CPU 집계 참고값은 해당 집계를 확인한 날짜를 기록했다. 날짜의 의미와 기기 설정은 [데이터셋](../backend/data/device-spec-performance-2026-11-26.json)에 명시했다.
+- 공개 183모델 중 검증된 기기 실측 미확보는 42모델이다. 이 중 노트북 12모델은 CPU 참고값만 있으며, 전체 30모델에는 검증된 실측과 해당 분류의 CPU 참고값이 모두 없다. 실측 미확보 모델과 품번·출시일 보류 항목은 데이터셋 `unresolved`에 기록했다. 더미 값은 `syntheticFixtures`에 명시했고 적재기가 읽는 운영 입력 목록에서 제외했다.
+- [DB 적재 스크립트](../backend/scripts/apply-device-spec-performance.js)는 Dry-run 계획 토큰, 전체 행 기반 카탈로그 validator, 기존 성능 정규화 및 행 단위 충돌 검사를 사용한다. 초기 실행은 Sequelize 일괄 갱신 훅이 부분 행을 검증하면서 롤백됐다. 전용 적재 경로가 전체 행 검증을 마친 뒤 검증된 필드만 바인딩하는 방식으로 변경하고 정상 적용했다.
+- 각 트랜잭션 안에서 보호 테이블 12개의 행 지문이 동일했고, RAM을 바꾼 모델의 공개 SKU 70개에서 추천·비교용 가격 관측치·금액·링크가 유지됐다. 관련 테스트 12개 통과. 사후 읽기 전용 HTTP 3개 응답과 기존 성능 로더에서 실측·CPU 참고값 구분을 확인했다.
+
+### [2026-11-26] Codex 인계 후속 검증 및 스마트폰·노트북 잔여 스펙 보강 (`25 UPDATE`)
+- **작업 날짜**: 2026-11-26 (Asia/Seoul)
+- **작업 목적**: Codex 중단 시점 이후 공용 Supabase 실상태 대조 검증(중복 적재 0건 확인) 및 스마트폰 NFC·방수방진·유/무선 충전 출력, 노트북 검증 품번(`manufacturer_part_number`) 등 잔여 누락 스펙 보강으로 스마트폰·태블릿·노트북 핵심 스펙 완성도 95% 이상 확정
+- **Codex 기존 작업 실DB 대조 결과**:
+  - `core-hardware-specs-2026-11-26.json` 68/68 일치(`--dry-run` `plannedUpdates: 0`), `device-spec-performance-2026-11-26.json` 스펙 68/68 · SKU 19/19 · 성능 32건(실측 8 + CPU 참고값 24) 전량 반영 확인
+  - 스마트폰 공개 모델 수 차이(51 → 44): `smartphone-sales-channel.js`가 통신사 전용 7모델(`SM-A156L`, `SM-A176L`, `SM-A276K`, `SM-M176S`, `SM-A556S`, `SM-A566S`, `SM-A576S`)을 일반 공개 채널에서 제외함에 따른 정상 차이 확인
+- **후속 보강 Supabase 변경사항 (단일 `REPEATABLE READ` 트랜잭션, `25 UPDATE / 0 INSERT`, 32개 필드)**:
+  - `smartphones.details_json` **24 UPDATE** (31필드):
+    - `nfc` **3건** (`Galaxy A36 5G`, `Galaxy Z Fold8 Ultra`, `Galaxy Z Fold8` → **44/44, 100%**)
+    - `ip_rating` **1건** (`Galaxy A17 LTE` `IP54` → **42/44, 95.5%**; 미지원 N/A 2건 `Galaxy A25 5G`·`Galaxy A15 LTE` 제외 시 100%)
+    - `wired_charging_w` **5건** (`Galaxy S25 Edge` 25W, `Galaxy A17 LTE` 25W, `Galaxy Z Fold8 Ultra` 45W, `Galaxy Z Fold8` 45W, `Galaxy Z Flip8` 25W → 삼성 **29/29, 100%**; Apple 15모델은 최대 입력 W 비공표로 보류)
+    - `wireless_charging_w` **22건** (`Galaxy S23 Ultra`·`S24/S25` 계열·`Z Fold6/7`·`Z Flip6/7/7 FE/8`·`S26`·`S26 FE` 15W, `S26+`·`Z Fold8/Fold8 Ultra` 20W, `S26 Ultra` 25W → 무선충전 지원 모델 **37/37, 100%**; 미지원 7모델 N/A)
+  - `catalog_skus` **1 UPDATE** (1필드): `Galaxy Book4 Pro 14` (`sku_id=54`, `NT940XGK-K51A`) 공식 `manufacturer_part_number = 'NT940XGK-K51A'` 보강 → 노트북 SKU 충족률 **411/416 (98.80%)**, MPN **47/52 (90.4%)**
+- **관련 JSON · JS**:
+  - [spec-completeness-continuation-2026-11-26.json](../backend/data/spec-completeness-continuation-2026-11-26.json)
+  - [apply-spec-completeness-continuation.js](../backend/scripts/apply-spec-completeness-continuation.js)
+- **검증 결과**:
+  - 사후 멱등성 `--dry-run`: `plannedUpdates: 0`, `validationErrors: 0`
+  - 보호 테이블 **18/18 MD5 완전 일치** (`users`, `profiles`, `sessions`, `owned_devices`, `recommendations`, 가격 3테이블, `smartphone_variants`, 성능 2테이블, PC-FIT 7테이블)
+  - 기존 운영 코드 무수정 상태로 `catalog-validation.js` 전체 공개 모델 80개·SKU 100개 오류 0건, 비교·추천·업그레이드 엔진 정상 호환 확인
+- **보류 항목**: Apple 15모델 `wired_charging_w`(비공표), 태블릿 MPN 4 SKU(레노버 한국 10자리 MTM 미확정), 노트북 MPN 5 SKU(`A3449` 10GPU CTO, `NT960XGL-X94A`/`17G90Q` 구성 불일치, `NT750QGK-K71A`·`83HM` 미확정), 정확한 국내 출시일 일자(태블릿 1·노트북 9, 공식 `release_month` 유지).
+- **코드 변경 여부**: DB 전용 JSON/JS 2개 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)만 변경. 추천·비교·업그레이드 엔진, `catalog-validation.js`, 운영 API, 프론트엔드, PC-FIT, DB 스키마, `README.md`, `.env` 변경 **0건**.
+
+### [2026-11-26] 기기 비교(`/compare`) 상세 스펙 전체 6개 제품군 실사 및 공식 사양 보강
+- **작업 날짜**: 2026-11-26 (Asia/Seoul)
+- **작업 목적**: 웹사이트 `/compare`(기기 비교) 페이지의 상세 스펙 화면(`SpecComparison.vue`, `CatalogComparison.vue`)에 실제 표시되는 6개 제품군 전체 항목을 소스 코드·API·Supabase DB 기준으로 역추적하고, 제조사 공식 사양으로 검증 가능한 누락 필드를 기존 정상값 무변경 원칙으로 보강.
+- **실제 UI → API → DB 구조 추적 결과 (운영 코드 무수정, 조원 전달용 매핑 이슈 별도 정리)**:
+  - 스마트폰(일반 유통 공개 44모델 / 310 SKU): `CompareView.vue` → `SpecComparison.vue` → `GET /api/smartphones?only_recommendable=false&comparison=true` (하드웨어·기본정보 33행 + 가격 7행)
+  - 기타 5개 제품군(태블릿 31/48, 노트북 49/52, 스마트워치 15/16, 무선이어폰 30/31, 스피커 14/16): `CompareView.vue` → `CatalogComparison.vue` → `GET /api/catalog/:category/compare` (`fieldsByCategory[category]` + `weight_g`/`reference_price` + 조건부 `extraFields` + `performance_comparisons`)
+  - **DB에는 이미 존재하지만 `/compare`에 미노출되는 항목(운영 코드 수정 보류, 조원 매핑 개선 후보)**:
+    - 스마트폰 검증 성능(`smartphone_performance_measurements`, 44/44모델): `CompareView.vue:31`이 스마트폰을 `SpecComparison.vue`로 분기하여 `/api/catalog/smartphone/compare`의 `performance_comparisons`를 호출·표시하지 않음
+    - 스마트폰 `details_json.wireless_charging_w`(37/37) · `ois`(44/44): `SpecComparison.vue:1052-1068` 상세 표 행 누락
+    - 태블릿 `refresh_hz`·`os`·`ports`(각 31/31), 스마트워치 `battery_hours`·`battery_condition`(각 15/15), 무선이어폰 `case_battery_hours`·`multipoint`(각 30/30), 스피커 `multipairing`(14/14): `backend/services/catalog-comparison.js:13-22` `fieldsByCategory` 및 `CatalogComparison.vue:417-430` 라벨 맵 누락
+- **Supabase 변경사항 (단일 `REPEATABLE READ` 트랜잭션, `46 UPDATE / 0 INSERT / 0 DELETE`, 총 `201`개 검증 필드 보강)**:
+  - `smartphones` **44 UPDATE** (199필드, `details_json` 누락값만 보강):
+    - `os_at_launch` **+29건** → 일반 공개 **44/44 (100%)** (`iOS 17/18/26/27`, `Android 13/14/15/16/17`)
+    - `brightness_nits` · `brightness_mode` **각 +41건** → **44/44 (100%)** (`outdoor peak`, `HDR peak`, `peak`, `HBM`)
+    - `reverse_wireless` **+25건** → **44/44 (100%)** (삼성 플래그십/폴더블/FE `true`, 삼성 A시리즈·Apple `false`)
+    - `os_update_generations` **+26건** · `security_update_years` **+25건** → 삼성 **29/29 (100%)** (Apple 15모델은 공식 고정 연수 비공표로 `null` 유지)
+    - 폴더블 전용: `cover_refresh_hz` **+8건** (`9/9, 100%`), `cover_resolution_px` **+2건** (`Z Fold7` `[2520,1080]`, `Z Flip8` `[1048,948]` → `9/9, 100%`), `inner_front_camera_mp` **+2건** (`Z Fold7` `10`, `iPhone Duo` `12` → 북형 폴더블 `5/5, 100%`)
+  - `catalog_models` **2 UPDATE** (2필드, `specs_json` 누락값만 보강):
+    - 스마트워치 `screen_inches` **+2건** (`Apple Watch Series 10 46mm` `1.96`, `42mm` `1.77` → 스마트워치 **15/15, 100%**)
+- **6개 제품군 `/compare` 상세 스펙 셀 단위 완성도 (하드웨어·제품정보 행 기준, 가격 도메인 별도)**:
+  - **스마트폰** (44모델 × 33행 = 1,452셀): 검증값 1,361 · N/A 61 · 비공표 30 · **미해결 0** (**100.00%**)
+  - **태블릿** (48 SKU × 15행 = 720셀): 검증값 675 · N/A 0 · 비공표 40(Apple mAh 19·Android Wh 21) · 미해결 5(`released_on` 1·레노버 MPN 4) (**99.31%**)
+  - **노트북** (52 SKU × 16행 = 832셀): 검증값 818 · N/A 0 · 비공표 0 · 미해결 14(`released_on` 9·MPN 5; `release_month` 100%) (**98.32%**)
+  - **스마트워치** (16 SKU × 15행 = 240셀): 검증값 234 · N/A 0 · 비공표 1(Series 11 46mm mAh) · 미해결 5(Apple Watch 밴드 종속 MPN 5) (**97.92%**)
+  - **무선이어폰** (31 SKU × 15행 = 465셀): 검증값 429 · N/A 0 · 비공표 33(`latency_ms` 31·Bose `driver` 2) · 미해결 3(`released_on` 3; `release_month` 100%) (**99.35%**)
+  - **스피커** (16 SKU × 15행 = 240셀): 검증값 224 · N/A 3(실내용 홈스피커 3종 방수 N/A) · 비공표 0 · 미해결 13(`released_on` 13 SKU/11모델; `release_month` 100%, 핵심 하드웨어 11행은 176/176 = **100%**) (**94.58%**)
+  - **전체 합계** (3,949셀): 검증값 **3,741** · N/A **64** · 비공표 **104** · 미해결 **40** (`released_on` 26·MPN 14, 핵심 하드웨어 스펙 미해결 **0셀**) → **98.99%**
+- **관련 JSON · JS**:
+  - [compare-detail-specs-2026-11-26.json](../backend/data/compare-detail-specs-2026-11-26.json)
+  - [apply-compare-detail-specs.js](../backend/scripts/apply-compare-detail-specs.js)
+- **검증 결과**:
+  - 사후 멱등성 `--dry-run`: `plannedUpdates: 0`, `plannedFieldsTotal: 0` (기존 `apply-spec-completeness-continuation.js --dry-run`도 `plannedUpdates: 0`)
+  - 보호 테이블 **19/19 MD5 완전 일치** (`users`, `profiles`, `sessions`, `owned_devices`, `recommendations`, 가격 3테이블, `smartphone_variants`, `catalog_skus`, 성능 2테이블, PC-FIT 7테이블)
+  - `catalog-validation.js` 전체 공개 모델 **139/139** · SKU **163/163** PASS, `catalog-comparison.js` 5개 제품군 비교 판정 스모크 PASS
+- **코드 변경 여부**: DB 전용 JSON/JS 2개 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)만 변경. 프론트엔드, 추천·비교·업그레이드 엔진, `catalog-validation.js`, 운영 API, PC-FIT, 가격·사용자 데이터, DB 스키마, `README.md`, `.env` 변경 **0건**.
+
+### [2026-11-26] 최종 감사 데이터 정합성 오류 정정 및 고위험 항목 보류 기록
+- **작업 날짜**: 2026-11-26 (Asia/Seoul)
+- **작업 목적**: 최종 읽기 전용 감사에서 확인된 모델번호·포트·성능 프로토콜 정합성 문제를 공식 출처로 재검증하고, 저위험·무충돌 항목만 공용 Supabase에 반영하며 모델 정체성·성능 격리 등 고위험 정정은 영향 분석과 함께 사용자 승인 대기로 분리.
+- **Supabase 변경사항 (단일 `REPEATABLE READ` 트랜잭션, `3 UPDATE / 0 INSERT / 0 DELETE`, 3필드 정정)**:
+  - `catalog_models.id=10` (`Apple Watch Series 11 46mm`): `model_number` `'A3331'`(42mm GPS) → `'A3333'`(46mm GPS, Apple 공식 모델 식별 문서 근거). 가격(`model_id=10`/`sku_id=15`), 성능(0건), 이미지(`byBrandModel`/`byModelColor` 동일 `/images/products/apple-watch-series-11-46.jpg`) 회귀 없음 확인.
+  - `catalog_models.id=42` (`Galaxy Book4 360`): `specs_json.ports`에서 비포트 마케팅 문구 `'S펜 기본 제공'` 제거 (`['Thunderbolt 4', 'USB Type-C', 'HDMI']`; S펜 지원 정보는 `specs_json.display`에 보존).
+  - `catalog_models.id=47` (`LG UltraGear 17 게이밍`): `specs_json.ports`에서 비포트 냉각 문구 `'베이퍼챔버 쿨링'` 제거 (`['Thunderbolt 4', 'HDMI 2.1', 'RJ45 유선랜']`).
+- **고위험 정정 보류 (사용자 승인 대기)**:
+  - `LG UltraGear 17 게이밍` (`id=47`, `sku=60`): 등록 모델번호 `17G90Q-BA76K`(실제 `17G90Q`는 2022년형 i7-11800H + RTX 3080 Max-Q + FHD 300Hz) ↔ DB 스펙(i7-13700H + RTX 4060 + WQXGA) ↔ 공식 URL(`17u70q-pa76k`) 3중 불일치 및 연결된 `chipset_reference` 2행(`id=314, 315`: i7-13700H 기준) 격리/정정 방안 승인 대기.
+  - `Galaxy Book4 Ultra` (`id=39`, `sku=52`): 등록 모델번호 `NT960XGL-X94A`(공식 64GB/2TB) ↔ DB SKU(`32GB/1TB`) ↔ 공식 URL(`nt960xgl-xd92g`) 불일치(옵션 A: 모델번호를 `NT960XGL-X92A`/`XD92G`로 정정 / 옵션 B: SKU를 64GB/2TB로 정정) 승인 대기.
+  - `Galaxy Book4 360` (`id=42`, `sku=55`): `NT750QGK-K71A` 비표준 품번(공식 Core 7 150U는 `NT750QGK-K72AG` 32GB/256GB, Core 5 120U 16GB/512GB는 `NT750QGK-K51A`) 정체성 확정 승인 대기.
+- **성능 데이터 프로토콜 검증 결과 (변경 0건)**:
+  - `iPad Pro 13 (M5)` (`perf_id=292, 293`): `method_version='6.7.0'`뿐만 아니라 `source_name`(`Geekbench Browser` vs `Notebookcheck`), `test_conditions`(비통제 단일 제출 vs 리뷰 통제 환경), `device_settings`가 모두 상이하여 **프로토콜 임의 병합 금지(원본 보존)** 확정.
+  - `LG UltraGear 17` (`perf_id=314, 315`): `chipset_reference` 2행 원본 보존(모델 정체성 결정 후 일괄 격리/정정 예정).
+- **잔여 40셀 보강 조사 결과**:
+  - `manufacturer_part_number` 14 SKU(레노버 태블릿 4 · 노트북 5 · Apple Watch 5): CTO·밴드 종속·모델 충돌·한국 10자리 MTM 미확정으로 임의 생성 금지 유지.
+  - `released_on` 26 SKU셀(24모델): 전 모델 `release_month` 100% 확보 상태이며, 국내 일반 소비자 정식 판매 시작일(`YYYY-MM-DD`)과 구별되는 사전예약일·공개일·글로벌 출시일·월 단위 공지만 확인되어 `DECISIONS.md` D-030 원칙에 따라 `NULL` 유지.
+- **관련 JSON · JS**:
+  - [integrity-fixes-2026-11-26.json](../backend/data/integrity-fixes-2026-11-26.json)
+  - [apply-integrity-fixes.js](../backend/scripts/apply-integrity-fixes.js)
+- **검증 결과**:
+  - 사후 멱등성 `--dry-run`: `apply-integrity-fixes.js` · `apply-compare-detail-specs.js` 모두 `plannedUpdates: 0`
+  - 보호 테이블 **20/20 MD5 완전 일치** (`smartphones`, `smartphone_variants`, `catalog_skus`, 사용자 5, 가격 3, 성능 2, PC-FIT 7)
+  - `catalog-validation.js` 공개 모델 `139/139` · SKU `163/163` PASS, 비교·추천·업그레이드 엔진 스모크 PASS
+- **코드 변경 여부**: DB 전용 JSON/JS 2개 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)만 변경. 운영 코드·엔진·`catalog-validation.js`·스키마·PC-FIT·가격·사용자·`README.md`·`.env` 변경 **0건**.
+
+### [2026-11-26] 외부 전문 자료 기반 비공표 스펙 및 완제품 실측 성능 보강
+- **작업 날짜**: 2026-11-26 (Asia/Seoul)
+- **작업 목적**: 제조사 공식 홈페이지에 미공표(`NOT_DISCLOSED`) 또는 미측정(`NOT_TESTED`)으로 분류됐던 항목을 iFixit·GSMArena·정품 배터리 부품 라벨·PCMag·What Hi-Fi·RTINGS 등 외부 전문 자료로 교차 검증하여 기존 스키마 의미에 부합하는 검증 데이터만 공용 Supabase에 보강.
+- **Supabase 변경사항 (단일 `REPEATABLE READ` 트랜잭션, `29 UPDATE / 2 INSERT / 0 DELETE`)**:
+  - `catalog_models` **29 UPDATE** (`specs_json` 누락값만 보강, 기존 정상값 미변경):
+    - **태블릿 Apple `battery_mah` +11모델** (`iPad A16` 7606, `Air 11 M3/M4` 7606, `Air 13 M2/M3/M4` 9705, `Pro 11 M4/M5` 8160, `Pro 13 M4/M5` 10290, `mini A17 Pro` 5078) → **31/31 (100%, 48/48 SKU)**
+    - **태블릿 Android `battery_wh` +16모델** (삼성 정품 배터리 `EB-BX716ABY`/`818ABY`/`526ABE`/`828ABE`/`736ABE`/`936ABE`/`WT-S-W11` 9모델 + 레노버 정품 배터리 `L21D2P32`/`L24D1P31`/`L21D2P31`/`L22D2P31`/`L23D2P31`/`L24D2P32` 7모델) → **31/31 (100%, 48/48 SKU)** — 태블릿 Apple↔Android 비교 시 `battery_mah`·`battery_wh` 모두 비교 가능(`has_unknown: false`) 달성
+    - **무선이어폰 Bose `driver` +2모델** (`Bose Ultra Open Earbuds` `12mm 다이내믹 드라이버`, `Bose QuietComfort Ultra Earbuds (2nd Gen)` `9.3mm 다이내믹 드라이버`, PCMag·What Hi-Fi 교차 확인) → **30/30 (100%, 31/31 SKU)**
+  - `catalog_performance_measurements` **2 INSERT** (`device_measured`, `verification_status='verified'`, `RTINGS Continuous Speaker Battery Life Test`, 동일 `protocol_key` `84bb025a87aa...`):
+    - `JBL Xtreme 4` (`model_id=86`): `battery_runtime = 1620`분 (27.0시간, `2024-08-01`, RTINGS)
+    - `Harman Kardon Go + Play 3` (`model_id=100`): `battery_runtime = 420`분 (7.0시간, `2023-12-05`, RTINGS)
+    - **스피커 완제품 실측 커버리지**: `4/14 (28.6%)` → **`6/14 (42.9%)`**, 전체 공개 183모델 완제품 실측 **`141 → 143/183 (78.1%)`**, 카탈로그 verified 실측 **`315 → 317건`** (전 제품군 총 **`518건`**)
+- **외부 참고자료 별도 보관 (DB 직접 적재 제외 — 스키마·의미 혼용·측정일/페이월 사유)**:
+  - Apple iPhone 15~18 Pro 외부 피크 유선 충전 W(ChargerLAB·CQC·Notebookcheck): 기존 `wired_charging_w`가 제조사 공식 정격 컬럼이므로 미혼합, `externalReferenceOnly` 보관
+  - Apple Watch Series 11 46mm 규제 에너지(`1.403 Wh`): 단일 확정 셀 `mAh` 미확인으로 `battery_mah` NULL 유지
+  - RTINGS 무선이어폰 `latency_ms`(AirPods Pro 2 `160ms` / Pro 3 `183ms` SBC): 코덱·OS 조건 컬럼 부재 및 타 28모델 페이월 격리로 `externalReferenceOnly` 보관
+  - RTINGS 스피커 `JBL Boombox 3`(29.7h)·`JBL Go 4`(6.9h): 정확한 `YYYY-MM-DD` 측정일 미확인으로 `externalReferenceOnly` 보관
+  - Apple iPhone 미래 OS·보안 업데이트 연수: 공식 미발표 미래 기간 추정 금지 원칙 준수
+- **관련 JSON · JS**:
+  - [external-verified-specs-2026-11-26.json](../backend/data/external-verified-specs-2026-11-26.json)
+  - [apply-external-verified-specs.js](../backend/scripts/apply-external-verified-specs.js)
+- **검증 결과**:
+  - 사후 멱등성 `--dry-run`: `plannedSpecUpdates: 0`, `plannedPerfInserts: 0`
+  - 보호 테이블 **19/19 MD5 완전 일치** (`smartphones`, `smartphone_variants`, `catalog_skus`, `smartphone_performance_measurements`, 사용자 5, 가격 3, PC-FIT·게임 7)
+  - `catalog-validation.js` 공개 모델 `139/139` · SKU `163/163` PASS, 비교·추천·업그레이드 엔진 호환성 확인 PASS
+- **코드 변경 여부**: DB 전용 JSON/JS 2개 및 본 문서(`DEVICE_DATA_MANAGEMENT.md`)만 변경. 운영 코드·엔진·`catalog-validation.js`·스키마·PC-FIT·가격·사용자·`README.md`·`.env` 변경 **0건**.
+
 #### (향후 작업 이력 추가 템플릿)
 ```markdown
 ### [YYYY-MM-DD] 작업 제목

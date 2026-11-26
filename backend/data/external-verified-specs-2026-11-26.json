@@ -1,0 +1,441 @@
+{
+  "datasetVersion": "2026-11-26-external-verified-specs",
+  "generatedAt": "2026-11-26",
+  "purpose": "외부 전문 자료(iFixit·GSMArena·배터리 OEM 부품 규격·PCMag·What Hi-Fi·RTINGS) 교차 검증을 통한 비공표 기기 스펙 및 완제품 실측 성능 보강 (기존 정상값 미변경, 운영 스키마 무변경)",
+  "specs": [
+    {
+      "category": "tablet",
+      "id": "1",
+      "modelNumber": "A3354",
+      "modelName": "iPad (A16) Wi-Fi",
+      "fields": { "battery_mah": 7606 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "28.93 Wh 3.8V 리튬폴리머 셀 물리 용량 7,606 mAh",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-11/specs/",
+        "https://www.devicespecifications.com/en/model/348f6237"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "11",
+      "modelNumber": "A3266",
+      "modelName": "iPad Air 11 (M3)",
+      "fields": { "battery_mah": 7606 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "28.93 Wh 리튬폴리머 셀 물리 용량 7,606 mAh",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-air/specs/",
+        "https://www.devicespecifications.com/en/model/92c26238"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "12",
+      "modelNumber": "A3268",
+      "modelName": "iPad Air 13 (M3)",
+      "fields": { "battery_mah": 9705 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "36.59 Wh 리튬폴리머 셀 물리 용량 9,705 mAh",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-air/specs/",
+        "https://www.gsmarena.com/apple_ipad_air_13_(2024)-12985.php"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "13",
+      "modelNumber": "A2925",
+      "modelName": "iPad Pro 13 (M4)",
+      "fields": { "battery_mah": 10290 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "38.99 Wh 리튬폴리머 셀 물리 용량 10,290 mAh (GSMArena·iFixit 교차 확인)",
+      "evidence": [
+        "https://www.gsmarena.com/apple_ipad_pro_13_(2024)-12987.php",
+        "https://www.ifixit.com/Device/iPad_Pro_13%22_M4"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "14",
+      "modelNumber": "A2836",
+      "modelName": "iPad Pro 11 (M4)",
+      "fields": { "battery_mah": 8160 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "31.29 Wh 리튬폴리머 셀 물리 용량 8,160 mAh (iFixit·GSMArena 교차 확인)",
+      "evidence": [
+        "https://www.ifixit.com/Device/iPad_Pro_11%22_M4",
+        "https://www.gsmarena.com/apple_ipad_pro_11_(2024)-12986.php"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "15",
+      "modelNumber": "A2898",
+      "modelName": "iPad Air 13 (M2)",
+      "fields": { "battery_mah": 9705 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "36.59 Wh 리튬폴리머 셀 물리 용량 9,705 mAh (GSMArena)",
+      "evidence": [
+        "https://www.gsmarena.com/apple_ipad_air_13_(2024)-12985.php"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "16",
+      "modelNumber": "A2993",
+      "modelName": "iPad mini (A17 Pro)",
+      "fields": { "battery_mah": 5078 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "19.3 Wh 리튬폴리머 셀 정격 용량 5,078 mAh (GSMArena·iFixit 교차 확인)",
+      "evidence": [
+        "https://www.gsmarena.com/apple_ipad_mini_(2024)-13426.php",
+        "https://www.ifixit.com/Device/iPad_Mini_7"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "101",
+      "modelNumber": "A3459",
+      "modelName": "iPad Air 11 (M4)",
+      "fields": { "battery_mah": 7606 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "28.93 Wh 동일 배터리 팩 7,606 mAh (DeviceSpecifications)",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-air/specs/",
+        "https://www.devicespecifications.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "102",
+      "modelNumber": "A3461",
+      "modelName": "iPad Air 13 (M4)",
+      "fields": { "battery_mah": 9705 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "36.59 Wh 동일 배터리 팩 9,705 mAh (EveryMac·PhoneArena 교차 확인)",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-air/specs/",
+        "https://everymac.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "103",
+      "modelNumber": "A3357",
+      "modelName": "iPad Pro 11 (M5)",
+      "fields": { "battery_mah": 8160 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "31.29 Wh 동일 배터리 팩 8,160 mAh (DeviceSpecifications)",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-pro/specs/",
+        "https://www.devicespecifications.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "104",
+      "modelNumber": "A3360",
+      "modelName": "iPad Pro 13 (M5)",
+      "fields": { "battery_mah": 10290 },
+      "sourceClass": "external_teardown_regulatory",
+      "note": "38.99 Wh 동일 배터리 팩 10,290 mAh (DeviceSpecifications)",
+      "evidence": [
+        "https://www.apple.com/kr/ipad-pro/specs/",
+        "https://www.devicespecifications.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "7",
+      "modelNumber": "SM-X610",
+      "modelName": "Galaxy Tab S9 FE+",
+      "fields": { "battery_wh": 38.94 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX818ABY (10,090 mAh / 38.94 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "8",
+      "modelNumber": "SM-X710",
+      "modelName": "Galaxy Tab S9",
+      "fields": { "battery_wh": 32.59 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX716ABY (8,400 mAh / 32.59 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "9",
+      "modelNumber": "SM-X810",
+      "modelName": "Galaxy Tab S9+",
+      "fields": { "battery_wh": 38.94 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX818ABY (10,090 mAh / 38.94 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "29",
+      "modelNumber": "TB-320FC",
+      "modelName": "Legion Tab (Y700 2nd Gen)",
+      "fields": { "battery_wh": 24.7 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L21D2P32 (3.87V / 24.7 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "30",
+      "modelNumber": "TB-321FU",
+      "modelName": "Legion Tab (Y700 2024 3rd Gen)",
+      "fields": { "battery_wh": 25.6 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L24D1P31 (3.91V / 25.6 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "31",
+      "modelNumber": "TB-Q706F",
+      "modelName": "Lenovo Tab P12 Pro",
+      "fields": { "battery_wh": 38.7 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L21D2P31 (3.87V / 38.7 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "32",
+      "modelNumber": "TB-132FU",
+      "modelName": "Lenovo Tab P11 Pro (2nd Gen)",
+      "fields": { "battery_wh": 30.9 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L22D2P31 (3.87V / 30.9 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "33",
+      "modelNumber": "TB-330FU",
+      "modelName": "Lenovo Tab M11",
+      "fields": { "battery_wh": 27.6 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L23D2P31 (7,040 mAh / 3.91V / 27.6 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "77",
+      "modelNumber": "SM-X730",
+      "modelName": "Galaxy Tab S11",
+      "fields": { "battery_wh": 32.6 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX736ABE (8,400 mAh / 32.60 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "78",
+      "modelNumber": "SM-X930",
+      "modelName": "Galaxy Tab S11 Ultra",
+      "fields": { "battery_wh": 45.24 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX936ABE (11,600 mAh / 45.24 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "79",
+      "modelNumber": "SM-X520",
+      "modelName": "Galaxy Tab S10 FE",
+      "fields": { "battery_wh": 30.88 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX526ABE (8,000 mAh / 30.88 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "80",
+      "modelNumber": "TB373FU",
+      "modelName": "Lenovo Idea Tab Pro 12.7",
+      "fields": { "battery_wh": 39.9 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L24D2P32 (10,200 mAh / 3.91V / 39.9 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "108",
+      "modelNumber": "SM-X210",
+      "modelName": "Galaxy Tab A9+",
+      "fields": { "battery_wh": 27.1 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 WT-S-W11 (7,040 mAh / 27.10 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "120",
+      "modelNumber": "SM-X620",
+      "modelName": "Galaxy Tab S10 FE+",
+      "fields": { "battery_wh": 38.95 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX828ABE (10,090 mAh / 38.95 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "125",
+      "modelNumber": "SM-X400",
+      "modelName": "Galaxy Tab S10 Lite",
+      "fields": { "battery_wh": 30.88 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "삼성 정품 배터리 부품 EB-BX526ABE (8,000 mAh / 30.88 Wh)",
+      "evidence": [
+        "https://www.samsung.com/sec/tablets/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "133",
+      "modelNumber": "TB351FU",
+      "modelName": "Lenovo Tab Plus",
+      "fields": { "battery_wh": 32.9 },
+      "sourceClass": "external_oem_battery_label",
+      "note": "레노버 정품 배터리 부품 L24D2P31 (8,600 mAh / 3.91V / 32.9 Wh)",
+      "evidence": [
+        "https://pcsupport.lenovo.com/"
+      ]
+    },
+    {
+      "category": "earbuds",
+      "id": "134",
+      "modelNumber": "BOSE-ULTRA-OPEN-EB",
+      "modelName": "Bose Ultra Open Earbuds",
+      "fields": { "driver": "12mm 다이내믹 드라이버" },
+      "sourceClass": "external_professional_review",
+      "note": "PCMag·What Hi-Fi·Audio-Review 교차 확인 12mm 오픈형 다이내믹 드라이버",
+      "evidence": [
+        "https://www.pcmag.com/reviews/bose-ultra-open-earbuds",
+        "https://www.whathifi.com/reviews/bose-ultra-open-earbuds"
+      ]
+    },
+    {
+      "category": "earbuds",
+      "id": "137",
+      "modelNumber": "441408",
+      "modelName": "Bose QuietComfort Ultra Earbuds (2nd Gen)",
+      "fields": { "driver": "9.3mm 다이내믹 드라이버" },
+      "sourceClass": "external_professional_review",
+      "note": "PCMag·유통 기술사양 교차 확인 9.3mm 다이내믹 드라이버 (1세대와 동일 트랜스듀서)",
+      "evidence": [
+        "https://www.pcmag.com/reviews/bose-quietcomfort-ultra-earbuds-2nd-gen"
+      ]
+    }
+  ],
+  "measurements": [
+    {
+      "category_code": "speaker",
+      "model_id": "86",
+      "model_number": "JBLXTREME4BLKAS",
+      "model_name": "JBL Xtreme 4",
+      "sku_id": null,
+      "metric": "battery_runtime",
+      "unit": "minutes",
+      "measured_value": 1620,
+      "evidence_kind": "device_measured",
+      "graphics_api": null,
+      "method_name": "RTINGS Continuous Speaker Battery Life Test",
+      "method_version": "RTINGS v1.x",
+      "test_conditions": "Continuous playback standardized SPL test until battery depletion at RTINGS lab",
+      "device_settings": "Default EQ, Bluetooth playback, Eco/Playtime Boost off",
+      "source_name": "RTINGS",
+      "source_url": "https://www.rtings.com/speaker/reviews/jbl/xtreme-4",
+      "measured_on": "2024-08-01",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "evidence": [
+        "https://www.rtings.com/speaker/reviews/jbl/xtreme-4"
+      ]
+    },
+    {
+      "category_code": "speaker",
+      "model_id": "100",
+      "model_number": "HK-GO-PLAY-3",
+      "model_name": "Harman Kardon Go + Play 3",
+      "sku_id": null,
+      "metric": "battery_runtime",
+      "unit": "minutes",
+      "measured_value": 420,
+      "evidence_kind": "device_measured",
+      "graphics_api": null,
+      "method_name": "RTINGS Continuous Speaker Battery Life Test",
+      "method_version": "RTINGS v1.x",
+      "test_conditions": "Continuous playback standardized SPL test until battery depletion at RTINGS lab",
+      "device_settings": "Default EQ, Bluetooth playback, Eco/Playtime Boost off",
+      "source_name": "RTINGS",
+      "source_url": "https://www.rtings.com/speaker/reviews/harman-kardon/go-play-3",
+      "measured_on": "2023-12-05",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "evidence": [
+        "https://www.rtings.com/speaker/reviews/harman-kardon/go-play-3"
+      ]
+    }
+  ],
+  "externalReferenceOnly": {
+    "reason": "운영 DB의 공식 사양 컬럼 의미 보존(§4) 또는 측정일·페이월·규격 미확정으로 DB 직접 적재에서 제외하고 별도 보관한 외부 검증 참고자료",
+    "appleIphoneExternalPeakWiredChargingW": [
+      { "series": "iPhone 15 / 15 Plus / 15 Pro / 15 Pro Max", "externalMeasuredPeakW": "20~29W (실측 피크 ~27W)", "officialAdapterNote": "20W 이상 어댑터(30분 최대 50%)", "source": "ChargerLAB / Notebookcheck" },
+      { "series": "iPhone 16 / 16 Plus / 16 Pro / 16 Pro Max", "externalMeasuredPeakW": "30~39W (CQC 인증 상한 45W)", "officialAdapterNote": "20W 이상 어댑터(30분 최대 50%)", "source": "CQC / Notebookcheck" },
+      { "series": "iPhone 16e", "externalMeasuredPeakW": "~27W", "officialAdapterNote": "20W 이상 어댑터", "source": "ChargerLAB / Regulatory" },
+      { "series": "iPhone Air", "externalMeasuredPeakW": "~20W", "officialAdapterNote": "슬림 섀시 발열 제한", "source": "External lab test" },
+      { "series": "iPhone 17", "externalMeasuredPeakW": "~40W", "officialAdapterNote": "40W+ USB-C PD 어댑터 권장", "source": "Apple / Belkin" },
+      { "series": "iPhone 18 Pro / 18 Pro Max", "externalMeasuredPeakW": "~45W (60W+ AVS 어댑터 기준)", "officialAdapterNote": "AVS 고속충전 지원", "source": "Apple / Anker" }
+    ],
+    "appleWatchSeries11BatteryWh": {
+      "modelId": "10",
+      "modelNumber": "A3333",
+      "regulatoryEnergyWh": 1.403,
+      "unconfirmedMahRange": "363~365 mAh (공칭 전압 추정 의존으로 DB 미반영)"
+    },
+    "rtingsSpeakerBatteryPendingExactDate": [
+      { "modelId": "89", "modelName": "JBL Boombox 3", "measuredHours": 29.7, "minutes": 1782, "url": "https://www.rtings.com/speaker/reviews/jbl/boombox-3", "holdReason": "정확한 YYYY-MM-DD 측정일 미확인" },
+      { "modelId": "112", "modelName": "JBL Go 4", "measuredHours": 6.9, "minutes": 414, "url": "https://www.rtings.com/speaker/reviews/jbl/go-4", "holdReason": "정확한 YYYY-MM-DD 측정일 미확인" }
+    ],
+    "rtingsEarbudsPublicLatencySnippets": [
+      { "modelId": "54", "modelName": "AirPods Pro 2", "codec": "SBC", "latencyMs": 160, "holdReason": "specs_json에 코덱·OS 조건 컬럼 부재 및 타 28모델 RTINGS 페이월 격리" },
+      { "modelId": "98", "modelName": "AirPods Pro 3", "codec": "SBC", "latencyMs": 183, "holdReason": "specs_json에 코덱·OS 조건 컬럼 부재 및 타 28모델 RTINGS 페이월 격리" }
+    ]
+  }
+}

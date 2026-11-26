@@ -1,0 +1,2322 @@
+{
+  "checkedOn": "2026-11-26",
+  "scope": "public existing catalogue; explicit proof per entry",
+  "specs": [
+    {
+      "category": "smartphone",
+      "id": "90000113",
+      "modelNumber": "SM-S721N",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wired_charging_w": 25,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S721NLBWKOO/",
+        "https://www.samsung.com/sec/smartphones/galaxy-s24-fe/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000120",
+      "modelNumber": "SM-S918N",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wired_charging_w": 45,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S918NZEEKOO/",
+        "https://www.samsungsvc.co.kr/solution/38643"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000121",
+      "modelNumber": "SM-A256N",
+      "fields": {
+        "wifi": "5",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A256NZYAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000122",
+      "modelNumber": "SM-A155N",
+      "fields": {
+        "wifi": "5",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A155NZKEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000123",
+      "modelNumber": "SM-A165N",
+      "fields": {
+        "wifi": "5",
+        "wired_charging_w": 25,
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A165NLGEKOO/",
+        "https://www.samsung.com/sec/smartphones/galaxy-a16-lte-a165/SM-A165NZAEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000128",
+      "modelNumber": "SM-S731N",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.4",
+        "nfc": true,
+        "wired_charging_w": 45,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S731NLBWKOD/",
+        "https://www.samsung.com/sec/smartphones/galaxy-s25-fe/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000129",
+      "modelNumber": "SM-F966N",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.4",
+        "nfc": true,
+        "wired_charging_w": 25,
+        "ip_rating": "IP48"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F966NDBFKOO/",
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold7/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000132",
+      "modelNumber": "SM-A366N",
+      "fields": {
+        "bluetooth": "5.4",
+        "wired_charging_w": 45
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A366NLVAKOO/",
+        "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NLVAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000133",
+      "modelNumber": "SM-A175N",
+      "fields": {
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wifi": "5"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A175NZAAKOD/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000137",
+      "modelNumber": "SM-S741N",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.4",
+        "nfc": true,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S741NLGWKOO/",
+        "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000138",
+      "modelNumber": "SM-A376N",
+      "fields": {
+        "wifi": "6",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A376NZAAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000141",
+      "modelNumber": "SM-F776N",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.4",
+        "nfc": true,
+        "ip_rating": "IP48"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F776NLIEKOO/",
+        "https://www.samsungmobilepress.com/articles/galaxy-z-fold8-ultra-fold8-flip8-perfected-every-way-living"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000136",
+      "modelNumber": "SM-S948N",
+      "fields": {
+        "bluetooth": "6.0",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S948NZSBKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000114",
+      "modelNumber": "SM-F956N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 25
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F956NAKEKOO/",
+        "https://www.samsungsvc.co.kr/solution/38643"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000116",
+      "modelNumber": "SM-A356N",
+      "fields": {
+        "wifi": "6",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A356NLBWKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000117",
+      "modelNumber": "SM-S928N",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S928NZTEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000118",
+      "modelNumber": "SM-S926N",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S926NZKEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000119",
+      "modelNumber": "SM-S921N",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.3",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S921NLGEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000124",
+      "modelNumber": "SM-S931N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 25
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S931NZDFKOO/",
+        "https://www.samsungsvc.co.kr/solution/3187302"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000125",
+      "modelNumber": "SM-S936N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 45
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S936NZSEKOO/",
+        "https://www.samsungsvc.co.kr/solution/3187302"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000126",
+      "modelNumber": "SM-S938N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 45
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S938NZTEKOO/",
+        "https://www.samsungsvc.co.kr/solution/3187302"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000127",
+      "modelNumber": "SM-S937N",
+      "fields": {
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S937NLBWKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000130",
+      "modelNumber": "SM-F766N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 25
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F766NLGEKOO/",
+        "https://www.samsungsvc.co.kr/solution/4033898"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000131",
+      "modelNumber": "SM-F761N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 25
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-F761NZWVKOD/",
+        "https://www.samsungsvc.co.kr/solution/4033898"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000134",
+      "modelNumber": "SM-S942N",
+      "fields": {
+        "bluetooth": "5.4",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S942NZKEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000105",
+      "modelNumber": "A3296",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 25
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/121032",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000106",
+      "modelNumber": "A3293",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 22.5
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/121031",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000107",
+      "modelNumber": "A3290",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 25
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/121030",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000108",
+      "modelNumber": "A3287",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 22.5,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/121029",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000109",
+      "modelNumber": "A3094",
+      "fields": {
+        "wifi": "6",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/111830",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000110",
+      "modelNumber": "A3106",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/111828",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000111",
+      "modelNumber": "A3102",
+      "fields": {
+        "wifi": "6E",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/111829",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000112",
+      "modelNumber": "A3090",
+      "fields": {
+        "wifi": "6",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 15,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/111831",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000145",
+      "modelNumber": "A3409",
+      "fields": {
+        "wifi": "6",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 7.5
+      },
+      "evidence": [
+        "https://support.apple.com/en-us/122208",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000146",
+      "modelNumber": "A3520",
+      "fields": {
+        "wireless_charging_w": 25,
+        "ip_rating": "IP68"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-17/specs/",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000147",
+      "modelNumber": "A3517",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "6",
+        "nfc": true,
+        "wireless_charging_w": 20
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-air/specs/",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000150",
+      "modelNumber": "A3634",
+      "fields": {
+        "wifi": "6",
+        "bluetooth": "5.3",
+        "nfc": true,
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-17e/specs/",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000151",
+      "modelNumber": "A3714",
+      "fields": {
+        "wireless_charging_w": 25
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-18-pro/specs/",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000152",
+      "modelNumber": "A3717",
+      "fields": {
+        "wireless_charging_w": 25
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-18-pro/specs/",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000153",
+      "modelNumber": "A3720",
+      "fields": {
+        "wifi": "7",
+        "bluetooth": "6",
+        "nfc": true,
+        "wireless_charging_w": 25
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-duo/specs/",
+        "https://support.apple.com/ko-kr/105047"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000115",
+      "modelNumber": "SM-F741N",
+      "fields": {
+        "wired_charging_w": 25,
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/38643",
+        "https://www.samsung.com/sec/support/model/SM-F741NZSAKOO/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "8",
+      "modelNumber": "SM-X710",
+      "fields": {
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/ch/support/mobile-devices/vergleich-galaxy-tab-s9-serie/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "9",
+      "modelNumber": "SM-X810",
+      "fields": {
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/ch/support/mobile-devices/vergleich-galaxy-tab-s9-serie/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "17",
+      "modelNumber": "SM-X920",
+      "fields": {
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://shop.samsung.com/ie/documents/Energy_Label_SM-X920_PIS_File.pdf"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "18",
+      "modelNumber": "SM-X820",
+      "fields": {
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/us/business/tablets/galaxy-tab-s/galaxy-tab-s10-plus-256gb-moonstone-gray-wi-fi-sku-sm-x820nzaaxar"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "19",
+      "modelNumber": "SM-X910",
+      "fields": {
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/ch/support/mobile-devices/vergleich-galaxy-tab-s9-serie/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "30",
+      "modelNumber": "TB-321FU",
+      "fields": {
+        "ports": [
+          "USB-C 3.2 Gen 2",
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://psrefstuff.lenovo.com/syspool/Sys/PDF/datasheet/Lenovo%20Legion%20Tab%20Gen%203%20Datasheet.pdf"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "77",
+      "modelNumber": "SM-X730",
+      "fields": {
+        "ports": [
+          "USB-C 3.2 Gen 1"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-X730NZSEKOO/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "78",
+      "modelNumber": "SM-X930",
+      "fields": {
+        "ports": [
+          "USB-C 3.2 Gen 1"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-X930NZAAKOO/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "79",
+      "modelNumber": "SM-X520",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-X520NZAAKOO/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "120",
+      "modelNumber": "SM-X620",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-X620NZAAKOO/"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "125",
+      "modelNumber": "SM-X400",
+      "fields": {
+        "ports": [
+          "USB-C"
+        ]
+      },
+      "evidence": [
+        "https://shop.samsung.com/ie/documents/Fiche_2358065_EN.pdf"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "133",
+      "modelNumber": "TB351FU",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://psref.lenovo.com/Detail/tab_plus?M=ZAE00035UZ"
+      ]
+    },
+    {
+      "id": "98",
+      "category": "earbuds",
+      "modelNumber": "A3063",
+      "fields": {
+        "driver": "Apple 하이 익스커션 드라이버"
+      },
+      "evidence": [
+        "https://www.apple.com/kr/airpods-pro/specs/"
+      ]
+    },
+    {
+      "id": "21",
+      "category": "smartwatch",
+      "modelNumber": "A2999",
+      "fields": {
+        "battery_mah": 327
+      },
+      "evidence": [
+        "https://www.ifixit.com/Parts/Apple_Watch_-_Series_10"
+      ]
+    },
+    {
+      "id": "22",
+      "category": "smartwatch",
+      "modelNumber": "A2997",
+      "fields": {
+        "battery_mah": 290
+      },
+      "evidence": [
+        "https://www.ifixit.com/Parts/Apple_Watch_-_Series_10"
+      ]
+    },
+    {
+      "id": "23",
+      "category": "smartwatch",
+      "modelNumber": "A2986",
+      "fields": {
+        "battery_mah": 564,
+        "screen_inches": 1.92
+      },
+      "evidence": [
+        "https://www.notebookcheck.net/Apple-Watch-Ultra-2-review-A-stunning-display.861637.0.html",
+        "https://www.ifixit.com/Device/Apple_Watch_Ultra_2"
+      ]
+    },
+    {
+      "id": "24",
+      "category": "smartwatch",
+      "modelNumber": "A2980",
+      "fields": {
+        "battery_mah": 308,
+        "screen_inches": 1.9
+      },
+      "evidence": [
+        "https://www.notebookcheck.net/Apple-Watch-Series-9-45-mm-Smartwatch-in-review-Gets-brighter-lasts-longer.780526.0.html",
+        "https://www.ifixit.com/en-gb/Parts/Apple_Smartwatch/Batteries"
+      ]
+    },
+    {
+      "id": "7",
+      "category": "tablet",
+      "modelNumber": "SM-X610",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-X610NLGAKOO/"
+      ]
+    },
+    {
+      "id": "20",
+      "category": "tablet",
+      "modelNumber": "SM-X510",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-X510NZSAKOO/"
+      ]
+    },
+    {
+      "id": "31",
+      "category": "tablet",
+      "modelNumber": "TB-Q706F",
+      "fields": {
+        "ports": [
+          "USB-C 3.2 Gen 2"
+        ]
+      },
+      "evidence": [
+        "https://psref.lenovo.com/Product/Lenovo_Tablets/Tab_P12_Pro?tab=model"
+      ]
+    },
+    {
+      "id": "32",
+      "category": "tablet",
+      "modelNumber": "TB-132FU",
+      "fields": {
+        "ports": [
+          "USB-C 3.2 Gen 1"
+        ]
+      },
+      "evidence": [
+        "https://psref.lenovo.com/Product/Lenovo_Tablets/Tab_p11_pro_2nd_gen?tab=model"
+      ]
+    },
+    {
+      "id": "33",
+      "category": "tablet",
+      "modelNumber": "TB-330FU",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://psref.lenovo.com/Detail/Lenovo_Tablets/Tab_M11?M=ZADA0148SE"
+      ]
+    },
+    {
+      "id": "80",
+      "category": "tablet",
+      "modelNumber": "TB373FU",
+      "fields": {
+        "ports": [
+          "USB-C 3.2 Gen 1"
+        ]
+      },
+      "evidence": [
+        "https://psref.lenovo.com/Detail/Idea_Tab_Pro?M=ZAE40174CA"
+      ]
+    },
+    {
+      "id": "108",
+      "category": "tablet",
+      "modelNumber": "SM-X210",
+      "fields": {
+        "ports": [
+          "USB-C 2.0"
+        ]
+      },
+      "evidence": [
+        "https://www.samsung.com/ca/business/tablets/galaxy-tab-a/galaxy-tab-a9-plus-wifi-sm-x210ndbaxac/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000135",
+      "modelNumber": "SM-S947N",
+      "fields": {
+        "bluetooth": "6.0",
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S947NLBAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000139",
+      "modelNumber": "SM-F976N",
+      "fields": {
+        "ip_rating": "IP48"
+      },
+      "evidence": [
+        "https://www.samsungmobilepress.com/articles/galaxy-z-fold8-ultra-fold8-flip8-perfected-every-way-living"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000140",
+      "modelNumber": "SM-F971N",
+      "fields": {
+        "ip_rating": "IP48"
+      },
+      "evidence": [
+        "https://www.samsungmobilepress.com/articles/galaxy-z-fold8-ultra-fold8-flip8-perfected-every-way-living"
+      ]
+    }
+  ],
+  "skus": [
+    {
+      "category": "smartphone",
+      "id": "90000475",
+      "modelId": "90000105",
+      "modelNumber": "A3296",
+      "storageGB": 256,
+      "color": "데저트 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000476",
+      "modelId": "90000105",
+      "modelNumber": "A3296",
+      "storageGB": 512,
+      "color": "데저트 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000477",
+      "modelId": "90000106",
+      "modelNumber": "A3293",
+      "storageGB": 128,
+      "color": "내추럴 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000478",
+      "modelId": "90000106",
+      "modelNumber": "A3293",
+      "storageGB": 256,
+      "color": "내추럴 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000479",
+      "modelId": "90000107",
+      "modelNumber": "A3290",
+      "storageGB": 128,
+      "color": "울트라마린",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000480",
+      "modelId": "90000107",
+      "modelNumber": "A3290",
+      "storageGB": 256,
+      "color": "울트라마린",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000481",
+      "modelId": "90000108",
+      "modelNumber": "A3287",
+      "storageGB": 128,
+      "color": "울트라마린",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000482",
+      "modelId": "90000108",
+      "modelNumber": "A3287",
+      "storageGB": 256,
+      "color": "울트라마린",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://9to5mac.com/2024/09/13/iphone-16-ram-apple-intelligence/",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000483",
+      "modelId": "90000109",
+      "modelNumber": "A3094",
+      "storageGB": 128,
+      "color": "블랙",
+      "fields": {
+        "ram_gb": 6
+      },
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/18995685",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000484",
+      "modelId": "90000110",
+      "modelNumber": "A3106",
+      "storageGB": 256,
+      "color": "내추럴 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://www.ifixit.com/Teardown/iPhone%2B15%2BPro%2BMax%2BChip%2BID/165320",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000485",
+      "modelId": "90000110",
+      "modelNumber": "A3106",
+      "storageGB": 512,
+      "color": "내추럴 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://www.ifixit.com/Teardown/iPhone%2B15%2BPro%2BMax%2BChip%2BID/165320",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000488",
+      "modelId": "90000112",
+      "modelNumber": "A3090",
+      "storageGB": 128,
+      "color": "핑크",
+      "fields": {
+        "ram_gb": 6
+      },
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/19085544",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000489",
+      "modelId": "90000112",
+      "modelNumber": "A3090",
+      "storageGB": 256,
+      "color": "핑크",
+      "fields": {
+        "ram_gb": 6
+      },
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/19085544",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "1",
+      "modelId": "1",
+      "modelNumber": "A3354",
+      "storageGB": 128,
+      "color": "실버",
+      "fields": {
+        "ram_gb": 6
+      },
+      "evidence": [
+        "https://www.notebookcheck.net/Apple-iPad-11-2025-review-The-affordable-tablet-lags-behind-in-the-most-important-area.1006011.0.html",
+        "https://support.apple.com/ko-kr/108043"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "2",
+      "modelId": "1",
+      "modelNumber": "A3354",
+      "storageGB": 256,
+      "color": "실버",
+      "fields": {
+        "ram_gb": 6
+      },
+      "evidence": [
+        "https://www.notebookcheck.net/Apple-iPad-11-2025-review-The-affordable-tablet-lags-behind-in-the-most-important-area.1006011.0.html",
+        "https://support.apple.com/ko-kr/108043"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "25",
+      "modelId": "16",
+      "modelNumber": "A2993",
+      "storageGB": 256,
+      "color": "스페이스 그레이",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://www.notebookcheck.net/Apple-iPad-mini-7-2024-review-This-compact-tablet-continues-to-be-nearly-unrivaled.930558.0.html",
+        "https://support.apple.com/ko-kr/108043"
+      ]
+    },
+    {
+      "category": "tablet",
+      "id": "24",
+      "modelId": "16",
+      "modelNumber": "A2993",
+      "storageGB": 128,
+      "color": "퍼플",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://www.notebookcheck.net/Apple-iPad-mini-7-2024-review-This-compact-tablet-continues-to-be-nearly-unrivaled.930558.0.html",
+        "https://support.apple.com/ko-kr/108043"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000486",
+      "modelId": "90000111",
+      "modelNumber": "A3102",
+      "storageGB": 128,
+      "color": "블루 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://www.techradar.com/phones/iphone/apple-confirms-every-iphone-16-model-comes-with-8gb-of-ram-its-ai-time",
+        "https://support.apple.com/en-us/108044"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000487",
+      "modelId": "90000111",
+      "modelNumber": "A3102",
+      "storageGB": 256,
+      "color": "블루 티타늄",
+      "fields": {
+        "ram_gb": 8
+      },
+      "evidence": [
+        "https://www.techradar.com/phones/iphone/apple-confirms-every-iphone-16-model-comes-with-8gb-of-ram-its-ai-time",
+        "https://support.apple.com/en-us/108044"
+      ]
+    }
+  ],
+  "measurements": [
+    {
+      "category_code": "smartphone",
+      "smartphone_id": "90000153",
+      "model_number": "A3720",
+      "metric": "battery_runtime",
+      "unit": "minutes",
+      "measured_value": 800,
+      "method_name": "Tom's Guide 5G web battery test",
+      "method_version": "2026",
+      "test_conditions": "Live web browsing over 5G; display set to 150 nits until battery depletion",
+      "device_settings": "iPhone Duo inner display; full-screen redesigned test",
+      "source_name": "Tom's Guide",
+      "source_url": "https://www.tomsguide.com/phones/iphones/weve-tested-the-iphone-duo-and-iphone-18-pro-max-heres-the-phone-you-should-actually-buy",
+      "evidence": [
+        "https://www.tomsguide.com/phones/iphones/apple-iphone-duo-review",
+        "https://www.tomsguide.com/phones/iphones/weve-tested-the-iphone-duo-and-iphone-18-pro-max-heres-the-phone-you-should-actually-buy"
+      ],
+      "measured_on": "2026-11-01",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Source publication date; run date not disclosed"
+    },
+    {
+      "category_code": "smartphone",
+      "smartphone_id": "90000152",
+      "model_number": "A3717",
+      "metric": "battery_runtime",
+      "unit": "minutes",
+      "measured_value": 1051,
+      "method_name": "Tom's Guide 5G web battery test",
+      "method_version": "2026",
+      "test_conditions": "Live web browsing over 5G; display set to 150 nits until battery depletion",
+      "device_settings": "Full-screen live web test; retest",
+      "source_name": "Tom's Guide",
+      "source_url": "https://www.tomsguide.com/phones/iphones/weve-tested-the-iphone-duo-and-iphone-18-pro-max-heres-the-phone-you-should-actually-buy",
+      "evidence": [
+        "https://www.tomsguide.com/phones/iphones/weve-tested-the-iphone-duo-and-iphone-18-pro-max-heres-the-phone-you-should-actually-buy"
+      ],
+      "measured_on": "2026-11-01",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Source publication date; run date not disclosed"
+    },
+    {
+      "category_code": "smartphone",
+      "smartphone_id": "90000153",
+      "model_number": "A3720",
+      "metric": "cpu",
+      "unit": "score",
+      "measured_value": 11474,
+      "method_name": "Geekbench 7 Multi-Core",
+      "method_version": "7",
+      "test_conditions": "Geekbench Browser single published device run; uncontrolled ambient conditions",
+      "device_settings": "iOS AArch64; iPhone19,4; default submitted settings",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/v7/cpu/958510",
+      "evidence": [
+        "https://browser.geekbench.com/v7/cpu/958510"
+      ],
+      "measured_on": "2026-11-25",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Benchmark result publication date"
+    },
+    {
+      "category_code": "tablet",
+      "model_id": "104",
+      "model_number": "A3360",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 4138,
+      "method_name": "Geekbench 6 Single-Core",
+      "method_version": "6.7.0",
+      "test_conditions": "Geekbench Browser single published device run; uncontrolled ambient conditions",
+      "device_settings": "iOS AArch64; iPad17,3; 9-core M5 Wi-Fi; default submitted settings",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/v6/cpu/19103656",
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/19103656"
+      ],
+      "measured_on": "2026-09-02",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Benchmark result publication date"
+    },
+    {
+      "category_code": "tablet",
+      "model_id": "104",
+      "model_number": "A3360",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 15575,
+      "method_name": "Geekbench 6 Multi-Core",
+      "method_version": "6.7.0",
+      "test_conditions": "Geekbench Browser single published device run; uncontrolled ambient conditions",
+      "device_settings": "iOS AArch64; iPad17,3; 9-core M5 Wi-Fi; default submitted settings",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/v6/cpu/19103656",
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/19103656"
+      ],
+      "measured_on": "2026-09-02",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Benchmark result publication date"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "97",
+      "model_number": "FA401UV-RG025",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2636,
+      "method_name": "Geekbench 6 Single-Core",
+      "method_version": "6.7.1",
+      "test_conditions": "Geekbench Browser single published device run; uncontrolled ambient conditions",
+      "device_settings": "ASUS FA401UV chassis; AMD Ryzen 7 8845HS; default submitted settings",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/v6/cpu/19109211",
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/19109211"
+      ],
+      "measured_on": "2026-09-03",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Benchmark result publication date"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "97",
+      "model_number": "FA401UV-RG025",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 12220,
+      "method_name": "Geekbench 6 Multi-Core",
+      "method_version": "6.7.1",
+      "test_conditions": "Geekbench Browser single published device run; uncontrolled ambient conditions",
+      "device_settings": "ASUS FA401UV chassis; AMD Ryzen 7 8845HS; default submitted settings",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/v6/cpu/19109211",
+      "evidence": [
+        "https://browser.geekbench.com/v6/cpu/19109211"
+      ],
+      "measured_on": "2026-09-03",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Benchmark result publication date"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "42",
+      "model_number": "NT750QGK-K71A",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 1809,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-7-150u",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-7-150u"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core 7 150U",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "42",
+      "model_number": "NT750QGK-K71A",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 6475,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-7-150u",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-7-150u"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core 7 150U",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "72",
+      "model_number": "NT960XHA-KC71G",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2018,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-7-256v",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-7-256v"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 7 256V",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "72",
+      "model_number": "NT960XHA-KC71G",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 8967,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-7-256v",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-7-256v"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 7 256V",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "128",
+      "model_number": "16Z90TP-KA5WK",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2098,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "128",
+      "model_number": "16Z90TP-KA5WK",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 11451,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "129",
+      "model_number": "17Z90T",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2098,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "129",
+      "model_number": "17Z90T",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 11451,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "130",
+      "model_number": "15Z90T",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2098,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "130",
+      "model_number": "15Z90T",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 11451,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "131",
+      "model_number": "14Z90T",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2098,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "131",
+      "model_number": "14Z90T",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 11451,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Public processor aggregate across submitted systems; no fixed platform",
+      "device_settings": "Mixed devices and OS; processor aggregate observed on the recorded date",
+      "source_name": "Geekbench Browser",
+      "source_url": "https://browser.geekbench.com/processors/intel-core-ultra-5-225h",
+      "evidence": [
+        "https://browser.geekbench.com/processors/intel-core-ultra-5-225h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "component": "Intel Core Ultra 5 225H",
+      "dateBasis": "Date of observation of the public CPU aggregate; individual runs have different dates"
+    },
+    {
+      "category_code": "smartphone",
+      "smartphone_id": "90000131",
+      "model_number": "SM-F761N",
+      "metric": "battery_runtime",
+      "unit": "minutes",
+      "measured_value": 552,
+      "method_name": "Tom's Guide cellular web battery test",
+      "method_version": "2025",
+      "test_conditions": "Continuous mobile web browsing on the review sample until depletion",
+      "device_settings": "Galaxy Z Flip7 FE; retail review sample, region unspecified",
+      "source_name": "Tom's Guide",
+      "source_url": "https://www.tomsguide.com/phones/samsung-phones/samsung-galaxy-z-flip-7-fe-review",
+      "evidence": [
+        "https://www.tomsguide.com/phones/samsung-phones/samsung-galaxy-z-flip-7-fe-review"
+      ],
+      "measured_on": "2025-08-12",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Source publication date; run date not disclosed"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "45",
+      "model_number": "16Z90S-GA50K",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2136,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "NanoReview",
+      "source_url": "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h",
+      "evidence": [
+        "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core Ultra 5 125H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "45",
+      "model_number": "16Z90S-GA50K",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 10076,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "NanoReview",
+      "source_url": "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h",
+      "evidence": [
+        "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core Ultra 5 125H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "46",
+      "model_number": "14Z90S-GA50K",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2136,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "NanoReview",
+      "source_url": "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h",
+      "evidence": [
+        "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core Ultra 5 125H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "46",
+      "model_number": "14Z90S-GA50K",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 10076,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "NanoReview",
+      "source_url": "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h",
+      "evidence": [
+        "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core Ultra 5 125H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "113",
+      "model_number": "SFG14-73-52V6",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2136,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "NanoReview",
+      "source_url": "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h",
+      "evidence": [
+        "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core Ultra 5 125H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "113",
+      "model_number": "SFG14-73-52V6",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 10076,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "NanoReview",
+      "source_url": "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h",
+      "evidence": [
+        "https://nanoreview.net/en/cpu/intel-core-ultra-5-125h"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core Ultra 5 125H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "47",
+      "model_number": "17G90Q-BA76K",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2556,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6.7.1 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "Notebookcheck",
+      "source_url": "https://www.notebookcheck.net/Intel-Core-i7-13700H-Processor-Benchmarks-and-Specs.677405.0.html",
+      "evidence": [
+        "https://www.notebookcheck.net/Intel-Core-i7-13700H-Processor-Benchmarks-and-Specs.677405.0.html"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core i7-13700H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "47",
+      "model_number": "17G90Q-BA76K",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 11709,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6.7.1 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "Notebookcheck",
+      "source_url": "https://www.notebookcheck.net/Intel-Core-i7-13700H-Processor-Benchmarks-and-Specs.677405.0.html",
+      "evidence": [
+        "https://www.notebookcheck.net/Intel-Core-i7-13700H-Processor-Benchmarks-and-Specs.677405.0.html"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core i7-13700H"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "75",
+      "model_number": "15U50T-GA5HK",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2331,
+      "method_name": "Geekbench 6 CPU Processor Single-Core",
+      "method_version": "6.7.1 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "Notebookcheck",
+      "source_url": "https://www.notebookcheck.net/Intel-Core-i5-1334U-Processor-Benchmarks-and-Specs.678470.0.html",
+      "evidence": [
+        "https://www.notebookcheck.net/Intel-Core-i5-1334U-Processor-Benchmarks-and-Specs.678470.0.html"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core i5-1334U"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "75",
+      "model_number": "15U50T-GA5HK",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 7346,
+      "method_name": "Geekbench 6 CPU Processor Multi-Core",
+      "method_version": "6.7.1 aggregate",
+      "test_conditions": "Published processor reference results across test devices",
+      "device_settings": "Mixed devices and OS; processor results observed on the recorded date",
+      "source_name": "Notebookcheck",
+      "source_url": "https://www.notebookcheck.net/Intel-Core-i5-1334U-Processor-Benchmarks-and-Specs.678470.0.html",
+      "evidence": [
+        "https://www.notebookcheck.net/Intel-Core-i5-1334U-Processor-Benchmarks-and-Specs.678470.0.html"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "Intel Core i5-1334U"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "74",
+      "model_number": "16Z95U-GS5WK",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_single",
+      "unit": "score",
+      "measured_value": 2115,
+      "method_name": "Geekbench 7 CPU Processor Single-Core",
+      "method_version": "7.0",
+      "test_conditions": "Published CPU test on an HP EliteBook 8 G2a, 32 GB; reference for the exact CPU only",
+      "device_settings": "HP EliteBook sample; processor result observed on the recorded date",
+      "source_name": "Notebookcheck",
+      "source_url": "https://www.notebookcheck.net/AMD-Ryzen-AI-5-435-Processor-Benchmarks-and-Specs.1197770.0.html",
+      "evidence": [
+        "https://www.notebookcheck.net/AMD-Ryzen-AI-5-435-Processor-Benchmarks-and-Specs.1197770.0.html"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "AMD Ryzen AI 5 435"
+    },
+    {
+      "category_code": "laptop",
+      "model_id": "74",
+      "model_number": "16Z95U-GS5WK",
+      "evidence_kind": "chipset_reference",
+      "metric": "cpu_multi",
+      "unit": "score",
+      "measured_value": 10608,
+      "method_name": "Geekbench 7 CPU Processor Multi-Core",
+      "method_version": "7.0",
+      "test_conditions": "Published CPU test on an HP EliteBook 8 G2a, 32 GB; reference for the exact CPU only",
+      "device_settings": "HP EliteBook sample; processor result observed on the recorded date",
+      "source_name": "Notebookcheck",
+      "source_url": "https://www.notebookcheck.net/AMD-Ryzen-AI-5-435-Processor-Benchmarks-and-Specs.1197770.0.html",
+      "evidence": [
+        "https://www.notebookcheck.net/AMD-Ryzen-AI-5-435-Processor-Benchmarks-and-Specs.1197770.0.html"
+      ],
+      "measured_on": "2026-11-26",
+      "checked_on": "2026-11-26",
+      "verification_status": "verified",
+      "dateBasis": "Observation date for the public processor reference",
+      "component": "AMD Ryzen AI 5 435"
+    }
+  ],
+  "unresolved": [
+    {
+      "scope": "specs",
+      "status": "unconfirmed",
+      "note": "N/A and unconfirmed fields remain blank in the public catalogue. Supplier max/runtime values and review measurements are distinct."
+    },
+    {
+      "scope": "sku",
+      "status": "unconfirmed",
+      "missingManufacturerPartNumbers": [
+        {
+          "modelId": "2",
+          "modelNumber": "A3449",
+          "skuId": "4",
+          "skuCode": "A3449-16-512-10gpu-starlight"
+        },
+        {
+          "modelId": "29",
+          "modelNumber": "TB-320FC",
+          "skuId": "42",
+          "skuCode": "LENOVO-TB-320FC-DEFAULT"
+        },
+        {
+          "modelId": "31",
+          "modelNumber": "TB-Q706F",
+          "skuId": "44",
+          "skuCode": "LENOVO-TB-Q706F-DEFAULT"
+        },
+        {
+          "modelId": "32",
+          "modelNumber": "TB-132FU",
+          "skuId": "45",
+          "skuCode": "LENOVO-TB-132FU-DEFAULT"
+        },
+        {
+          "modelId": "33",
+          "modelNumber": "TB-330FU",
+          "skuId": "46",
+          "skuCode": "LENOVO-TB-330FU-DEFAULT"
+        },
+        {
+          "modelId": "39",
+          "modelNumber": "NT960XGL-X94A",
+          "skuId": "52",
+          "skuCode": "SAMSUNG-NT960XGL-X94A-DEFAULT"
+        },
+        {
+          "modelId": "41",
+          "modelNumber": "NT940XGK-K51A",
+          "skuId": "54",
+          "skuCode": "SAMSUNG-NT940XGK-K51A-DEFAULT"
+        },
+        {
+          "modelId": "42",
+          "modelNumber": "NT750QGK-K71A",
+          "skuId": "55",
+          "skuCode": "SAMSUNG-NT750QGK-K71A-DEFAULT"
+        },
+        {
+          "modelId": "47",
+          "modelNumber": "17G90Q-BA76K",
+          "skuId": "60",
+          "skuCode": "LG-17G90Q-BA76K-DEFAULT"
+        },
+        {
+          "modelId": "50",
+          "modelNumber": "15ILL9-83HM",
+          "skuId": "63",
+          "skuCode": "LENOVO-15ILL9-83HM-DEFAULT"
+        }
+      ]
+    },
+    {
+      "scope": "model",
+      "status": "month_only",
+      "missingExactReleaseDay": [
+        {
+          "modelId": "74",
+          "modelNumber": "16Z95U-GS5WK"
+        },
+        {
+          "modelId": "75",
+          "modelNumber": "15U50T-GA5HK"
+        },
+        {
+          "modelId": "76",
+          "modelNumber": "GA403GM-SY136W"
+        },
+        {
+          "modelId": "80",
+          "modelNumber": "TB373FU"
+        },
+        {
+          "modelId": "97",
+          "modelNumber": "FA401UV-RG025"
+        },
+        {
+          "modelId": "113",
+          "modelNumber": "SFG14-73-52V6"
+        },
+        {
+          "modelId": "119",
+          "modelNumber": "C3MG-004XKR"
+        },
+        {
+          "modelId": "132",
+          "modelNumber": "16-r0094TX"
+        },
+        {
+          "modelId": "136",
+          "modelNumber": "16-am0261TX"
+        },
+        {
+          "modelId": "139",
+          "modelNumber": "83RW004NKR"
+        }
+      ]
+    },
+    {
+      "scope": "device_measurement",
+      "items": [
+        {
+          "category": "laptop",
+          "modelId": "42",
+          "modelNumber": "NT750QGK-K71A",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "45",
+          "modelNumber": "16Z90S-GA50K",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "46",
+          "modelNumber": "14Z90S-GA50K",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "47",
+          "modelNumber": "17G90Q-BA76K",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "69",
+          "modelNumber": "A3185",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "laptop",
+          "modelId": "72",
+          "modelNumber": "NT960XHA-KC71G",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "74",
+          "modelNumber": "16Z95U-GS5WK",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "75",
+          "modelNumber": "15U50T-GA5HK",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "95",
+          "modelNumber": "NT960XJG-KC51G",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "laptop",
+          "modelId": "113",
+          "modelNumber": "SFG14-73-52V6",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "128",
+          "modelNumber": "16Z90TP-KA5WK",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "129",
+          "modelNumber": "17Z90T",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "130",
+          "modelNumber": "15Z90T",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "131",
+          "modelNumber": "14Z90T",
+          "status": "chipset_reference_only"
+        },
+        {
+          "category": "laptop",
+          "modelId": "139",
+          "modelNumber": "83RW004NKR",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "3",
+          "modelNumber": "SM-L300",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "6",
+          "modelNumber": "SM-L330",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "10",
+          "modelNumber": "A3331",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "21",
+          "modelNumber": "A2999",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "22",
+          "modelNumber": "A2997",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "24",
+          "modelNumber": "A2980",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "26",
+          "modelNumber": "SM-L310",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "27",
+          "modelNumber": "SM-R960",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "28",
+          "modelNumber": "SM-R861",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "81",
+          "modelNumber": "SM-L320",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "109",
+          "modelNumber": "SM-L340",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "smartwatch",
+          "modelId": "110",
+          "modelNumber": "SM-L350",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "earbuds",
+          "modelId": "63",
+          "modelNumber": "QC-EB-2024",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "earbuds",
+          "modelId": "84",
+          "modelNumber": "ACCENTUM-TW",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "earbuds",
+          "modelId": "115",
+          "modelNumber": "JBLTUNEBUDS2",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "earbuds",
+          "modelId": "116",
+          "modelNumber": "JBLTUNEBEAM2",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "earbuds",
+          "modelId": "138",
+          "modelNumber": "xboom Buds",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "86",
+          "modelNumber": "JBLXTREME4BLKAS",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "87",
+          "modelNumber": "JBLCLIP5",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "88",
+          "modelNumber": "JBLPULSE5",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "89",
+          "modelNumber": "JBLBOOMBOX3",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "90",
+          "modelNumber": "JBLAUTH300",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "99",
+          "modelNumber": "HK-ONYX-STUDIO-9",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "100",
+          "modelNumber": "HK-GO-PLAY-3",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "106",
+          "modelNumber": "SRS-ULT70",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "112",
+          "modelNumber": "JBLGO4",
+          "status": "no_verified_source"
+        },
+        {
+          "category": "speaker",
+          "modelId": "135",
+          "modelNumber": "STAGE301",
+          "status": "no_verified_source"
+        }
+      ]
+    }
+  ],
+  "syntheticFixtures": {
+    "scope": "isolated test only",
+    "benchmarks": [
+      {
+        "scope": "synthetic",
+        "metric": "battery_runtime",
+        "unit": "minutes",
+        "value": 123
+      },
+      {
+        "scope": "synthetic",
+        "metric": "cpu_single",
+        "unit": "score",
+        "value": 1234
+      }
+    ],
+    "publishable": false
+  }
+}

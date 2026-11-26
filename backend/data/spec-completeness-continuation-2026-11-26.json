@@ -1,0 +1,345 @@
+{
+  "checkedOn": "2026-11-26",
+  "scope": "public existing catalogue continuation after Codex batches (smartphone 44 general-channel, tablet 31, laptop 49); additive verified specs only",
+  "specs": [
+    {
+      "category": "smartphone",
+      "id": "90000113",
+      "modelNumber": "SM-S721N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S721NLBWKOO/",
+        "https://www.samsung.com/sec/smartphones/galaxy-s24-fe/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000114",
+      "modelNumber": "SM-F956N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold6/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000115",
+      "modelNumber": "SM-F741N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-flip6/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000117",
+      "modelNumber": "SM-S928N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s24-ultra/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000118",
+      "modelNumber": "SM-S926N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S926NZKEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000119",
+      "modelNumber": "SM-S921N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s24/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000120",
+      "modelNumber": "SM-S918N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s23-ultra/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000124",
+      "modelNumber": "SM-S931N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25/specs/",
+        "https://www.samsungsvc.co.kr/solution/3187302"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000125",
+      "modelNumber": "SM-S936N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25/specs/",
+        "https://www.samsungsvc.co.kr/solution/3187302"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000126",
+      "modelNumber": "SM-S938N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25-ultra/specs/",
+        "https://www.samsungsvc.co.kr/solution/3187302"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000127",
+      "modelNumber": "SM-S937N",
+      "fields": {
+        "wired_charging_w": 25,
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25-edge/specs/",
+        "https://www.samsung.com/sec/support/model/SM-S937NZKWKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000128",
+      "modelNumber": "SM-S731N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NZWWKOD/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000129",
+      "modelNumber": "SM-F966N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold7/specs/",
+        "https://www.samsung.com/sec/support/model/SM-F966NDBFKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000130",
+      "modelNumber": "SM-F766N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4033898"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000131",
+      "modelNumber": "SM-F761N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4033898"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000132",
+      "modelNumber": "SM-A366N",
+      "fields": {
+        "nfc": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NLVAKOO/",
+        "https://www.samsung.com/sec/support/model/SM-A366NLVAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000133",
+      "modelNumber": "SM-A175N",
+      "fields": {
+        "ip_rating": "IP54",
+        "wired_charging_w": 25
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A175NZAAKOD/",
+        "https://www.samsung.com/sec/smartphones/galaxy-a17-lte-a175/SM-A175NZAAKOD/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000134",
+      "modelNumber": "SM-S942N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26/specs/",
+        "https://www.samsungsvc.co.kr/solution/4613052"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000135",
+      "modelNumber": "SM-S947N",
+      "fields": {
+        "wireless_charging_w": 20
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26/specs/",
+        "https://www.samsungsvc.co.kr/solution/4613052"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000136",
+      "modelNumber": "SM-S948N",
+      "fields": {
+        "wireless_charging_w": 25
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26-ultra/specs/",
+        "https://www.samsungsvc.co.kr/solution/4613052"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000137",
+      "modelNumber": "SM-S741N",
+      "fields": {
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000139",
+      "modelNumber": "SM-F976N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 45,
+        "wireless_charging_w": 20
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold8-ultra/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000140",
+      "modelNumber": "SM-F971N",
+      "fields": {
+        "nfc": true,
+        "wired_charging_w": 45,
+        "wireless_charging_w": 20
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold8/specs/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000141",
+      "modelNumber": "SM-F776N",
+      "fields": {
+        "wired_charging_w": 25,
+        "wireless_charging_w": 15
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-flip8/specs/"
+      ]
+    }
+  ],
+  "skus": [
+    {
+      "category": "laptop",
+      "id": "54",
+      "modelId": "41",
+      "modelNumber": "NT940XGK-K51A",
+      "storageGB": 512,
+      "color": "문스톤 그레이",
+      "fields": {
+        "manufacturer_part_number": "NT940XGK-K51A"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/galaxy-book/galaxy-book4-pro-nt940xgk-k51a/NT940XGK-K51A/"
+      ]
+    }
+  ],
+  "verified_na_and_held": {
+    "smartphone_ip_rating_na": [
+      { "id": "90000121", "model_name": "Galaxy A25 5G", "model_number": "SM-A256N", "reason": "제조사 공식 IP 방수·방진 등급 미지원(N/A)" },
+      { "id": "90000122", "model_name": "Galaxy A15 LTE", "model_number": "SM-A155N", "reason": "제조사 공식 IP 방수·방진 등급 미지원(N/A)" }
+    ],
+    "smartphone_wireless_charging_na": [
+      "SM-A356N", "SM-A256N", "SM-A155N", "SM-A165N", "SM-A366N", "SM-A175N", "SM-A376N"
+    ],
+    "smartphone_wired_charging_w_apple_unlisted": {
+      "count": 15,
+      "reason": "Apple 공식 기술 사양은 고속 충전용 어댑터 권장 출력(20W/40W 이상)만 표기하며 단말 최대 유선 입력 출력(W)을 공식 수치로 공표하지 않음"
+    },
+    "tablet_missing_mpn_held": [
+      { "modelId": "29", "skuId": "42", "modelNumber": "TB-320FC", "reason": "한국 정발 10자리 MTM(ZACW00..KR) 단일 확정 불가" },
+      { "modelId": "31", "skuId": "44", "modelNumber": "TB-Q706F", "reason": "한국 정발 10자리 MTM(ZA9D00..KR) 단일 확정 불가" },
+      { "modelId": "32", "skuId": "45", "modelNumber": "TB-132FU", "reason": "한국 정발 10자리 MTM(ZAB500..KR) 단일 확정 불가" },
+      { "modelId": "33", "skuId": "46", "modelNumber": "TB-330FU", "reason": "한국 정발 10자리 MTM(ZADA00..KR) 단일 확정 불가" }
+    ],
+    "laptop_missing_mpn_held": [
+      { "modelId": "2", "skuId": "4", "modelNumber": "A3449", "reason": "스타라이트 16GB/512GB 8코어 GPU는 MDHA4KH/A이나, DB SKU(10코어 GPU)는 표준 리테일 KH/A 품번 미확인(CTO)" },
+      { "modelId": "39", "skuId": "52", "modelNumber": "NT960XGL-X94A", "reason": "공식 NT960XGL-X94A는 64GB/2TB이나 DB SKU 52는 32GB/1TB로 구성 불일치" },
+      { "modelId": "42", "skuId": "55", "modelNumber": "NT750QGK-K71A", "reason": "삼성닷컴 공식 리테일 품번 직접 일치 미확인" },
+      { "modelId": "47", "skuId": "60", "modelNumber": "17G90Q-BA76K", "reason": "공식 17G90Q는 11세대/RTX 3080이나 DB SKU 60은 13700H/RTX 4060으로 구성 불일치" },
+      { "modelId": "50", "skuId": "63", "modelNumber": "15ILL9-83HM", "reason": "한국 정발 10자리 MTM(83HM00..KR) 단일 확정 불가" }
+    ],
+    "exact_release_day_month_only": {
+      "tablet": ["80 (Lenovo Idea Tab Pro 12.7, 2025-01)"],
+      "laptop": [
+        "74 (LG gram Pro AI 16 (2026), 2026-01)",
+        "75 (LG 울트라PC 15, 2024-10)",
+        "76 (ASUS ROG Zephyrus G14, 2026-04)",
+        "97 (ASUS TUF Gaming A14, 2024-07)",
+        "113 (Acer Swift Go 14, 2024-01)",
+        "119 (MSI Prestige 16 AI+ (C3M), 2026-02)",
+        "132 (HP Victus 16, 2023-10)",
+        "136 (HP OMEN 16, 2025-10)",
+        "139 (Lenovo Legion 5i Gen 11, 2026-05)"
+      ],
+      "reason": "제조사 공식 출시월(release_month)만 확인되며 공식 정식 판매 개시 일자(YYYY-MM-DD) 미확인으로 임의 일자 생성 금지 원칙 준수"
+    }
+  }
+}

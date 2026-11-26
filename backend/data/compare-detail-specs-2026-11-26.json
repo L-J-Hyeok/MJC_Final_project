@@ -1,0 +1,741 @@
+{
+  "datasetVersion": "2026-11-26-compare-detail-specs",
+  "generatedAt": "2026-11-26",
+  "purpose": "기기 비교(/compare) 상세 스펙 화면 표시 항목의 제조사 공식 사양 보강 (기존 정상값 미변경, 누락 필드만 검증 반영)",
+  "specs": [
+    {
+      "category": "smartphone",
+      "id": "90000105",
+      "modelNumber": "A3296",
+      "modelName": "iPhone 16 Pro Max",
+      "fields": {
+        "os_at_launch": "iOS 18",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/121032"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000106",
+      "modelNumber": "A3293",
+      "modelName": "iPhone 16 Pro",
+      "fields": {
+        "os_at_launch": "iOS 18",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/121031"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000107",
+      "modelNumber": "A3290",
+      "modelName": "iPhone 16 Plus",
+      "fields": {
+        "os_at_launch": "iOS 18",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/121030"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000108",
+      "modelNumber": "A3287",
+      "modelName": "iPhone 16",
+      "fields": {
+        "os_at_launch": "iOS 18",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/121029"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000109",
+      "modelNumber": "A3094",
+      "modelName": "iPhone 15 Plus",
+      "fields": {
+        "os_at_launch": "iOS 17",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/111830"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000110",
+      "modelNumber": "A3106",
+      "modelName": "iPhone 15 Pro Max",
+      "fields": {
+        "os_at_launch": "iOS 17",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/111828"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000111",
+      "modelNumber": "A3102",
+      "modelName": "iPhone 15 Pro",
+      "fields": {
+        "os_at_launch": "iOS 17",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/111829"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000112",
+      "modelNumber": "A3090",
+      "modelName": "iPhone 15",
+      "fields": {
+        "os_at_launch": "iOS 17",
+        "brightness_nits": 2000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://support.apple.com/ko-kr/111831"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000113",
+      "modelNumber": "SM-S721N",
+      "modelName": "Galaxy S24 FE",
+      "fields": {
+        "os_at_launch": "Android 14",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 1900,
+        "brightness_mode": "peak",
+        "reverse_wireless": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S721NLBWKOO/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000114",
+      "modelNumber": "SM-F956N",
+      "modelName": "Galaxy Z Fold6",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak",
+        "cover_refresh_hz": 120
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold6/specs/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000115",
+      "modelNumber": "SM-F741N",
+      "modelName": "Galaxy Z Flip6",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak",
+        "cover_refresh_hz": 60
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-flip6/specs/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000116",
+      "modelNumber": "SM-A356N",
+      "modelName": "Galaxy A35 5G",
+      "fields": {
+        "os_at_launch": "Android 14",
+        "os_update_generations": 4,
+        "security_update_years": 5,
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-a35-5g-a356/SM-A356NLBWKOO/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000117",
+      "modelNumber": "SM-S928N",
+      "modelName": "Galaxy S24 Ultra",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s24-ultra/specs/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000118",
+      "modelNumber": "SM-S926N",
+      "modelName": "Galaxy S24+",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S926NZKEKOO/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000119",
+      "modelNumber": "SM-S921N",
+      "modelName": "Galaxy S24",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s24/specs/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000120",
+      "modelNumber": "SM-S918N",
+      "modelName": "Galaxy S23 Ultra",
+      "fields": {
+        "os_at_launch": "Android 13",
+        "os_update_generations": 4,
+        "security_update_years": 5,
+        "brightness_nits": 1750,
+        "brightness_mode": "peak",
+        "reverse_wireless": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s23-ultra/specs/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000121",
+      "modelNumber": "SM-A256N",
+      "modelName": "Galaxy A25 5G",
+      "fields": {
+        "os_at_launch": "Android 14",
+        "os_update_generations": 4,
+        "brightness_nits": 1000,
+        "brightness_mode": "HBM",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-a25-5g-a256/SM-A256NZYAKOO/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000122",
+      "modelNumber": "SM-A155N",
+      "modelName": "Galaxy A15 LTE",
+      "fields": {
+        "os_at_launch": "Android 14",
+        "os_update_generations": 4,
+        "security_update_years": 5,
+        "brightness_nits": 800,
+        "brightness_mode": "HBM",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-a15-lte-a155/SM-A155NZKEKOO/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000123",
+      "modelNumber": "SM-A165N",
+      "modelName": "Galaxy A16 LTE",
+      "fields": {
+        "os_at_launch": "Android 14",
+        "brightness_nits": 800,
+        "brightness_mode": "HBM",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A165NLGEKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000124",
+      "modelNumber": "SM-S931N",
+      "modelName": "Galaxy S25",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/3187302",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000125",
+      "modelNumber": "SM-S936N",
+      "modelName": "Galaxy S25+",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/3187302",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000126",
+      "modelNumber": "SM-S938N",
+      "modelName": "Galaxy S25 Ultra",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/3187302",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000127",
+      "modelNumber": "SM-S937N",
+      "modelName": "Galaxy S25 Edge",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-S937NZKWKOO/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000128",
+      "modelNumber": "SM-S731N",
+      "modelName": "Galaxy S25 FE",
+      "fields": {
+        "os_at_launch": "Android 16",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 1900,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s25-fe-sm-s731/SM-S731NZWWKOD/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000129",
+      "modelNumber": "SM-F966N",
+      "modelName": "Galaxy Z Fold7",
+      "fields": {
+        "os_at_launch": "Android 16",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak",
+        "cover_resolution_px": [2520, 1080],
+        "cover_refresh_hz": 120,
+        "inner_front_camera_mp": 10
+      },
+      "evidence": [
+        "https://www.samsungmobilepress.com/media-assets/galaxy-z-fold7",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000130",
+      "modelNumber": "SM-F766N",
+      "modelName": "Galaxy Z Flip7",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4033898",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000131",
+      "modelNumber": "SM-F761N",
+      "modelName": "Galaxy Z Flip7 FE",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak",
+        "cover_refresh_hz": 60
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4033898",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000132",
+      "modelNumber": "SM-A366N",
+      "modelName": "Galaxy A36 5G",
+      "fields": {
+        "os_at_launch": "Android 15",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-a36-5g-a366/SM-A366NLVAKOO/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000133",
+      "modelNumber": "SM-A175N",
+      "modelName": "Galaxy A17 LTE",
+      "fields": {
+        "os_at_launch": "Android 15",
+        "brightness_nits": 800,
+        "brightness_mode": "HBM",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/support/model/SM-A175NZAAKOD/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000134",
+      "modelNumber": "SM-S942N",
+      "modelName": "Galaxy S26",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4613052",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000135",
+      "modelNumber": "SM-S947N",
+      "modelName": "Galaxy S26+",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4613052",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000136",
+      "modelNumber": "SM-S948N",
+      "modelName": "Galaxy S26 Ultra",
+      "fields": {
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak"
+      },
+      "evidence": [
+        "https://www.samsungsvc.co.kr/solution/4613052",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000137",
+      "modelNumber": "SM-S741N",
+      "modelName": "Galaxy S26 FE",
+      "fields": {
+        "os_at_launch": "Android 17",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 1900,
+        "brightness_mode": "peak",
+        "reverse_wireless": true
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-s26-fe/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000138",
+      "modelNumber": "SM-A376N",
+      "modelName": "Galaxy A37 5G",
+      "fields": {
+        "os_at_launch": "Android 16",
+        "os_update_generations": 6,
+        "security_update_years": 6,
+        "brightness_nits": 1900,
+        "brightness_mode": "peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-a37-5g/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000139",
+      "modelNumber": "SM-F976N",
+      "modelName": "Galaxy Z Fold8 Ultra",
+      "fields": {
+        "os_at_launch": "Android 17",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 3000,
+        "brightness_mode": "peak",
+        "cover_refresh_hz": 120
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold8-ultra/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000140",
+      "modelNumber": "SM-F971N",
+      "modelName": "Galaxy Z Fold8",
+      "fields": {
+        "os_at_launch": "Android 17",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 3000,
+        "brightness_mode": "peak",
+        "cover_refresh_hz": 120
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-fold8/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000141",
+      "modelNumber": "SM-F776N",
+      "modelName": "Galaxy Z Flip8",
+      "fields": {
+        "os_at_launch": "Android 17",
+        "os_update_generations": 7,
+        "security_update_years": 7,
+        "brightness_nits": 2600,
+        "brightness_mode": "peak",
+        "cover_resolution_px": [1048, 948],
+        "cover_refresh_hz": 120
+      },
+      "evidence": [
+        "https://www.samsung.com/sec/smartphones/galaxy-z-flip8/",
+        "https://security.samsungmobile.com/workScope.smsb"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000145",
+      "modelNumber": "A3409",
+      "modelName": "iPhone 16e",
+      "fields": {
+        "os_at_launch": "iOS 18",
+        "brightness_nits": 1200,
+        "brightness_mode": "HDR peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/newsroom/2025/02/apple-debuts-iphone-16e-a-powerful-new-member-of-the-iphone-16-family/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000146",
+      "modelNumber": "A3520",
+      "modelName": "iPhone 17",
+      "fields": {
+        "os_at_launch": "iOS 26",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/newsroom/2025/09/apple-introduces-iphone-17/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000147",
+      "modelNumber": "A3517",
+      "modelName": "iPhone Air",
+      "fields": {
+        "os_at_launch": "iOS 26",
+        "brightness_nits": 3000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/newsroom/2025/09/introducing-iphone-air-a-powerful-new-iphone-with-a-breakthrough-design/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000150",
+      "modelNumber": "A3634",
+      "modelName": "iPhone 17e",
+      "fields": {
+        "os_at_launch": "iOS 26",
+        "brightness_nits": 1200,
+        "brightness_mode": "HDR peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-17e/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000151",
+      "modelNumber": "A3714",
+      "modelName": "iPhone 18 Pro",
+      "fields": {
+        "os_at_launch": "iOS 27",
+        "brightness_nits": 3000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-18-pro/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000152",
+      "modelNumber": "A3717",
+      "modelName": "iPhone 18 Pro Max",
+      "fields": {
+        "os_at_launch": "iOS 27",
+        "brightness_nits": 3000,
+        "brightness_mode": "outdoor peak",
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-18-pro/"
+      ]
+    },
+    {
+      "category": "smartphone",
+      "id": "90000153",
+      "modelNumber": "A3720",
+      "modelName": "iPhone Duo",
+      "fields": {
+        "brightness_nits": 3000,
+        "brightness_mode": "outdoor peak",
+        "cover_refresh_hz": 120,
+        "inner_front_camera_mp": 12,
+        "reverse_wireless": false
+      },
+      "evidence": [
+        "https://www.apple.com/kr/iphone-duo/"
+      ]
+    },
+    {
+      "category": "smartwatch",
+      "id": "21",
+      "modelNumber": "A2999",
+      "modelName": "Apple Watch Series 10 46mm",
+      "fields": {
+        "screen_inches": 1.96
+      },
+      "evidence": [
+        "https://www.apple.com/kr/apple-watch-series-10/specs/"
+      ]
+    },
+    {
+      "category": "smartwatch",
+      "id": "22",
+      "modelNumber": "A2997",
+      "modelName": "Apple Watch Series 10 42mm",
+      "fields": {
+        "screen_inches": 1.77
+      },
+      "evidence": [
+        "https://www.apple.com/kr/apple-watch-series-10/specs/"
+      ]
+    }
+  ],
+  "skus": []
+}

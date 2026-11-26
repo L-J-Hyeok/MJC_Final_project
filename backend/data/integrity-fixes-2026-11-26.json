@@ -1,0 +1,64 @@
+{
+  "datasetVersion": "2026-11-26-integrity-fixes",
+  "generatedAt": "2026-11-26",
+  "purpose": "최종 감사에서 확인된 저위험·공식 근거 확정 정합성 오류 3건 정정 (고위험 모델 정체성·성능 격리 항목은 사용자 승인 대기 보류)",
+  "modelUpdates": [
+    {
+      "category": "smartwatch",
+      "id": "10",
+      "modelName": "Apple Watch Series 11 46mm",
+      "column": "model_number",
+      "expected": "A3331",
+      "value": "A3333",
+      "reason": "Apple 공식 모델 식별 문서상 A3331은 Series 11 42mm GPS이며, 46mm GPS 모델번호는 A3333임. 가격(model_id/sku_id 키)·성능(0건)·이미지(byBrandModel/byModelColor 폴백) 영향 없음.",
+      "evidence": [
+        "https://support.apple.com/en-us/108056",
+        "https://www.apple.com/kr/apple-watch-series-11/"
+      ]
+    },
+    {
+      "category": "laptop",
+      "id": "42",
+      "modelName": "Galaxy Book4 360",
+      "column": "specs_json",
+      "specField": "ports",
+      "expected": [
+        "Thunderbolt 4",
+        "USB Type-C",
+        "HDMI",
+        "S펜 기본 제공"
+      ],
+      "value": [
+        "Thunderbolt 4",
+        "USB Type-C",
+        "HDMI"
+      ],
+      "reason": "ports 배열에 혼입된 비포트 마케팅 문구('S펜 기본 제공') 제거. S펜 지원 정보는 specs_json.display('360도 회전 힌지, S펜 지원')에 보존됨.",
+      "evidence": [
+        "https://www.samsung.com/sec/galaxy-book/galaxy-book4-360-nt750qgk-k51a/"
+      ]
+    },
+    {
+      "category": "laptop",
+      "id": "47",
+      "modelName": "LG UltraGear 17 게이밍",
+      "column": "specs_json",
+      "specField": "ports",
+      "expected": [
+        "베이퍼챔버 쿨링",
+        "Thunderbolt 4",
+        "HDMI 2.1",
+        "RJ45 유선랜"
+      ],
+      "value": [
+        "Thunderbolt 4",
+        "HDMI 2.1",
+        "RJ45 유선랜"
+      ],
+      "reason": "ports 배열에 혼입된 비포트 냉각 문구('베이퍼챔버 쿨링') 제거. 모델번호(17G90Q-BA76K)↔CPU/GPU 세대 충돌 및 chipset_reference(id=314,315) 격리는 고위험 정정으로 사용자 승인 대기 보류.",
+      "evidence": [
+        "https://www.lge.co.kr/notebook/17u70q-pa76k"
+      ]
+    }
+  ]
+}
