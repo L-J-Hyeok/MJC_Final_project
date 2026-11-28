@@ -1,3 +1,4 @@
+import { formatStorage } from './storageCapacity.js'
 export const deviceCategories = {
   smartphone: '스마트폰', tablet: '태블릿', laptop: '노트북',
   smartwatch: '스마트워치', earbuds: '이어폰', speaker: '스피커',
@@ -6,7 +7,7 @@ export const deviceCategories = {
 const fields = {
   chipset: ['칩셋'], cpu: ['프로세서'], gpu: ['그래픽'], os: ['운영체제'],
   screen_inches: ['화면 크기', '인치'], display: ['디스플레이'], refresh_hz: ['주사율', 'Hz'],
-  storage_gb: ['저장 용량', 'GB'], ram_gb: ['메모리', 'GB'], storage_type: ['저장 장치'],
+  storage_gb: ['저장 용량'], ram_gb: ['메모리', 'GB'], storage_type: ['저장 장치'],
   battery_mah: ['배터리 용량', 'mAh'], battery_wh: ['배터리 에너지', 'Wh'],
   weight_g: ['무게', 'g'], supports_5g: ['5G'], wireless_charging: ['무선 충전'],
   main_camera_mp: ['메인 카메라', 'MP'], ultrawide_camera_mp: ['초광각 카메라', 'MP'],
@@ -74,21 +75,30 @@ function display(value) {
   return value == null ? '' : String(value)
 }
 
+export function formatChipSpec(key, value) {
+  if (typeof value !== 'string') return value
+  if (key === 'cpu') return value.replace(/^(Apple M\d+(?: (?:Pro|Max|Ultra))?) \((\d+코어 CPU) \/ \d+코어 GPU\)$/, '$1 $2')
+  if (key === 'gpu') return value.replace(/\b(\d+)-core(?=\s+GPU\b)/gi, '$1코어')
+  return value
+}
+
 export function deviceSpecRows(category, model, sku) {
   const specs = model.specifications || {}, details = specs.details || {}, options = sku?.options || {}
   return (categoryFields[category] || []).flatMap(key => {
     const value = sku?.[key] ?? options[key] ?? (key === 'weight_g' ? model.weight_g : undefined) ?? specs[key] ?? details[key]
-    const text = display(value)
+    const text = formatChipSpec(key, display(value))
     if (!text) return []
     const [label, unit] = fields[key]
-    return [{ key, label, text: text + (unit ? ` ${unit}` : '') }]
+    const row = { key, label, text: key==='storage_gb' ? formatStorage(value) : text + (unit ? ` ${unit}` : '') }
+    if ((key === 'sensors' || key === 'compatible_os') && Array.isArray(value)) row.items = value.map(display).filter(Boolean)
+    return [row]
   })
 }
 
 export function skuLabel(sku) {
-  return [sku.sku_code || sku.manufacturer_part_number, sku.storage_gb ? `${sku.storage_gb}GB` : null,
+  return [sku.sku_code || sku.manufacturer_part_number, sku.storage_gb ? formatStorage(sku.storage_gb) : null,
     sku.ram_gb ? `메모리 ${sku.ram_gb}GB` : null, sku.connectivity, sku.color,
-    ...['cpu','gpu','case_size_mm','case_material','band'].map(key => sku.options?.[key]), `옵션 #${sku.sku_id}`].filter(v => v != null && v !== '').join(' · ')
+    ...['cpu','gpu','case_size_mm','case_material','band'].map(key => formatChipSpec(key, sku.options?.[key])), `옵션 #${sku.sku_id}`].filter(v => v != null && v !== '').join(' · ')
 }
 
 export function detailPrice(sku) {
@@ -113,6 +123,40 @@ export function detailVisualSpecs(category, rows) {
     if (!row) return []
     const extra=byKey.get(secondary)
     const value=key==='supports_5g' ? `5G ${row.text}` : ['anc','gps','wireless_charging','pen_supported'].includes(key) ? `${row.label} ${row.text}` : row.text
-    return [{key,icon,value,caption:[row.label,extra ? `${extra.label} ${extra.text}` : null].filter(Boolean).join(' · ')}]
+    const caption=[row.label,extra ? `${extra.label} ${extra.text}` : null].filter(Boolean).join(' · ')
+    if (category === 'smartwatch') {
+      if (key === 'sensors' && row.items?.length > 1) {
+        return [{key,icon,value:row.label,detailList:row.items}]
+      }
+      if (key === 'compatible_os') {
+        const [primary = value, ...other] = row.items ?? [value]
+        const compatibility = primary.match(/^(.+?)\s+\(([^()]+)\)$/)
+        const requirements = compatibility ? compatibility[2].split(',').map(text => text.trim()).filter(Boolean) : []
+        const detailList = [...requirements, ...other]
+        if (detailList.length) return [{key,icon,value:compatibility?.[1] ?? primary,caption,detailList}]
+      }
+    }
+    const chip = category === 'tablet' && key === 'chipset' ? value.match(/^(.+?)\s+\(([^(),]+) CPU,\s*([^(),]+) GPU\)$/) : null
+    if (chip) return [{key,icon,value:chip[1],caption,chipDetails:[{label:'CPU',text:chip[2]},{label:'GPU',text:chip[3]}]}]
+    return [{key,icon,value,caption}]
   })
+}
+
+export function detailImageBounds({data, width, height}) {
+  let left=width, top=height, right=-1, bottom=-1
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++) {
+    if(data[(y*width+x)*4+3]===0)continue
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y)
+  }
+  if(right<left)return null
+  const pad=Math.max(2,Math.ceil(Math.max(right-left+1,bottom-top+1)*.04))
+  const x=Math.max(0,left-pad),y=Math.max(0,top-pad)
+  return {x,y,width:Math.min(width,right+pad+1)-x,height:Math.min(height,bottom+pad+1)-y}
+}
+
+export function relatedDeviceNews(rows, category, modelId) {
+  const timestamp=row=>Date.parse(row.source_published_on)||0
+  return rows.filter(row=>Array.isArray(row.related_devices)&&row.related_devices.some(device=>
+    device.category===category && String(device.model_id)===String(modelId)))
+    .sort((a,b)=>timestamp(b)-timestamp(a)).slice(0,1)
 }

@@ -301,7 +301,6 @@ watch(
     <section class="wrap page">
       <div class="page__head">
         <div>
-          <p class="label">공식 사양 · 실시간 가격비교 카탈로그</p>
           <h1 class="page__h1">전체 기기 탐색</h1>
         </div>
         <div class="page__head-actions">

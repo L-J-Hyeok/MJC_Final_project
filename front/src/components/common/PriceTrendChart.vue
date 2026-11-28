@@ -15,7 +15,8 @@ const props = defineProps({
   skuId: { type: [String, Number], default: null },
   launchPriceKrw: { type: [Number, String], default: null },
   danawaUrl: { type: String, default: null },
-  defaultOpen: { type: Boolean, default: false }
+  defaultOpen: { type: Boolean, default: false },
+  alwaysOpen: { type: Boolean, default: false }
 })
 
 const RANGES = [
@@ -30,7 +31,7 @@ const phoneApi = createSmartphoneApi(request)
 const catalogApi = createCatalogApi(request)
 
 const gradId = `ptArea-${++nextChartSeq}`
-const isOpen = ref(props.defaultOpen)
+const isOpen = ref(props.defaultOpen || props.alwaysOpen)
 const activeRange = ref('1m')
 const loading = ref(false)
 const errorMsg = ref('')
@@ -53,9 +54,12 @@ const cacheKey = computed(() => {
 })
 
 async function fetchTrend() {
-  if (!isOpen.value || !hasTarget.value || typeof fetch === 'undefined') return
   if (abortCtrl) abortCtrl.abort()
   abortCtrl = null
+  payload.value = null
+  hoverIndex.value = null
+  loading.value = false
+  if (!isOpen.value || !hasTarget.value || typeof fetch === 'undefined') return
 
   const key = cacheKey.value
   if (cache.has(key)) {
@@ -112,8 +116,9 @@ watch(
   () => [props.category, props.variantId, props.modelId, props.skuId],
   () => {
     hoverIndex.value = null
-    if (isOpen.value) fetchTrend()
-  }
+    fetchTrend()
+  },
+  { immediate: true }
 )
 
 onBeforeUnmount(() => {
@@ -252,6 +257,7 @@ function formatAxisDate(isoDate) {
 <template>
   <div v-if="hasTarget" class="ptrend">
     <button
+      v-if="!alwaysOpen"
       type="button"
       class="ptrend__toggle"
       :aria-expanded="isOpen ? 'true' : 'false'"
@@ -296,8 +302,8 @@ function formatAxisDate(isoDate) {
         </span>
       </div>
 
-      <p v-if="loading" class="ptrend__state">추이 데이터를 불러오는 중...</p>
-      <p v-else-if="errorMsg" class="ptrend__state ptrend__state--err">{{ errorMsg }}</p>
+      <p v-if="loading" class="ptrend__state" role="status">추이 데이터를 불러오는 중...</p>
+      <div v-else-if="errorMsg" class="ptrend__state ptrend__state--err" role="alert">{{ errorMsg }} <button type="button" class="ptrend__retry" @click="fetchTrend">다시 불러오기</button></div>
 
       <template v-else-if="payload">
         <div v-if="chartPoints.length >= 2" class="ptrend__plot">
@@ -349,6 +355,8 @@ function formatAxisDate(isoDate) {
           <span>{{ rawPoints.length ? `${formatAxisDate(rawPoints[0].date)} 수집 1건 (시계열 축적 중)` : '아직 수집된 가격 추이가 없습니다.' }}</span>
         </div>
       </template>
+
+      <p v-else class="ptrend__state">아직 수집된 가격 추이가 없습니다.</p>
 
       <div class="ptrend__ranges" role="tablist" aria-label="기간 선택">
         <button
@@ -537,6 +545,8 @@ function formatAxisDate(isoDate) {
   font-size: 15px;
   color: var(--text, #111827);
 }
+
+.ptrend__retry{min-height:44px;padding:8px 12px;border:1px solid var(--line2);border-radius:8px;background:var(--surface-white);color:var(--text);cursor:pointer}
 
 .ptrend__ranges {
   margin-top: 12px;
