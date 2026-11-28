@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useCompareStore, useSavedStore } from '../../composables/useCatalogStore.js'
 import MallLookupBar from '../common/MallLookupBar.vue'
 import TechIcon from '../common/TechIcon.vue'
+import { deviceInfoRoute } from '../../utils/communityPresentation'
 
 const props = defineProps({
   product: {
@@ -23,6 +24,12 @@ const dbCategory = computed(
 const isCategoryLocked = computed(
   () => compareStore.category !== null && compareStore.category !== dbCategory.value,
 )
+const detailRoute = computed(() => deviceInfoRoute({
+  category: dbCategory.value,
+  model_id: props.product.modelId,
+  variant_id: props.product.defaultVariantId,
+  sku_id: props.product.compareRoute?.query?.sku_id,
+}))
 const isSaved = computed(() => savedStore.has(props.product.slug))
 
 function formatKrw(amount) {
@@ -81,7 +88,7 @@ function toggleBookmark(e) {
 
 <template>
   <article class="pcard" :class="{ 'is-selected': inCompare }">
-    <RouterLink :to="product.compareRoute" class="pcard__link">
+    <RouterLink :to="detailRoute" class="pcard__link">
       <div class="pcard__stage" :data-brand="product.brand?.slug">
         <div class="pcard__stage-top">
           <span class="pcard__brand" :data-brand="product.brand?.slug">
@@ -195,6 +202,7 @@ function toggleBookmark(e) {
       </div>
 
       <div class="pcard__action-row">
+        <RouterLink :to="product.compareRoute" class="btn btn--secondary pcard__compare-link" :aria-label="product.name + ' 비교하기'">비교하기</RouterLink>
         <button
           type="button"
           class="btn pcard__compare-btn"
@@ -499,6 +507,13 @@ function toggleBookmark(e) {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
+}
+
+.pcard__compare-link {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 14px;
 }
 
 .pcard__compare-btn {

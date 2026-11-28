@@ -199,3 +199,58 @@ test('App.vue route watcher tracks route.path (not route.fullPath) and skips ste
   assert.equal(/watch\(\s*\(\)\s*=>\s*route\.fullPath\b/.test(appSource), false)
   assert.match(appSource, /tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT'/)
 })
+
+function loadProductCard(inline=true) {
+  const {parse,compileScript}=require('@vue/compiler-sfc')
+  const source=fs.readFileSync(path.join(root,'components/product/ProductCard.vue'),'utf8')
+  const script=compileScript(parse(source).descriptor,{id:'product-card-test',inlineTemplate:inline}).content
+  const code=transformSync(script,{configFile:false,babelrc:false,plugins:['@babel/plugin-transform-modules-commonjs']}).code
+  const module={exports:{}}
+  const stub={__esModule:true,default:{render:()=>null}}
+  const mocks={'../../composables/useCatalogStore.js':catalogStore,'../../utils/communityPresentation':loadModule('utils/communityPresentation.js'),'../common/MallLookupBar.vue':stub,'../common/TechIcon.vue':stub}
+  new Function('require','module','exports',code)(name=>mocks[name]||(name.endsWith('/storageCapacity.js')?require(path.resolve(__dirname,'../src/utils/storageCapacity.js')):require(name)),module,module.exports)
+  return module.exports.default
+}
+
+test('all category cards separate exact detail and original compare links without nested interactive elements',async()=>{
+  const vue=require('vue'),{renderToString}=require('@vue/server-renderer'),{createRouter,createMemoryHistory}=require('vue-router'),{parse}=require('@vue/compiler-dom')
+  const phone=unifiedCatalog.mapSmartphoneGroups([{smartphone_id:'31',variant_id:'91',model_name:'스마트폰',verified:true}])[0]
+  const products=[phone,...unifiedCatalog.CATEGORY_DEFINITIONS.filter(c=>c.dbCategory!=='smartphone').map(c=>unifiedCatalog.mapCatalogModel(c,{model_id:'32',model_name:c.name}))]
+  const component=loadProductCard()
+  for(const product of products){
+    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{render:()=>null}}]})
+    const app=vue.createSSRApp(component,{product});app.use(router);await router.push('/products')
+    const html=await renderToString(app),links=[]
+    function walk(node,interactive=false){
+      if(node.type===1){
+        const control=node.tag==='a'||node.tag==='button'
+        assert(!(interactive&&control),'nested interactive controls')
+        if(node.tag==='a')links.push(Object.fromEntries(node.props.filter(p=>p.type===6).map(p=>[p.name,p.value?.content])))
+        for(const child of node.children||[])walk(child,interactive||control)
+      }else for(const child of node.children||[])walk(child,interactive)
+    }
+    walk(parse(html))
+    const detail=links.find(a=>a.class==='pcard__link'),compare=links.find(a=>a.class?.includes('pcard__compare-link'))
+    const category=product.category.dbCategory
+    assert.equal(detail.href,'/products/'+category+'/'+product.modelId+(category==='smartphone'?'?variant=91':''))
+    assert.equal(compare.href,router.resolve(product.compareRoute).href)
+    assert(compare['aria-label'].includes('비교하기'))
+    assert(!('tabindex' in detail));assert(!('tabindex' in compare))
+  }
+})
+
+test('catalog card retains an explicit SKU and comparison basket/bookmark actions stay independent',()=>{
+  const product=unifiedCatalog.mapCatalogModel({dbCategory:'tablet',name:'태블릿'},{model_id:'42',model_name:'태블릿'})
+  product.compareRoute.query.sku_id='99'
+  const vue=require('vue'),scope=vue.effectScope(),state=scope.run(()=>loadProductCard(false).setup({product},{expose(){}}))
+  const store=catalogStore.useCompareStore();store.clear()
+  try{
+    assert.deepEqual(state.detailRoute.value,{path:'/products/tablet/42',query:{sku:'99'}})
+    const event={preventDefault(){this.prevented=true},stopPropagation(){this.stopped=true}}
+    state.toggleCompare(event);assert(event.prevented&&event.stopped);assert(store.has(product.slug))
+    assert.equal(store.toCompareRoute().query.model_id,'42')
+    state.toggleCompare(event);assert(!store.has(product.slug))
+    state.toggleBookmark(event);assert(catalogStore.useSavedStore().has(product.slug))
+    state.toggleBookmark(event);assert(!catalogStore.useSavedStore().has(product.slug))
+  }finally{store.clear();scope.stop()}
+})
