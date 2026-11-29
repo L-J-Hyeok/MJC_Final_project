@@ -75,6 +75,12 @@
       <nav class="detail-footer-links" aria-label="기기 관련 페이지"><a v-if="safeDeviceLink(model.official_product_url)" :href="safeDeviceLink(model.official_product_url)" target="_blank" rel="noopener noreferrer">제조사 제품 정보 ↗</a><router-link :to="{path:'/products',query:{category:model.category}}">{{ categoryLabel }} 더 보기</router-link></nav>
       </section>
       </div>
+      <ReviewMediaShelf
+        mode="device"
+        :category="model.category"
+        :brand="model.brand || ''"
+        :model-name="model.model_name"
+      />
     </template>
   </main>
 </template>
@@ -88,6 +94,7 @@ import MallLookupBar from '../components/common/MallLookupBar.vue'
 import PriceTrendChart from '../components/common/PriceTrendChart.vue'
 import DeviceRelatedNews from '../components/DeviceRelatedNews.vue'
 import DeviceSpecsModal from '../components/DeviceSpecsModal.vue'
+import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
 import DeviceOptions from '../components/DeviceOptions.vue'
 import DeviceConfigurationCards from '../components/DeviceConfigurationCards.vue'
 import { skuValue } from '../utils/catalogComparison'

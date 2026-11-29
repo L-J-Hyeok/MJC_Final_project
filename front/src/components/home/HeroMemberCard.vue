@@ -155,10 +155,10 @@ function sanitizeImageUrl(url) {
   return null
 }
 
-const spotlightThumb = computed(() => {
-  if (imgBroken.value) return null
-  const d = spotlightDevice.value
-  if (!d) return null
+const brokenImages = ref({})
+
+function resolveDeviceThumb(d) {
+  if (!d || brokenImages.value[String(d.id)]) return null
   if (d.product) {
     const resolved = resolveDeviceImage({
       category: d.category,
@@ -174,11 +174,63 @@ const spotlightThumb = computed(() => {
     const safe = sanitizeImageUrl(src)
     if (safe) return safe
   }
-  return sanitizeImageUrl(matchedCatalogProduct.value?.thumbnailUrl || null)
+  const cat = d.category === 'watch' ? 'smartwatch' : d.category
+  const targetModelId = d.product?.smartphone_id ?? d.product?.model_id ?? d.catalog_model_id ?? null
+  const matched = Array.isArray(props.catalogProducts)
+    ? props.catalogProducts.find((p) => {
+        if (targetModelId != null && p.category?.dbCategory === cat && String(p.modelId) === String(targetModelId)) {
+          return true
+        }
+        const mn = String(d.product?.model_name || d.manual_model_name || '').trim().toLowerCase()
+        return Boolean(mn && p.category?.dbCategory === cat && String(p.name || '').trim().toLowerCase() === mn)
+      })
+    : null
+  return sanitizeImageUrl(matched?.thumbnailUrl || null)
+}
+
+function resolveDeviceRoute(d) {
+  if (!d) return '/profile#my-devices'
+  const cat = d.category === 'watch' ? 'smartwatch' : d.category === 'notebook' ? 'laptop' : d.category
+  const modelId = d.product?.smartphone_id ?? d.product?.model_id ?? d.catalog_model_id ?? null
+  let variantId = d.product?.variant_id ?? d.catalog_variant_id ?? null
+  const skuId = d.product?.sku_id ?? d.catalog_sku_id ?? null
+  if (cat === 'smartphone' && variantId == null && modelId != null && Array.isArray(props.catalogProducts)) {
+    const matched = props.catalogProducts.find(
+      (p) => p.category?.dbCategory === 'smartphone' && String(p.modelId) === String(modelId),
+    )
+    if (matched?.defaultVariantId != null) variantId = matched.defaultVariantId
+  }
+  if (cat && modelId != null) {
+    const base = `/products/${encodeURIComponent(String(cat))}/${encodeURIComponent(String(modelId))}`
+    if (cat === 'smartphone' && variantId != null) {
+      return `${base}?variant=${encodeURIComponent(String(variantId))}`
+    }
+    if (cat !== 'smartphone' && skuId != null) {
+      return `${base}?sku=${encodeURIComponent(String(skuId))}`
+    }
+    return base
+  }
+  return `/upgrade?device=${encodeURIComponent(String(d.id))}`
+}
+
+const deviceGalleryItems = computed(() => {
+  const curId = props.offer?.current_device?.owned_device_id
+  return orderedDevices.value.map((d) => ({
+    id: d.id,
+    isCurrent: curId != null && String(curId) === String(d.id),
+    categoryLabel:
+      curId != null && String(curId) === String(d.id)
+        ? '대표 기기'
+        : CATEGORY_LABELS[d.category] || '보유 기기',
+    brand: d.product?.brand || d.manual_brand || '',
+    title: d.product?.model_name || d.manual_model_name || '등록된 기기',
+    thumb: resolveDeviceThumb(d),
+    to: resolveDeviceRoute(d),
+  }))
 })
 
-watch(spotlightDevice, () => {
-  imgBroken.value = false
+watch(orderedDevices, () => {
+  brokenImages.value = {}
 })
 
 const spotlightCategoryLabel = computed(() => {
@@ -309,95 +361,68 @@ const upgradeRoute = computed(() => {
       <div class="hmc-empty-copy">
         <h2>환영합니다, {{ displayName }}님</h2>
         <p>
-          아직 저장된 성향과 현재 사용 중인 기기가 없어요. 등록해 두면 첫 화면에서 내 기기 스펙·교체 타이밍·맞춤 추천을 바로 확인할 수 있습니다.
+          아래 2가지를 설정하면 메인 화면에서 내 기기 관리·교체 타이밍·맞춤 추천을 바로 시작할 수 있습니다.
         </p>
       </div>
 
-      <div class="hmc-empty-grid">
-        <div class="hmc-stat-box">
-          <span>저장된 성향</span>
-          <strong class="is-warn">미설정</strong>
-        </div>
-        <div class="hmc-stat-box">
-          <span>현재 사용 기기</span>
-          <strong class="is-warn">0대 등록</strong>
-        </div>
-      </div>
-
-      <div class="hmc-actions">
-        <router-link to="/profile#preferences" class="hmc-btn hmc-btn-acc">
-          지금 성향 설정하러 가기 →
+      <div class="hmc-big-setup-grid">
+        <router-link to="/profile#preferences" class="hmc-big-setup-btn is-primary">
+          <span class="hmc-setup-badge">STEP 1 · 미설정</span>
+          <strong>지금 성향 설정하러 가기 →</strong>
+          <small>예산·용도·선호 브랜드를 고르면 AI 추천 정확도가 올라갑니다.</small>
         </router-link>
-        <router-link to="/profile#my-devices" class="hmc-btn hmc-btn-ghost">
-          현재 사용 기기 등록 +
+        <router-link to="/profile#my-devices" class="hmc-big-setup-btn">
+          <span class="hmc-setup-badge">STEP 2 · 0대 등록</span>
+          <strong>현재 사용 기기 등록 +</strong>
+          <small>내 기기를 추가하면 유지/교체 진단과 맞춤 비교가 열립니다.</small>
         </router-link>
       </div>
     </template>
 
     <!-- State 2 & 3: Partial or Fully Configured -->
     <template v-else>
-      <!-- Device Spotlight (or inline setup prompt when missing) -->
-      <div v-if="spotlightDevice" class="hmc-device">
-        <div class="hmc-thumb">
-          <img
-            v-if="spotlightThumb"
-            :src="spotlightThumb"
-            :alt="spotlightTitle"
-            loading="lazy"
-            decoding="async"
-            @error="imgBroken = true"
-          />
-          <svg v-else class="hmc-fallback-ico" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.8" />
-            <path d="M10 5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            <circle cx="12" cy="18.5" r="1" fill="currentColor" />
-          </svg>
+      <!-- Registered Devices Photo Grid (click photo -> go to product) -->
+      <div v-if="deviceGalleryItems.length" class="hmc-gallery-wrap">
+        <div class="hmc-gallery-head">
+          <span>등록된 내 기기 ({{ deviceGalleryItems.length }}대)</span>
+          <router-link to="/profile#my-devices" class="hmc-edit-link">+ 기기 추가/관리</router-link>
         </div>
-
-        <div class="hmc-device-info">
-          <div class="hmc-device-top">
-            <span class="hmc-device-cat">
-              {{ spotlightCategoryLabel }}<template v-if="spotlightBrand"> · {{ spotlightBrand }}</template>
-            </span>
-            <div v-if="orderedDevices.length > 1" class="hmc-carousel-nav" role="group" aria-label="등록 기기 전환">
-              <button
-                type="button"
-                class="hmc-nav-btn"
-                aria-label="이전 기기"
-                @click="stepDevice(-1)"
-              >
-                ‹
-              </button>
-              <span class="hmc-nav-count num">{{ activeDeviceIndex + 1 }} / {{ orderedDevices.length }}</span>
-              <button
-                type="button"
-                class="hmc-nav-btn"
-                aria-label="다음 기기"
-                @click="stepDevice(1)"
-              >
-                ›
-              </button>
+        <div class="hmc-photo-grid">
+          <router-link
+            v-for="item in deviceGalleryItems"
+            :key="item.id"
+            :to="item.to"
+            class="hmc-photo-card"
+            :class="{ 'is-primary': item.isCurrent }"
+          >
+            <div class="hmc-photo-box">
+              <img
+                v-if="item.thumb"
+                :src="item.thumb"
+                :alt="item.title"
+                loading="lazy"
+                decoding="async"
+                @error="brokenImages = { ...brokenImages, [String(item.id)]: true }"
+              />
+              <svg v-else class="hmc-fallback-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <path d="M10 5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                <circle cx="12" cy="18.5" r="1" fill="currentColor" />
+              </svg>
             </div>
-          </div>
-          <strong class="hmc-device-name">{{ spotlightTitle }}</strong>
-          <span class="hmc-device-opt">{{ spotlightOptionLine }}</span>
-          <div v-if="spotlightSpecChips.length" class="hmc-chips">
-            <span v-for="chip in spotlightSpecChips" :key="chip" class="hmc-chip">{{ chip }}</span>
-          </div>
+            <span class="hmc-photo-cat">{{ item.categoryLabel }}</span>
+            <strong class="hmc-photo-name">{{ item.title }}</strong>
+          </router-link>
         </div>
       </div>
 
-      <div v-else class="hmc-missing-box">
-        <div>
-          <strong>현재 사용 중인 기기가 아직 없어요</strong>
-          <p>기종을 등록하면 사진·스펙과 유지/교체 진단이 여기 표시됩니다.</p>
-        </div>
-        <router-link to="/profile#my-devices" class="hmc-btn hmc-btn-acc hmc-btn-xs">
-          기기 등록 →
-        </router-link>
-      </div>
+      <router-link v-else to="/profile#my-devices" class="hmc-big-setup-btn">
+        <span class="hmc-setup-badge">대표 기기 미등록</span>
+        <strong>대표 사용 기기 등록하기 →</strong>
+        <small>사용 중인 기기를 등록하면 사진과 유지/교체 진단이 바로 표시됩니다.</small>
+      </router-link>
 
-      <!-- Preference Summary (or inline setup prompt when missing) -->
+      <!-- Preference Summary (or big setup CTA when missing) -->
       <div v-if="profileConfirmed" class="hmc-pref-box">
         <div class="hmc-pref-head">
           <span>저장된 나의 성향</span>
@@ -409,15 +434,11 @@ const upgradeRoute = computed(() => {
         <p v-else class="hmc-pref-empty">기본 성향이 저장되어 있습니다.</p>
       </div>
 
-      <div v-else class="hmc-missing-box">
-        <div>
-          <strong>저장된 성향이 아직 없어요</strong>
-          <p>예산 성향과 중요 기준을 설정하면 AI 추천 정확도가 높아집니다.</p>
-        </div>
-        <router-link to="/profile#preferences" class="hmc-btn hmc-btn-acc hmc-btn-xs">
-          성향 설정 →
-        </router-link>
-      </div>
+      <router-link v-else to="/profile#preferences" class="hmc-big-setup-btn is-primary">
+        <span class="hmc-setup-badge">성향 미설정</span>
+        <strong>내 성향 설정하러 가기 →</strong>
+        <small>예산·용도·중요 기준을 저장하면 딱 맞는 기기를 골라줍니다.</small>
+      </router-link>
 
       <!-- Quick Actions -->
       <div class="hmc-actions">
@@ -514,10 +535,123 @@ const upgradeRoute = computed(() => {
   color: var(--mute);
 }
 
-.hmc-empty-grid {
+.hmc-big-setup-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.hmc-big-setup-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  text-decoration: none;
+  background: var(--card-inner, var(--fill));
+  border: 1.5px solid var(--line2);
+  color: var(--text);
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.hmc-big-setup-btn.is-primary {
+  background: var(--a15, rgba(0, 150, 255, 0.14));
+  border-color: var(--acc2);
+}
+
+.hmc-big-setup-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--acc2);
+}
+
+.hmc-setup-badge {
+  font: 700 11px var(--font-mono);
+  color: var(--sem-warn-ink, #fbbf24);
+}
+
+.hmc-big-setup-btn strong {
+  font: 800 16px var(--font-sans);
+  color: var(--text);
+}
+
+.hmc-big-setup-btn small {
+  font: 500 12.5px/1.45 var(--font-sans);
+  color: var(--mute);
+}
+
+.hmc-gallery-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hmc-gallery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 700 12.5px var(--font-sans);
+  color: var(--mute);
+}
+
+.hmc-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+}
+
+.hmc-photo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  text-decoration: none;
+  background: var(--card-inner, var(--fill));
+  border: 1px solid var(--line);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.hmc-photo-card.is-primary {
+  border-color: var(--acc2);
+}
+
+.hmc-photo-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--acc2);
+}
+
+.hmc-photo-box {
+  width: 78px;
+  height: 78px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  overflow: hidden;
+}
+
+.hmc-photo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.hmc-photo-cat {
+  font: 700 10.5px var(--font-sans);
+  color: var(--acc2);
+}
+
+.hmc-photo-name {
+  font: 700 12.5px var(--font-sans);
+  color: var(--text);
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hmc-stat-box {

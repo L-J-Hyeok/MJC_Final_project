@@ -9,7 +9,9 @@ import { useCompareStore, useSavedStore } from '../composables/useCatalogStore.j
 import AuraRibbonBg from '../components/home/AuraRibbonBg.vue'
 import HeroNeonGlobe from '../components/home/HeroNeonGlobe.vue'
 import HeroMemberCard from '../components/home/HeroMemberCard.vue'
-import HeroTrophyStage from '../components/home/HeroTrophyStage.vue'
+import HomeNoticeTicker from '../components/home/HomeNoticeTicker.vue'
+import HomeDriftWall from '../components/home/HomeDriftWall.vue'
+import HomeLiveAiPanel from '../components/home/HomeLiveAiPanel.vue'
 import '../styles/home-theme.css'
 
 const props = defineProps({
@@ -36,13 +38,16 @@ const currentUser = computed(() => {
 
 const SLIDES = [
   { id: 'how', label: '01 · 개요' },
-  { id: 'glue', label: '02 · 라인업 · DB' },
-  { id: 'alerts', label: '03 · 맞춤 추천' },
+  { id: 'glue', label: '02 · 공식 갤러리' },
+  { id: 'alerts', label: '03 · AI 추천' },
   { id: 'explore', label: '04 · 예산 탐색' },
   { id: 'foot', label: '05 · 빠른 비교 · 마이페이지' },
 ]
 
 const activeSlide = ref(0)
+const wheelImpulse = ref(0)
+const isTransitioning = ref(false)
+let transitionTimer = 0
 const isSnapMode = ref(
   typeof window !== 'undefined' ? window.innerWidth > 900 && window.innerHeight >= 640 : false,
 )
@@ -627,6 +632,13 @@ const scrollUv = computed(() => activeSlide.value / Math.max(1, SLIDES.length - 
 
 function goSlide(idx) {
   const next = Math.max(0, Math.min(SLIDES.length - 1, idx))
+  if (next !== activeSlide.value && isSnapMode.value && typeof window !== 'undefined') {
+    isTransitioning.value = true
+    if (transitionTimer) window.clearTimeout(transitionTimer)
+    transitionTimer = window.setTimeout(() => {
+      isTransitioning.value = false
+    }, 520)
+  }
   activeSlide.value = next
   if (!isSnapMode.value && typeof document !== 'undefined') {
     const el = document.getElementById(SLIDES[next].id)
@@ -649,6 +661,7 @@ function onWheel(e) {
     const dir = wheelAcc > 0 ? 1 : -1
     wheelAcc = 0
     lockUntil = now + 480
+    wheelImpulse.value = dir * (Date.now() % 1000 + 1)
     goSlide(activeSlide.value + dir)
   }
 }
@@ -807,6 +820,12 @@ onBeforeUnmount(() => {
     <!-- Exact Aura WebGL Plasma Ribbon + Shimmer Particles -->
     <AuraRibbonBg :scroll-uv="scrollUv" :paused="false" />
 
+    <!-- ScrollVelocity Notice Ticker directly below Top Navbar -->
+    <HomeNoticeTicker
+      :wheel-impulse="wheelImpulse"
+      :total-count="totalCount"
+    />
+
     <!-- Right Pager Dots Pill -->
     <aside v-if="isSnapMode" id="pager" class="pager" aria-label="화면 이동">
       <button
@@ -837,7 +856,7 @@ onBeforeUnmount(() => {
               <em>한 화면에서 끝납니다.</em>
             </h1>
             <p class="sub">
-              스마트폰 AI 맞춤 추천부터 태블릿 · 노트북 · 스마트워치 · 이어폰 · 스피커 상세 스펙 비교(2~3대 동시 비교 · 차이 항목 하이라이트 · 차이만 보기)까지 한곳에 모았습니다.
+              AI 맞춤 추천 · 6대 제품군 스펙 비교 · 조립 PC 호환성 견적을 한곳에서.
             </p>
             <div class="ctas">
               <router-link to="/recommend" class="btn btn-acc">
@@ -866,93 +885,43 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- =================================================================
-           SLIDE 1: 3-PHONE STAGE + CATEGORY DB BREAKDOWN (#glue)
+           SLIDE 1: FRAMELESS 3D OFFICIAL DRIFT WALL (#glue)
            ================================================================= -->
-      <section id="glue" class="slide" :class="{ active: activeSlide === 1, far: isSnapMode && Math.abs(activeSlide - 1) > 1 }">
-        <div class="wrap">
-          <div class="sec-head">
-            <div>
-              <span class="tag"><i></i>라인업 · DB 규모</span>
-              <h2 class="h2">주요 사양을 나란히, {{ totalCount }}종 공식 기종 비교.</h2>
-            </div>
-            <p class="lead">6개 제품군 공식 DB와 스튜디오 이미지를 기반으로 스펙 차이를 한눈에 대조합니다.</p>
-          </div>
-
-          <div class="trophy-db-grid">
-            <div id="trophyStage" class="glass trophy-panel">
-              <div class="trophy-stage3d">
-                <HeroTrophyStage v-if="mountTrophyStage" :paused="isSnapMode ? activeSlide !== 1 : false" />
-              </div>
-              <div class="trophy-foot">
-                <router-link :to="{ path: '/compare', query: { category: 'smartphone' } }">
-                  Galaxy S25 Ultra · iPhone 17 Pro Max · iPhone 17 Pro 스펙 비교 →
-                </router-link>
-              </div>
-            </div>
-
-            <div id="dbPanel" class="glass db-panel">
-              <div class="ph" style="margin-bottom: 6px">
-                <b>제품군별 공식 DB 현황</b>
-                <span class="chip">총 {{ totalCount }}종</span>
-              </div>
-
-              <div id="catRows" class="cat-rows">
-                <div
-                  v-for="(c, idx) in dbRows"
-                  :key="c.slug"
-                  class="crow"
-                  :class="{ on: selectedCatIdx === idx }"
-                  @click="selectedCatIdx = idx"
-                  @dblclick="router.push({ path: '/products', query: { category: c.slug } })"
-                >
-                  <span class="clb">
-                    <svg><use :href="c.ico" /></svg>
-                    {{ c.lb }}
-                  </span>
-                  <div class="bar">
-                    <i :style="{ width: c.barW }" />
-                  </div>
-                  <span class="cnt">{{ c.countLabel }}</span>
-                </div>
-              </div>
-
-              <div class="db-detail">
-                <span id="dbSample">
-                  <b>대표:</b> {{ selectedDbCat.sampleText }}
-                </span>
-                <router-link
-                  :to="{ path: '/products', query: { category: selectedDbCat.slug } }"
-                  class="db-go-link"
-                >
-                  {{ selectedDbCat.lb }} 전체 →
-                </router-link>
-              </div>
-            </div>
-          </div>
-        </div>
+      <section id="glue" class="slide slide--drift" :class="{ active: activeSlide === 1, far: isSnapMode && Math.abs(activeSlide - 1) > 1 }">
+        <HomeDriftWall
+          :paused="isSnapMode ? activeSlide !== 1 : false"
+          :total-count="totalCount"
+          :catalog-products="allProducts"
+        />
       </section>
 
       <!-- =================================================================
-           SLIDE 2: AI NATURAL-LANGUAGE + OBJECTIVE RECOMMENDER (#alerts)
+           SLIDE 2: AUTO-DEMO + REAL LIVE AI (#alerts)
            ================================================================= -->
       <section id="alerts" class="slide feat" :class="{ active: activeSlide === 2, far: isSnapMode && Math.abs(activeSlide - 2) > 1 }">
         <div class="wrap">
           <div class="zrow rev in">
             <div class="zcopy">
-              <span class="n">AI 맞춤형 스마트폰 추천 · 스펙 탐색</span>
+              <span class="n">AI 맞춤형 추천 · 스펙 탐색</span>
               <h3>
                 예산과 일상에 맞춘<br />
                 최적의 기기를 찾습니다.
               </h3>
               <p>
-                사용 목적, 선호 브랜드, 예산 조건을 설정하면 가중치 기반 추천 엔진이 나에게 맞는 기기를 제안합니다. (현재 실제 추천 지원: 스마트폰 · 타 제품군은 1:1 상세 비교 연결)
+                원하는 조건을 한 문장으로 물으면 AI가 공식 DB와 호환성을 확인해 최적의 후보를 추천합니다. (현재 실제 추천 지원: 스마트폰 · 조립 PC-FIT)
               </p>
               <div class="ctas" style="margin-top: 22px">
                 <router-link
                   to="/recommend"
                   class="btn btn-acc btn-sm-h"
                 >
-                  이 조건으로 AI 추천 시작 →
+                  AI 추천 시작 →
+                </router-link>
+                <router-link
+                  to="/pc"
+                  class="btn btn-ghost btn-sm-h"
+                >
+                  조립 PC-FIT →
                 </router-link>
                 <router-link
                   :to="{ path: '/products', query: { saved: '1' } }"
@@ -963,114 +932,11 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div id="aiPanel" ref="aiPanelRef" class="glass zpanel ai-demo-panel">
-              <div
-                ref="aiCursorRef"
-                class="ai-demo-cursor"
-                :class="{ 'is-clicking': aiDemoClicking }"
-                aria-hidden="true"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="#ffffff" stroke="#0f172a" stroke-width="1.7">
-                  <path d="M4 3l7.5 17 2.6-6.2L20.5 11 4 3z" />
-                </svg>
-              </div>
-
-              <div class="ph ai-panel-head">
-                <div>
-                  <span class="ai-eyebrow">AI RECOMMENDATION · {{ aiActiveCatLabel }} 구매 가이드</span>
-                  <h3 class="ai-guide-title">나에게 맞는 {{ aiActiveCatLabel }} 찾기</h3>
-                </div>
-                <button
-                  type="button"
-                  class="ai-demo-toggle"
-                  :class="{ 'is-paused': aiDemoPaused }"
-                  @click="toggleAiDemo"
-                >
-                  <span class="ai-demo-dot" aria-hidden="true" />
-                  <span>{{ aiDemoPaused ? '자동 시연 재개' : '자동 시연 중 · 직접 조작 가능' }}</span>
-                </button>
-              </div>
-
-              <p class="ai-guide-sub">
-                단계별로 조건을 선택하면 저장된 프로필과 내부 제품 데이터를 바탕으로 AI가 추천해 드려요.
-              </p>
-
-              <!-- 6 Category Selector Pills (matches RecommendView) -->
-              <div id="aiTabs" class="ai-tabs ai-rec-tabs" role="tablist" aria-label="추천 가이드 카테고리">
-                <button
-                  v-for="tab in AI_CATEGORY_TABS"
-                  :key="tab.slug"
-                  type="button"
-                  role="tab"
-                  class="ai-tab"
-                  :data-ai-cat="tab.slug"
-                  :class="{ on: aiSelectedCat === tab.slug }"
-                  :aria-selected="aiSelectedCat === tab.slug"
-                  @click="selectAiCategory(tab.slug)"
-                >
-                  {{ tab.label }}
-                </button>
-              </div>
-
-              <!-- RecommendView-style Consultation Card -->
-              <div class="ai-rec-card">
-                <div class="ai-question-label">어떤 {{ aiActiveCatLabel }}이 필요한가요?</div>
-                <span class="ai-field-label">구매 목적·예산·필수 조건</span>
-                <form class="ai-q ai-prompt-form ai-rec-form" :class="{ 'is-typing': aiDemoTyping }" @submit.prevent="submitAiPrompt">
-                  <input
-                    v-model="aiPrompt"
-                    type="text"
-                    class="ai-input"
-                    placeholder="예: 150만 원 이하에서 사진을 많이 찍을 스마트폰이 필요해요."
-                    aria-label="추천 조건 프리뷰 입력"
-                    @focus="pauseAiDemo"
-                    @input="pauseAiDemo"
-                  />
-                  <button type="submit" class="ai-run-btn" :class="{ 'is-analyzing': aiDemoAnalyzing }">
-                    {{ aiDemoAnalyzing ? '분석 중...' : 'AI 상담 시작' }}
-                  </button>
-                </form>
-
-                <!-- Step Wizard Preview (matches RecommendView's 3-step bar) -->
-                <div class="ai-wizard-bar" aria-label="조건을 직접 선택하기 미리보기">
-                  <span class="ai-wizard-title">조건을 직접 선택하기</span>
-                  <div class="ai-wizard-steps">
-                    <span class="ai-wstep" :class="{ active: aiObjective === 'value' }"><b>01</b> 예산 설정</span>
-                    <span class="ai-wstep" :class="{ active: aiObjective === 'flagship' || aiObjective === 'balanced' }"><b>02</b> 사용 목적</span>
-                    <span class="ai-wstep" :class="{ active: aiObjective === 'portable' }"><b>03</b> 선호 제조사</span>
-                  </div>
-                </div>
-
-                <div class="ai-weights" role="group" aria-label="조건을 직접 선택하기">
-                  <button
-                    v-for="obj in AI_OBJECTIVE_LABELS"
-                    :key="obj.id"
-                    type="button"
-                    class="ai-weight-pill"
-                    :data-ai-obj="obj.id"
-                    :class="{ on: aiObjective === obj.id }"
-                    @click="selectAiObjective(obj.id)"
-                  >
-                    {{ obj.label }}
-                  </button>
-                  <span class="chip ai-summary-chip">{{ aiAnalysis.detectedSummary }}</span>
-                </div>
-              </div>
-
-              <!-- Preview Candidate Cards (Linked to real /compare routes, no fake % score) -->
-              <div id="aiVerdict" class="ai-verdict ai-verdict-grid">
-                <router-link :to="aiAnalysis.routeA" class="ai-pick">
-                  <span class="ai-pick-tag tech-mono">추천 비교 후보 A</span>
-                  <strong>{{ aiAnalysis.nameA }}</strong>
-                  <span class="ai-pick-price tech-mono">{{ aiAnalysis.priceA }} · {{ aiAnalysis.subA }}</span>
-                </router-link>
-                <router-link :to="aiAnalysis.routeB" class="ai-pick">
-                  <span class="ai-pick-tag tech-mono">추천 비교 후보 B</span>
-                  <strong>{{ aiAnalysis.nameB }}</strong>
-                  <span class="ai-pick-price tech-mono">{{ aiAnalysis.priceB }} · {{ aiAnalysis.subB }}</span>
-                </router-link>
-              </div>
-            </div>
+            <HomeLiveAiPanel
+              :user="currentUser"
+              :catalog-products="allProducts"
+              :paused="isSnapMode ? activeSlide !== 2 : false"
+            />
           </div>
         </div>
       </section>
@@ -1218,8 +1084,8 @@ onBeforeUnmount(() => {
 
           <div class="tele">
             <span><i></i>6대 제품군 공식 사양 ({{ totalCount }}종) · 비교함 ({{ compareStore.count }}개 담김)</span>
-            <span><i></i>PC-FIT INTEGRATION · 준비 중 (부품 호환성부터 CPU · GPU · 메인보드 · 파워 부품 간 호환성 자동 검사 (예정))</span>
-            <router-link to="/pc" class="tele-link">조립 PC · PC-FIT 준비 중 안내 →</router-link>
+            <span><i></i>PC-FIT INTEGRATION · 실시간 호환성 검사 (CPU · GPU · 메인보드 · 파워 부품 간 호환성 자동 검증)</span>
+            <router-link to="/pc" class="tele-link">조립 PC · PC-FIT 바로가기 →</router-link>
           </div>
 
           <footer class="home-footer">
@@ -1232,7 +1098,7 @@ onBeforeUnmount(() => {
               <router-link to="/compare">제품 스펙 비교</router-link>
               <router-link to="/profile">마이페이지 · 보유 기기</router-link>
               <router-link to="/history">추천 이력</router-link>
-              <router-link to="/pc">조립 PC · 예정</router-link>
+              <router-link to="/pc">조립 PC · PC-FIT</router-link>
             </div>
             <small class="hf-copy">스마트폰 AI 추천 · 6대 제품군 스펙 비교 플랫폼</small>
           </footer>
@@ -1276,12 +1142,18 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   display: flex;
   align-items: center;
-  padding: clamp(104px, 11vh, 122px) 0 clamp(16px, 2.4vh, 28px);
+  padding: clamp(120px, 12.5vh, 142px) 0 clamp(16px, 2.4vh, 28px);
   position: relative;
+}
+
+.slide--drift {
+  padding: clamp(108px, 11vh, 122px) 0 0;
+  align-items: stretch;
 }
 
 .slide.far {
   visibility: hidden;
+  content-visibility: hidden;
   pointer-events: none;
 }
 

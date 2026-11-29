@@ -48,7 +48,7 @@
   color-scheme: dark;
   --bg: #02050b;
   --bg-main: #02050b;
-  --bg-spotlight: radial-gradient(circle at 50% 18%, rgba(0, 150, 255, 0.16), transparent 62%);
+  --bg-spotlight: radial-gradient(circle at 50% 18%, rgba(0, 150, 255, 0.11), transparent 60%);
   --text: #f8fafc;
   --text-main: #f8fafc;
   --text2: #cbd5e1;

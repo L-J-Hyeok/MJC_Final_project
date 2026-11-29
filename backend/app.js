@@ -64,6 +64,7 @@ app.use('/api', require('./routes/smartphones'));
 app.use('/api/catalog', require('./routes/catalog'));
 app.use('/api/compare', require('./routes/compare-personalization'));
 app.use('/api/pc', require('./routes/pc'));
+app.use('/api/media-reviews', require('./routes/media-reviews'));
 app.use('/api', require('./routes/upgrade-offers'));
 app.use('/api', require('./routes/recommendations'));
 const adminDashRoutes = require('./routes/admin-dashboard');

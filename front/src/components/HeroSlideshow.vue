@@ -189,19 +189,19 @@ const defaultSlides = [
   },
   {
     id: 'pc-fit',
-    shortLabel: 'PC-FIT (준비 중)',
+    shortLabel: 'PC-FIT',
     theme: 'dark',
-    upcoming: true,
+    upcoming: false,
     eyebrow: 'PC-FIT INTEGRATION',
-    statusBadge: '준비 중 · 현재 미구현',
+    statusBadge: '12대 호환성 자동 검증 · 바로 이용 가능',
     headline: '맞춤 조립 PC 견적과\n부품 호환성까지, PC-FIT.',
-    description: '용도와 예산에 따른 CPU·GPU·메인보드 호환성 검사 및 AI 조립 PC 구성 추천 기능이 향후 통합될 예정입니다.',
-    scopeNote: '현재 조립 PC 견적 기능은 미구현 상태이며 준비 중 안내 페이지로 연결됩니다.',
-    categoryTag: 'PC-FIT 조립 PC (준비 중)',
+    description: '용도와 예산에 따른 CPU·GPU·메인보드 12대 호환성 검사 및 AI 조립 PC 8부품 맞춤 추천을 바로 이용할 수 있습니다.',
+    scopeNote: '다나와 참고가 및 부품별 벤치마크·전력·물리 간섭을 실시간으로 검증해 견적을 산출합니다.',
+    categoryTag: 'PC-FIT 조립 PC',
     image: heroPcFitImg,
     imageAlt: '조립 PC 워크스테이션 케이스와 GPU, CPU 쿨러, 메인보드 하드웨어 비주얼',
     ctas: [
-      { label: 'PC-FIT 준비 중 안내 보기', to: '/pc', variant: 'primary' }
+      { label: 'PC-FIT 견적 맞추기', to: '/pc', variant: 'primary' }
     ]
   }
 ]

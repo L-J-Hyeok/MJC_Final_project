@@ -91,6 +91,43 @@
         </div>
         <button type="button" class="personal-off-btn" @click="personalizedActive = false">객관 비교로 돌아가기</button>
       </div>
+
+      <section
+        v-if="personalizedActive && (personalizedLoading || personalizedReport)"
+        class="personal-report-card"
+        role="region"
+        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+      >
+        <div class="personal-report-head">
+          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+          <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
+        </div>
+        <template v-if="personalizedReport">
+          <div class="personal-report-grid">
+            <div class="personal-report-col">
+              <strong>성향 기준 추천 근거</strong>
+              <ul>
+                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+            </div>
+            <div class="personal-report-col">
+              <strong>보유 기기 대비 체감 차이</strong>
+              <p>{{ personalizedReport.owned_device_comparison }}</p>
+              <template v-if="personalizedReport.tradeoffs?.length">
+                <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
+                <ul>
+                  <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                    {{ tr }}
+                  </li>
+                </ul>
+              </template>
+            </div>
+          </div>
+        </template>
+      </section>
     </div>
 
     <v-alert v-if="catalogError" type="error" variant="tonal" role="alert">
@@ -105,15 +142,26 @@
             <span>{{ modelFor(slot)?.brand || '기기 ' + (index + 1) }}</span>
             <button v-if="slot.modelId" type="button" @click="selectModel(index, null)">제거</button>
           </div>
-          <div class="pedestal">
+          <component
+            :is="slotDetailRoute(slot) ? 'router-link' : 'div'"
+            :to="slotDetailRoute(slot) || undefined"
+            class="pedestal"
+            :class="{ 'pedestal-clickable': Boolean(slotDetailRoute(slot)) }"
+            :title="slotDetailRoute(slot) ? `${modelFor(slot)?.model_name} 상세 페이지 보기` : undefined"
+          >
             <img v-if="imageUrl(slot, index)" :key="imageUrl(slot, index)" :src="imageUrl(slot, index)"
               :alt="modelFor(slot)?.model_name" decoding="async" @error="failedImages.add(index + ':' + imageUrl(slot, index))">
             <template v-else>
               <v-icon :icon="deviceIcons[category]" size="62" aria-hidden="true" />
               <small>{{ slot.modelId ? '제품 이미지 없음' : '선택된 기기 없음' }}</small>
             </template>
-          </div>
-          <h3 v-if="slot.modelId">{{ modelFor(slot)?.model_name }}</h3>
+          </component>
+          <h3 v-if="slot.modelId">
+            <router-link v-if="slotDetailRoute(slot)" :to="slotDetailRoute(slot)" class="catalog-model-link">
+              {{ modelFor(slot)?.model_name }}
+            </router-link>
+            <template v-else>{{ modelFor(slot)?.model_name }}</template>
+          </h3>
           <p v-if="slot.modelId" class="muted">{{ modelFor(slot)?.model_number }}</p>
           <div v-if="selectedSku(slot)" class="option-panel">
             <div v-for="group in skuDimensions(category, slot.skus)" :key="group.key" class="option-field">
@@ -327,43 +375,6 @@
           </tr></tbody>
         </table>
       </div>
-
-      <section
-        v-if="personalizedActive && (personalizedLoading || personalizedReport)"
-        class="personal-report-card"
-        role="region"
-        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
-      >
-        <div class="personal-report-head">
-          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
-          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
-          <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
-        </div>
-        <template v-if="personalizedReport">
-          <div class="personal-report-grid">
-            <div class="personal-report-col">
-              <strong>성향 기준 추천 근거</strong>
-              <ul>
-                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
-                  {{ reason }}
-                </li>
-              </ul>
-            </div>
-            <div class="personal-report-col">
-              <strong>보유 기기 대비 체감 차이</strong>
-              <p>{{ personalizedReport.owned_device_comparison }}</p>
-              <template v-if="personalizedReport.tradeoffs?.length">
-                <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
-                <ul>
-                  <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
-                    {{ tr }}
-                  </li>
-                </ul>
-              </template>
-            </div>
-          </div>
-        </template>
-      </section>
     </template>
     <p v-else-if="!loading && models.length" role="status">서로 다른 옵션 2개를 선택하면 사양을 비교할 수 있어요.</p>
 
@@ -641,6 +652,17 @@ const danawaUrlForSlot = slot => {
 }
 const modelFor = slot => models.value.find(model => model.model_id === slot.modelId)
 const selectedSku = slot => slot.skus.find(sku => sku.sku_id === slot.skuId)
+
+function slotDetailRoute(slot) {
+  if (!slot?.modelId || !/^[1-9][0-9]{0,18}$/.test(String(slot.modelId))) return null
+  const cat = props.category === 'notebook' ? 'laptop' : props.category
+  if (!['smartphone', 'tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'].includes(cat)) return null
+  const sku = selectedSku(slot)
+  return {
+    path: `/products/${cat}/${slot.modelId}`,
+    query: sku?.sku_id && /^[1-9][0-9]{0,18}$/.test(String(sku.sku_id)) ? { sku: String(sku.sku_id) } : {}
+  }
+}
 
 function imageUrl(slot, index) {
   const raw = selectedSku(slot)?.variant_image_url || selectedSku(slot)?.image_url || modelFor(slot)?.image_url
@@ -1507,5 +1529,21 @@ td a, th small { display: block; }
   border-radius: 9999px;
   cursor: pointer;
   color: var(--text2, #52525b);
+}
+.pedestal-clickable {
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.2s ease;
+}
+.pedestal-clickable:hover {
+  transform: translateY(-2px);
+}
+.catalog-model-link {
+  color: inherit;
+  text-decoration: none;
+}
+.catalog-model-link:hover {
+  color: var(--acc, #0077ff);
 }
 </style>

@@ -98,14 +98,16 @@ void main(){
   for(int i=0;i<8;i++){
     float fi=float(i)/7.,hi=h1(float(i)+1.3);
     float y=(fi-.5)*spread*tw+waveAmp*(.11*sin(qx15+fi*2.2)+.05*sin(qx32+hi*6.28));
-    float d=abs(qy-y),w=max(minW,.00072+.0013*hi);
-    float core=smoothstep(w*1.75,0.,d),glow=w*2.05/(d+.0055);
+    float d=abs(qy-y),w=max(minW,.00068+.00125*hi);
+    float core=smoothstep(w*1.65,0.,d),glow=w*2.08/(d+.0052);
     float flow=.5+.5*sin(qx13-.38*hi*t+fi*6.28);
-    float I=(core*1.65+glow*.78)*(.48+.52*flow),sb=step(.58,hi);
-    Ia+=I*(1.-sb);Ib+=I*sb;Ic+=core*.8*(.48+.52*flow);
+    float pWave=.5+.5*sin(qx*26.-t*(2.5+hi*1.7)+fi*15.);
+    float pearl=smoothstep(w*2.3,0.,d)*pow(pWave,8.)*1.05;
+    float I=(core*1.68+glow*.78+pearl)*(.48+.52*flow),sb=step(.58,hi);
+    Ia+=I*(1.-sb);Ib+=I*sb;Ic+=(core*.84+pearl*.9)*(.48+.52*flow);
   }
-  float bright=mix(.84,.72,1.-exp(-wy*wy*1.5));
-  Ia*=.78;Ib*=.78;Ic*=.82;
+  float bright=mix(.86,.74,1.-exp(-wy*wy*1.5));
+  Ia*=.74;Ib*=.74;Ic*=.80;
   float sp2=spread*env,band=exp(-qy*qy/(sp2*sp2*.55+.0035));
   float n=.52+.48*sin(qx*1.8-t*.12)*cos(qy*4.5+t*.09),m=.5+.5*sin(qx*2.4+qy*3.1+t*.1);
   float caustic=heroHot*exp(-qy*qy/.0014)*.75;
@@ -163,12 +165,13 @@ void main(){
   float d=length(gl_PointCoord-.5)*2.;
   if(d>1.)discard;
   float core=smoothstep(1.,0.,d);
-  float alpha=vKind<1.5?(vKind<.5?pow(core,1.7):smoothstep(1.,.15,d)*.35):pow(core,2.2);
+  float sharpDot=smoothstep(1.,.32,d)*.65+pow(core,2.6)*.55;
+  float alpha=vKind<1.5?(vKind<.5?sharpDot:smoothstep(1.,.15,d)*.35):pow(core,2.1);
   alpha*=vAlpha;
   vec3 tint=mix(uA,uB,vHue);
-  vec3 dk=mix(tint,vec3(1.),vKind<.5?core*.78:0.);
+  vec3 dk=mix(tint,vec3(1.),vKind<.5?pow(core,1.35)*.86:0.);
   vec3 lt=mix(uB,uA,.7);
-  float lMul=vKind<.5?.5:.24;
+  float lMul=vKind<.5?.54:.24;
   vec3 col=mix(dk,lt,uLight);
   gl_FragColor=vec4(col,alpha*mix(1.,lMul,uLight));
 }`
@@ -202,9 +205,9 @@ function mkProgram(vsSrc, fsSrc) {
 function resize() {
   const c = canvasRef.value
   if (!c || !gl || typeof window === 'undefined') return
-  const dpr = Math.min(window.devicePixelRatio || 1, ecoTier ? 1.0 : 1.15)
-  const sc = ecoTier ? 0.72 : 0.92
-  const maxW = ecoTier ? 1080 : 1440
+  const dpr = Math.min(window.devicePixelRatio || 1, ecoTier ? 1.0 : 1.25)
+  const sc = ecoTier ? 0.68 : 0.88
+  const maxW = ecoTier ? 1024 : 1540
   const w = Math.max(320, Math.min(Math.round(window.innerWidth * dpr * sc), maxW))
   const h = Math.max(240, Math.round(w * (window.innerHeight / Math.max(1, window.innerWidth))))
   if (c.width !== w || c.height !== h) {
@@ -285,7 +288,7 @@ function startLoop() {
       }
     }
 
-    currentScroll += (targetScroll - currentScroll) * 0.14
+    currentScroll += (targetScroll - currentScroll) * (1 - Math.exp(-8.5 * dt))
 
     if (themeLerp) {
       const th = themeStore.isWhite ? THEMES.white : THEMES.dark
@@ -384,9 +387,9 @@ onMounted(() => {
     seed = (seed * 16807) % 2147483647
     return (seed - 1) / 2147483646
   }
-  for (let i = 0; i < 105; i++) arr.push(rnd(), rnd(), rnd(), 0)
-  for (let i = 0; i < 14; i++) arr.push(rnd(), rnd(), rnd(), 1)
-  for (let i = 0; i < 36; i++) arr.push(rnd(), rnd(), rnd(), 2)
+  for (let i = 0; i < 210; i++) arr.push(rnd(), rnd(), rnd(), 0)
+  for (let i = 0; i < 16; i++) arr.push(rnd(), rnd(), rnd(), 1)
+  for (let i = 0; i < 58; i++) arr.push(rnd(), rnd(), rnd(), 2)
   ptCount = arr.length / 4
   ptBuf = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, ptBuf)

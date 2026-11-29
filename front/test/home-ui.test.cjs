@@ -50,13 +50,26 @@ const stubCanvasComponent = {
   }
 }
 
+const communityPresentationMod = load('utils/communityPresentation.js')
+const homeNoticeTickerComponent = load('components/home/HomeNoticeTicker.vue').default
+const homeDriftWallComponent = load('components/home/HomeDriftWall.vue', {
+  '../../utils/communityPresentation.js': communityPresentationMod
+}).default
+const homeLiveAiPanelComponent = load('components/home/HomeLiveAiPanel.vue', {
+  '../../api/client.js': {
+    request: async () => ({ data: null })
+  }
+}).default
+
 const homeViewComponent = load('views/HomeView.vue', {
   ...imageMocks,
   '../components/HeroSlideshow.vue': { __esModule: true, default: heroSlideshowComponent },
   '../components/home/AuraRibbonBg.vue': { __esModule: true, default: stubCanvasComponent },
   '../components/home/HeroNeonGlobe.vue': { __esModule: true, default: stubCanvasComponent },
   '../components/home/HeroMemberCard.vue': { __esModule: true, default: heroMemberCardComponent },
-  '../components/home/HeroTrophyStage.vue': { __esModule: true, default: stubCanvasComponent },
+  '../components/home/HomeNoticeTicker.vue': { __esModule: true, default: homeNoticeTickerComponent },
+  '../components/home/HomeDriftWall.vue': { __esModule: true, default: homeDriftWallComponent },
+  '../components/home/HomeLiveAiPanel.vue': { __esModule: true, default: homeLiveAiPanelComponent },
   '../composables/useHomeTheme.js': useHomeThemeMod,
   '../composables/useCatalogStore.js': useCatalogStoreMod,
   '../api/unifiedCatalog.js': {
@@ -127,11 +140,11 @@ test('HeroSlideshow renders Slide 3 (상세 스펙 비교) with direct compare C
   assert.ok(html.includes('href="/compare"'))
 })
 
-test('HeroSlideshow renders Slide 4 (PC-FIT 준비 중) transparently with /pc link', async () => {
+test('HeroSlideshow renders Slide 4 (PC-FIT) as live service with /pc link', async () => {
   const html = await renderComponent(heroSlideshowComponent, { initialIndex: 3 })
   assert.ok(html.includes('PC-FIT'))
-  assert.ok(html.includes('준비 중 · 현재 미구현'))
-  assert.ok(html.includes('현재 조립 PC 견적 기능은 미구현 상태이며 준비 중 안내 페이지로 연결됩니다'))
+  assert.ok(html.includes('12대 호환성 자동 검증 · 바로 이용 가능'))
+  assert.ok(html.includes('AI 조립 PC 8부품 맞춤 추천을 바로 이용할 수 있습니다'))
   assert.ok(html.includes('href="/pc"'))
   assert.ok(html.includes('theme-dark'))
 })
@@ -163,16 +176,27 @@ test('HomeView includes Section A (AI 추천), Section B (스펙 비교), Sectio
   const html = await renderComponent(homeViewComponent)
   // Scoped theme attribute
   assert.ok(html.includes('data-home-theme="dark"'))
-  // Section A
+  // Notice Ticker below navbar
+  assert.ok(html.includes('notice-ticker'))
+  assert.ok(html.includes('다나와 24시간 자동 시세 동기화'))
+  // Section A (Auto-Demo + Live AI)
   assert.ok(html.includes('예산과 일상에 맞춘'))
-  assert.ok(html.includes('현재 실제 추천 지원: 스마트폰'))
-  // Section B
+  assert.ok(html.includes('live-ai-panel'))
+  assert.ok(html.includes('AUTO DEMO'))
+  // Section B (Frameless 3D Drift Wall)
   assert.ok(html.includes('주요 사양을 나란히'))
-  assert.ok(html.includes('2~3대 동시 비교 · 차이 항목 하이라이트 · 차이만 보기'))
+  assert.ok(html.includes('2~3대 동시 비교 · 차이 항목 하이라이트'))
+  assert.ok(html.includes('drift-wall-root'))
+  assert.ok(html.includes('/images/official/variants/smartphone/sm-s938n/titanium-black.png'))
+  assert.ok(html.includes('조립 PC →'))
+  assert.ok(html.includes('href="/pc"'))
+  // Drift Wall cards link to product detail/catalog, not compare
+  assert.ok(html.includes('상세 →'))
+  assert.ok(!html.includes('>비교 →<'))
   // Section C
-  assert.ok(html.includes('부품 호환성부터'))
-  assert.ok(html.includes('PC-FIT INTEGRATION · 준비 중'))
-  assert.ok(html.includes('CPU · GPU · 메인보드 · 파워 부품 간 호환성 자동 검사 (예정)'))
+  assert.ok(html.includes('조립 PC · PC-FIT 바로가기 →'))
+  assert.ok(html.includes('PC-FIT INTEGRATION · 실시간 호환성 검사'))
+  assert.ok(html.includes('CPU · GPU · 메인보드 · 파워 부품 간 호환성 자동 검증'))
   // Section D
   assert.ok(html.includes('나에게 맞는 IT기기 탐색, 지금 시작하세요.'))
   // No fabricated % score leakage on client preview
@@ -245,8 +269,7 @@ test('HomeView Option 1 HeroMemberCard enforces login-only visibility, dynamic s
   })
   assert.ok(readyHtml.includes('/images/official/galaxy-s25-ultra.png'))
   assert.ok(readyHtml.includes('Galaxy S25 Ultra'))
-  assert.ok(readyHtml.includes('256GB'))
-  assert.ok(readyHtml.includes('RAM 12GB'))
+  assert.ok(readyHtml.includes('/products/smartphone/11'))
   assert.ok(readyHtml.includes('균형 중심'))
   assert.ok(readyHtml.includes('우선: 카메라 · 배터리'))
   assert.ok(readyHtml.includes('href="/upgrade?device=101"'))

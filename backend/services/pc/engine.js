@@ -874,13 +874,23 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
           }
 
           const bn = calculateBottleneck(cpu, gpu, hard.usage, hard.display_target);
-          const ssdOverpayPenalty = (!ownedMap.storage && (getPartPriceKrw(ssd) || 0) >= 380000 && soft.spending_intent !== 'premium' && (!hard.budget_max_krw || hard.budget_max_krw < 3000000)) ? 10 : 0;
+          const ssdPrice = getPartPriceKrw(ssd) || 0;
+          const ramPrice = getPartPriceKrw(ram) || 0;
+          const isLowBudgetOrOffice = hard.usage === 'office' || (hard.budget_max_krw != null && hard.budget_max_krw <= 1200000);
+          const ssdOverpayPenalty = !ownedMap.storage && (
+            (isLowBudgetOrOffice && ssdPrice >= 200000) ? 18
+              : (ssdPrice >= 380000 && soft.spending_intent !== 'premium' && (!hard.budget_max_krw || hard.budget_max_krw < 3000000) ? 10 : 0)
+          );
+          const ramTotalGb = Number(ram.specs_json?.total_gb) || 16;
+          const ramOverpayPenalty = !ownedMap.ram && soft.spending_intent !== 'premium' &&
+            ((ramTotalGb <= 16 && ramPrice > 140000) || (ramTotalGb <= 32 && ramPrice > 350000)) ? 16 : 0;
           const ddr5Bonus = (!hard.budget_max_krw || hard.budget_max_krw >= 2000000) && ram.specs_json.memory_type === 'DDR5' ? 6 : 0;
           const dualChannelBonus = (ram.specs_json.module_count || 1) >= 2 ? 7 : 0;
           const ram32Bonus = (!hard.budget_max_krw || hard.budget_max_krw >= 2500000) && (ram.specs_json.total_gb || 16) >= 32 ? 12 : 0;
           const aiMinPerfCore = (!hard.budget_max_krw || hard.budget_max_krw >= 2800000) ? 100 : 85;
+          const aiLowVramPenalty = isAiOr3d && !gpu.specs_json.is_igpu && (!hard.budget_max_krw || hard.budget_max_krw >= 2000000) && (gpu.specs_json.vram_gb || 0) <= 8 ? -18 : 0;
           const aiCudaCoreBonus = isAiOr3d && !gpu.specs_json.is_igpu
-            ? ((gpu.specs_json.supports_cuda ? 24 : -14) + ((gpu.specs_json.vram_gb || 0) >= 12 && (gpu.specs_json.relative_perf_index || 0) >= aiMinPerfCore ? 16 : 0))
+            ? ((gpu.specs_json.supports_cuda ? 24 : -14) + ((gpu.specs_json.vram_gb || 0) >= 12 && (gpu.specs_json.relative_perf_index || 0) >= aiMinPerfCore ? 16 : 0) + aiLowVramPenalty)
             : 0;
           const budgetRank1Core = soft.priority_mode === 'ranked' && Array.isArray(soft.priorities) && soft.priorities[0] === 'budget_efficiency';
           const budgetSaverPenalty = budgetRank1Core
@@ -894,7 +904,7 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
             dualChannelBonus +
             ram32Bonus +
             aiCudaCoreBonus +
-            (ssd.specs_json.has_dram ? 3 : 0) - ssdOverpayPenalty - budgetSaverPenalty;
+            (ssd.specs_json.has_dram ? 3 : 0) - ssdOverpayPenalty - ramOverpayPenalty - budgetSaverPenalty;
 
           coreCombos.push({ cpu, gpu, ram, storage: ssd, corePrice, coreScore });
         }
@@ -981,7 +991,7 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
       (!hard.budget_max_krw || hard.budget_max_krw >= 2200000)
     );
     const strongCoolers = needsStrongCooler
-      ? allCompatCoolers.filter(k => (k.specs_json.tdp_rating_w || 0) >= 220)
+      ? allCompatCoolers.filter(k => (k.specs_json.tdp_rating_w || 0) >= 240)
       : [];
     const compatCoolers = strongCoolers.length > 0 ? strongCoolers : allCompatCoolers;
 
@@ -1162,18 +1172,40 @@ function recommendPcBuilds(rawInput = {}, profile = {}, env = process.env) {
 
   if (!topBuilds.length) {
     const questions = [];
-    if (hard.budget_max_krw && hard.target_games?.length) {
+    let noMatchReason = 'no_compatible_combo';
+    if (hard.budget_max_krw) {
       const unlimitedBuilds = runBeamSearch(cat, { ...hard, budget_max_krw: null, budget_unlimited: true }, { ...soft, spending_intent: 'budget_saver' }, weights, { minimizeCost: true });
-      const minNeeded = unlimitedBuilds.length
-        ? Math.min(...unlimitedBuilds.map(b => b.total_reference_krw))
+      const minBuild = unlimitedBuilds.length
+        ? [...unlimitedBuilds].sort((a, b) => a.total_reference_krw - b.total_reference_krw)[0]
         : null;
-      const tierLabel = { minimum: '최소 사양', recommended: '권장 사양', high: '고사양(High)', ultra: '울트라(Ultra)' }[hard.game_tier] || hard.game_tier;
+      const minNeeded = minBuild ? minBuild.total_reference_krw : null;
       if (minNeeded && minNeeded > hard.budget_max_krw) {
-        questions.push(
-          `선택하신 게임의 ${tierLabel} 공식 요구 사양(CPU·GPU·VRAM·RAM)을 모두 충족하는 호환 8부품 조합은 현재 다나와 참고가 기준 최소 약 ${minNeeded.toLocaleString('ko-KR')}원 이상 필요합니다.`
-        );
+        noMatchReason = hard.target_games?.length ? 'game_requirement_too_high' : 'budget_too_low';
+        if (hard.target_games?.length) {
+          const tierLabel = { minimum: '최소 사양', recommended: '권장 사양', high: '고사양(High)', ultra: '울트라(Ultra)' }[hard.game_tier] || hard.game_tier;
+          questions.push(
+            `선택하신 게임의 ${tierLabel} 공식 요구 사양(CPU·GPU·VRAM·RAM)을 모두 충족하는 호환 8부품 조합은 현재 다나와 참고가 기준 최소 약 ${minNeeded.toLocaleString('ko-KR')}원 이상 필요합니다.`
+          );
+        } else {
+          const usageLabel = ({ gaming: '게이밍', work: '작업·편집', coding_ai: '코딩·AI', stream: '방송·스트리밍', office: '사무·가정용' })[hard.usage] || hard.usage;
+          questions.push(
+            `현재 다나와 참고가 기준 선택하신 용도(${usageLabel})의 호환 8부품 최소 구성 비용은 약 ${minNeeded.toLocaleString('ko-KR')}원 이상입니다.`
+          );
+        }
+        if (!budgetAlternatives.length && minBuild) {
+          const overKrw = minBuild.total_reference_krw - hard.budget_max_krw;
+          budgetAlternatives = [{
+            over_budget_krw: overKrw,
+            total_reference_krw: minBuild.total_reference_krw,
+            grade: minBuild.grade,
+            cpu_model_name: minBuild.parts.cpu.model_name,
+            gpu_model_name: minBuild.parts.gpu.model_name,
+            part_ids: Object.fromEntries(Object.entries(minBuild.parts).map(([k, p]) => [k, p.id])),
+            summary: `예산을 ${overKrw.toLocaleString('ko-KR')}원 추가하면 ${minBuild.parts.cpu.model_name} + ${minBuild.parts.gpu.model_name} 최소 호환 구성을 맞출 수 있습니다.`
+          }];
+        }
       }
-      if (hard.game_tier === 'ultra' || hard.game_tier === 'high') {
+      if (hard.target_games?.length && (hard.game_tier === 'ultra' || hard.game_tier === 'high')) {
         const lowerTier = hard.game_tier === 'ultra' ? 'high' : 'recommended';
         const lowerLabel = lowerTier === 'high' ? '고사양(High 144Hz/QHD)' : '권장 사양(표준)';
         const lowerBuilds = runBeamSearch(cat, { ...hard, game_tier: lowerTier }, soft, weights);
@@ -1192,6 +1224,7 @@ function recommendPcBuilds(rawInput = {}, profile = {}, env = process.env) {
     return {
       policy_version: POLICY_VERSION,
       status: 'no_match',
+      no_match_reason: noMatchReason,
       applied_constraints: { hard, soft },
       builds: [],
       budget_alternatives: budgetAlternatives,

@@ -9,7 +9,7 @@ const execFileAsync = promisify(execFile);
 const CATALOG_PATH = path.resolve(__dirname, '../data/pc/pc-parts-catalog.json');
 const DANAWA_BIN = path.resolve(__dirname, '../node_modules/danawa-cli/bin/danawa.mjs');
 
-const DISQUALIFY_RX = /중고|리퍼|렌탈|대여|지지대|브라켓|스티커|데칼|커버|매트|장패드|멀티탭|케이블단품|박스만|공박스|수리|AS대행|노트북용|SODIMM|SO-DIMM|서버용|ECC/i;
+const DISQUALIFY_RX = /중고|리퍼|렌탈|대여|지지대|브라켓|스티커|데칼|커버|매트|장패드|멀티탭|케이블단품|박스만|공박스|수리|AS대행|노트북용|SODIMM|SO-DIMM|서버용|ECC|해외직구|직구|병행수입|멀티팩|벌크|\d+팩|\d+개입|\d+\s*EA\b/i;
 
 const BRAND_KO_MAP = {
   amd: ['amd', '라이젠', '라데온'],
@@ -135,11 +135,32 @@ function brandMatches(part, titleLower) {
   return aliases.some(a => titleLower.includes(a));
 }
 
+function isPriceReasonable(part, price) {
+  if (!Number.isFinite(price) || price < 10000) return false;
+  const specs = part.specs_json || {};
+  if (part.category === 'ram') {
+    const gb = Number(specs.total_gb) || 16;
+    const isDdr5 = String(specs.memory_type || '').toUpperCase() === 'DDR5';
+    if (gb <= 16) return price <= (isDdr5 ? 400000 : 200000);
+    if (gb <= 32) return price <= (isDdr5 ? 650000 : 460000);
+    return price <= 1400000;
+  }
+  if (part.category === 'storage') {
+    const cap = Number(specs.capacity_gb) || 1000;
+    if (cap <= 512) return price <= 220000;
+    if (cap <= 1024) return price <= 420000;
+    if (cap <= 2048) return price <= 800000;
+    return price <= 1500000;
+  }
+  return true;
+}
+
 function isGoodMatch(part, item) {
   if (!item || !item.productCode || !Number.isFinite(Number(item.minPrice)) || Number(item.minPrice) < 10000) {
     return false;
   }
   const price = Number(item.minPrice);
+  if (!isPriceReasonable(part, price)) return false;
   const title = String(item.productName || '').replace(/<[^>]+>/g, '').toLowerCase();
   if (DISQUALIFY_RX.test(title)) return false;
 
@@ -229,7 +250,8 @@ async function searchDanawa(query) {
 }
 
 async function syncOne(part, { onlyMissing = false, usedPcodes = new Set() } = {}) {
-  const hasValidExistingPrice = Number.isSafeInteger(part.reference_price?.amount_krw) && part.reference_price.amount_krw > 0;
+  const existingPrice = part.reference_price?.amount_krw;
+  const hasValidExistingPrice = Number.isSafeInteger(existingPrice) && existingPrice > 0 && isPriceReasonable(part, existingPrice);
   if (onlyMissing && hasValidExistingPrice && part.image_url) {
     if (part.danawa_pcode) usedPcodes.add(String(part.danawa_pcode));
     return part;
@@ -301,6 +323,7 @@ async function syncOne(part, { onlyMissing = false, usedPcodes = new Set() } = {
 
 async function main() {
   const onlyMissing = process.argv.includes('--only-missing');
+  const dryRun = process.argv.includes('--dry-run');
   const raw = JSON.parse(fs.readFileSync(CATALOG_PATH, 'utf8'));
   const parts = (raw.parts || []).map(p => {
     if (p.category === 'motherboard' && p.specs_json) {
@@ -365,11 +388,24 @@ async function main() {
   raw.synced_at = new Date().toISOString();
   raw.danawa_matched_count = results.filter(p => p.danawa_matched).length;
   raw.parts = results;
+  if (dryRun) {
+    console.log(`[DRY-RUN] Total: ${results.length}, Matched: ${raw.danawa_matched_count}, Priced: ${results.filter(p => p.reference_price?.amount_krw > 0).length} (file not modified)`);
+    return;
+  }
   fs.writeFileSync(CATALOG_PATH, JSON.stringify(raw, null, 2), 'utf8');
   console.log(`Done! Total: ${results.length}, Matched: ${raw.danawa_matched_count}, Priced: ${results.filter(p => p.reference_price?.amount_krw > 0).length}`);
 }
 
-main().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(err => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  buildFallbackQueries,
+  isGoodMatch,
+  isPriceReasonable,
+  searchDanawa
+};

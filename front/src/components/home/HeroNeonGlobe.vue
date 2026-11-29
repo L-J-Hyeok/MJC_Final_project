@@ -292,7 +292,7 @@ function resizeGlobe() {
   const rc = stage.getBoundingClientRect()
   gW = Math.max(300, Math.round(rc.width || 560))
   gH = Math.max(300, Math.round(rc.height || 520))
-  gDpr = ecoTier ? 0.78 : Math.min(window.devicePixelRatio || 1, 1.05)
+  gDpr = ecoTier ? 0.72 : Math.min(window.devicePixelRatio || 1, 1.0)
   glCv.width = hudCv.width = Math.round(gW * gDpr)
   glCv.height = hudCv.height = Math.round(gH * gDpr)
   if (gl) gl.viewport(0, 0, glCv.width, glCv.height)
@@ -542,7 +542,7 @@ function startLoop() {
         resizeGlobe()
       }
     }
-    const minInterval = gDrag ? 0 : ecoTier ? 38 : 26
+    const minInterval = gDrag ? 16 : ecoTier ? 45 : 33
     if (now - lastDrawMs >= minInterval) {
       const renderDt = Math.min(0.08, (now - lastDrawTime) / 1000)
       lastDrawMs = now

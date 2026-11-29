@@ -1,0 +1,107 @@
+name: Refresh PC Danawa Prices
+
+on:
+  # Scheduled daily at 09:47 Asia/Seoul (00:47 UTC), 30 minutes after the 09:17 KST catalog job to avoid DB/network overlap.
+  schedule:
+    - cron: '47 0 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Execution mode (default: plan - read-only, no external requests, no DB writes)'
+        required: true
+        default: 'plan'
+        type: choice
+        options:
+          - plan
+          - live-dry-run
+          - apply
+      max_requests:
+        description: 'Hard cap on external Danawa HTTP search requests per run'
+        required: true
+        default: '40'
+        type: string
+      sleep_ms:
+        description: 'Interval in milliseconds between external HTTP requests (default: 15000 = 15s)'
+        required: true
+        default: '15000'
+        type: string
+
+concurrency:
+  group: refresh-pc-danawa-prices-shared-db
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh-pc-danawa-prices:
+    if: github.event_name == 'workflow_dispatch' || vars.PRICE_AUTO_REFRESH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: production
+      DB_DIALECT: ${{ secrets.DB_DIALECT }}
+      DB_HOST: ${{ secrets.DB_HOST }}
+      DB_PORT: ${{ secrets.DB_PORT }}
+      DB_NAME: ${{ secrets.DB_NAME }}
+      DB_USER: ${{ secrets.DB_USER }}
+      DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+      PRICE_AUTO_REFRESH_ENABLED: ${{ vars.PRICE_AUTO_REFRESH_ENABLED || 'false' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Restore PC rotation state cache
+        if: github.event_name == 'schedule' || inputs.mode == 'apply'
+        uses: actions/cache/restore@v4
+        with:
+          path: backend/.cache/pc-danawa-refresh-state.json
+          key: pc-danawa-price-rotation-state-${{ github.run_id }}
+          restore-keys: |
+            pc-danawa-price-rotation-state-
+
+      - name: Verify Supabase PostgreSQL connection & TLS CA
+        run: npm run db:check
+
+      - name: Run PC Danawa price refresh
+        env:
+          INPUT_MODE: ${{ inputs.mode || 'plan' }}
+          INPUT_MAX_REQUESTS: ${{ inputs.max_requests || '40' }}
+          INPUT_SLEEP_MS: ${{ inputs.sleep_ms || '15000' }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
+            if [ "${PRICE_AUTO_REFRESH_ENABLED}" != "true" ]; then
+              echo "Scheduled PC price auto-refresh is OFF. Skipping."
+              exit 0
+            fi
+            node scripts/refresh-pc-danawa-prices.js --scheduled --live --apply --max-requests=40 --sleep-ms=15000 --state-file=.cache/pc-danawa-refresh-state.json
+          elif [ "${INPUT_MODE}" = "live-dry-run" ]; then
+            node scripts/refresh-pc-danawa-prices.js --live --dry-run --max-requests="${INPUT_MAX_REQUESTS}" --sleep-ms="${INPUT_SLEEP_MS}"
+          elif [ "${INPUT_MODE}" = "apply" ]; then
+            node scripts/refresh-pc-danawa-prices.js --live --apply --max-requests="${INPUT_MAX_REQUESTS}" --sleep-ms="${INPUT_SLEEP_MS}" --state-file=.cache/pc-danawa-refresh-state.json
+          else
+            node scripts/refresh-pc-danawa-prices.js --plan --max-requests="${INPUT_MAX_REQUESTS}"
+          fi
+
+      - name: Save PC rotation state cache
+        if: always() && (github.event_name == 'schedule' || inputs.mode == 'apply') && hashFiles('backend/.cache/pc-danawa-refresh-state.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: backend/.cache/pc-danawa-refresh-state.json
+          key: pc-danawa-price-rotation-state-${{ github.run_id }}

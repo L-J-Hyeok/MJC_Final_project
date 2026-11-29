@@ -2,11 +2,10 @@
   <section class="pc-page" :data-home-theme="themeStore.current">
     <div class="pc-wrap">
       <header class="pc-head">
-        <div class="pc-eyebrow">PC-FIT · 조립 PC 맞춤 견적 · 12대 호환성 검증</div>
-        <h1 class="pc-title">예산과 용도에 맞는 정밀 8부품 조립 PC 추천</h1>
+        <div class="pc-eyebrow">PC-FIT · 12대 호환성 자동 검증</div>
+        <h1 class="pc-title">맞춤 8부품 조립 PC 추천</h1>
         <p class="pc-lead">
-          원하는 용도와 예산만 선택하면 크기·전력·부품 호환성까지 자동으로 검사해 8개 부품을 골라드립니다.
-          모든 가격은 <span class="pc-inline-ref">다나와 참고가</span> 기준으로 표시됩니다.
+          용도·예산 선택 → 크기·전력·규격 호환 자동 검증 · <span class="pc-inline-ref">다나와 참고가</span> 기준
         </p>
 
         <div class="pc-tabs" role="tablist" aria-label="조립 PC 기능 탭">
@@ -409,34 +408,47 @@
                     <a v-if="saveNeedsLogin" href="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</a>
                   </p>
                   <p class="pc-headline">{{ activeBuild.headline || buildShortSummary }}</p>
-                  <p class="pc-explanation">{{ activeBuild.explanation || buildShortSummary }}</p>
                 </div>
               </div>
 
-              <!-- AI 추천 이유 & 피드백 리포트 -->
-              <div v-if="aiReportLoading || activeBuild.pros?.length || activeBuild.upgrade_tip" class="pc-report-card" :class="{ 'is-loading': aiReportLoading }">
+              <!-- AI 추천 이유 & 피드백 리포트 (기본 접힘 → 핵심만 노출) -->
+              <details
+                v-if="aiReportLoading || activeBuild.pros?.length || activeBuild.upgrade_tip || activeBuild.explanation"
+                class="pc-report-card pc-report-details"
+                :class="{ 'is-loading': aiReportLoading }"
+              >
+                <summary class="pc-report-summary">
+                  <span>
+                    <strong>AI 상세 피드백 리포트</strong>
+                    <small v-if="activeBuild.pros?.length" class="pc-report-hint">
+                      · 핵심 장점 {{ activeBuild.pros.length }}건 · 체크 {{ (activeBuild.cons || []).length }}건
+                    </small>
+                  </span>
+                  <span class="pc-report-toggle">펼쳐 보기 ▾</span>
+                </summary>
                 <div v-if="aiReportLoading" class="pc-report-loading">
                   <span class="pc-spinner" aria-hidden="true"></span>
-                  <span>AI가 선택하신 조건과 8부품 구성을 바탕으로 맞춤 피드백 리포트를 작성하고 있습니다...</span>
+                  <span>AI 맞춤 리포트 작성 중...</span>
                 </div>
+                <p v-if="activeBuild.explanation" class="pc-explanation" style="margin-top: 10px">{{ activeBuild.explanation }}</p>
                 <div class="pc-report-grid">
                   <div v-if="activeBuild.pros?.length" class="pc-report-col">
-                    <h3 class="pc-report-sub pc-report-sub--pro">왜 이 조립 PC를 추천할까요?</h3>
+                    <h3 class="pc-report-sub pc-report-sub--pro">핵심 장점</h3>
                     <ul class="pc-report-list">
                       <li v-for="(pro, i) in activeBuild.pros" :key="'p-' + i">{{ pro }}</li>
                     </ul>
                   </div>
                   <div v-if="activeBuild.cons?.length" class="pc-report-col">
-                    <h3 class="pc-report-sub pc-report-sub--con">구매 전 체크 포인트</h3>
+                    <h3 class="pc-report-sub pc-report-sub--con">체크 포인트</h3>
                     <ul class="pc-report-list pc-report-list--con">
                       <li v-for="(con, i) in activeBuild.cons" :key="'c-' + i">{{ con }}</li>
                     </ul>
                   </div>
                 </div>
                 <p v-if="activeBuild.upgrade_tip" class="pc-upgrade-tip">
-                  <strong>향후 업그레이드 피드백:</strong> {{ activeBuild.upgrade_tip }}
+                  <strong>업그레이드 팁:</strong> {{ activeBuild.upgrade_tip }}
                 </p>
-              </div>
+              </details>
 
               <!-- 부품군별 예산 배분 시각화 차트 -->
               <div v-if="budgetBreakdown.total > 0" class="pc-alloc-card" aria-label="예산 배분 시각화">
@@ -497,7 +509,7 @@
                         </template>
                         <template v-else-if="activeBuild.parts[cat.key]?.reference_price?.amount_krw > 0">
                           <strong class="num">{{ formatWon(activeBuild.parts[cat.key].reference_price.amount_krw) }}</strong>
-                          <span class="pc-ref-inline">다나와 참고가</span>
+                          <span class="pc-ref-inline">{{ formatPriceRefLabel(activeBuild.parts[cat.key].reference_price) }}</span>
                         </template>
                         <template v-else>
                           <strong>—</strong>
@@ -507,13 +519,15 @@
                     </div>
                   </div>
 
-                  <p class="pc-part-specs-line">
-                    {{ getPcPartSpecChips(cat.key, activeBuild.parts[cat.key]).join(' · ') }}
-                  </p>
-
-                  <p v-if="activeBuild.parts[cat.key]" class="pc-part-why">
-                    {{ getPcPartInsight(cat.key, activeBuild.parts[cat.key], activeBuild) }}
-                  </p>
+                  <div class="pc-spec-chips" aria-label="핵심 사양">
+                    <span
+                      v-for="(chip, cIdx) in getPcPartSpecChips(cat.key, activeBuild.parts[cat.key])"
+                      :key="cIdx"
+                      class="pc-spec-chip"
+                    >
+                      {{ chip }}
+                    </span>
+                  </div>
 
                   <div
                     v-if="activeBuild.parts[cat.key] && !activeBuild.parts[cat.key].is_owned"
@@ -567,7 +581,7 @@
               <div class="pc-card">
                 <h3 class="pc-side-title">총 견적 합계</h3>
                 <strong class="pc-total-num num">{{ formatWon(activeBuild.total_reference_krw) }}</strong>
-                <small class="pc-ref-label">다나와 참고가 합계 · 배송비 및 판매처 조건 별도</small>
+                <small class="pc-ref-label">{{ buildPriceMetaLabel(activeBuild) }}</small>
 
                 <div class="pc-meter" :class="{ 'is-over': activeBuild.total_reference_krw > form.budgetKrw }">
                   <div :style="{ width: Math.min(100, Math.round((activeBuild.total_reference_krw / form.budgetKrw) * 100)) + '%' }"></div>
@@ -678,6 +692,16 @@
               </div>
             </aside>
           </div>
+
+          <ReviewMediaShelf
+            mode="pc"
+            :cpu-name="activeBuild.parts?.cpu?.model_name || ''"
+            :gpu-name="activeBuild.parts?.gpu?.model_name || ''"
+            :usage="form.usage"
+            :target-games="form.targetGames"
+            :display-resolution="(displayOptions.find(d => d.id === form.displayKey) || {}).resolution || ''"
+            :quiet="form.priorities.includes('quiet')"
+          />
         </div>
       </div>
 
@@ -999,6 +1023,7 @@ import PriorityRankerBar from '../components/PriorityRankerBar.vue'
 import { useHomeTheme } from '../composables/useHomeTheme'
 import { buildShoppingMallLinks } from '../utils/shopping'
 import { getPcPartFallbackSvg, getPcPartInsight, getPcPartSpecChips } from '../utils/pcPartVisuals'
+import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
 import {
   comparePcParts,
   deleteSavedPcBuild,
@@ -1342,6 +1367,40 @@ function formatWon(n) {
   return `${Number(n || 0).toLocaleString('ko-KR')}원`
 }
 
+function formatPriceDate(iso) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toISOString().slice(0, 10)
+}
+
+function isPriceExpired(refPrice) {
+  if (!refPrice?.expires_at) return false
+  const exp = new Date(refPrice.expires_at).getTime()
+  return Number.isFinite(exp) && exp < Date.now()
+}
+
+function formatPriceRefLabel(refPrice) {
+  const dateStr = formatPriceDate(refPrice?.observed_at)
+  if (!dateStr) return refPrice?.price_label || '다나와 참고가'
+  return `참고가 · ${dateStr}`
+}
+
+function buildPriceMetaLabel(build) {
+  const parts = Object.values(build?.parts || {})
+  const dates = parts
+    .map(p => p?.reference_price?.observed_at)
+    .filter(Boolean)
+    .map(v => new Date(v).getTime())
+    .filter(Number.isFinite)
+  const hasExpired = parts.some(p => isPriceExpired(p?.reference_price))
+  if (!dates.length) return '다나와 참고가 합계 · 배송비 및 판매처 조건 별도'
+  const latest = new Date(Math.max(...dates)).toISOString().slice(0, 10)
+  return hasExpired
+    ? `다나와 참고가 합계 (${latest} 직전 관측 기준) · 배송비 및 판매처 조건 별도`
+    : `다나와 참고가 합계 (${latest} 기준) · 배송비 및 판매처 조건 별도`
+}
+
 function formatManWon(n) {
   return `${Math.round(Number(n || 0) / 10000).toLocaleString('ko-KR')}만 원`
 }
@@ -1682,7 +1741,10 @@ async function runRecommend(useNaturalLanguage = false) {
             ...(form.priorityMode && form.priorityMode !== 'auto' ? { priority_mode: form.priorityMode } : {})
           }
         }
-    const res = await recommendPcBuilds(payload)
+    const [res] = await Promise.all([
+      recommendPcBuilds(payload),
+      new Promise(resolve => setTimeout(resolve, 1300))
+    ])
     result.value = res.data
     builds.value = res.data.builds || []
     selectedBuildIdx.value = 0
@@ -1702,7 +1764,7 @@ async function runRecommend(useNaturalLanguage = false) {
       }
       if (applied.hard.usage) form.usage = applied.hard.usage
       form.cpuBrand = applied.hard.cpu_brand || 'any'
-      if (Array.isArray(applied.hard.target_games) && applied.hard.target_games.length) {
+      if (Array.isArray(applied.hard.target_games)) {
         form.targetGames = [...applied.hard.target_games]
       }
       if (applied.hard.game_tier) form.gameTier = applied.hard.game_tier
@@ -2675,17 +2737,69 @@ onMounted(() => {
 }
 .pc-part-price-inline {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px 8px;
   margin-top: 5px;
 }
 .pc-part-price-inline strong {
   font-size: 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--text, #0b1324);
 }
 .pc-ref-inline {
   font-size: 10.5px;
+  white-space: nowrap;
   color: var(--mute, #64748b);
+}
+.pc-report-details {
+  padding: 12px 16px;
+}
+.pc-report-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--text, #0f172a);
+}
+.pc-report-summary::-webkit-details-marker {
+  display: none;
+}
+.pc-report-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mute, #64748b);
+  margin-left: 4px;
+}
+.pc-report-toggle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--acc2, #0284c7);
+  white-space: nowrap;
+}
+.pc-report-details[open] .pc-report-toggle {
+  opacity: 0.7;
+}
+.pc-spec-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pc-spec-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text2, #334155);
+  background: var(--fill, rgba(148, 163, 184, 0.12));
+  border: 1px solid var(--line, rgba(148, 163, 184, 0.22));
 }
 .pc-part-specs-line {
   margin: 0;

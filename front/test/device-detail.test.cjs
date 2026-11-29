@@ -5,7 +5,7 @@ function load(file,mocks={},inline=true){
  const script=file.endsWith('.vue')?compileScript(parse(source).descriptor,{id:'detail-test',inlineTemplate:inline}).content:source
  const code=transformSync(script,{configFile:false,babelrc:false,plugins:[require.resolve('@babel/plugin-transform-modules-commonjs')]}).code
  const module={exports:{}}
- new Function('require','module','exports',code)(name=>mocks[name]||(name==='../components/DeviceOptions.vue'||name==='../components/DeviceConfigurationCards.vue'?load('components/'+name.split('/').at(-1),{'../utils/deviceDetailOptions':optionHelpers,'../utils/deviceDetail':helpers,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}}):name==='../components/DeviceSpecsModal.vue'?load('components/DeviceSpecsModal.vue'):name.endsWith('/storageCapacity.js')?require(path.resolve(__dirname,'../src/utils/storageCapacity.js')):require(name)),module,module.exports)
+ new Function('require','module','exports',code)(name=>mocks[name]||(name==='../components/common/ReviewMediaShelf.vue'?{default:{render:()=>null}}:name==='../components/DeviceOptions.vue'||name==='../components/DeviceConfigurationCards.vue'?load('components/'+name.split('/').at(-1),{'../utils/deviceDetailOptions':optionHelpers,'../utils/deviceDetail':helpers,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}}):name==='../components/DeviceSpecsModal.vue'?load('components/DeviceSpecsModal.vue'):name.endsWith('/storageCapacity.js')?require(path.resolve(__dirname,'../src/utils/storageCapacity.js')):require(name)),module,module.exports)
  return module.exports
 }
 const helpers=load('utils/deviceDetail.js'),priceHelpers=load('utils/priceDisplay.js'),catalog=load('api/catalog.js')

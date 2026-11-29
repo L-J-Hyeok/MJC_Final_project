@@ -23,7 +23,12 @@
         <Transition name="fade-slide" mode="out-in">
           <div v-if="product" :key="heroSlotKey(product, i)" class="hero-product-content">
             <!-- Visual Stage (Actual matched official render, teammate reference image, or category SVG placeholder) -->
-            <div :class="['product-visual-pedestal', `pedestal-${category}`]">
+            <component
+              :is="productDetailRoute(product) ? 'router-link' : 'div'"
+              :to="productDetailRoute(product) || undefined"
+              :class="['product-visual-pedestal', `pedestal-${category}`, { 'pedestal-clickable': Boolean(productDetailRoute(product)) }]"
+              :title="productDetailRoute(product) ? `${product.model_name} 상세 페이지 보기` : undefined"
+            >
               <img
                 v-if="!failedImages[imageTrackKey(product)] && productImageUrl(product)"
                 v-show="isLoaded(imageTrackKey(product))"
@@ -78,9 +83,18 @@
               >
                 대표 이미지 · 선택한 색상과 다를 수 있음
               </span>
-            </div>
+            </component>
 
-            <h2 class="hero-model-name">{{ product.model_name }}</h2>
+            <h2 class="hero-model-name">
+              <router-link
+                v-if="productDetailRoute(product)"
+                :to="productDetailRoute(product)"
+                class="hero-model-link"
+              >
+                {{ product.model_name }}
+              </router-link>
+              <template v-else>{{ product.model_name }}</template>
+            </h2>
             <p class="hero-model-sub">
               {{ product.domestic_model_number || '모델번호 없음' }}
               <template v-if="product.storage_gb || product.specs?.storage">
@@ -429,6 +443,26 @@ function isLoaded(key) {
   if (typeof window === 'undefined') return true
   if (!key || key === 'no-image') return false
   return Boolean(loadedImages[key])
+}
+
+function productDetailRoute(product) {
+  if (!product) return null
+  const cat = props.category === 'notebook' ? 'laptop' : props.category
+  if (!['smartphone', 'tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'].includes(cat)) return null
+  const modelId = product.smartphone_id ?? product.model_id ?? null
+  if (modelId == null || !/^[1-9][0-9]{0,18}$/.test(String(modelId))) return null
+  if (cat === 'smartphone') {
+    const variantId = product.variant_id ?? product.id ?? null
+    return {
+      path: `/products/smartphone/${modelId}`,
+      query: variantId != null && /^[1-9][0-9]{0,18}$/.test(String(variantId)) ? { variant: String(variantId) } : {}
+    }
+  }
+  const skuId = product.sku_id ?? null
+  return {
+    path: `/products/${cat}/${modelId}`,
+    query: skuId != null && /^[1-9][0-9]{0,18}$/.test(String(skuId)) ? { sku: String(skuId) } : {}
+  }
 }
 
 function productImageUrl(product) {
@@ -2159,5 +2193,22 @@ const visibleCategories = computed(() => {
   .spec-headline-val {
     font-size: 15px;
   }
+}
+
+.pedestal-clickable {
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.2s ease;
+}
+.pedestal-clickable:hover {
+  transform: translateY(-2px);
+}
+.hero-model-link {
+  color: inherit;
+  text-decoration: none;
+}
+.hero-model-link:hover {
+  color: var(--acc, #0077ff);
 }
 </style>

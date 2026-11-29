@@ -465,7 +465,7 @@
               <li><router-link to="/compare">제품 스펙 비교</router-link></li>
               <li><router-link to="/profile">마이페이지 · 보유 기기</router-link></li>
               <li><router-link to="/history">추천 이력</router-link></li>
-              <li><router-link to="/pc">조립 PC · 예정</router-link></li>
+              <li><router-link to="/pc">조립 PC · PC-FIT</router-link></li>
             </ul>
           </div>
           <div>

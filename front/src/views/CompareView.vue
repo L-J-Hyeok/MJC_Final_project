@@ -157,6 +157,44 @@
           </div>
           <button type="button" class="personal-off-btn" @click="personalizedActive = false">객관 비교로 돌아가기</button>
         </div>
+
+        <!-- Personalized Comparison Report Card (placed immediately below banner when ON) -->
+        <section
+          v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
+          class="personal-report-card"
+          role="region"
+          aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+        >
+          <div class="personal-report-head">
+            <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+            <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+            <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
+          </div>
+          <template v-if="personalizedReport">
+            <div class="personal-report-grid">
+              <div class="personal-report-col">
+                <strong>성향 기준 추천 근거</strong>
+                <ul>
+                  <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
+                    {{ reason }}
+                  </li>
+                </ul>
+              </div>
+              <div class="personal-report-col">
+                <strong>보유 기기 대비 체감 차이</strong>
+                <p>{{ personalizedReport.owned_device_comparison }}</p>
+                <template v-if="personalizedReport.tradeoffs?.length">
+                  <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
+                  <ul>
+                    <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                      {{ tr }}
+                    </li>
+                  </ul>
+                </template>
+              </div>
+            </div>
+          </template>
+        </section>
       </div>
 
       <!-- Skeleton Loading Indicator (Zero Layout Shift) -->
@@ -189,44 +227,6 @@
         @remove="removeSlot"
         @select-variant="onSelectVariant"
       />
-
-      <!-- Personalized Comparison Report Card -->
-      <section
-        v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
-        class="personal-report-card"
-        role="region"
-        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
-      >
-        <div class="personal-report-head">
-          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
-          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
-          <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
-        </div>
-        <template v-if="personalizedReport">
-          <div class="personal-report-grid">
-            <div class="personal-report-col">
-              <strong>성향 기준 추천 근거</strong>
-              <ul>
-                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
-                  {{ reason }}
-                </li>
-              </ul>
-            </div>
-            <div class="personal-report-col">
-              <strong>보유 기기 대비 체감 차이</strong>
-              <p>{{ personalizedReport.owned_device_comparison }}</p>
-              <template v-if="personalizedReport.tradeoffs?.length">
-                <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
-                <ul>
-                  <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
-                    {{ tr }}
-                  </li>
-                </ul>
-              </template>
-            </div>
-          </div>
-        </template>
-      </section>
 
       <!-- Comparison Footnotes & Policy Notices -->
       <div class="compare-notes">
