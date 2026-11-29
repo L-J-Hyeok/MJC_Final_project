@@ -4,7 +4,36 @@
 const catalog = require('./smartphone-catalog');
 const catalogEngine = require('./catalog-recommendation-engine');
 const nlParser = require('./nl-parser');
+const { normalizeNaturalLanguage } = require('./nl-normalizer');
 const { isPlainObject } = require('./scoring-utils');
+
+// Hard-Filter Grounding Gate: blocks Gemini from hallucinating hard constraints absent from user text.
+const GROUNDING_PATTERNS = Object.freeze({
+  budget: /\d|만\s*원|만원|백만|천만|십만|억|예산|가격/i,
+  storage: /\d+\s*(?:GB|TB|기가|테라)|저장\s*용량|용량|\bSSD\b|스토리지/i,
+  ram: /\d+\s*(?:GB|기가)|램|\bRAM\b|메모리/i,
+  weight: /\d+(?:\.\d+)?\s*(?:g|kg|그램|킬로|키로)/i,
+  refresh: /\d+\s*(?:Hz|헤르츠)|주사율|고주사율|프레임/i,
+  pen: /펜|필기|드로잉|그림|노트|스타일러스|S펜|펜슬/i,
+  keyboard: /키보드|타이핑/i,
+  anc: /노이즈\s*캔슬링|노캔|\bANC\b|소음\s*차단|지하철|비행기|출퇴근/i,
+  cellular: /셀룰러|\bLTE\b|\b5G\b|유심|eSIM|개통|통신사|데이터\s*함께|단독\s*통화/i,
+  water: /방수|방진|IP[0-9X]{2}|수영|우천|물가|샤워|캠핑|야외|운동|땀/i,
+  gps: /\bGPS\b|러닝|달리기|등산|자전거|라이딩|운동|경로|마라톤/i,
+  dgpu: /외장\s*그래픽|외장\s*GPU|\bGPU\b|\bRTX\b|\bGTX\b|지포스|라데온|Radeon|3D|렌더링|게임|게이밍|배그|사펑|몬헌|발로|오버워치|로아|\bAI\b|딥러닝|CUDA/i,
+  five_g: /\b5G\b|파이브지/i,
+  wireless: /무선\s*충전|맥세이프|MagSafe|\bQi\b/i
+});
+
+function hasGroundingEvidence(sourceText, kind) {
+  const raw = typeof sourceText === 'string' ? sourceText.trim() : '';
+  if (!raw) return true; // Unit tests without sourceText preserve direct schema testing
+  const rx = GROUNDING_PATTERNS[kind];
+  if (!rx) return true;
+  if (rx.test(raw)) return true;
+  const norm = normalizeNaturalLanguage(raw);
+  return rx.test(norm.normalizedText || '');
+}
 
 const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
 const SPENDING_STYLES = ['value', 'balanced', 'premium'];
@@ -56,7 +85,7 @@ const ALLOWED_EVIDENCE_FIELDS = [
 ];
 
 function validateAnalysisInput(body) {
-  catalog.object(body, ['purpose', 'text', 'category']);
+  catalog.object(body, ['purpose', 'text', 'category', 'previous_draft']);
   if (!['profile', 'purchase'].includes(body.purpose)) {
     throw catalog.fail('INVALID_INPUT', 422);
   }
@@ -70,7 +99,19 @@ function validateAnalysisInput(body) {
     }
     category = body.category.trim().toLowerCase();
   }
-  return { purpose: body.purpose, text: body.text.trim(), ...(category ? { category } : {}) };
+  let previous_draft;
+  if (body.previous_draft !== undefined && body.previous_draft !== null) {
+    if (body.purpose !== 'purchase' || !isPlainObject(body.previous_draft) || JSON.stringify(body.previous_draft).length > 8192) {
+      throw catalog.fail('INVALID_INPUT', 422);
+    }
+    previous_draft = body.previous_draft;
+  }
+  return {
+    purpose: body.purpose,
+    text: body.text.trim(),
+    ...(category ? { category } : {}),
+    ...(previous_draft ? { previous_draft } : {})
+  };
 }
 
 function cleanStringArray(arr, maxItems = 10, maxLen = 300) {
@@ -134,10 +175,23 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     if (!isPlainObject(rawCommon) || !isPlainObject(rawPhone)) {
       throw catalog.fail('AI_INVALID_RESULT', 502);
     }
+    const profileCanonical = sourceText
+      ? nlParser.extractCanonicalConstraints(sourceText, 'smartphone', 'profile')
+      : { hard: {}, soft: {} };
+
     const common = {};
     const usages = (cleanEnumArray(rawCommon.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
-    if (usages.length) common.usages = usages;
-    const spending = cleanOptionalEnum(rawCommon.spending_style, SPENDING_STYLES);
+    if (!usages.length && Array.isArray(profileCanonical.hard?.usages)) {
+      for (const u of profileCanonical.hard.usages) {
+        if (USAGES.includes(u) && !neg.negatedUsages.has(u) && !usages.includes(u)) usages.push(u);
+      }
+    }
+    if (usages.length) common.usages = usages.slice(0, 6);
+
+    const spending = cleanOptionalEnum(rawCommon.spending_style, SPENDING_STYLES)
+      || (profileCanonical.soft?.spending_intent && SPENDING_STYLES.includes(profileCanonical.soft.spending_intent)
+        ? profileCanonical.soft.spending_intent
+        : undefined);
     if (spending) common.spending_style = spending;
     const mobility = cleanOptionalEnum(rawCommon.mobility, MOBILITIES) || (neg.dislikesHeavy ? 'high' : undefined);
     if (mobility) common.mobility = mobility;
@@ -145,7 +199,10 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     if (ecosystem) common.ecosystem = ecosystem;
 
     const smartphone = {};
-    const prefBrands = (cleanEnumArray(rawPhone.preferred_brands, BRANDS, 2) || []).filter(b => !neg.negatedBrands.has(b));
+    let prefBrands = (cleanEnumArray(rawPhone.preferred_brands, BRANDS, 2) || []).filter(b => !neg.negatedBrands.has(b));
+    if (!prefBrands.length && Array.isArray(profileCanonical.soft?.preferred_brands)) {
+      prefBrands = profileCanonical.soft.preferred_brands.filter(b => BRANDS.includes(b) && !neg.negatedBrands.has(b)).slice(0, 2);
+    }
     if (prefBrands.length) smartphone.preferred_brands = prefBrands;
     const priorities = cleanEnumArray(rawPhone.priorities, PRIORITIES, 3) || [];
     if (neg.dislikesHeavy && !priorities.includes('portability')) priorities.unshift('portability');
@@ -176,243 +233,63 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   const detectedCategory = requestedCategory
     || (draftCategoryRaw && catalogEngine.COMMON_CATEGORIES.includes(draftCategoryRaw) ? draftCategoryRaw : null)
     || catalogEngine.detectCategoryFromText(sourceText);
-
-  if (catalogEngine.COMMON_CATEGORIES.includes(detectedCategory)) {
-    const hard = {};
-    const unsupported = cleanStringArray(rawHard.unsupported_requirements ?? [], 10, 200);
-    if (sourceText) {
-      const detectedUnsup = nlParser.detectUnsupportedRequirements(sourceText, detectedCategory);
-      for (const req of detectedUnsup) {
-        if (!unsupported.includes(req)) unsupported.push(req);
-      }
-    }
-    const explicitLimit = /필수|반드시|무조건|절대|이하|미만|이상|초과|아니면|만\s*(가능|원해|추천)/;
-    const optionalPortability = /가볍|작은|작고|휴대성|가벼/;
-    const supportedEarbudsCodecRx = /\b(?:LDAC|aptX|SSC|LC3)\b|고음질|오디오\s*코덱|블루투스\s*코덱|무손실/i;
-    const requirements = unsupported.filter(condition =>
-      !(detectedCategory === 'earbuds' && supportedEarbudsCodecRx.test(condition)) &&
-      !(optionalPortability.test(condition) && !explicitLimit.test(condition) &&
-        !/(?:가볍|작은|작고|휴대성|가벼).{0,18}(?:필수|반드시|무조건|조건|이어야)|(?:반드시|무조건).{0,18}(?:가볍|작은|작고|휴대성|가벼)/.test(sourceText || '')));
-    if (requirements.length) hard.unsupported_requirements = [...new Set(requirements)].slice(0, 10);
-
-    const rawBudget = cleanOptionalInt(rawHard.budget_max_krw, 1, 20000000);
-    const budget = rawBudget !== undefined && (rawBudget + 1) % 10000 === 0 && rawBudget < 20000000 ? rawBudget + 1 : rawBudget;
-    const rawMinBudget = cleanOptionalInt(rawHard.budget_min_krw, 1, 20000000);
-    const text = sourceText || '';
-    const parsedRange = text ? nlParser.parseBudgetRangeKrw(text) : { minKrw: null, maxKrw: null };
-    const parsedMin = parsedRange.minKrw !== null && parsedRange.minKrw >= 1 && parsedRange.minKrw <= 20000000 ? parsedRange.minKrw : undefined;
-    const parsedMax = parsedRange.maxKrw !== null && parsedRange.maxKrw >= 1 && parsedRange.maxKrw <= 20000000 ? parsedRange.maxKrw : undefined;
-    const explicitlyUnlimited = /(?:가격|예산)(?:은|이|에)?\s*(?:상관\s*없|관계\s*없|제한(?:이|은)?\s*없|무제한)/.test(text);
-    if (explicitlyUnlimited && !/\d[\d,.]*\s*(?:만\s*원|원)/.test(text)) hard.budget_unlimited = true;
-    else if (parsedMax !== undefined && (parsedMin !== undefined || budget === undefined)) hard.budget_max_krw = parsedMax;
-    else if (budget !== undefined) hard.budget_max_krw = budget;
-    const resolvedMin = parsedMin !== undefined ? parsedMin : rawMinBudget;
-    if (resolvedMin !== undefined && (hard.budget_max_krw === undefined || resolvedMin <= hard.budget_max_krw)) {
-      hard.budget_min_krw = resolvedMin;
-    }
-
-    const persona = sourceText
-      ? nlParser.detectImplicitPersonaScenarios(sourceText, detectedCategory, neg)
-      : { inferredUsages: [], fallbackUsages: [], inferredPriorities: [], inferredFlags: {} };
-
-    const usages = (cleanEnumArray(rawHard.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
-    for (const u of persona.inferredUsages) {
-      if (!usages.includes(u)) usages.push(u);
-    }
-    if (usages.length === 0) {
-      for (const fu of persona.fallbackUsages) {
-        if (!usages.includes(fu)) usages.push(fu);
-      }
-    }
-    if (usages.length) hard.usages = usages.slice(0, 6);
-
-    const normalizedAllowedBrands = Array.isArray(rawHard.allowed_brands)
-      ? rawHard.allowed_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b)
-      : rawHard.allowed_brands;
-    const allowedBrands = (cleanEnumArray(normalizedAllowedBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []).filter(b => !neg.negatedBrands.has(b));
-    if (allowedBrands.length) hard.allowed_brands = allowedBrands;
-
-    const normalizedExcludedBrands = Array.isArray(rawHard.excluded_brands)
-      ? rawHard.excluded_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b)
-      : rawHard.excluded_brands;
-    const excludedBrands = [
-      ...new Set([
-        ...(cleanEnumArray(normalizedExcludedBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []),
-        ...[...neg.negatedBrands].filter(b => catalogEngine.COMMON_BRANDS.includes(b))
-      ])
-    ].filter(b => !allowedBrands.includes(b));
-    if (excludedBrands.length) hard.excluded_brands = excludedBrands;
-
-    const reqOs = cleanOptionalEnum(
-      typeof rawHard.required_os === 'string' ? rawHard.required_os.trim().toLowerCase() : rawHard.required_os,
-      COMMON_OS_VALUES
-    );
-    if (reqOs !== undefined && !neg.negatedOs.has(reqOs)) hard.required_os = reqOs;
-
-    const compatOs = cleanOptionalEnum(
-      typeof rawHard.compatible_os === 'string' ? rawHard.compatible_os.trim().toLowerCase() : rawHard.compatible_os,
-      OS_VALUES
-    );
-    if (compatOs !== undefined) hard.compatible_os = compatOs;
-    else if (detectedCategory === 'smartwatch' && sourceText) {
-      if (!neg.negatedOs.has('ios') && !neg.negatedBrands.has('apple') && /아이폰|iOS|아이오에스|애플\s*(?:폰|생태계)/i.test(sourceText)) {
-        hard.compatible_os = 'ios';
-      } else if (!neg.negatedOs.has('android') && !neg.negatedBrands.has('samsung') && /갤럭시\s*(?:[SZA]\d*|폰|스마트폰|쓰|사용|유저)|안드로이드|\bandroid\b/i.test(sourceText)) {
-        hard.compatible_os = 'android';
-      }
-    }
-
-    const minStorage = cleanOptionalInt(rawHard.min_storage_gb, 1, 8192);
-    if (minStorage !== undefined) hard.min_storage_gb = minStorage;
-    const minRam = cleanOptionalInt(rawHard.min_ram_gb, 1, 512);
-    if (minRam !== undefined) hard.min_ram_gb = minRam;
-
-    const maxWeight = cleanOptionalInt(rawHard.max_weight_g, 1, 10000);
-    const statedWeightG = Array.from(text.matchAll(/(\d{1,4})\s*(?:g|그램)\s*(?:이하|미만)/gi), match => Number(match[1]))
-      .filter(weight => weight >= 1 && weight <= 10000);
-    const statedWeightKg = Array.from(text.matchAll(/(\d+(?:\.\d+)?)\s*kg\s*(?:이하|미만)/gi), match => Math.round(Number(match[1]) * 1000))
-      .filter(weight => weight >= 100 && weight <= 10000);
-    const allWeights = [...statedWeightG, ...statedWeightKg];
-    if (allWeights.length || maxWeight !== undefined) {
-      hard.max_weight_g = Math.min(maxWeight ?? 10000, ...allWeights);
-    }
-
-    const minRefresh = cleanOptionalInt(rawHard.min_refresh_hz, 1, 1000);
-    if (minRefresh !== undefined) hard.min_refresh_hz = minRefresh;
-
-    const reqPen = cleanOptionalBool(rawHard.require_pen);
-    if (reqPen !== undefined) hard.require_pen = reqPen;
-    else if (persona.inferredFlags.require_pen) hard.require_pen = true;
-    const reqKeyboard = cleanOptionalBool(rawHard.require_keyboard);
-    if (reqKeyboard !== undefined) hard.require_keyboard = reqKeyboard;
-    const reqAnc = cleanOptionalBool(rawHard.require_anc);
-    if (reqAnc !== undefined) hard.require_anc = reqAnc;
-    else if (persona.inferredFlags.require_anc) hard.require_anc = true;
-    const reqCellular = cleanOptionalBool(rawHard.require_cellular ?? rawHard.require_5g);
-    if (reqCellular !== undefined) hard.require_cellular = reqCellular;
-    const reqWater = cleanOptionalBool(rawHard.require_water_resistance);
-    if (reqWater !== undefined) hard.require_water_resistance = reqWater;
-    else if (persona.inferredFlags.require_water_resistance) hard.require_water_resistance = true;
-    const reqGps = cleanOptionalBool(rawHard.require_gps);
-    if (reqGps !== undefined) hard.require_gps = reqGps;
-    else if (persona.inferredFlags.require_gps) hard.require_gps = true;
-    const reqDgpu = cleanOptionalBool(rawHard.require_discrete_gpu);
-    if (reqDgpu !== undefined) hard.require_discrete_gpu = reqDgpu;
-    const reqWireless = cleanOptionalBool(rawHard.require_wireless_charging);
-    if (reqWireless !== undefined) hard.require_wireless_charging = reqWireless;
-
-    const soft = {};
-    const normalizedPrefBrands = Array.isArray(rawSoft.preferred_brands)
-      ? rawSoft.preferred_brands.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b)
-      : rawSoft.preferred_brands;
-    const prefBrands = (cleanEnumArray(normalizedPrefBrands, catalogEngine.COMMON_BRANDS, catalogEngine.COMMON_BRANDS.length) || []).filter(b => !neg.negatedBrands.has(b));
-    if (prefBrands.length) soft.preferred_brands = prefBrands;
-
-    const priorities = cleanEnumArray(rawSoft.priorities, PRIORITIES, 5) || [];
-    for (const p of (text ? nlParser.extractOrderedPriorities(text, detectedCategory, neg) : [])) {
-      if (!priorities.includes(p)) priorities.push(p);
-    }
-    if ((optionalPortability.test(text) || neg.dislikesHeavy) && !priorities.includes('portability')) priorities.unshift('portability');
-    for (const p of persona.inferredPriorities) {
-      if (!priorities.includes(p)) priorities.push(p);
-    }
-    if (priorities.length) soft.priorities = priorities.slice(0, 5);
-
-    const prefOs = cleanOptionalEnum(
-      typeof rawSoft.preferred_os === 'string' ? rawSoft.preferred_os.trim().toLowerCase() : rawSoft.preferred_os,
-      COMMON_OS_VALUES
-    );
-    if (prefOs !== undefined && !neg.negatedOs.has(prefOs)) soft.preferred_os = prefOs;
-    const focus = cleanOptionalEnum(rawSoft.value_focus, ['performance', 'camera']);
-    const spendIntent = cleanOptionalEnum(rawSoft.spending_intent, ['budget_saver', 'value', 'balanced', 'premium'])
-      || (sourceText ? nlParser.detectSpendingIntent(sourceText) : undefined)
-      || undefined;
-    if (spendIntent) {
-      soft.spending_intent = spendIntent;
-    }
-    const blocksValueFocus = spendIntent === 'budget_saver' || spendIntent === 'premium';
-    if (focus !== undefined && !blocksValueFocus && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
-      soft.value_focus = focus;
-    }
-    if (!neg.negatedUsages.has('gaming')) {
-      const extractedGames = sourceText ? nlParser.extractTargetGames(sourceText, detectedCategory) : { target_games: [], game_tier: null };
-      const rawGames = Array.isArray(rawSoft.target_games)
-        ? rawSoft.target_games.map(s => (typeof s === 'string' ? s.trim().toLowerCase() : '')).filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))
-        : [];
-      const mergedGames = [...new Set([...rawGames, ...extractedGames.target_games])].slice(0, 5);
-      if (mergedGames.length) {
-        soft.target_games = mergedGames;
-        const gTier = cleanOptionalEnum(rawSoft.game_tier, ['minimum', 'recommended', 'high', 'ultra']) || extractedGames.game_tier;
-        if (gTier) soft.game_tier = gTier;
-      }
-    }
-
-    const rawUpgrade = aiOutput.draft.upgrade;
-    let upgrade;
-    if (rawUpgrade != null) {
-      if (!isPlainObject(rawUpgrade)) throw catalog.fail('AI_INVALID_RESULT', 502);
-      const allowedPainPoints = ['battery', 'camera', 'performance', 'portability', 'display', 'storage', 'ram', 'gpu', 'pen', 'keyboard', 'anc', 'codec', 'multipoint', 'water_resistance', 'gps', 'cellular', 'power', 'multipairing', 'os_ecosystem', 'price'];
-      const replacement_intent = cleanOptionalEnum(rawUpgrade.replacement_intent, ['low_or_keep_if_okay', 'moderate', 'high']);
-      const pain_points = cleanEnumArray(rawUpgrade.pain_points, allowedPainPoints, 8);
-      const reason = rawUpgrade.reason == null ? null : cleanStringArray([rawUpgrade.reason], 1, 300)[0];
-      upgrade = { replacement_intent, pain_points, reason };
-    }
-
-    const { conflictUncertainties, conflictQuestions } = nlParser.detectLogicalConflicts({
-      category: detectedCategory,
-      hard,
-      soft
-    });
-    for (const u of conflictUncertainties) {
-      if (!uncertainties.includes(u) && uncertainties.length < 10) uncertainties.push(u);
-    }
-    for (const q of conflictQuestions) {
-      if (!questions.includes(q) && questions.length < 10) questions.push(q);
-    }
-
-    return {
-      draft: { category: detectedCategory, hard, soft, ...(upgrade ? { upgrade } : {}) },
-      questions,
-      uncertainties
-    };
-  }
+  const isCommon = catalogEngine.COMMON_CATEGORIES.includes(detectedCategory);
+  const activeCategory = isCommon ? detectedCategory : 'smartphone';
+  const maxBudgetCap = isCommon ? 20000000 : 10000000;
+  const maxStorageCap = isCommon ? 8192 : 4096;
+  const maxWeightCap = isCommon ? 10000 : 2000;
+  const maxPrioCount = isCommon ? 5 : 3;
+  const allowedBrandsList = isCommon ? catalogEngine.COMMON_BRANDS : BRANDS;
+  const allowedOsList = isCommon ? COMMON_OS_VALUES : OS_VALUES;
 
   const hard = {};
   const unsupported = cleanStringArray(rawHard.unsupported_requirements ?? [], 10, 200);
-  if (catalog.requiresFlagship(sourceText) && !unsupported.some(catalog.requiresFlagship)) {
+  if (!isCommon && catalog.requiresFlagship(sourceText) && !unsupported.some(catalog.requiresFlagship)) {
     unsupported.unshift('플래그십 필수');
   }
   if (sourceText) {
-    const detectedUnsup = nlParser.detectUnsupportedRequirements(sourceText, 'smartphone');
+    const detectedUnsup = nlParser.detectUnsupportedRequirements(sourceText, activeCategory);
     for (const req of detectedUnsup) {
       if (!unsupported.includes(req)) unsupported.push(req);
     }
   }
   const explicitLimit = /필수|반드시|무조건|절대|이하|미만|이상|초과|아니면|만\s*(가능|원해|추천)/;
   const optionalPortability = /가볍|작은|작고|휴대성|가벼/;
+  const supportedFineSpecRx = /\b(?:LDAC|aptX|SSC|LC3|HDMI|Thunderbolt|썬더볼트|TB[45]|USB-?A|RTX\s*\d{4}|IP[0-9X]{2}|(?:5|10)\s*ATM|WR\s*(?:50|100))\b|고음질|오디오\s*코덱|블루투스\s*코덱|무손실|멀티\s*포인트|동시\s*연결|주변\s*소리|외부\s*소리|트랜스패런시|앰비언트|멀티\s*페어링|스테레오\s*연결|PartyBoost|\d+(?:\.\d+)?\s*(?:인치|형|mAh|Wh|와트시|시간|W|와트)|\b(?:3[89]|4[0-9])\s*(?:mm|밀리)|(?:고속|초고속|유선)\s*충전|202[4-7]\s*년\s*(?:이후|출시|신형|모델)/i;
   const requirements = unsupported.filter(condition =>
+    !supportedFineSpecRx.test(condition) &&
     !(optionalPortability.test(condition) && !explicitLimit.test(condition) &&
       !/(?:가볍|작은|작고|휴대성|가벼).{0,18}(?:필수|반드시|무조건|조건|이어야)|(?:반드시|무조건).{0,18}(?:가볍|작은|작고|휴대성|가벼)/.test(sourceText || '')));
   if (requirements.length) hard.unsupported_requirements = [...new Set(requirements)].slice(0, 10);
-  const rawBudget = cleanOptionalInt(rawHard.budget_max_krw, 1, 10000000);
-  const budget = rawBudget !== undefined && (rawBudget + 1) % 10000 === 0 && rawBudget < 10000000 ? rawBudget + 1 : rawBudget;
-  const rawMinBudget = cleanOptionalInt(rawHard.budget_min_krw, 1, 10000000);
+
+  const rawBudget = cleanOptionalInt(rawHard.budget_max_krw, 1, maxBudgetCap);
+  const budget = rawBudget !== undefined && (rawBudget + 1) % 10000 === 0 && rawBudget < maxBudgetCap ? rawBudget + 1 : rawBudget;
+  const rawMinBudget = cleanOptionalInt(rawHard.budget_min_krw, 1, maxBudgetCap);
   const text = sourceText || '';
   const parsedRange = text ? nlParser.parseBudgetRangeKrw(text) : { minKrw: null, maxKrw: null };
-  const parsedMin = parsedRange.minKrw !== null && parsedRange.minKrw >= 1 && parsedRange.minKrw <= 10000000 ? parsedRange.minKrw : undefined;
-  const parsedMax = parsedRange.maxKrw !== null && parsedRange.maxKrw >= 1 && parsedRange.maxKrw <= 10000000 ? parsedRange.maxKrw : undefined;
-  const explicitlyUnlimited = /(?:가격|예산)(?:은|이|에)?\s*(?:상관\s*없|관계\s*없|제한(?:이|은)?\s*없|무제한)/.test(text);
+  const parsedMin = parsedRange.minKrw !== null && parsedRange.minKrw >= 1 && parsedRange.minKrw <= maxBudgetCap ? parsedRange.minKrw : undefined;
+  const parsedMax = parsedRange.maxKrw !== null && parsedRange.maxKrw >= 1 && parsedRange.maxKrw <= maxBudgetCap ? parsedRange.maxKrw : undefined;
+  const explicitlyUnlimited = nlParser.EXPLICIT_UNLIMITED_BUDGET_REGEX.test(text);
+  const hasBudgetEvidence = hasGroundingEvidence(text, 'budget') || aiOutput.draft.upgrade != null;
   if (explicitlyUnlimited && !/\d[\d,.]*\s*(?:만\s*원|원)/.test(text)) hard.budget_unlimited = true;
-  else if (parsedMax !== undefined && (parsedMin !== undefined || budget === undefined)) hard.budget_max_krw = parsedMax;
-  else if (budget !== undefined) hard.budget_max_krw = budget;
-  const resolvedMin = parsedMin !== undefined ? parsedMin : rawMinBudget;
+  else if (parsedMax !== undefined) hard.budget_max_krw = parsedMax;
+  else if (budget !== undefined && hasBudgetEvidence) hard.budget_max_krw = budget;
+  const resolvedMin = parsedMin !== undefined ? parsedMin : (hasBudgetEvidence ? rawMinBudget : undefined);
   if (resolvedMin !== undefined && (hard.budget_max_krw === undefined || resolvedMin <= hard.budget_max_krw)) {
     hard.budget_min_krw = resolvedMin;
   }
+
   const persona = sourceText
-    ? nlParser.detectImplicitPersonaScenarios(sourceText, 'smartphone', neg)
+    ? nlParser.detectImplicitPersonaScenarios(sourceText, activeCategory, neg)
     : { inferredUsages: [], fallbackUsages: [], inferredPriorities: [], inferredFlags: {} };
+  const canonical = sourceText
+    ? nlParser.extractCanonicalConstraints(sourceText, activeCategory, 'purchase')
+    : { hard: {}, soft: {} };
+
   const usages = (cleanEnumArray(rawHard.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
+  for (const u of (canonical.hard.usages || [])) {
+    if (!usages.includes(u)) usages.push(u);
+  }
   for (const u of persona.inferredUsages) {
     if (!usages.includes(u)) usages.push(u);
   }
@@ -422,57 +299,200 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     }
   }
   if (usages.length) hard.usages = usages.slice(0, 6);
-  let allowedBrands = (cleanEnumArray(rawHard.allowed_brands, BRANDS, 2) || []).filter(b => !neg.negatedBrands.has(b));
-  if (!allowedBrands.length && neg.negatedBrands.has('apple') && !neg.negatedBrands.has('samsung')) allowedBrands = ['samsung'];
-  else if (!allowedBrands.length && neg.negatedBrands.has('samsung') && !neg.negatedBrands.has('apple')) allowedBrands = ['apple'];
+
+  const normBrandArr = arr => Array.isArray(arr) ? arr.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b) : arr;
+  let allowedBrands = (cleanEnumArray(normBrandArr(rawHard.allowed_brands), allowedBrandsList, allowedBrandsList.length) || [])
+    .filter(b => !neg.negatedBrands.has(b));
+  const demotedSoftBrands = [];
+  if (sourceText && allowedBrands.length && !(canonical.hard.allowed_brands || []).length && neg.negatedBrands.size === 0) {
+    // Gemini placed soft brand mention into hard.allowed_brands -> demote to soft.preferred_brands
+    for (const b of allowedBrands) {
+      if ((canonical.soft.preferred_brands || []).includes(b)) demotedSoftBrands.push(b);
+    }
+    if (demotedSoftBrands.length === allowedBrands.length) allowedBrands = [];
+  }
+  if (!allowedBrands.length && Array.isArray(canonical.hard.allowed_brands)) {
+    allowedBrands = canonical.hard.allowed_brands.filter(b => allowedBrandsList.includes(b));
+  }
+  if (!isCommon && !allowedBrands.length) {
+    if (neg.negatedBrands.has('apple') && !neg.negatedBrands.has('samsung')) allowedBrands = ['samsung'];
+    else if (neg.negatedBrands.has('samsung') && !neg.negatedBrands.has('apple')) allowedBrands = ['apple'];
+  }
   if (allowedBrands.length) hard.allowed_brands = allowedBrands;
-  let reqOs = cleanOptionalEnum(rawHard.required_os, OS_VALUES);
+
+  if (isCommon) {
+    const excludedBrands = [
+      ...new Set([
+        ...(cleanEnumArray(normBrandArr(rawHard.excluded_brands), allowedBrandsList, allowedBrandsList.length) || []),
+        ...[...neg.negatedBrands].filter(b => allowedBrandsList.includes(b))
+      ])
+    ].filter(b => !allowedBrands.includes(b));
+    if (excludedBrands.length) hard.excluded_brands = excludedBrands;
+  }
+
+  const rawReqOsNorm = typeof rawHard.required_os === 'string' ? rawHard.required_os.trim().toLowerCase() : rawHard.required_os;
+  let reqOs = cleanOptionalEnum(rawReqOsNorm, allowedOsList) ?? canonical.hard.required_os ?? undefined;
+  let demotedPrefOs;
   if (reqOs && neg.negatedOs.has(reqOs)) reqOs = undefined;
-  if (!reqOs && neg.negatedOs.has('ios') && !neg.negatedOs.has('android')) reqOs = 'android';
-  else if (!reqOs && neg.negatedOs.has('android') && !neg.negatedOs.has('ios')) reqOs = 'ios';
-  if (reqOs !== undefined) hard.required_os = reqOs;
-  const minStorage = cleanOptionalInt(rawHard.min_storage_gb, 1, 4096);
+  if (sourceText && reqOs && !canonical.hard.required_os && neg.negatedOs.size === 0 && neg.negatedBrands.size === 0 && canonical.soft.preferred_os === reqOs) {
+    demotedPrefOs = reqOs;
+    reqOs = undefined;
+  }
+  if (!isCommon && !reqOs) {
+    if (neg.negatedOs.has('ios') && !neg.negatedOs.has('android')) reqOs = 'android';
+    else if (neg.negatedOs.has('android') && !neg.negatedOs.has('ios')) reqOs = 'ios';
+  }
+  if (reqOs !== undefined && reqOs !== null) hard.required_os = reqOs;
+
+  if (isCommon) {
+    const rawCompatNorm = typeof rawHard.compatible_os === 'string' ? rawHard.compatible_os.trim().toLowerCase() : rawHard.compatible_os;
+    const compatOs = cleanOptionalEnum(rawCompatNorm, OS_VALUES) ?? canonical.hard.compatible_os;
+    if (compatOs !== undefined && compatOs !== null) hard.compatible_os = compatOs;
+  }
+
+  const parsedStorage = text ? (nlParser.parseStorageGb(text) ?? undefined) : undefined;
+  const rawMinStorage = cleanOptionalInt(rawHard.min_storage_gb, 1, maxStorageCap);
+  const minStorage = parsedStorage ?? (hasGroundingEvidence(text, 'storage') ? rawMinStorage : undefined);
   if (minStorage !== undefined) hard.min_storage_gb = minStorage;
-  const maxWeight = cleanOptionalInt(rawHard.max_weight_g, 1, 2000);
-  const statedWeight = Array.from(text.matchAll(/(\d{1,4})\s*(?:g|그램)\s*(?:이하|미만)/gi), match => Number(match[1]))
-    .filter(weight => weight >= 1 && weight <= 2000);
-  if (statedWeight.length || maxWeight !== undefined) hard.max_weight_g = Math.min(maxWeight ?? 2000, ...statedWeight);
-  const minRefresh = cleanOptionalInt(rawHard.min_refresh_hz, 1, 1000);
+
+  const parsedRam = text ? (nlParser.parseRamGb(text) ?? undefined) : undefined;
+  const rawMinRam = cleanOptionalInt(rawHard.min_ram_gb, 1, 512);
+  const minRam = parsedRam ?? (hasGroundingEvidence(text, 'ram') ? rawMinRam : undefined);
+  if (minRam !== undefined) hard.min_ram_gb = minRam;
+
+  // Deterministic fine-grained compound hard constraints from canonical parser
+  const fineNumberKeys = [
+    'min_screen_inches',
+    'max_screen_inches',
+    'min_battery_mah',
+    'min_battery_wh',
+    'min_battery_hours',
+    'min_wired_charging_w',
+    'min_power_w',
+    'min_water_resistance_rank',
+    'min_gpu_tier',
+    'min_case_size_mm',
+    'max_case_size_mm',
+    'min_release_year'
+  ];
+  for (const fk of fineNumberKeys) {
+    if (canonical.hard[fk] !== undefined && canonical.hard[fk] !== null) {
+      hard[fk] = canonical.hard[fk];
+    }
+  }
+  for (const ak of ['required_codecs', 'required_ports']) {
+    if (Array.isArray(canonical.hard[ak]) && canonical.hard[ak].length > 0) {
+      hard[ak] = [...canonical.hard[ak]];
+    }
+  }
+  for (const bk of ['require_multipoint', 'require_transparency_mode', 'require_multipairing']) {
+    if (canonical.hard[bk] === true) {
+      hard[bk] = true;
+    }
+  }
+
+  const rawMaxWeight = cleanOptionalInt(rawHard.max_weight_g, 1, maxWeightCap);
+  const maxWeight = hasGroundingEvidence(text, 'weight') ? rawMaxWeight : undefined;
+  const statedWeightG = Array.from(text.matchAll(/(\d{1,4})\s*(?:g|그램)\s*(?:이하|미만|안쪽|안짝|내외|언더|밑으로|넘지\s*않|안\s*넘)/gi), m => Number(m[1]))
+    .filter(w => w >= 1 && w <= maxWeightCap);
+  const statedWeightKg = isCommon
+    ? Array.from(text.matchAll(/(\d+(?:\.\d+)?)\s*(?:kg|킬로그램|킬로|키로)\s*(?:이하|미만|안쪽|안짝|내외|언더|밑으로|넘지\s*않|안\s*넘)/gi), m => Math.round(Number(m[1]) * 1000))
+      .filter(w => w >= 100 && w <= maxWeightCap)
+    : [];
+  const parsedMaxWeight = isCommon && text ? (nlParser.parseMaxWeightG(text) ?? undefined) : undefined;
+  const allWeights = [...statedWeightG, ...statedWeightKg, ...(parsedMaxWeight !== undefined ? [parsedMaxWeight] : [])];
+  if (allWeights.length || maxWeight !== undefined) {
+    hard.max_weight_g = Math.min(maxWeight ?? maxWeightCap, ...allWeights);
+  }
+
+  const parsedRefresh = text ? (nlParser.parseMinRefreshHz(text) ?? undefined) : undefined;
+  const rawMinRefresh = cleanOptionalInt(rawHard.min_refresh_hz, 1, 1000);
+  const minRefresh = parsedRefresh ?? (hasGroundingEvidence(text, 'refresh') ? rawMinRefresh : undefined);
   if (minRefresh !== undefined) hard.min_refresh_hz = minRefresh;
-  const req5g = cleanOptionalBool(rawHard.require_5g);
-  if (req5g !== undefined) hard.require_5g = req5g;
-  const reqWireless = cleanOptionalBool(rawHard.require_wireless_charging);
-  if (reqWireless !== undefined) hard.require_wireless_charging = reqWireless;
-  const excludeFoldable = cleanOptionalBool(rawHard.exclude_foldable);
-  if (excludeFoldable === true || neg.excludesFoldable) hard.exclude_foldable = true;
+
+  const resolveGroundedBool = (rawVal, canonicalVal, personaVal, groundingKey) => {
+    const cleaned = cleanOptionalBool(rawVal);
+    if (cleaned === true && (canonicalVal || personaVal || hasGroundingEvidence(text, groundingKey))) return true;
+    if (cleaned === false) return false;
+    if (canonicalVal || personaVal) return true;
+    return undefined;
+  };
+
+  if (isCommon) {
+    const flags = [
+      ['require_pen', rawHard.require_pen, canonical.hard.require_pen, persona.inferredFlags.require_pen, 'pen'],
+      ['require_keyboard', rawHard.require_keyboard, canonical.hard.require_keyboard, false, 'keyboard'],
+      ['require_anc', rawHard.require_anc, canonical.hard.require_anc, persona.inferredFlags.require_anc, 'anc'],
+      ['require_cellular', rawHard.require_cellular ?? rawHard.require_5g, canonical.hard.require_cellular, false, 'cellular'],
+      ['require_water_resistance', rawHard.require_water_resistance, canonical.hard.require_water_resistance, persona.inferredFlags.require_water_resistance, 'water'],
+      ['require_gps', rawHard.require_gps, canonical.hard.require_gps, persona.inferredFlags.require_gps, 'gps'],
+      ['require_discrete_gpu', rawHard.require_discrete_gpu, canonical.hard.require_discrete_gpu, false, 'dgpu'],
+      ['require_wireless_charging', rawHard.require_wireless_charging, canonical.hard.require_wireless_charging, false, 'wireless']
+    ];
+    for (const [key, rawV, canV, perV, gKey] of flags) {
+      const val = resolveGroundedBool(rawV, canV, perV, gKey);
+      if (val !== undefined) hard[key] = val;
+    }
+  } else {
+    const val5g = resolveGroundedBool(rawHard.require_5g, canonical.hard.require_5g, false, 'five_g');
+    if (val5g !== undefined) hard.require_5g = val5g;
+    const valWireless = resolveGroundedBool(rawHard.require_wireless_charging, canonical.hard.require_wireless_charging, false, 'wireless');
+    if (valWireless !== undefined) hard.require_wireless_charging = valWireless;
+    const excludeFoldable = cleanOptionalBool(rawHard.exclude_foldable);
+    if (excludeFoldable === true || neg.excludesFoldable) hard.exclude_foldable = true;
+  }
 
   const soft = {};
-  const prefBrands = (cleanEnumArray(rawSoft.preferred_brands, BRANDS, 2) || []).filter(b => !neg.negatedBrands.has(b));
+  let prefBrands = [
+    ...(cleanEnumArray(normBrandArr(rawSoft.preferred_brands), allowedBrandsList, allowedBrandsList.length) || []),
+    ...demotedSoftBrands
+  ].filter((b, i, a) => !neg.negatedBrands.has(b) && a.indexOf(b) === i);
+  if (!prefBrands.length && !allowedBrands.length && Array.isArray(canonical.soft.preferred_brands)) {
+    prefBrands = canonical.soft.preferred_brands.filter(b => allowedBrandsList.includes(b));
+  }
   if (prefBrands.length) soft.preferred_brands = prefBrands;
-  const priorities = cleanEnumArray(rawSoft.priorities, PRIORITIES, 3) || [];
-  for (const p of (text ? nlParser.extractOrderedPriorities(text, 'smartphone', neg) : [])) {
-    if (!priorities.includes(p)) priorities.push(p);
+
+  const concededSet = sourceText ? nlParser.detectConcededAxes(sourceText) : new Set();
+  const rawConceded = cleanEnumArray(rawSoft.conceded_axes, ['battery', 'camera', 'performance', 'portability', 'display', 'price'], 6) || [];
+  for (const ax of rawConceded) concededSet.add(ax);
+  if (concededSet.size > 0) soft.conceded_axes = [...concededSet];
+
+  const priorities = (cleanEnumArray(rawSoft.priorities, PRIORITIES, maxPrioCount) || []).filter(p => !concededSet.has(p));
+  for (const p of (text ? nlParser.extractOrderedPriorities(text, activeCategory, neg) : [])) {
+    if (!concededSet.has(p) && !priorities.includes(p)) priorities.push(p);
   }
-  if ((optionalPortability.test(text) || neg.dislikesHeavy) && !priorities.includes('portability')) priorities.unshift('portability');
+  if ((optionalPortability.test(text) || neg.dislikesHeavy) && !concededSet.has('portability') && !priorities.includes('portability')) {
+    priorities.unshift('portability');
+  }
   for (const p of persona.inferredPriorities) {
-    if (!priorities.includes(p)) priorities.push(p);
+    if (!concededSet.has(p) && !priorities.includes(p)) priorities.push(p);
   }
-  if (priorities.length) soft.priorities = priorities.slice(0, 3);
-  const prefOs = cleanOptionalEnum(rawSoft.preferred_os, OS_VALUES);
-  if (prefOs !== undefined && !neg.negatedOs.has(prefOs)) soft.preferred_os = prefOs;
-  const focus = cleanOptionalEnum(rawSoft.value_focus, ['performance', 'camera']);
-  const spendIntent = cleanOptionalEnum(rawSoft.spending_intent, ['budget_saver', 'value', 'balanced', 'premium'])
-    || (sourceText ? nlParser.detectSpendingIntent(sourceText) : undefined)
-    || undefined;
-  if (spendIntent) {
-    soft.spending_intent = spendIntent;
+  if (priorities.length) soft.priorities = priorities.slice(0, maxPrioCount);
+  const priorityMode = cleanOptionalEnum(rawSoft.priority_mode, ['auto', 'ranked', 'equal']);
+  if (priorityMode) soft.priority_mode = priorityMode;
+
+  const rawPrefOsNorm = typeof rawSoft.preferred_os === 'string' ? rawSoft.preferred_os.trim().toLowerCase() : rawSoft.preferred_os;
+  const prefOs = cleanOptionalEnum(rawPrefOsNorm, allowedOsList) ?? demotedPrefOs ?? canonical.soft.preferred_os ?? undefined;
+  if (prefOs !== undefined && prefOs !== null && !neg.negatedOs.has(prefOs)) soft.preferred_os = prefOs;
+
+  const focus = cleanOptionalEnum(rawSoft.value_focus, ['performance', 'camera']) ?? canonical.soft.value_focus ?? undefined;
+  const rawSpendIntent = cleanOptionalEnum(rawSoft.spending_intent, ['budget_saver', 'value', 'balanced', 'premium']);
+  const detectedSpendIntent = sourceText ? nlParser.detectSpendingIntent(sourceText) : undefined;
+  let spendIntent;
+  if (sourceText && (rawSpendIntent === 'premium' || rawSpendIntent === 'budget_saver')) {
+    // Require deterministic grounding for extreme spending tiers so "배터리 제일 좋은" doesn't hallucinate premium
+    spendIntent = detectedSpendIntent || undefined;
+  } else {
+    spendIntent = rawSpendIntent || detectedSpendIntent || undefined;
   }
+  if (spendIntent) soft.spending_intent = spendIntent;
+
   const blocksValueFocus = spendIntent === 'budget_saver' || spendIntent === 'premium';
   if (focus !== undefined && !blocksValueFocus && !(focus === 'camera' && neg.negatedUsages.has('camera')) && !(focus === 'performance' && neg.negatedUsages.has('gaming'))) {
     soft.value_focus = focus;
   }
   if (!neg.negatedUsages.has('gaming')) {
-    const extractedGames = sourceText ? nlParser.extractTargetGames(sourceText, 'smartphone') : { target_games: [], game_tier: null };
+    const extractedGames = sourceText ? nlParser.extractTargetGames(sourceText, activeCategory) : { target_games: [], game_tier: null };
     const rawGames = Array.isArray(rawSoft.target_games)
       ? rawSoft.target_games.map(s => (typeof s === 'string' ? s.trim().toLowerCase() : '')).filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))
       : [];
@@ -488,14 +508,17 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   let upgrade;
   if (rawUpgrade != null) {
     if (!isPlainObject(rawUpgrade)) throw catalog.fail('AI_INVALID_RESULT', 502);
+    const allowedPainPoints = isCommon
+      ? ['battery', 'camera', 'performance', 'portability', 'display', 'storage', 'ram', 'gpu', 'pen', 'keyboard', 'anc', 'codec', 'multipoint', 'water_resistance', 'gps', 'cellular', 'power', 'multipairing', 'os_ecosystem', 'price']
+      : ['battery', 'camera', 'performance', 'portability', 'display', 'storage', 'price', 'os_ecosystem'];
     const replacement_intent = cleanOptionalEnum(rawUpgrade.replacement_intent, ['low_or_keep_if_okay', 'moderate', 'high']);
-    const pain_points = cleanEnumArray(rawUpgrade.pain_points, ['battery', 'camera', 'performance', 'portability', 'display', 'storage', 'price', 'os_ecosystem'], 6);
+    const pain_points = cleanEnumArray(rawUpgrade.pain_points, allowedPainPoints, isCommon ? 8 : 6);
     const reason = rawUpgrade.reason == null ? null : cleanStringArray([rawUpgrade.reason], 1, 300)[0];
     upgrade = { replacement_intent, pain_points, reason };
   }
 
   const { conflictUncertainties, conflictQuestions } = nlParser.detectLogicalConflicts({
-    category: 'smartphone',
+    category: activeCategory,
     hard,
     soft
   });
@@ -506,10 +529,25 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     if (!questions.includes(q) && questions.length < 10) questions.push(q);
   }
 
+  const intentInfo = sourceText ? nlParser.classifyQueryIntent(sourceText, requestedCategory) : null;
+  if (intentInfo?.uncertainty && !uncertainties.includes(intentInfo.uncertainty) && uncertainties.length < 10) {
+    uncertainties.push(intentInfo.uncertainty);
+  }
+  const alreadyAsksCategory = questions.some(q => /제품군|카테고리|지원하는/.test(q));
+  if (intentInfo?.question && !alreadyAsksCategory && !questions.includes(intentInfo.question) && questions.length < 10) {
+    questions.push(intentInfo.question);
+  }
+
   return {
-    draft: { hard, soft, ...(upgrade ? { upgrade } : {}) },
+    draft: {
+      ...(isCommon ? { category: detectedCategory } : {}),
+      hard,
+      soft,
+      ...(upgrade ? { upgrade } : {})
+    },
     questions,
-    uncertainties
+    uncertainties,
+    ...(intentInfo ? { intent_type: intentInfo.intent_type, ...(intentInfo.intent_type === 'ambiguous_category' ? { ambiguous_categories: intentInfo.detected_categories } : {}) } : {})
   };
 }
 

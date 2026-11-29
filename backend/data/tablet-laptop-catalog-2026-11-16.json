@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "market": "KR",
+  "mode": "offline_preparation_only",
+  "checked_at": "2026-11-16",
+  "production_approved": false,
+  "models": [
+    {
+      "model_key": "ipad-air-11-m4",
+      "category": "tablet",
+      "brand": "apple",
+      "model_name": "iPad Air 11 (M4)",
+      "source_refs": {
+        "specs": "https://support.apple.com/ko-kr/126471",
+        "identity": "https://support.apple.com/ko-kr/108043",
+        "domestic_label": "https://www.apple.com/kr/ipad-air/specs/"
+      }
+    },
+    {
+      "model_key": "galaxy-tab-s11",
+      "category": "tablet",
+      "brand": "samsung",
+      "model_name": "Galaxy Tab S11",
+      "source_refs": {
+        "specs": "https://www.samsung.com/sec/tablets/galaxy-tab-s11/specs/",
+        "announcement": "https://news.samsung.com/kr/삼성전자-갤럭시-탭-s11-시리즈-공개"
+      }
+    },
+    {
+      "model_key": "macbook-air-13-m5",
+      "category": "laptop",
+      "brand": "apple",
+      "model_name": "MacBook Air 13 (M5)",
+      "source_refs": {
+        "specs": "https://support.apple.com/ko-kr/126320"
+      }
+    },
+    {
+      "model_key": "galaxy-book6-pro-16",
+      "category": "laptop",
+      "brand": "samsung",
+      "model_name": "Galaxy Book6 Pro 16",
+      "source_refs": {
+        "specs": "https://www.samsung.com/sec/support/model/NT960XJG-KD72G/"
+      }
+    },
+    {
+      "model_key": "galaxy-book5-pro-360-16",
+      "category": "laptop",
+      "brand": "samsung",
+      "model_name": "Galaxy Book5 Pro 360 16",
+      "source_refs": {
+        "specs": "https://samsung.aiibook.net/b2c/catImage/214/it_20250304.pdf"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "variant_key": "ipad-air-11-m4-wifi-256-space-gray",
+      "model_key": "ipad-air-11-m4",
+      "domestic_model_number": "A3459",
+      "variant_type": "wifi",
+      "chipset": "Apple M4",
+      "ram_gb": 12,
+      "storage_gb": 256,
+      "color": "스페이스 그레이",
+      "os": "ipados",
+      "retail_sku": null,
+      "certification": {
+        "number": "R-C-APA-A3459",
+        "model_role": "manufacturer_declared",
+        "registry_url": null
+      },
+      "source_refs": {
+        "configuration": "https://www.apple.com/kr/shop/buy-ipad/ipad-air/11-디스플레이-256gb-스페이스-그레이-wifi"
+      }
+    },
+    {
+      "variant_key": "ipad-air-11-m4-5g-256-space-gray",
+      "model_key": "ipad-air-11-m4",
+      "domestic_model_number": "A3460",
+      "variant_type": "cellular_5g",
+      "chipset": "Apple M4",
+      "ram_gb": 12,
+      "storage_gb": 256,
+      "color": "스페이스 그레이",
+      "os": "ipados",
+      "retail_sku": null,
+      "certification": {
+        "number": "R-C-APA-A3460",
+        "model_role": "primary",
+        "registry_url": "https://www.rra.go.kr/ko/license/A_b_popup_keyno.do?key_no=R-C-APA-A3460"
+      },
+      "source_refs": {
+        "configuration": "https://www.apple.com/kr/shop/buy-ipad/ipad-air/11-디스플레이-256gb-스페이스-그레이-wifi-cellular"
+      }
+    },
+    {
+      "variant_key": "galaxy-tab-s11-wifi-256-gray",
+      "model_key": "galaxy-tab-s11",
+      "domestic_model_number": "SM-X730",
+      "variant_type": "wifi",
+      "chipset": "MediaTek Dimensity 9400+",
+      "ram_gb": 12,
+      "storage_gb": 256,
+      "color": "그레이",
+      "os": "android",
+      "retail_sku": "SM-X730NZAEKOO",
+      "certification": {
+        "number": "R-C-SEC-SMX736",
+        "model_role": "derived",
+        "registry_url": "https://www.rra.go.kr/ko/license/A_b_popup_keyno.do?key_no=R-C-SEC-SMX736"
+      },
+      "source_refs": {
+        "configuration": "https://www.samsung.com/sec/tablets/galaxy-tab-s11/buy/?modelCode=SM-X730NZAEKOO",
+        "specs": "https://www.samsung.com/sec/support/model/SM-X730NZAEKOO/"
+      }
+    },
+    {
+      "variant_key": "galaxy-tab-s11-5g-256-gray",
+      "model_key": "galaxy-tab-s11",
+      "domestic_model_number": "SM-X736N",
+      "variant_type": "cellular_5g",
+      "chipset": "MediaTek Dimensity 9400+",
+      "ram_gb": 12,
+      "storage_gb": 256,
+      "color": "그레이",
+      "os": "android",
+      "retail_sku": "SM-X736NZAEKOO",
+      "certification": {
+        "number": "R-C-SEC-SMX736",
+        "model_role": "primary",
+        "registry_url": "https://www.rra.go.kr/ko/license/A_b_popup_keyno.do?key_no=R-C-SEC-SMX736"
+      },
+      "source_refs": {
+        "configuration": "https://www.samsung.com/sec/tablets/galaxy-tab-s11/buy/?modelCode=SM-X736NZAEKOO"
+      }
+    },
+    {
+      "variant_key": "macbook-air-13-m5-8gpu-16-512-midnight",
+      "model_key": "macbook-air-13-m5",
+      "domestic_model_number": "A3449",
+      "variant_type": "clamshell",
+      "chipset": "Apple M5 (10코어 CPU, 8코어 GPU)",
+      "ram_gb": 16,
+      "storage_gb": 512,
+      "color": "미드나이트",
+      "os": "macos",
+      "retail_sku": null,
+      "certification": {
+        "number": "R-C-APL-A3449",
+        "model_role": "manufacturer_declared",
+        "registry_url": null
+      },
+      "source_refs": {
+        "configuration": "https://www.apple.com/kr/shop/buy-mac/macbook-air/13-모델-미드나이트-m5-칩-10코어-cpu-8코어-gpu-16gb-메모리-512gb-저장-장치"
+      }
+    },
+    {
+      "variant_key": "macbook-air-13-m5-10gpu-24-512-midnight",
+      "model_key": "macbook-air-13-m5",
+      "domestic_model_number": "A3449",
+      "variant_type": "clamshell",
+      "chipset": "Apple M5 (10코어 CPU, 10코어 GPU)",
+      "ram_gb": 24,
+      "storage_gb": 512,
+      "color": "미드나이트",
+      "os": "macos",
+      "retail_sku": null,
+      "certification": {
+        "number": "R-C-APL-A3449",
+        "model_role": "manufacturer_declared",
+        "registry_url": null
+      },
+      "source_refs": {
+        "configuration": "https://www.apple.com/kr/shop/buy-mac/macbook-air/13-모델-미드나이트-m5-칩-10코어-cpu-10코어-gpu-24gb-메모리-512gb-저장-장치"
+      }
+    },
+    {
+      "variant_key": "galaxy-book6-pro-16-358h-32-1tb-gray",
+      "model_key": "galaxy-book6-pro-16",
+      "domestic_model_number": "NT960XJGD-CSM",
+      "variant_type": "clamshell",
+      "chipset": "Intel Core Ultra X7 358H",
+      "ram_gb": 32,
+      "storage_gb": 1024,
+      "color": "그레이",
+      "os": "windows",
+      "retail_sku": "NT960XJG-KD72G",
+      "certification": null,
+      "source_refs": {
+        "configuration": "https://www.samsung.com/sec/galaxybook/galaxy-book6-series/buy/?modelCode=NT960XJG-KD72G"
+      }
+    },
+    {
+      "variant_key": "galaxy-book5-pro-360-16-256v-16-512-gray",
+      "model_key": "galaxy-book5-pro-360-16",
+      "domestic_model_number": "NT960QHA",
+      "variant_type": "convertible",
+      "chipset": "Intel Core Ultra 7 256V",
+      "ram_gb": 16,
+      "storage_gb": 512,
+      "color": "그레이",
+      "os": "windows",
+      "retail_sku": "NT960QHA-KC71G",
+      "certification": {
+        "number": "R-R-SEC-NT960QHA",
+        "model_role": "primary",
+        "registry_url": "https://www.rra.go.kr/ko/license/A_b_popup_keyno.do?key_no=R-R-SEC-NT960QHA"
+      },
+      "source_refs": {
+        "configuration": "https://www.samsung.com/sec/ai-sub-mobile/NT960QHA-KC71G-subscribe2-d2c/NT960QHA-KC71G/"
+      }
+    }
+  ]
+}

@@ -8,7 +8,7 @@ const limiterFactory = require('../auth/limiter');
 const connection = require('../db/connection');
 const pcCatalog = require('../services/pc/catalog');
 const pcEngine = require('../services/pc/engine');
-const { createAiAdapter } = require('../services/ai-adapter');
+const { createAiAdapter, detectPromptInjection } = require('../services/ai-adapter');
 const { createAiResponseCache } = require('../services/ai-response-cache');
 const opsMetrics = require('../services/ops-metrics');
 
@@ -71,6 +71,14 @@ function sanitizeAiParsedPcInput(aiOut) {
     };
   }
   if (['amd', 'intel', 'any'].includes(aiOut.cpu_brand)) hard.cpu_brand = aiOut.cpu_brand;
+  if (aiOut.require_x3d === true) hard.require_x3d = true;
+  if (['nvidia', 'amd', 'any'].includes(aiOut.gpu_brand)) hard.gpu_brand = aiOut.gpu_brand;
+  if (Number.isInteger(aiOut.min_vram_gb) && aiOut.min_vram_gb >= 4 && aiOut.min_vram_gb <= 48) hard.min_vram_gb = aiOut.min_vram_gb;
+  if (Number.isInteger(aiOut.min_ram_gb) && aiOut.min_ram_gb >= 8 && aiOut.min_ram_gb <= 256) hard.min_ram_gb = aiOut.min_ram_gb;
+  if (['DDR4', 'DDR5'].includes(String(aiOut.memory_type || '').toUpperCase())) hard.memory_type = String(aiOut.memory_type).toUpperCase();
+  if (Number.isInteger(aiOut.min_storage_gb) && aiOut.min_storage_gb >= 250 && aiOut.min_storage_gb <= 16384) hard.min_storage_gb = aiOut.min_storage_gb;
+  if (['AIR', 'AIO'].includes(String(aiOut.cooler_type || '').toUpperCase())) hard.cooler_type = String(aiOut.cooler_type).toUpperCase();
+  if (Number.isInteger(aiOut.min_psu_wattage_w) && aiOut.min_psu_wattage_w >= 400 && aiOut.min_psu_wattage_w <= 2000) hard.min_psu_wattage_w = aiOut.min_psu_wattage_w;
   if (aiOut.require_wifi === true) hard.require_wifi = true;
   if (['ATX', 'mATX', 'ITX'].includes(aiOut.form_factor_limit)) hard.form_factor_limit = aiOut.form_factor_limit;
 
@@ -79,6 +87,9 @@ function sanitizeAiParsedPcInput(aiOut) {
     const allowedP = ['performance', 'quiet', 'upgradeability', 'budget_efficiency', 'compact_size'];
     const prios = [...new Set(aiOut.priorities.filter(p => allowedP.includes(p)))].slice(0, 5);
     if (prios.length) soft.priorities = prios;
+  }
+  if (['auto', 'ranked', 'equal'].includes(aiOut.priority_mode)) {
+    soft.priority_mode = aiOut.priority_mode;
   }
   if (['BLACK', 'WHITE'].includes(String(aiOut.color_theme || '').toUpperCase())) {
     soft.color_theme = String(aiOut.color_theme).toUpperCase();
@@ -170,6 +181,7 @@ function buildExplainCacheKey(constraints, builds) {
 function createPcRouter(deps = {}) {
   const router = express.Router();
   const explainCache = createAiResponseCache({ ttlMs: 10 * 60 * 1000, maxEntries: 200 });
+  const pcAnalyzeCache = createAiResponseCache({ ttlMs: 5 * 60 * 1000, maxEntries: 200 });
 
   async function explainWithCacheAndSingleflight(adapter, { constraints, builds, signal }) {
     const key = buildExplainCacheKey(constraints, builds);
@@ -243,6 +255,9 @@ function createPcRouter(deps = {}) {
     let interpretedInput = null;
 
     if (rawText) {
+      if (detectPromptInjection(rawText).detected) {
+        opsMetrics.recordSecurityEvent({ kind: 'prompt_injection' });
+      }
       let parserProvider = 'fallback';
       let parserModel = null;
       let parsedSummary = null;
@@ -257,6 +272,9 @@ function createPcRouter(deps = {}) {
         const aiHard = aiPart.hard || {};
         const aiSoft = aiPart.soft || {};
         const hard = { ...aiHard, ...ruleParsed.hard, ...explicitHard };
+        if (hard.budget_unlimited) {
+          delete hard.budget_max_krw;
+        }
         if (aiHard.display_target || ruleParsed.hard.display_target || explicitHard.display_target) {
           hard.display_target = {
             ...(aiHard.display_target || {}),
@@ -269,7 +287,12 @@ function createPcRouter(deps = {}) {
       let mergedHard = { ...explicitHard };
       let mergedSoft = { ...explicitSoft };
       try {
-        const aiParsedRes = await adapter.analyzePcRequest({ text: rawText, signal: reqAbort.signal });
+        const { value: aiParsedRes } = await pcAnalyzeCache.run({
+          keyInput: { kind: 'pc_analyze', provider: process.env.AI_PROVIDER || 'gemini', text: rawText },
+          signal: reqAbort.signal,
+          shouldCache: res => Boolean(res && (res.provider === 'gemini' || res.provider === 'mock')),
+          compute: sharedSig => adapter.analyzePcRequest({ text: rawText, signal: sharedSig })
+        });
         const cleanAi = sanitizeAiParsedPcInput(aiParsedRes?.output);
         if (cleanAi) {
           parserProvider = aiParsedRes.provider || 'gemini';

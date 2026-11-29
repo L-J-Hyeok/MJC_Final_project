@@ -18,8 +18,11 @@ const state = {
   aiCalls: 0,
   aiCacheHits: 0,
   aiFallbacks: 0,
+  aiAnalysisFallbacks: 0,
+  aiCircuitTrips: 0,
   aiTimeouts: 0,
   aiErrors: 0,
+  securityInjectionDetections: 0,
   latenciesMs: []
 };
 
@@ -59,18 +62,34 @@ function recordRequest(statusCode, durationMs = null, meta = null) {
   }
 }
 
-function recordAiCall({ latencyMs = null, fallback = false, timeout = false, error = false, cacheHit = false } = {}) {
+function recordAiCall({
+  latencyMs = null,
+  fallback = false,
+  analysisFallback = false,
+  circuitTripped = false,
+  timeout = false,
+  error = false,
+  cacheHit = false
+} = {}) {
   if (cacheHit) {
     state.aiCacheHits++;
     return;
   }
   state.aiCalls++;
   if (fallback) state.aiFallbacks++;
+  if (analysisFallback) state.aiAnalysisFallbacks++;
+  if (circuitTripped) state.aiCircuitTrips++;
   if (timeout) state.aiTimeouts++;
   if (error) state.aiErrors++;
   if (Number.isFinite(latencyMs) && latencyMs >= 0) {
     state.latenciesMs.push(Math.round(latencyMs));
     if (state.latenciesMs.length > MAX_LATENCIES) state.latenciesMs.shift();
+  }
+}
+
+function recordSecurityEvent({ kind = null } = {}) {
+  if (kind === 'prompt_injection') {
+    state.securityInjectionDetections++;
   }
 }
 
@@ -124,13 +143,18 @@ function snapshot() {
       calls: state.aiCalls,
       cache_hits: state.aiCacheHits,
       fallbacks: state.aiFallbacks,
+      analysis_fallbacks: state.aiAnalysisFallbacks,
+      circuit_trips: state.aiCircuitTrips,
       timeouts: state.aiTimeouts,
       errors: state.aiErrors,
       p50_ms: percentile(sortedAi, 50),
       p95_ms: percentile(sortedAi, 95)
     },
+    security: {
+      prompt_injection_detections: state.securityInjectionDetections
+    },
     recent_admin_audit: state.adminAudit.slice(-20)
   };
 }
 
-module.exports = { recordRequest, recordAiCall, recordAdminAudit, snapshot, sanitizeRoutePath, SLOW_REQUEST_MS };
+module.exports = { recordRequest, recordAiCall, recordSecurityEvent, recordAdminAudit, snapshot, sanitizeRoutePath, SLOW_REQUEST_MS };

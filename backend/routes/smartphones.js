@@ -449,6 +449,10 @@ async function searchCandidatesForUser(uid, body, now = new Date(), { allowBudge
     where.push('v.storage_gb >= :minStorageGb');
     replacements.minStorageGb = h.min_storage_gb;
   }
+  if (h.min_ram_gb != null) {
+    where.push('v.ram_gb IS NOT NULL AND v.ram_gb >= :minRamGb');
+    replacements.minRamGb = h.min_ram_gb;
+  }
   if (h.max_weight_g !== null) {
     where.push('s.weight_g IS NOT NULL AND s.weight_g <= :maxWeightG');
     replacements.maxWeightG = h.max_weight_g;
@@ -456,6 +460,22 @@ async function searchCandidatesForUser(uid, body, now = new Date(), { allowBudge
   if (h.min_refresh_hz !== null) {
     where.push('s.refresh_hz IS NOT NULL AND s.refresh_hz >= :minRefreshHz');
     replacements.minRefreshHz = h.min_refresh_hz;
+  }
+  if (h.min_screen_inches != null) {
+    where.push('s.screen_inches IS NOT NULL AND s.screen_inches >= :minScreenInches');
+    replacements.minScreenInches = h.min_screen_inches;
+  }
+  if (h.max_screen_inches != null) {
+    where.push('s.screen_inches IS NOT NULL AND s.screen_inches <= :maxScreenInches');
+    replacements.maxScreenInches = h.max_screen_inches;
+  }
+  if (h.min_battery_mah != null) {
+    where.push('s.battery_mah IS NOT NULL AND s.battery_mah >= :minBatteryMah');
+    replacements.minBatteryMah = h.min_battery_mah;
+  }
+  if (h.min_release_year != null) {
+    where.push('s.released_on_kr >= :minReleaseYearDate');
+    replacements.minReleaseYearDate = `${h.min_release_year}-01-01`;
   }
   if (h.require_5g) {
     where.push('s.supports_5g IS TRUE');

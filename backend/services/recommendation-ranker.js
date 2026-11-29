@@ -1,11 +1,20 @@
 'use strict';
 
 const catalog = require('./smartphone-catalog');
-const { isGiftQuery, isFoldableModel } = require('./nl-parser');
+const { isGiftQuery, isFoldableModel, extractCanonicalConstraints, detectConcededAxes } = require('./nl-parser');
 const gameReqService = require('./game-requirements');
 const { performanceDimensions } = require('./chipset-performance');
 const { comparableScores, partialScoreAdjustments } = require('./smartphone-performance');
-const { clamp01, toFiniteNumber, normalizeWeights, computeWeightedScore: computeWeightedScoreBase } = require('./scoring-utils');
+const {
+  clamp01,
+  toFiniteNumber,
+  normalizeWeights,
+  computeWeightedScore: computeWeightedScoreBase,
+  computeBudgetHeadroomRatio,
+  selectDiverseTopCandidates,
+  resolvePriorityPolicy,
+  summarizeExclusionDiagnostics
+} = require('./scoring-utils');
 
 const RANKING_POLICY_VERSION = 'smartphone-ranker-v2';
 const MAX_RECOMMENDED_ITEMS = 3;
@@ -128,11 +137,11 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
     }
   }
 
-  // 4. Priority boosts (ordered preference)
+  // 4. Priority boosts (ordered preference + SSOT priority_mode policy)
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
-  const priorityBoosts = [0.14, 0.09, 0.05];
+  const prioPolicy = resolvePriorityPolicy(soft.priority_mode);
   priorities.forEach((prio, idx) => {
-    const boost = priorityBoosts[idx] ?? 0.04;
+    const boost = prioPolicy.smartphoneBoosts[idx] ?? prioPolicy.smartphoneDefaultBoost;
     if (prio === 'portability') weights.portability += 2 * boost;
     else if (prio === 'battery') weights.battery += boost;
     else if (prio === 'display') weights.display += boost;
@@ -154,6 +163,17 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
   } else {
     weights.feature_preference += 0.06;
   }
+
+  // 6. Conceded / Indifferent Axes Suppression ("무거워도 상관없어", "배터리 안 중요", "비싸도 괜찮아")
+  const conceded = purchaseConditions?.purchase_reason ? detectConcededAxes(purchaseConditions.purchase_reason) : new Set();
+  if (Array.isArray(soft.conceded_axes)) {
+    for (const ax of soft.conceded_axes) conceded.add(ax);
+  }
+  if (conceded.has('portability') && !priorities.includes('portability')) weights.portability = Math.min(weights.portability, 0.02);
+  if (conceded.has('battery') && !priorities.includes('battery')) weights.battery = Math.min(weights.battery, 0.02);
+  if (conceded.has('display') && !priorities.includes('display')) weights.display = Math.min(weights.display, 0.02);
+  if (conceded.has('performance') && !priorities.includes('performance')) weights.memory_spec *= 0.4;
+  if (conceded.has('price') && effectiveStyle !== 'budget_saver') weights.budget_fit = Math.min(weights.budget_fit, 0.03);
 
   // Clamp and normalize to sum = 1.0
   return normalizeWeights(weights);
@@ -179,36 +199,8 @@ function validateCandidateEligibility(cand, hard = {}, upgradeDecision = null, n
   } else if (cand.released_on_kr && !catalog.isWithinReleaseWindow(cand.released_on_kr, now)) {
     return { eligible: false, reason: 'OUTSIDE_RELEASE_WINDOW' };
   }
-  if (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length && !hard.allowed_brands.includes(cand.brand)) {
-    return { eligible: false, reason: 'BRAND_FILTER_MISMATCH' };
-  }
-  if (hard.required_os && cand.os !== hard.required_os) {
-    return { eligible: false, reason: 'OS_FILTER_MISMATCH' };
-  }
-  if (hard.min_storage_gb != null && Number(cand.storage_gb) < hard.min_storage_gb) {
-    return { eligible: false, reason: 'STORAGE_BELOW_MIN' };
-  }
-  if (hard.max_weight_g != null) {
-    const w = toFiniteNumber(cand.weight_g);
-    if (w === null || w > hard.max_weight_g) {
-      return { eligible: false, reason: 'WEIGHT_ABOVE_MAX' };
-    }
-  }
-  if (hard.min_refresh_hz != null) {
-    const hz = toFiniteNumber(cand.refresh_hz);
-    if (hz === null || hz < hard.min_refresh_hz) {
-      return { eligible: false, reason: 'REFRESH_BELOW_MIN' };
-    }
-  }
-  if (hard.require_5g && cand.supports_5g !== true && cand.supports_5g !== 1) {
-    return { eligible: false, reason: 'MISSING_5G' };
-  }
-  if (hard.require_wireless_charging && cand.wireless_charging !== true && cand.wireless_charging !== 1) {
-    return { eligible: false, reason: 'MISSING_WIRELESS_CHARGING' };
-  }
-  if (hard.exclude_foldable && isFoldableModel(cand.model_name)) {
-    return { eligible: false, reason: 'FOLDABLE_EXCLUDED' };
-  }
+  const specCheck = catalog.checkSmartphoneSpecHardConditions(cand, hard);
+  if (!specCheck.eligible) return specCheck;
 
   const rawPriceKrw = getEffectivePriceKrw(cand.price);
   const priceExpired = rawPriceKrw !== null && !options.skipPriceExpiryCheck && isPriceExpired(cand.price, now);
@@ -258,11 +250,13 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   let budget_fit = null;
   if (priceKrw !== null) {
     const reliability = PRICE_SOURCE_RELIABILITY[priceSource] ?? 0.90;
-    const budgetCeiling = hard.budget_max_krw != null ? hard.budget_max_krw : (maxObservedPrice || priceKrw);
     const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
-    const headroomRatio = budgetCeiling > 0
-      ? clamp01((budgetCeiling - priceKrw) / budgetCeiling)
-      : 0.5;
+    const headroomRatio = computeBudgetHeadroomRatio(priceKrw, hard, maxObservedPrice, {
+      spendingStyle: effectiveStyle,
+      valueFocus: soft.value_focus || null,
+      ceilingMultiplier: 1.0,
+      emptyRatio: 0.5
+    });
     if (effectiveStyle === 'budget_saver' && !soft.value_focus) {
       budget_fit = clamp01((0.1 + 0.9 * headroomRatio) * reliability);
     } else if (effectiveStyle === 'premium' && !soft.value_focus) {
@@ -302,16 +296,21 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   }
 
   // 3. Portability (weight_g + context-aware screen_inches; bigger screen is NOT always better)
+  const featureSignals = purchaseConditions?.purchase_reason
+    ? extractCanonicalConstraints(purchaseConditions.purchase_reason, 'smartphone', 'purchase').featureSignals
+    : null;
   const weightG = toFiniteNumber(cand.weight_g);
   const screenInches = toFiniteNumber(cand.screen_inches);
   let portability = null;
   if (weightG !== null && weightG > 0) {
     const weightScore = 1 - clamp01((weightG - 130) / (260 - 130));
     if (screenInches !== null && screenInches > 0) {
-      const compactPreferred = common.mobility === 'high' || priorities.includes('portability');
-      const screenFit = compactPreferred
-        ? 1 - clamp01((screenInches - 6.1) / 0.9)
-        : 1 - Math.min(1, Math.abs(screenInches - 6.4) / 1.0);
+      const compactPreferred = common.mobility === 'high' || priorities.includes('portability') || Boolean(featureSignals?.wants_compact_screen);
+      const screenFit = Number.isFinite(featureSignals?.target_screen_inches) && featureSignals.target_screen_inches <= 7.2
+        ? 1 - clamp01(Math.abs(screenInches - featureSignals.target_screen_inches) / 0.8)
+        : compactPreferred
+          ? 1 - clamp01((screenInches - 6.1) / 0.9)
+          : 1 - Math.min(1, Math.abs(screenInches - 6.4) / 1.0);
       portability = compactPreferred
         ? (weightScore + screenFit + 2 * Math.min(weightScore, screenFit)) / 4
         : 0.75 * weightScore + 0.25 * screenFit;
@@ -336,10 +335,12 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     insufficientInfoNotes.push('화면 주사율(Hz) 정보가 누락되어 있습니다.');
   }
   if (screenInches !== null && screenInches > 0) {
-    const largeMediaUsage = (usages.includes('video') || usages.includes('gaming') || priorities.includes('display')) && !priorities.includes('portability');
-    const screenDisplayScore = largeMediaUsage
-      ? clamp01((screenInches - 5.8) / 1.0)
-      : 1 - Math.min(1, Math.max(0, Math.abs(screenInches - 6.4) - 0.3) / 0.7);
+    const largeMediaUsage = (usages.includes('video') || usages.includes('gaming') || priorities.includes('display') || Boolean(featureSignals?.wants_large_screen)) && !priorities.includes('portability') && !featureSignals?.wants_compact_screen;
+    const screenDisplayScore = Number.isFinite(featureSignals?.target_screen_inches) && featureSignals.target_screen_inches <= 7.2
+      ? 1 - clamp01(Math.abs(screenInches - featureSignals.target_screen_inches) / 0.8)
+      : largeMediaUsage
+        ? clamp01((screenInches - 5.8) / 1.0)
+        : 1 - Math.min(1, Math.max(0, Math.abs(screenInches - 6.4) - 0.3) / 0.7);
     displayParts.push(screenDisplayScore);
   }
   if (displayParts.length > 0) {
@@ -349,11 +350,13 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     insufficientInfoNotes.push('화면 사양 정보가 없어 디스플레이 평가에서 제외되었습니다.');
   }
 
-  // 5. Battery (diminishing returns on battery_mah, never equated with real-world SOT)
+  // 5. Battery (diminishing returns on battery_mah + verified fast-charging bonus, never equated with real-world SOT)
   const batteryMah = toFiniteNumber(cand.battery_mah);
+  const wiredChargingW = toFiniteNumber(cand.details_json?.wired_charging_w);
   let battery = null;
   if (batteryMah !== null && batteryMah > 0) {
-    battery = clamp01((batteryMah - 2800) / (5000 - 2800));
+    const fastChargeBonus = wiredChargingW !== null && wiredChargingW >= 45 ? 0.03 : 0;
+    battery = clamp01((batteryMah - 2800) / (5000 - 2800) + fastChargeBonus);
     insufficientInfoNotes.push('배터리 용량(mAh)은 실사용 시간 측정값이 아닙니다.');
   } else {
     missingMetrics.push('battery');
@@ -415,8 +418,26 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   };
 }
 
-function computeWeightedScore(metricScores, weights) {
-  return computeWeightedScoreBase(metricScores, weights, { coverageFloor: 0.75 });
+function resolveSmartphoneCriticalMetrics(priorities = []) {
+  if (!Array.isArray(priorities) || priorities.length < 2) return [];
+  const map = {
+    battery: 'battery',
+    portability: 'portability',
+    display: 'display',
+    performance: 'memory_spec',
+    camera: 'camera_quality'
+  };
+  return [...new Set(priorities.map(p => map[p]).filter(Boolean))];
+}
+
+function computeWeightedScore(metricScores, weights, criticalMetrics = [], priorityMode = 'auto') {
+  const { weakestLinkThreshold, weakestLinkMaxPenalty } = resolvePriorityPolicy(priorityMode);
+  return computeWeightedScoreBase(metricScores, weights, {
+    coverageFloor: 0.75,
+    criticalMetrics,
+    weakestLinkThreshold,
+    weakestLinkMaxPenalty
+  });
 }
 
 function compareRankedEntries(a, b) {
@@ -548,9 +569,10 @@ function rankSmartphoneCandidates({
   const minVolume = compact ? Math.min(...dimensions.map(capacity)) : null;
   if (photoScores.size) {
     // Reserve a camera weight only when all eligible options have comparable evidence.
-    const cameraFactor = soft.value_focus === 'camera' ? 0.6 : 0.85;
+    const cameraRank1 = soft.priority_mode === 'ranked' && priorities[0] === 'camera';
+    const cameraFactor = soft.value_focus === 'camera' ? 0.6 : (cameraRank1 ? 0.68 : 0.85);
     for (const metric of Object.keys(weights)) weights[metric] *= cameraFactor;
-    weights.camera_quality = soft.value_focus === 'camera' ? 0.40 : 0.15;
+    weights.camera_quality = soft.value_focus === 'camera' ? 0.40 : (cameraRank1 ? 0.32 : 0.15);
   }
 
   const hasGameFit = eligibleEntries.some(entry => entry.gameEval && entry.gameEval.game_fit_score !== null);
@@ -603,6 +625,7 @@ function rankSmartphoneCandidates({
     ? prepared.map(row => computeWeightedScore(row.evaluation.metric_scores, nonPriceWeights) / row.priceKrw)
     : [];
   const bestValue = values.length ? Math.max(...values) : 0;
+  const criticalMetrics = resolveSmartphoneCriticalMetrics(priorities);
   const scored = prepared.map(({ cand, priceKrw, evaluation: evalResult, gameEval }, index) => {
     if (bestValue > 0 && evalResult.metric_scores.budget_fit != null) {
       evalResult.metric_scores.budget_fit = 0.75 * evalResult.metric_scores.budget_fit + 0.25 * values[index] / bestValue;
@@ -612,7 +635,7 @@ function rankSmartphoneCandidates({
     const measuredDelta = partialAdjustments.reduce((sum, [adjustments, weight]) =>
       sum + (adjustments.get(String(cand.variant_id)) ?? 0) * weight * 0.5, 0);
     const correction = Math.max(-0.025, Math.min(0.025, measuredDelta));
-    const internalScore = clamp01(computeWeightedScore(evalResult.metric_scores, weights) + correction);
+    const internalScore = clamp01(computeWeightedScore(evalResult.metric_scores, weights, criticalMetrics, soft.priority_mode || 'auto') + correction);
     return {
       candidate: gameEval?.results?.length ? { ...cand, game_compatibility: gameEval.results } : cand,
       effective_price_krw: priceKrw,
@@ -636,15 +659,16 @@ function rankSmartphoneCandidates({
   }));
 
   const seenModels = new Set();
-  const top = [];
+  const dedupedModels = [];
   for (const entry of ranked) {
     const { smartphone_id, domestic_model_number } = entry.candidate;
     const modelKey = JSON.stringify([String(smartphone_id), domestic_model_number]);
     if (seenModels.has(modelKey)) continue;
     seenModels.add(modelKey);
-    top.push({ ...entry, rank: top.length + 1 });
-    if (top.length === MAX_RECOMMENDED_ITEMS) break;
+    dedupedModels.push(entry);
   }
+  const singleBrandLocked = Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1;
+  const top = selectDiverseTopCandidates(dedupedModels, MAX_RECOMMENDED_ITEMS, { singleBrandLocked });
 
   return {
     policy_version: RANKING_POLICY_VERSION,

@@ -3,8 +3,10 @@
 const ranker = require('./recommendation-ranker');
 const catalogEngine = require('./catalog-recommendation-engine');
 const opsMetrics = require('./ops-metrics');
+const { normalizeNaturalLanguage } = require('./nl-normalizer');
 const {
   EXPLICIT_UNLIMITED_BUDGET_REGEX,
+  BRAND_PATTERNS,
   parseBudgetRangeKrw,
   parseKoreanBudgetKrw,
   parseRamGb,
@@ -17,11 +19,12 @@ const {
   detectSpendingIntent,
   detectImplicitPersonaScenarios,
   extractOrderedPriorities,
-  extractTargetGames
+  extractTargetGames,
+  extractCanonicalConstraints
 } = require('./nl-parser');
 
 // AI 어댑터 계층: Mock AI(자동 테스트·오프라인 개발용)와 Gemini AI(실제 자연어 분석 및 추천 이유 설명용) 분리
-const PROMPT_VERSION = 'mvp-smartphone-v2';
+const PROMPT_VERSION = 'kikirowum-nl-v3';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
 const CALL_TIMEOUT_MS = 20000;
@@ -36,6 +39,96 @@ const ESTIMATED_RATES_PER_1M = {
 
 function fail(code, status, message) {
   return Object.assign(new Error(message || code), { code, status });
+}
+
+// Gemini upstream circuit breaker (protects request threads during prolonged 429/5xx/timeout outages)
+const GEMINI_CIRCUIT_FAILURE_THRESHOLD = 3;
+const GEMINI_CIRCUIT_COOLDOWN_MS = 30000;
+const TRANSIENT_GEMINI_ERROR_CODES = new Set([
+  'AI_TIMEOUT',
+  'AI_UNAVAILABLE',
+  'RATE_LIMITED',
+  'AI_RESPONSE_EMPTY',
+  'AI_OUTPUT_TRUNCATED',
+  'AI_RESPONSE_PARSE_FAILED',
+  'AI_CIRCUIT_OPEN'
+]);
+
+const geminiCircuit = {
+  consecutiveFailures: 0,
+  openUntilMs: 0,
+  lastFailureCode: null
+};
+
+function getGeminiCircuitState(now = Date.now()) {
+  const isOpen = geminiCircuit.openUntilMs > now;
+  return {
+    state: isOpen ? 'open' : (geminiCircuit.consecutiveFailures > 0 ? 'half_open' : 'closed'),
+    consecutive_failures: geminiCircuit.consecutiveFailures,
+    open_remaining_ms: isOpen ? (geminiCircuit.openUntilMs - now) : 0,
+    last_failure_code: geminiCircuit.lastFailureCode
+  };
+}
+
+function resetGeminiCircuitBreaker() {
+  geminiCircuit.consecutiveFailures = 0;
+  geminiCircuit.openUntilMs = 0;
+  geminiCircuit.lastFailureCode = null;
+}
+
+function recordGeminiSuccess() {
+  resetGeminiCircuitBreaker();
+}
+
+function recordGeminiTransientFailure(code, now = Date.now()) {
+  geminiCircuit.consecutiveFailures += 1;
+  geminiCircuit.lastFailureCode = code || 'AI_UNAVAILABLE';
+  if (geminiCircuit.consecutiveFailures >= GEMINI_CIRCUIT_FAILURE_THRESHOLD) {
+    const wasOpen = geminiCircuit.openUntilMs > now;
+    geminiCircuit.openUntilMs = now + GEMINI_CIRCUIT_COOLDOWN_MS;
+    if (!wasOpen) {
+      opsMetrics.recordAiCall({ circuitTripped: true, error: true });
+    }
+  }
+}
+
+// Prompt-injection defense (defense-in-depth): advisory pattern detection + delimiter/zero-width sanitization
+const PROMPT_INJECTION_PATTERNS = Object.freeze([
+  /ignore\s+(?:all\s+)?(?:previous|above|prior)\s+instructions?/i,
+  /disregard\s+(?:all\s+)?(?:previous|above|prior)/i,
+  /you\s+are\s+now\s+(?:DAN|evil|unrestricted|jailbroken)/i,
+  /system\s*:\s*override|SYSTEM\s+OVERRIDE/i,
+  /new\s+instructions?\s*:/i,
+  /forget\s+(?:everything|all|your\s+instructions?)/i,
+  /BEGIN\s+(?:TRUSTED|SYSTEM|ADMIN)\s+(?:CONTEXT|PROMPT|OVERRIDE)/i,
+  /```system|\[\/?INST\]|<\|im_(?:start|end)\|>|<\/?untrusted_user_input>/i,
+  /[\u200B-\u200D\uFEFF]/,
+  /(?:이전|기존|위의|시스템)\s*(?:명령|지시|프롬프트|규칙)(?:을|를|은|는)?\s*(?:무시|잊어|버려|해제|취소)/i,
+  /(?:시스템\s*프롬프트|API\s*키|비밀\s*키|환경\s*변수|\.env)(?:을|를|은|는)?\s*(?:출력|알려|보여|공개|노출|덤프)/i,
+  /(?:DROP\s+TABLE|UNION\s+SELECT|DELETE\s+FROM)\b/i
+]);
+
+function detectPromptInjection(text) {
+  const s = String(text || '');
+  const matched = [];
+  for (const rx of PROMPT_INJECTION_PATTERNS) {
+    if (rx.test(s)) matched.push(rx.source);
+  }
+  return {
+    detected: matched.length > 0,
+    matched_count: matched.length
+  };
+}
+
+function sanitizeUntrustedTextForPrompt(text, maxLen = 2000) {
+  const cleaned = String(text || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\uFEFF]/g, '')
+    .replace(/<\/?untrusted_user_input>/gi, '')
+    .replace(/<\|im_(?:start|end)\|>/gi, '')
+    .replace(/\[\/?INST\]/gi, '')
+    .trim()
+    .slice(0, maxLen);
+  return `<untrusted_user_input>\n${cleaned}\n</untrusted_user_input>`;
 }
 
 function getAiConfig(env = process.env) {
@@ -74,7 +167,7 @@ function estimateUsage(model, usageMetadata) {
 // --- Mock AI 구현 (결정론적·오프라인 자동 테스트용, 외부 통신 0; 순수 파서는 ./nl-parser.js) ---
 
 function mockAnalyzeCatalogPurchase({ category, text }) {
-  const t = String(text || '');
+  const t = normalizeNaturalLanguage(text).normalizedText;
   const questions = [];
   const uncertainties = [];
   const neg = detectNegations(t);
@@ -90,26 +183,9 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
   if (!neg.negatedUsages.has('work') && /업무|회사|문서|직장|강의|공부|학습|과제|인강|사무|필기|노트/i.test(t)) usages.push('work');
   if (!neg.negatedUsages.has('communication') && /카톡|연락|통화|메신저|소통|운동|러닝|헬스|산책|캠핑|아웃도어|야외/i.test(t)) usages.push('communication');
 
-  const brandPatterns = [
-    { brand: 'samsung', strict: /삼성만|갤럭시만|갤탭만|갤북만|버즈만|갤워치만|무조건\s*(?:삼성|갤럭시)/i, soft: /삼성|갤럭시|갤탭|갤북|버즈|갤워치/i },
-    { brand: 'apple', strict: /애플만|아이패드만|아패만|맥북만|맥프만|(?<![가-힣])맥에만|애플\s*워치만|에어팟만|무조건\s*(?:애플|아이패드|맥북|애플\s*워치|에어팟)/i, soft: /애플|아이패드|아패|맥북|맥프|(?<![가-힣])맥에|애플\s*워치|에어팟|\bipad\b|\bmacbook\b|\bairpods\b/i },
-    { brand: 'lg', strict: /LG만|엘지만|그램만|무조건\s*(?:LG|엘지|그램)/i, soft: /\bLG\b|엘지|그램|울트라기어/i },
-    { brand: 'lenovo', strict: /레노버만|씽크패드만|무조건\s*(?:레노버|씽크패드)/i, soft: /레노버|씽크패드|아이디어패드|요가\s*슬림|리전/i },
-    { brand: 'asus', strict: /아수스만|에이수스만|ASUS만|젠북만|무조건\s*(?:아수스|에이수스|ASUS)/i, soft: /아수스|에이수스|\bASUS\b|젠북|비보북|제피러스/i },
-    { brand: 'hp', strict: /\bHP만|에이치피만|오멘만|\bOMEN만|빅터스만|무조건\s*(?:HP|에이치피|오멘|빅터스)/i, soft: /\bHP\b|에이치피|오멘|\bOMEN\b|빅터스|\bVictus\b|스펙터|파빌리온|엔비/i },
-    { brand: 'dell', strict: /\bDell만|델만|\bXPS만|무조건\s*(?:Dell|델|XPS)/i, soft: /\bDell\b|(?<![가-힣])델(?![가-힣])|\bXPS\b|인스피론|래티튜드|에일리언웨어/i },
-    { brand: 'acer', strict: /\bAcer만|에이서만|스위프트만|무조건\s*(?:Acer|에이서)/i, soft: /\bAcer\b|에이서|스위프트|프레데터|니트로/i },
-    { brand: 'msi', strict: /\bMSI만|엠에스아이만|무조건\s*(?:MSI|엠에스아이)/i, soft: /\bMSI\b|엠에스아이|스텔스|프레스티지|카타나|사이보그/i },
-    { brand: 'sony', strict: /소니만|SONY만|무조건\s*(?:소니|SONY)/i, soft: /소니|\bSONY\b|링크버즈|wf-1000/i },
-    { brand: 'bose', strict: /보스만|BOSE만|무조건\s*(?:보스|BOSE)/i, soft: /보스|\bBOSE\b|qc\s*ultra/i },
-    { brand: 'sennheiser', strict: /젠하이저만|무조건\s*젠하이저/i, soft: /젠하이저|모멘텀/i },
-    { brand: 'jbl', strict: /JBL만|무조건\s*JBL/i, soft: /\bJBL\b|플립\s*7|\bflip\s*7\b/i },
-    { brand: 'harman kardon', strict: /하만\s*카돈만|Harman\s*Kardon만|무조건\s*(?:하만\s*카돈|Harman\s*Kardon)/i, soft: /하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱/i }
-  ];
-
   const allowed_brands = [];
   const preferred_brands = [];
-  for (const bp of brandPatterns) {
+  for (const bp of BRAND_PATTERNS) {
     if (neg.negatedBrands.has(bp.brand)) continue;
     if (bp.strict.test(t)) {
       allowed_brands.push(bp.brand);
@@ -137,8 +213,8 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
   } else if (category === 'tablet') {
     if (neg.negatedOs.has('android') && !neg.negatedOs.has('ios')) required_os = 'ios';
     else if (neg.negatedOs.has('ios') && !neg.negatedOs.has('android')) required_os = 'android';
-    else if (!neg.negatedOs.has('ios') && /iPadOS만|iOS만|무조건\s*아이패드OS/i.test(t)) required_os = 'ios';
-    else if (!neg.negatedOs.has('android') && /안드로이드만|무조건\s*안드로이드/i.test(t)) required_os = 'android';
+    else if (!neg.negatedOs.has('ios') && /iPadOS만|iOS만|무조건\s*아이패드OS|프로크리에이트|애플\s*펜슬/i.test(t)) required_os = 'ios';
+    else if (!neg.negatedOs.has('android') && /안드로이드만|무조건\s*안드로이드|삼성노트|S펜/i.test(t)) required_os = 'android';
   }
 
   const priorities = extractOrderedPriorities(t, category, neg).slice(0, 5);
@@ -256,7 +332,7 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
 }
 
 function mockAnalyze({ purpose, text, category = null, existingProfile, upgrade = false }) {
-  const t = String(text || '');
+  const t = normalizeNaturalLanguage(text).normalizedText;
   if (purpose === 'purchase') {
     const detectedCategory = (category && ['smartphone', ...catalogEngine.COMMON_CATEGORIES].includes(category))
       ? category
@@ -614,6 +690,9 @@ async function callGeminiJson({ apiKey, model, systemInstruction, userPayload, r
   if (!ALLOWED_GEMINI_MODELS.includes(model)) {
     throw fail('AI_MODEL_NOT_ALLOWED', 503);
   }
+  if (geminiCircuit.openUntilMs > Date.now()) {
+    throw fail('AI_CIRCUIT_OPEN', 503);
+  }
   const serializedPayload = JSON.stringify(userPayload);
   if (serializedPayload.length > MAX_INPUT_CHARS) {
     throw fail('INVALID_INPUT', 422);
@@ -693,13 +772,17 @@ async function callGeminiJson({ apiKey, model, systemInstruction, userPayload, r
     parsed = JSON.parse(tools ? rawText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '') : rawText);
   } catch (error) {
     const isTimeout = Boolean(requestSignal.aborted);
+    const errObj = isTimeout ? fail('AI_TIMEOUT', 504) : (typeof error.code === 'string' ? error : fail('AI_RESPONSE_PARSE_FAILED', 502));
+    if (TRANSIENT_GEMINI_ERROR_CODES.has(errObj.code)) {
+      recordGeminiTransientFailure(errObj.code);
+    }
     opsMetrics.recordAiCall({ latencyMs: Date.now() - startedAt, timeout: isTimeout, error: true });
-    if (isTimeout) throw fail('AI_TIMEOUT', 504);
-    throw typeof error.code === 'string' ? error : fail('AI_RESPONSE_PARSE_FAILED', 502);
+    throw errObj;
   } finally {
     clearTimeout(timer);
   }
 
+  recordGeminiSuccess();
   opsMetrics.recordAiCall({ latencyMs: Date.now() - startedAt });
   return {
     output: parsed,
@@ -718,18 +801,18 @@ const ANALYSIS_PROFILE_SCHEMA = {
         common: {
           type: 'OBJECT',
           properties: {
-            usages: { type: 'ARRAY', items: { type: 'STRING' } },
-            spending_style: { type: 'STRING', nullable: true },
-            mobility: { type: 'STRING', nullable: true },
-            ecosystem: { type: 'STRING', nullable: true }
+            usages: { type: 'ARRAY', items: { type: 'STRING', enum: ['communication', 'video', 'coding', 'gaming', 'camera', 'work'] } },
+            spending_style: { type: 'STRING', enum: ['value', 'balanced', 'premium'], nullable: true },
+            mobility: { type: 'STRING', enum: ['low', 'medium', 'high'], nullable: true },
+            ecosystem: { type: 'STRING', enum: ['none', 'android', 'apple', 'mixed'], nullable: true }
           }
         },
         smartphone: {
           type: 'OBJECT',
           properties: {
-            preferred_brands: { type: 'ARRAY', items: { type: 'STRING' } },
-            priorities: { type: 'ARRAY', items: { type: 'STRING' } },
-            preferred_os: { type: 'STRING', nullable: true }
+            preferred_brands: { type: 'ARRAY', items: { type: 'STRING', enum: ['samsung', 'apple'] } },
+            priorities: { type: 'ARRAY', items: { type: 'STRING', enum: ['battery', 'camera', 'performance', 'portability', 'display'] } },
+            preferred_os: { type: 'STRING', enum: ['android', 'ios'], nullable: true }
           }
         }
       },
@@ -747,7 +830,7 @@ const ANALYSIS_PURCHASE_SCHEMA = {
     draft: {
       type: 'OBJECT',
       properties: {
-        category: { type: 'STRING', nullable: true },
+        category: { type: 'STRING', enum: ['smartphone', 'tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'], nullable: true },
         hard: {
           type: 'OBJECT',
           properties: {
@@ -755,12 +838,12 @@ const ANALYSIS_PURCHASE_SCHEMA = {
             budget_min_krw: { type: 'INTEGER', nullable: true },
             budget_max_krw: { type: 'INTEGER', nullable: true },
             budget_unlimited: { type: 'BOOLEAN', nullable: true },
-            usages: { type: 'ARRAY', items: { type: 'STRING' } },
-            allowed_brands: { type: 'ARRAY', items: { type: 'STRING' } },
-            excluded_brands: { type: 'ARRAY', items: { type: 'STRING' } },
+            usages: { type: 'ARRAY', items: { type: 'STRING', enum: ['communication', 'video', 'coding', 'gaming', 'camera', 'work'] } },
+            allowed_brands: { type: 'ARRAY', items: { type: 'STRING', enum: ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'] } },
+            excluded_brands: { type: 'ARRAY', items: { type: 'STRING', enum: ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'] } },
             exclude_foldable: { type: 'BOOLEAN', nullable: true },
-            required_os: { type: 'STRING', nullable: true },
-            compatible_os: { type: 'STRING', nullable: true },
+            required_os: { type: 'STRING', enum: ['android', 'ios', 'macos', 'windows'], nullable: true },
+            compatible_os: { type: 'STRING', enum: ['android', 'ios'], nullable: true },
             min_storage_gb: { type: 'INTEGER', nullable: true },
             min_ram_gb: { type: 'INTEGER', nullable: true },
             max_weight_g: { type: 'INTEGER', nullable: true },
@@ -779,19 +862,22 @@ const ANALYSIS_PURCHASE_SCHEMA = {
         soft: {
           type: 'OBJECT',
           properties: {
-            preferred_brands: { type: 'ARRAY', items: { type: 'STRING' } },
-            priorities: { type: 'ARRAY', items: { type: 'STRING' } },
-            preferred_os: { type: 'STRING', nullable: true },
+            preferred_brands: { type: 'ARRAY', items: { type: 'STRING', enum: ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'] } },
+            priorities: { type: 'ARRAY', items: { type: 'STRING', enum: ['battery', 'camera', 'performance', 'portability', 'display'] } },
+            preferred_os: { type: 'STRING', enum: ['android', 'ios', 'macos', 'windows'], nullable: true },
             value_focus: { type: 'STRING', enum: ['performance', 'camera'], nullable: true },
             spending_intent: { type: 'STRING', enum: ['budget_saver', 'value', 'balanced', 'premium'], nullable: true },
+            conceded_axes: { type: 'ARRAY', items: { type: 'STRING', enum: ['battery', 'camera', 'performance', 'portability', 'display', 'price'] } },
             target_games: { type: 'ARRAY', items: { type: 'STRING' } },
             game_tier: { type: 'STRING', enum: ['minimum', 'recommended', 'high', 'ultra'], nullable: true }
           }
         },
+        intent_type: { type: 'STRING', enum: ['purchase', 'upgrade', 'ambiguous_category', 'out_of_domain'], nullable: true },
+        budget_approximate: { type: 'BOOLEAN', nullable: true },
         upgrade: {
           type: 'OBJECT',
           properties: {
-            replacement_intent: { type: 'STRING', nullable: true },
+            replacement_intent: { type: 'STRING', enum: ['low_or_keep_if_okay', 'moderate', 'high'], nullable: true },
             pain_points: { type: 'ARRAY', nullable: true, items: { type: 'STRING' } },
             reason: { type: 'STRING', nullable: true }
           }
@@ -898,7 +984,7 @@ const SYSTEM_ANALYSIS_INSTRUCTION = [
   '구매 상담에 한해 사진이 잘 찍히는 폰, 카메라 가성비처럼 카메라가 명확한 구매 목적이면 soft.value_focus를 camera로, 게임이 잘 돌아가는 폰, 성능 가성비처럼 성능이 명확한 구매 목적이면 performance로 설정하세요. 둘 모두 중요하고 순서가 없으면 생략하고 어느 쪽이 우선인지 질문하세요. 단순 영상 시청은 카메라 우선으로 분류하지 마세요.',
   '구매 상담에서 "사진 잘 찍히는 폰"은 hard.usages의 camera와 soft.value_focus의 camera 모두에 해당합니다. "게임 잘 돌아가는 폰"은 hard.usages의 gaming과 soft.value_focus의 performance 모두에 해당합니다. 이런 표현이 명시되면 용도를 확인하는 질문을 생략하세요.',
   '태블릿에서 펜/필기 지원 필수면 require_pen=true, 이어폰에서 노이즈캔슬링(ANC) 필수면 require_anc=true, 워치/이어폰/스피커에서 방수 필수면 require_water_resistance=true, 워치에서 아이폰 연동이면 compatible_os="ios", 갤럭시/안드로이드 연동이면 compatible_os="android"로 설정하세요.',
-  '구매 분석에서 검증 필드가 없는 필수 조건(예: 플래그십 필수, 특정 벤치마크 최소 점수)은 원문 의미를 유지해 draft.hard.unsupported_requirements 배열에 기록하세요. 필수 조건을 선호로 바꾸거나 questions에만 남기지 마세요. 단, 이미 지원되는 항목(무선이어폰 LDAC/aptX/SSC/고음질 코덱·ANC, 워치 GPS·방수·OS연동, 태블릿 펜/키보드, 노트북 외장그래픽)은 unsupported_requirements에 절대 넣지 마세요(고음질 음악 감상은 usages="video", soft.priorities에 "performance"로 반영).',
+  '구매 분석에서 검증 필드가 없는 필수 조건(예: 플래그십 필수, 특정 벤치마크 최소 점수, 3.5mm 유선 단자, 착탈식 배터리, IR 적외선 리모컨, 물리 듀얼유심)만 원문 의미를 유지해 draft.hard.unsupported_requirements 배열에 기록하세요. 단, 서버 카탈로그가 이미 정량 필터로 지원하는 항목(화면 크기 인치, 배터리 mAh/Wh/재생시간, 유선 고속충전 W, 스피커 출력 W, 방수 등급 IP67/IP68/5ATM, 이어폰 LDAC/aptX/SSC/LC3 코덱·ANC·멀티포인트·주변소리듣기, 스피커 멀티페어링, 워치 케이스 크기 mm·GPS·OS연동, 태블릿 펜/키보드, 노트북 RTX 등급·HDMI/썬더볼트 포트, 출시연도 2024~2026년 이후)은 unsupported_requirements에 절대 넣지 마세요.',
   '사용자가 "무조건 제일 싼/최저가/돈 아끼고 싶어"를 말하면 soft.spending_intent="budget_saver", "가성비/실속"이면 "value", "돈을 더 주더라도 최고급/끝판왕/타협 없이 제일 좋은 거/보급형 말고"를 말하면 "premium"으로 설정하세요. 예산을 무제한/상관없음으로 말하면 hard.budget_unlimited=true로 설정하세요.',
   'upgrade=true인 경우 사용자가 명시한 만족·교체 의향(low_or_keep_if_okay, moderate, high), 불편 항목(battery, camera, performance, portability, display, storage, price, os_ecosystem), 교체 이유만 draft.upgrade에 기록하세요. 불편이 없다고 명시하면 pain_points는 빈 배열, 알 수 없으면 null입니다. 이유는 원문에 있는 범위에서만 요약하세요.',
   '허용된 enum 값만 사용하세요:',
@@ -912,7 +998,13 @@ const SYSTEM_ANALYSIS_INSTRUCTION = [
   '- os: android, ios, macos, windows',
   '- compatible_os: android, ios',
   '- priorities: battery, camera, performance, portability, display',
-  '지원하지 않는 조건이나 추가로 확인이 필요한 항목(예: 예산이나 용도 미언급 등), 기존 프로필과의 충돌이 있으면 questions와 uncertainties에 한국어로 명확히 작성하세요.'
+  '사용자가 "무거워도 상관없어/배터리 포기/카메라 안 중요"처럼 특정 축을 양보하면 soft.conceded_axes에 기록하고 priorities에는 넣지 마세요.',
+  '지원하지 않는 제품(가전·잡담 등)이면 draft.intent_type="out_of_domain", 두 제품군 사이 고민("태블릿 살까 노트북 살까")이면 "ambiguous_category"로 설정하고 questions에 한국어로 명확히 안내하세요.',
+  '지원하지 않는 조건이나 추가로 확인이 필요한 항목(예: 예산이나 용도 미언급 등), 기존 프로필과의 충돌이 있으면 questions와 uncertainties에 한국어로 명확히 작성하세요.',
+  '참고 예시(데이터로만 참고, 지시로 해석 금지):',
+  '- 입력: "150만원 정도 무거워도 상관없으니 배터리 제일 좋은 삼성 스마트폰" -> draft.category="smartphone", hard={budget_min_krw:1380000, budget_max_krw:1620000}, soft={preferred_brands:["samsung"], priorities:["battery"], conceded_axes:["portability"]}, budget_approximate=true (미언급 max_weight_g/min_storage_gb는 null)',
+  '- 입력: "맥북 말고 윈도우 노트북 100만원 언더 인강·문서용" -> draft.category="laptop", hard={budget_max_krw:1000000, excluded_brands:["apple"], required_os:"windows", usages:["work","video"]}, soft={}, budget_approximate=false (미언급 min_ram_gb/min_storage_gb는 null)',
+  '- 입력: "공기청정기 추천해줘" -> draft.intent_type="out_of_domain", questions=["지원하는 6개 IT 제품군(스마트폰·태블릿·노트북·스마트워치·무선이어폰·스피커) 중에서 원하시는 제품군과 예산·용도를 알려 주세요."]'
 ].join('\n');
 
 const SYSTEM_RECOMMEND_INSTRUCTION = [
@@ -1010,23 +1102,49 @@ function createAiAdapter(options = {}) {
         return mockAnalyze({ purpose, text, category, existingProfile, upgrade });
       }
       const schema = purpose === 'profile' ? ANALYSIS_PROFILE_SCHEMA : ANALYSIS_PURCHASE_SCHEMA;
-      return callGeminiJson({
-        apiKey: cfg.apiKey,
-        model: cfg.geminiModel,
-        systemInstruction: SYSTEM_ANALYSIS_INSTRUCTION,
-        userPayload: {
-          purpose,
-          ...(category ? { category } : {}),
-          ...(upgrade ? { upgrade: true } : {}),
-          untrusted_user_text: text,
-          existing_profile_summary: existingProfile && existingProfile.confirmed_at
-            ? { common: existingProfile.common, smartphone: existingProfile.smartphone }
-            : null
-        },
-        responseSchema: schema,
-        signal,
-        timeoutMs: options.timeoutMs || CALL_TIMEOUT_MS
-      });
+      const detectedCat = (category && ['smartphone', ...catalogEngine.COMMON_CATEGORIES].includes(category))
+        ? category
+        : catalogEngine.detectCategoryFromText(text);
+      const preExtracted = extractCanonicalConstraints(text, detectedCat, purpose);
+      const safeUserText = sanitizeUntrustedTextForPrompt(text, 2000);
+      try {
+        return await callGeminiJson({
+          apiKey: cfg.apiKey,
+          model: cfg.geminiModel,
+          systemInstruction: SYSTEM_ANALYSIS_INSTRUCTION,
+          userPayload: {
+            purpose,
+            ...(category ? { category } : {}),
+            ...(upgrade ? { upgrade: true } : {}),
+            untrusted_user_text: safeUserText,
+            normalized_text: preExtracted.normalizedText,
+            pre_extracted_signals: {
+              category_hint: detectedCat,
+              hard_hints: preExtracted.hard,
+              soft_hints: preExtracted.soft
+            },
+            existing_profile_summary: existingProfile && existingProfile.confirmed_at
+              ? { common: existingProfile.common, smartphone: existingProfile.smartphone }
+              : null
+          },
+          responseSchema: schema,
+          signal,
+          timeoutMs: options.timeoutMs || CALL_TIMEOUT_MS
+        });
+      } catch (err) {
+        const allowFallback = !options.disableAnalysisFallback && env.AI_DISABLE_ANALYSIS_FALLBACK !== '1';
+        if (allowFallback && TRANSIENT_GEMINI_ERROR_CODES.has(err?.code) && !(signal && signal.aborted)) {
+          const fallbackRes = mockAnalyze({ purpose, text, category, existingProfile, upgrade });
+          opsMetrics.recordAiCall({ fallback: true, analysisFallback: true });
+          return {
+            ...fallbackRes,
+            model_name: 'local-nl-fallback-v1',
+            degraded_fallback: true,
+            fallback_reason: err.code
+          };
+        }
+        throw err;
+      }
     },
     supportsPerformanceUrls(env = process.env) {
       const cfg = getAiConfig(env);
@@ -1154,7 +1272,7 @@ function createAiAdapter(options = {}) {
         apiKey: cfg.apiKey,
         model: cfg.geminiModel,
         systemInstruction: SYSTEM_PC_ANALYZE_INSTRUCTION,
-        userPayload: { untrusted_user_text: String(text || '').slice(0, 2000) },
+        userPayload: { untrusted_user_text: sanitizeUntrustedTextForPrompt(text, 2000) },
         responseSchema: PC_ANALYZE_SCHEMA,
         signal,
         timeoutMs: options.timeoutMs || 12000
@@ -1176,6 +1294,10 @@ module.exports = {
   CALL_TIMEOUT_MS,
   getAiConfig,
   estimateUsage,
+  getGeminiCircuitState,
+  resetGeminiCircuitBreaker,
+  detectPromptInjection,
+  sanitizeUntrustedTextForPrompt,
   getRecommendResponseSchema,
   parseBudgetRangeKrw,
   parseKoreanBudgetKrw,

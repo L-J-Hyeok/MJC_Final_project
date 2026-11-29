@@ -1,8 +1,10 @@
 'use strict';
 
 const pcCatalog = require('./catalog');
+const { calculateBottleneck, checkBuildCompatibility } = require('./compatibility');
 const nlParser = require('../nl-parser');
-const { clamp01 } = require('../scoring-utils');
+const { normalizeNaturalLanguage } = require('../nl-normalizer');
+const { clamp01, resolvePriorityPolicy } = require('../scoring-utils');
 
 const POLICY_VERSION = 'pc-ranker-v1';
 const ALLOWED_USAGES = Object.freeze(['gaming', 'work', 'coding_ai', 'stream', 'office']);
@@ -93,232 +95,6 @@ function caseCompactRank(c) {
   return 3;
 }
 
-function calculateBottleneck(cpu, gpu, usage = 'gaming', displayTarget = {}) {
-  if (!cpu || !gpu || gpu.specs_json?.is_igpu) {
-    return { status: 'balanced', percentage: 0, balance_score: 1.0, message: '내장그래픽 구성으로 외장 GPU 병목 계산 대상이 아닙니다.' };
-  }
-  const cpuIdx = Number(cpu.specs_json?.gaming_index) || 85;
-  const gpuIdx = Number(gpu.specs_json?.relative_perf_index) || 85;
-  const res = String(displayTarget?.resolution || '1440p');
-  const hz = Number(displayTarget?.refresh_hz) || 144;
-
-  // Higher resolution shifts load to GPU; 1080p 144Hz+ shifts load to CPU
-  const cpuTargetRatio = (res === '1080p' && hz >= 144) ? 0.92 : (res === '2160p' ? 0.68 : 0.80);
-  const expectedCpu = gpuIdx * cpuTargetRatio;
-  const diff = cpuIdx - expectedCpu;
-
-  if (diff < -16) {
-    const pct = Math.min(25, Math.round(Math.abs(diff) * 0.45));
-    return {
-      status: 'cpu_bottleneck',
-      percentage: pct,
-      balance_score: clamp01(1 - pct / 32),
-      message: `CPU가 그래픽카드 최대 성능을 약 ${pct}% 제한할 수 있습니다.`
-    };
-  }
-  if (diff > 42 && usage === 'gaming') {
-    const pct = Math.min(20, Math.round((diff - 20) * 0.30));
-    return {
-      status: 'gpu_bottleneck',
-      percentage: pct,
-      balance_score: clamp01(1 - pct / 40),
-      message: 'CPU 등급 대비 그래픽카드가 낮아 게이밍에서는 GPU 상향이 더 효율적입니다.'
-    };
-  }
-  return {
-    status: 'balanced',
-    percentage: 0,
-    balance_score: 1.0,
-    message: 'CPU와 그래픽카드 성능 균형이 우수합니다.'
-  };
-}
-
-// 12-Rule Physical & Electrical Compatibility Engine
-function checkBuildCompatibility(parts) {
-  const issues = [];
-  const rulesPassed = [];
-
-  const cpu = parts.cpu;
-  const gpu = parts.gpu;
-  const mb = parts.motherboard;
-  const ram = parts.ram;
-  const ssd = parts.storage;
-  const psu = parts.psu;
-  const cooler = parts.cooler;
-  const pcCase = parts.case;
-
-  const cs = cpu?.specs_json || {};
-  const gs = gpu?.specs_json || {};
-  const ms = mb?.specs_json || {};
-  const rs = ram?.specs_json || {};
-  const ps = psu?.specs_json || {};
-  const ks = cooler?.specs_json || {};
-  const xs = pcCase?.specs_json || {};
-
-  // Rule 1: CPU <-> Motherboard socket
-  if (cpu && mb) {
-    if (cs.socket !== ms.socket) {
-      issues.push({ rule: 1, code: 'SOCKET_MISMATCH', severity: 'error', affected: ['cpu', 'motherboard'], message: `CPU 소켓(${cs.socket})과 메인보드 소켓(${ms.socket})이 일치하지 않습니다.` });
-    } else {
-      rulesPassed.push({ rule: 1, code: 'SOCKET_OK', message: `CPU·메인보드 ${cs.socket} 소켓 일치` });
-    }
-  }
-
-  // Rule 2: RAM <-> Motherboard memory_type (no socket guessing)
-  if (ram && mb) {
-    if (rs.memory_type !== ms.memory_type) {
-      issues.push({ rule: 2, code: 'RAM_TYPE_MISMATCH', severity: 'error', affected: ['ram', 'motherboard'], message: `메모리 규격(${rs.memory_type})과 메인보드 지원 규격(${ms.memory_type})이 다릅니다.` });
-    } else {
-      rulesPassed.push({ rule: 2, code: 'RAM_TYPE_OK', message: `메모리·메인보드 ${rs.memory_type} 규격 일치` });
-    }
-  }
-
-  // Rule 3: RAM slots & max capacity
-  if (ram && mb) {
-    const modCount = rs.module_count || 1;
-    const mbRamSlots = ms.ram_slots || ms.memory_slots || 2;
-    const mbMaxRamGb = ms.max_ram_gb || ms.max_memory_gb || 128;
-    if (modCount > mbRamSlots || (rs.total_gb || 16) > mbMaxRamGb) {
-      issues.push({ rule: 3, code: 'RAM_SLOT_EXCEEDED', severity: 'error', affected: ['ram', 'motherboard'], message: `메모리 모듈 수(${modCount}개) 또는 용량이 메인보드 한도(${mbRamSlots}슬롯/${mbMaxRamGb}GB)를 초과합니다.` });
-    } else {
-      rulesPassed.push({ rule: 3, code: 'RAM_SLOTS_OK', message: `메모리 슬롯(${modCount}/${mbRamSlots}) 및 최대 용량 충족` });
-    }
-  }
-
-  // Rule 4: Cooler socket support
-  if (cpu && cooler) {
-    const sup = ks.supported_sockets || [];
-    if (!sup.includes(cs.socket)) {
-      issues.push({ rule: 4, code: 'COOLER_SOCKET_UNSUPPORTED', severity: 'error', affected: ['cooler', 'cpu'], message: `쿨러가 CPU 소켓(${cs.socket})을 지원하지 않습니다.` });
-    } else {
-      rulesPassed.push({ rule: 4, code: 'COOLER_SOCKET_OK', message: `쿨러 ${cs.socket} 소켓 브래킷 지원` });
-    }
-  }
-
-  // Rule 5: Cooler TDP vs CPU max_power_w (PPT/MTP)
-  const cpuMaxW = Number(cs.max_power_w || cs.tdp_w || 65);
-  const cpuBaseW = Number(cs.tdp_w || 65);
-  if (cpu && cooler) {
-    const coolerW = Number(ks.tdp_rating_w || 180);
-    if (coolerW < cpuBaseW) {
-      issues.push({ rule: 5, code: 'COOLER_TDP_INSUFFICIENT', severity: 'error', affected: ['cooler', 'cpu'], message: `쿨러 냉각 성능(${coolerW}W)이 CPU 기본 발열(${cpuBaseW}W)보다 낮습니다.` });
-    } else if (coolerW < cpuMaxW) {
-      issues.push({ rule: 5, code: 'COOLER_TDP_TIGHT', severity: 'warning', affected: ['cooler', 'cpu'], message: `CPU 최대 부스트 전력(${cpuMaxW}W) 대비 쿨러 여유(${coolerW}W)가 다소 빡빡합니다.` });
-    } else {
-      rulesPassed.push({ rule: 5, code: 'COOLER_TDP_OK', message: `쿨러 냉각 용량(${coolerW}W) ≥ CPU 최대 전력(${cpuMaxW}W)` });
-    }
-  }
-
-  // Rule 6: PSU Wattage vs System Peak Load
-  const gpuW = gs.is_igpu ? 0 : Number(gs.tdp_w || 0);
-  const sysOverheadW = 75;
-  const estimatedPeakW = cpuMaxW + gpuW + sysOverheadW;
-  const minSafePsuW = Math.ceil(estimatedPeakW * 1.2);
-  const recommendedPsuW = Math.max(
-    Number(gs.recommended_psu_w || 0),
-    Math.ceil((estimatedPeakW * 1.45) / 50) * 50
-  );
-  if (psu) {
-    const psuW = Number(ps.wattage_w || 0);
-    if (psuW < minSafePsuW) {
-      issues.push({ rule: 6, code: 'PSU_INSUFFICIENT', severity: 'error', affected: ['psu'], message: `파워 용량(${psuW}W)이 최소 안전 기준(${minSafePsuW}W)보다 부족합니다.` });
-    } else if (psuW < recommendedPsuW) {
-      issues.push({ rule: 6, code: 'PSU_TIGHT', severity: 'warning', affected: ['psu'], message: `파워(${psuW}W) 동작은 가능하나 피크 부하 고려 시 ${recommendedPsuW}W 이상을 권장합니다.` });
-    } else {
-      rulesPassed.push({ rule: 6, code: 'PSU_WATTAGE_OK', message: `파워 정격 ${psuW}W (권장 ${recommendedPsuW}W 이상 충족)` });
-    }
-  }
-
-  // Rule 7: GPU 12VHPWR connector vs PSU native support
-  if (gpu && psu && !gs.is_igpu && gs.power_connector === '12vhpwr') {
-    if (!ps.has_12vhpwr) {
-      issues.push({ rule: 7, code: 'PSU_12VHPWR_ADAPTER_NEEDED', severity: 'warning', affected: ['psu', 'gpu'], message: '그래픽카드가 12VHPWR(12V-2x6) 포트를 사용하므로 ATX 3.0/3.1 직결 파워 또는 변환 케이블이 필요합니다.' });
-    } else {
-      rulesPassed.push({ rule: 7, code: 'PSU_12VHPWR_OK', message: 'ATX 3.x 12VHPWR 직결 케이블 지원' });
-    }
-  }
-
-  // Rule 8: Case <-> Motherboard form_factor
-  if (pcCase && mb) {
-    const supFf = xs.supported_form_factors || [];
-    if (!supFf.includes(ms.form_factor)) {
-      issues.push({ rule: 8, code: 'CASE_MB_FORM_FACTOR_MISMATCH', severity: 'error', affected: ['case', 'motherboard'], message: `케이스가 ${ms.form_factor} 메인보드를 지원하지 않습니다.` });
-    } else {
-      rulesPassed.push({ rule: 8, code: 'CASE_MB_FF_OK', message: `케이스 ${ms.form_factor} 메인보드 장착 지원` });
-    }
-  }
-
-  // Rule 9: GPU length & slot width <-> Case
-  if (pcCase && gpu && !gs.is_igpu) {
-    if ((gs.length_mm || 0) > (xs.max_gpu_length_mm || 330)) {
-      issues.push({ rule: 9, code: 'GPU_TOO_LONG_FOR_CASE', severity: 'error', affected: ['gpu', 'case'], message: `그래픽카드 길이(${gs.length_mm}mm)가 케이스 허용치(${xs.max_gpu_length_mm}mm)를 초과합니다.` });
-    } else if ((gs.slot_width || 2) > (xs.max_gpu_slots || 4)) {
-      issues.push({ rule: 9, code: 'GPU_SLOT_TOO_WIDE', severity: 'error', affected: ['gpu', 'case'], message: `그래픽카드 두께(${gs.slot_width}슬롯)가 케이스 한도를 초과합니다.` });
-    } else {
-      rulesPassed.push({ rule: 9, code: 'GPU_CLEARANCE_OK', message: `그래픽카드 길이 ${gs.length_mm}mm ≤ 케이스 ${xs.max_gpu_length_mm}mm` });
-    }
-  }
-
-  // Rule 10: Cooler height & RAM clearance / AIO radiator <-> Case
-  if (pcCase && cooler) {
-    if (ks.water_cooled) {
-      const supRad = xs.supported_radiators || [240];
-      if (!supRad.includes(ks.radiator_mm)) {
-        issues.push({ rule: 10, code: 'RADIATOR_NOT_SUPPORTED_BY_CASE', severity: 'error', affected: ['cooler', 'case'], message: `케이스가 ${ks.radiator_mm}mm 수랭 라디에이터를 지원하지 않습니다.` });
-      } else {
-        rulesPassed.push({ rule: 10, code: 'RADIATOR_OK', message: `케이스 ${ks.radiator_mm}mm 수랭 라디에이터 지원` });
-      }
-    } else {
-      if ((ks.height_mm || 155) > (xs.max_cooler_height_mm || 165)) {
-        issues.push({ rule: 10, code: 'COOLER_TOO_TALL_FOR_CASE', severity: 'error', affected: ['cooler', 'case'], message: `공랭 쿨러 높이(${ks.height_mm}mm)가 케이스 허용 높이(${xs.max_cooler_height_mm}mm)를 초과합니다.` });
-      } else if (ram && (rs.height_mm || 32) > (ks.ram_clearance_mm || 44)) {
-        issues.push({ rule: 10, code: 'RAM_COOLER_INTERFERENCE', severity: 'warning', affected: ['ram', 'cooler'], message: `방열판 튜닝 RAM 높이(${rs.height_mm}mm)로 인해 공랭 쿨러 전면 팬 위치 조정이 필요할 수 있습니다.` });
-      } else {
-        rulesPassed.push({ rule: 10, code: 'COOLER_CLEARANCE_OK', message: `쿨러 높이 ${ks.height_mm}mm ≤ 케이스 ${xs.max_cooler_height_mm}mm` });
-      }
-    }
-  }
-
-  // Rule 11: PSU length & form_factor <-> Case
-  if (pcCase && psu) {
-    const supPsuFf = xs.supported_psu_form_factors || ['ATX'];
-    if (!supPsuFf.includes(ps.form_factor || 'ATX')) {
-      issues.push({ rule: 11, code: 'PSU_FORM_FACTOR_MISMATCH', severity: 'error', affected: ['psu', 'case'], message: `파워 규격(${ps.form_factor})과 케이스 지원 파워 규격(${supPsuFf.join('/')})이 다릅니다.` });
-    } else if ((ps.length_mm || 140) > (xs.max_psu_length_mm || 180)) {
-      issues.push({ rule: 11, code: 'PSU_TOO_LONG_FOR_CASE', severity: 'error', affected: ['psu', 'case'], message: `파워 길이(${ps.length_mm}mm)가 케이스 파워 챔버(${xs.max_psu_length_mm}mm)를 초과합니다.` });
-    } else {
-      rulesPassed.push({ rule: 11, code: 'PSU_FIT_OK', message: `파워 규격(${ps.form_factor}) 및 길이(${ps.length_mm}mm) 호환` });
-    }
-  }
-
-  // Rule 12: Display output check (No discrete GPU + CPU without iGPU)
-  if (cpu && (!gpu || gs.is_igpu) && !cs.has_igpu) {
-    issues.push({ rule: 12, code: 'NO_DISPLAY_OUTPUT', severity: 'error', affected: ['cpu', 'gpu'], message: '내장그래픽이 없는 CPU(F 시리즈 등)에는 반드시 외장 그래픽카드가 필요합니다.' });
-  } else if (cpu) {
-    rulesPassed.push({ rule: 12, code: 'DISPLAY_OUTPUT_OK', message: '화면 출력 경로 정상' });
-  }
-
-  // Also check M.2 slot count if SSD present
-  if (ssd && mb && (ms.m2_slots || 1) < 1) {
-    issues.push({ rule: 12, code: 'NO_M2_SLOT', severity: 'error', affected: ['storage', 'motherboard'], message: '메인보드에 M.2 NVMe 슬롯이 없습니다.' });
-  }
-
-  const errorCount = issues.filter(i => i.severity === 'error').length;
-  const warningCount = issues.filter(i => i.severity === 'warning').length;
-
-  return {
-    is_compatible: errorCount === 0,
-    error_count: errorCount,
-    warning_count: warningCount,
-    estimated_peak_w: estimatedPeakW,
-    recommended_psu_w: recommendedPsuW,
-    psu_load_pct: psu?.specs_json?.wattage_w ? Math.round((estimatedPeakW / psu.specs_json.wattage_w) * 100) : null,
-    issues,
-    rules_passed: rulesPassed
-  };
-}
-
-// 7-Dimension Dynamic Metric Weights (mirrors catalog-recommendation-engine.js)
 function computePcWeights(hard = {}, soft = {}, profile = {}) {
   const usage = hard.usage || 'gaming';
   const baseByUsage = {
@@ -344,19 +120,20 @@ function computePcWeights(hard = {}, soft = {}, profile = {}) {
     weights.upgradeability += 0.06;
   }
 
-  const prioScale = [1.0, 0.72, 0.48, 0.35, 0.25];
+  const prioPolicy = resolvePriorityPolicy(soft.priority_mode);
+  const priorityMode = prioPolicy.mode;
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
   priorities.forEach((prio, idx) => {
-    const m = prioScale[idx] ?? 0.25;
+    const m = prioPolicy.pcScale[idx] ?? prioPolicy.pcDefaultScale;
     if (prio === 'performance') {
-      if (usage === 'gaming') weights.gaming_perf += 0.14 * m;
-      else weights.productivity_perf += 0.14 * m;
+      if (usage === 'gaming') weights.gaming_perf += 0.16 * m;
+      else weights.productivity_perf += 0.16 * m;
     } else if (prio === 'quiet') {
-      weights.thermals_noise += 0.16 * m;
+      weights.thermals_noise += 0.18 * m;
     } else if (prio === 'upgradeability') {
-      weights.upgradeability += 0.16 * m;
+      weights.upgradeability += 0.18 * m;
     } else if (prio === 'budget_efficiency') {
-      weights.budget_fit += 0.16 * m;
+      weights.budget_fit += (priorityMode === 'ranked' && idx === 0 ? 0.42 : 0.20) * m;
     }
   });
 
@@ -450,8 +227,10 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats, compat = nu
   const highBudgetRamCapBonus = ((!hard.budget_max_krw || hard.budget_max_krw >= 2400000) && (rs.total_gb || 16) >= 32) ? 0.10 : 0;
   const storageMemory = clamp01(dramScore * 0.28 + ssdCapNorm * 0.26 + ramTypeScore * 0.20 + dualChannelScore * 0.26 + highBudgetRamCapBonus);
 
+  const budgetRank1 = soft.priority_mode === 'ranked' && Array.isArray(soft.priorities) && soft.priorities[0] === 'budget_efficiency';
+  const effectiveBudgetIntent = budgetRank1 && soft.spending_intent !== 'budget_saver' ? 'budget_saver' : soft.spending_intent;
   const metricScores = {
-    budget_fit: computeBudgetFitScore(totalKrw, hard.budget_max_krw, soft.spending_intent),
+    budget_fit: computeBudgetFitScore(totalKrw, hard.budget_max_krw, effectiveBudgetIntent),
     gaming_perf: hard.usage === 'office' ? null : gamingPerf,
     productivity_perf: productivityPerf,
     balance_bottleneck: hard.usage === 'office' ? null : bn.balance_score,
@@ -477,17 +256,19 @@ function scoreFullBuild(parts, totalKrw, hard, soft, weights, stats, compat = nu
   let rawScore = weightSum > 0 ? (weightedTotal / weightSum) : 0;
 
   // Compact-size preference adjustment (honors hard.form_factor_limit ITX/mATX and soft.priorities 'compact_size')
-  const wantsCompact = hard.form_factor_limit === 'ITX' || hard.form_factor_limit === 'mATX' || (Array.isArray(soft.priorities) && soft.priorities.includes('compact_size'));
+  const compactIdx = Array.isArray(soft.priorities) ? soft.priorities.indexOf('compact_size') : -1;
+  const wantsCompact = hard.form_factor_limit === 'ITX' || hard.form_factor_limit === 'mATX' || compactIdx !== -1;
   if (wantsCompact) {
+    const compactBoost = (soft.priority_mode === 'ranked' && compactIdx === 0) ? 1.5 : 1.0;
     const ff = ms.form_factor;
     const supFf = xs.supported_form_factors || [];
     const isEatxCase = /eatx|e-atx|full\s*tower/i.test(`${parts.case?.model_name || ''}`) || supFf.includes('E-ATX');
     const isCompactCase = caseCompactRank(parts.case) <= 2;
-    if (ff === 'ITX') rawScore += 0.04;
-    else if (ff === 'mATX') rawScore += 0.025;
-    else rawScore -= 0.03;
-    if (isCompactCase) rawScore += 0.035;
-    else if (isEatxCase) rawScore -= 0.035;
+    if (ff === 'ITX') rawScore += 0.04 * compactBoost;
+    else if (ff === 'mATX') rawScore += 0.025 * compactBoost;
+    else rawScore -= 0.03 * compactBoost;
+    if (isCompactCase) rawScore += 0.035 * compactBoost;
+    else if (isEatxCase) rawScore -= 0.035 * compactBoost;
   }
 
   // Color theme consistency bonus across visible parts (GPU / RAM / Cooler)
@@ -764,11 +545,14 @@ function validatePcAiExplanation(aiOutput, topBuilds) {
 }
 
 function parsePcNaturalLanguage(text) {
-  const t = String(text || '').trim();
-  if (!t) return { hard: {}, soft: {} };
+  const raw = String(text || '').trim();
+  if (!raw) return { hard: {}, soft: {} };
+  const normObj = normalizeNaturalLanguage(raw);
+  const t = typeof normObj === 'string' ? normObj : `${normObj.normalizedText || raw} ${raw}`;
 
+  const budget_unlimited = nlParser.EXPLICIT_UNLIMITED_BUDGET_REGEX.test(t) ? true : undefined;
   const { maxKrw } = nlParser.parseBudgetRangeKrw(t);
-  const budget_max_krw = maxKrw ?? undefined;
+  const budget_max_krw = budget_unlimited ? undefined : (maxKrw ?? undefined);
   const gameInfo = nlParser.extractTargetGames(t, 'pc');
   const targetGames = normalizeGameSlugs(gameInfo.target_games || []);
   const extraGameRules = [
@@ -784,7 +568,16 @@ function parsePcNaturalLanguage(text) {
   const gameTier = gameInfo.game_tier || (targetGames.length > 0
     ? (/울트라|4K\s*RT|풀옵|최고\s*옵션/i.test(t) ? 'ultra' : /144\s*(?:fps|Hz|헤르츠)|상옵|높음\s*옵션/i.test(t) ? 'high' : /최소\s*사양/i.test(t) ? 'minimum' : 'recommended')
     : null);
-  const spending_intent = nlParser.detectSpendingIntent(t) || undefined;
+  const rawIntent = nlParser.detectSpendingIntent(t);
+  const INTENT_MAP = {
+    budget_strict: 'budget_saver',
+    budget_saver: 'budget_saver',
+    value: 'value',
+    balanced: 'balanced',
+    flagship: 'premium',
+    premium: 'premium'
+  };
+  const spending_intent = (rawIntent && INTENT_MAP[rawIntent]) ? INTENT_MAP[rawIntent] : undefined;
 
   let usage;
   let work_subtype;
@@ -806,14 +599,34 @@ function parsePcNaturalLanguage(text) {
   if (/라이젠|암드|\bAMD\b|X3D/i.test(t) && !/인텔\s*또는\s*AMD/i.test(t)) cpu_brand = 'amd';
   else if (/인텔|\bIntel\b|코어\s*울트라/i.test(t)) cpu_brand = 'intel';
 
+  const require_x3d = /\bX3D\b|7800X3D|9800X3D/i.test(t) ? true : undefined;
+
+  let gpu_brand;
+  if (/지포스|엔비디아|\bNVIDIA\b|\bRTX\b/i.test(t) && !/라데온\s*또는/i.test(t)) gpu_brand = 'nvidia';
+  else if (/라데온|\bRadeon\b/i.test(t)) gpu_brand = 'amd';
+
+  const vramMatch = t.match(/(?:VRAM|비디오\s*메모리|그래픽\s*메모리)\s*(\d{1,2})\s*(?:GB|기가)|(\d{1,2})\s*(?:GB|기가)\s*(?:이상\s*)?(?:VRAM|비디오\s*메모리|그래픽\s*메모리)/i);
+  const min_vram_gb = vramMatch ? Number(vramMatch[1] || vramMatch[2]) : undefined;
+
+  const pcRamMatch = t.match(/(?:램|\bRAM\b|시스템\s*메모리|메모리|DDR[45])\s*(16|32|48|64|96|128)\s*(?:GB|기가)|(?<!VRAM\s*)\b(16|32|48|64|96|128)\s*(?:GB|기가)\s*(?:램|\bRAM\b|메모리|DDR[45])/i);
+  const min_ram_gb = pcRamMatch ? Number(pcRamMatch[1] || pcRamMatch[2]) : undefined;
+
+  const pcSsdMatch = t.match(/(?:SSD|NVMe|저장\s*용량|용량)\s*([124])\s*(?:TB|테라)|\b([124])\s*(?:TB|테라)\s*(?:SSD|NVMe|이상)?/i);
+  const min_storage_gb = pcSsdMatch ? Number(pcSsdMatch[1] || pcSsdMatch[2]) * 1000 : undefined;
+
+  const memory_type = /\bDDR5\b/i.test(t) ? 'DDR5' : (/\bDDR4\b/i.test(t) ? 'DDR4' : undefined);
+  const cooler_type = /수랭|수냉|일체형\s*수랭|\bAIO\b/i.test(t) ? 'AIO' : (/공랭|공냉/i.test(t) ? 'AIR' : undefined);
+  const psuMatch = t.match(/(?:파워|PSU|정격)\s*(\d{3,4})\s*(?:W|와트)|(\d{3,4})\s*(?:W|와트)\s*(?:이상|급|골드|브론즈|플래티넘|파워|PSU)/i);
+  const min_psu_wattage_w = psuMatch ? Number(psuMatch[1] || psuMatch[2]) : undefined;
+
   const resolution = /4K|UHD|2160p/i.test(t) ? '2160p' : (/FHD|1080p/i.test(t) ? '1080p' : (/QHD|1440p/i.test(t) ? '1440p' : undefined));
   const refresh_hz = /240\s*(?:Hz|헤르츠|프레임)|165\s*(?:Hz|헤르츠)|144\s*(?:Hz|헤르츠|프레임)/i.test(t) ? 144 : (/60\s*(?:Hz|헤르츠|프레임)/i.test(t) ? 60 : undefined);
 
   const priorities = [];
-  if (/조용|저소음|정숙|소음/i.test(t)) priorities.push('quiet');
+  if (/조용|저소음|정숙|소음|발열/i.test(t)) priorities.push('quiet');
   if (/업그레이드|오래|확장|미래/i.test(t)) priorities.push('upgradeability');
-  if (/가성비|저렴|아껴/i.test(t)) priorities.push('budget_efficiency');
-  if (/성능|프레임|고사양|풀옵/i.test(t)) priorities.push('performance');
+  if (/가성비|저렴|아껴|최저가/i.test(t)) priorities.push('budget_efficiency');
+  if (/성능|프레임|고사양|풀옵|플래그십/i.test(t)) priorities.push('performance');
   if (/작은|미니|컴팩트|\bITX\b/i.test(t)) priorities.push('compact_size');
 
   const color_theme = /화이트|흰색|스노우|\bwhite\b/i.test(t) ? 'WHITE' : (/블랙|검정|\bblack\b/i.test(t) ? 'BLACK' : undefined);
@@ -827,8 +640,17 @@ function parsePcNaturalLanguage(text) {
     hard: {
       ...(usage ? { usage } : {}),
       ...(work_subtype ? { work_subtype } : {}),
+      ...(budget_unlimited ? { budget_unlimited: true } : {}),
       ...(budget_max_krw ? { budget_max_krw } : {}),
       ...(cpu_brand ? { cpu_brand } : {}),
+      ...(require_x3d ? { require_x3d: true } : {}),
+      ...(gpu_brand ? { gpu_brand } : {}),
+      ...(min_vram_gb ? { min_vram_gb } : {}),
+      ...(min_ram_gb ? { min_ram_gb } : {}),
+      ...(min_storage_gb ? { min_storage_gb } : {}),
+      ...(memory_type ? { memory_type } : {}),
+      ...(cooler_type ? { cooler_type } : {}),
+      ...(min_psu_wattage_w ? { min_psu_wattage_w } : {}),
       ...(targetGames.length ? { target_games: targetGames.slice(0, 5) } : {}),
       ...(gameTier ? { game_tier: gameTier } : {}),
       ...(require_wifi ? { require_wifi } : {}),
@@ -872,6 +694,13 @@ function normalizeRecommendInput(body = {}) {
   const priorities = Array.isArray(rawSoft.priorities)
     ? rawSoft.priorities.filter(p => ALLOWED_PRIORITIES.includes(p)).slice(0, 5)
     : [];
+  let priorityMode;
+  if (rawSoft.priority_mode !== undefined && rawSoft.priority_mode !== null) {
+    if (!['auto', 'ranked', 'equal'].includes(rawSoft.priority_mode)) {
+      throw fail('INVALID_INPUT', 422, '허용되지 않는 priority_mode입니다.');
+    }
+    priorityMode = rawSoft.priority_mode;
+  }
 
   return {
     hard: {
@@ -880,6 +709,14 @@ function normalizeRecommendInput(body = {}) {
       budget_max_krw: rawHard.budget_unlimited ? null : budgetMax,
       budget_unlimited: Boolean(rawHard.budget_unlimited),
       cpu_brand: cpuBrand === 'any' ? null : cpuBrand,
+      ...(rawHard.require_x3d ? { require_x3d: true } : {}),
+      ...(rawHard.gpu_brand && ['nvidia', 'amd'].includes(String(rawHard.gpu_brand).toLowerCase()) ? { gpu_brand: String(rawHard.gpu_brand).toLowerCase() } : {}),
+      ...(Number.isInteger(rawHard.min_vram_gb) && rawHard.min_vram_gb > 0 ? { min_vram_gb: rawHard.min_vram_gb } : {}),
+      ...(Number.isInteger(rawHard.min_ram_gb) && rawHard.min_ram_gb > 0 ? { min_ram_gb: rawHard.min_ram_gb } : {}),
+      ...(Number.isInteger(rawHard.min_storage_gb) && rawHard.min_storage_gb > 0 ? { min_storage_gb: rawHard.min_storage_gb } : {}),
+      ...(rawHard.memory_type && ['DDR4', 'DDR5'].includes(rawHard.memory_type) ? { memory_type: rawHard.memory_type } : {}),
+      ...(rawHard.cooler_type && ['AIO', 'AIR'].includes(rawHard.cooler_type) ? { cooler_type: rawHard.cooler_type } : {}),
+      ...(Number.isInteger(rawHard.min_psu_wattage_w) && rawHard.min_psu_wattage_w >= 400 ? { min_psu_wattage_w: rawHard.min_psu_wattage_w } : {}),
       target_games: targetGames,
       game_tier: gameTier,
       require_wifi: Boolean(rawHard.require_wifi),
@@ -893,6 +730,7 @@ function normalizeRecommendInput(body = {}) {
     soft: {
       spending_intent: intent,
       priorities,
+      ...(priorityMode ? { priority_mode: priorityMode } : {}),
       upgrade_friendly: Boolean(rawSoft.upgrade_friendly),
       color_theme: ['BLACK', 'WHITE'].includes(String(rawSoft.color_theme || '').toUpperCase()) ? String(rawSoft.color_theme).toUpperCase() : null
     }
@@ -917,6 +755,10 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
   if (!ownedMap.cpu && hard.cpu_brand) {
     cpus = cpus.filter(c => c.brand.toLowerCase() === hard.cpu_brand);
   }
+  if (!ownedMap.cpu && hard.require_x3d) {
+    const x3dCpus = cpus.filter(c => /X3D/i.test(c.model_name));
+    if (x3dCpus.length > 0) cpus = x3dCpus;
+  }
 
   // Allow iGPU fallback on low-budget light-gaming builds ONLY when all selected target games explicitly allow iGPU
   const allTargetGamesAllowIgpu = Array.isArray(hard.target_games) && hard.target_games.length > 0 &&
@@ -934,17 +776,32 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
     : (hard.usage === 'office'
       ? [IGPU_PLACEHOLDER]
       : (lowBudgetIgpuAllowed ? [IGPU_PLACEHOLDER, ...priced(cat.partsByCategory.get('gpu'))] : priced(cat.partsByCategory.get('gpu'))));
+  if (!ownedMap.gpu && hard.gpu_brand) {
+    gpus = gpus.filter(g => {
+      if (g.specs_json?.is_igpu) return false;
+      const chip = String(g.specs_json?.chipset || g.model_name || '').toLowerCase();
+      return hard.gpu_brand === 'nvidia' ? /rtx|gtx|geforce|nvidia/.test(chip) : /rx\s*\d|radeon/.test(chip);
+    });
+  }
+  if (!ownedMap.gpu && hard.min_vram_gb) {
+    gpus = gpus.filter(g => !g.specs_json?.is_igpu && (Number(g.specs_json?.vram_gb) || 0) >= hard.min_vram_gb);
+  }
   if (gpus.length === 1 && gpus[0].specs_json?.is_igpu) {
     cpus = cpus.filter(c => c.specs_json?.has_igpu === true);
   }
 
-  const minRamGb = ['work', 'coding_ai', 'stream'].includes(hard.usage) ? 32 : 16;
+  const minRamGb = Math.max(hard.min_ram_gb || 0, ['work', 'coding_ai', 'stream'].includes(hard.usage) ? 32 : 16);
   const rams = ownedMap.ram
     ? [ownedMap.ram]
-    : priced(cat.partsByCategory.get('ram')).filter(r => r.specs_json.total_gb >= minRamGb);
+    : priced(cat.partsByCategory.get('ram')).filter(r =>
+        r.specs_json.total_gb >= minRamGb &&
+        (!hard.memory_type || r.specs_json.memory_type === hard.memory_type)
+      );
   const ssds = ownedMap.storage
     ? [ownedMap.storage]
-    : priced(cat.partsByCategory.get('storage'));
+    : priced(cat.partsByCategory.get('storage')).filter(s =>
+        !hard.min_storage_gb || (Number(s.specs_json?.capacity_gb) || 0) >= hard.min_storage_gb
+      );
 
   // Prefer >= 1TB NVMe SSD for >= 1.5M KRW builds or non-low-budget game builds when available
   const prefer1TbSsd = !ownedMap.storage && !minimizeCost &&
@@ -1025,7 +882,10 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
           const aiCudaCoreBonus = isAiOr3d && !gpu.specs_json.is_igpu
             ? ((gpu.specs_json.supports_cuda ? 24 : -14) + ((gpu.specs_json.vram_gb || 0) >= 12 && (gpu.specs_json.relative_perf_index || 0) >= aiMinPerfCore ? 16 : 0))
             : 0;
-          const budgetSaverPenalty = soft.spending_intent === 'budget_saver' ? (corePrice / 55000) : 0;
+          const budgetRank1Core = soft.priority_mode === 'ranked' && Array.isArray(soft.priorities) && soft.priorities[0] === 'budget_efficiency';
+          const budgetSaverPenalty = budgetRank1Core
+            ? (corePrice / 20000)
+            : (soft.spending_intent === 'budget_saver' ? (corePrice / 55000) : 0);
           const coreScore = (cpu.specs_json.gaming_index || 80) * stage1CpuGameW +
             (cpu.specs_json.productivity_index || 80) * (hard.usage === 'work' ? 0.45 : (hard.usage === 'coding_ai' ? 0.36 : (hard.usage === 'gaming' ? 0.04 : 0.15))) +
             (gpu.specs_json.relative_perf_index || 16) * stage1GpuGameW +
@@ -1061,15 +921,21 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
   const psus = ownedMap.psu ? [ownedMap.psu] : priced(cat.partsByCategory.get('psu'));
   const cases = ownedMap.case ? [ownedMap.case] : priced(cat.partsByCategory.get('case'));
 
+  // Pre-index motherboards by (socket:memory_type) + pre-apply Wi-Fi/form_factor hard constraints once
+  const mbBySocketMem = new Map();
+  for (const m of mbs) {
+    if (hard.require_wifi && !m.specs_json.has_wifi) continue;
+    if (hard.form_factor_limit && m.specs_json.form_factor !== hard.form_factor_limit && !(hard.form_factor_limit === 'ATX' && m.specs_json.form_factor === 'mATX')) continue;
+    const key = `${m.specs_json.socket}:${m.specs_json.memory_type}`;
+    if (!mbBySocketMem.has(key)) mbBySocketMem.set(key, []);
+    mbBySocketMem.get(key).push(m);
+  }
+
   const fullCandidates = [];
   for (const core of topCores) {
     const { cpu, gpu, ram, storage } = core;
-    const allCompatMbs = mbs.filter(m =>
-      m.specs_json.socket === cpu.specs_json.socket &&
-      m.specs_json.memory_type === ram.specs_json.memory_type &&
-      (!hard.require_wifi || m.specs_json.has_wifi) &&
-      (!hard.form_factor_limit || m.specs_json.form_factor === hard.form_factor_limit || (hard.form_factor_limit === 'ATX' && m.specs_json.form_factor === 'mATX'))
-    ).sort((a, b) => {
+    const mbBucket = mbBySocketMem.get(`${cpu.specs_json.socket}:${ram.specs_json.memory_type}`) || [];
+    const allCompatMbs = [...mbBucket].sort((a, b) => {
       if (wantsCompact) {
         const rankFf = ff => (ff === 'ITX' ? 0 : ff === 'mATX' ? 1 : ff === 'ATX' ? 2 : 3);
         const diff = rankFf(a.specs_json.form_factor) - rankFf(b.specs_json.form_factor);
@@ -1095,10 +961,18 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
       : [];
     const compatMbs = midHighMbs.length > 0 ? midHighMbs : allCompatMbs;
 
-    const allCompatCoolers = coolers.filter(k =>
+    let allCompatCoolers = coolers.filter(k =>
       (k.specs_json.supported_sockets || []).includes(cpu.specs_json.socket) &&
       k.specs_json.tdp_rating_w >= cpu.specs_json.max_power_w
     ).sort((a, b) => getPartPriceKrw(a) - getPartPriceKrw(b));
+    if (!ownedMap.cooler && hard.cooler_type) {
+      const filteredCoolers = allCompatCoolers.filter(k => {
+        const cType = String(k.specs_json?.cooler_type || '').toUpperCase();
+        const isAio = cType.includes('AIO') || cType.includes('LIQUID') || /수랭|수냉|360|240/i.test(k.model_name);
+        return hard.cooler_type === 'AIO' ? isAio : !isAio;
+      });
+      if (filteredCoolers.length > 0) allCompatCoolers = filteredCoolers;
+    }
     if (!allCompatCoolers.length) continue;
 
     // Tier-aware cooler matching: >= 2.2M builds or high-TDP CPUs (>= 140W) prefer dual-tower/AIO (>= 220W TDP rating)
@@ -1130,7 +1004,7 @@ function runBeamSearch(cat, hard, soft, weights, { minimizeCost = false } = {}) 
     }
 
     const peakW = cpu.specs_json.max_power_w + (gpu.specs_json.tdp_w || 0) + 75;
-    const recPsuW = Math.max(gpu.specs_json.recommended_psu_w || 0, Math.ceil((peakW * 1.45) / 50) * 50, soft.upgrade_friendly ? 750 : 0);
+    const recPsuW = Math.max(hard.min_psu_wattage_w || 0, gpu.specs_json.recommended_psu_w || 0, Math.ceil((peakW * 1.45) / 50) * 50, soft.upgrade_friendly ? 750 : 0);
     const compatPsus = psus.filter(p =>
       p.specs_json.wattage_w >= recPsuW &&
       (gpu.specs_json.power_connector !== '12vhpwr' || p.specs_json.has_12vhpwr)

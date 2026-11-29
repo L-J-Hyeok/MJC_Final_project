@@ -163,9 +163,11 @@ function answer(state, input) {
 }
 
 function view(state, missing = prepare(state).missing) {
+  const preparedBody = prepare(state).body;
   return {
     id: state.id, revision: state.revision, text: state.text, replacement_device_id: state.deviceId,
-    confirmed: prepare(state).body.hard,
+    confirmed: preparedBody.hard,
+    confirmed_soft: preparedBody.soft || {},
     questions: state.submissions >= 20 ? [] : missing,
     limit_reached: state.submissions >= 20,
     answered: state.questions.filter(q => Object.hasOwn(state.answers, q.id)).map(q => ({ ...q, answer: state.answers[q.id] }))

@@ -293,8 +293,14 @@ function validateCandidateInput(body, profileSmartphone = {}) {
     'allowed_brands',
     'required_os',
     'min_storage_gb',
+    'min_ram_gb',
     'max_weight_g',
     'min_refresh_hz',
+    'min_screen_inches',
+    'max_screen_inches',
+    'min_battery_mah',
+    'min_wired_charging_w',
+    'min_release_year',
     'require_5g',
     'require_wireless_charging',
     'exclude_foldable'
@@ -329,8 +335,18 @@ function validateCandidateInput(body, profileSmartphone = {}) {
 
   const required_os = option(h.required_os, OS_VALUES);
   const min_storage_gb = h.min_storage_gb === undefined || h.min_storage_gb === null ? null : integer(h.min_storage_gb, 1, 4096);
+  const min_ram_gb = h.min_ram_gb === undefined || h.min_ram_gb === null ? null : integer(h.min_ram_gb, 1, 128);
   const max_weight_g = h.max_weight_g === undefined || h.max_weight_g === null ? null : integer(h.max_weight_g, 1, 2000);
   const min_refresh_hz = h.min_refresh_hz === undefined || h.min_refresh_hz === null ? null : integer(h.min_refresh_hz, 1, 1000);
+  const min_screen_inches = h.min_screen_inches === undefined || h.min_screen_inches === null ? null : Number(h.min_screen_inches);
+  const max_screen_inches = h.max_screen_inches === undefined || h.max_screen_inches === null ? null : Number(h.max_screen_inches);
+  if ((min_screen_inches !== null && (!Number.isFinite(min_screen_inches) || min_screen_inches <= 0 || min_screen_inches > 20)) ||
+      (max_screen_inches !== null && (!Number.isFinite(max_screen_inches) || max_screen_inches <= 0 || max_screen_inches > 20))) {
+    throw fail();
+  }
+  const min_battery_mah = h.min_battery_mah === undefined || h.min_battery_mah === null ? null : integer(h.min_battery_mah, 100, 30000);
+  const min_wired_charging_w = h.min_wired_charging_w === undefined || h.min_wired_charging_w === null ? null : integer(h.min_wired_charging_w, 5, 300);
+  const min_release_year = h.min_release_year === undefined || h.min_release_year === null ? null : integer(h.min_release_year, 2015, 2030);
   const require_5g = boolOption(h.require_5g) === true;
   const require_wireless_charging = boolOption(h.require_wireless_charging) === true;
   const exclude_foldable = boolOption(h.exclude_foldable) === true;
@@ -345,7 +361,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
 
   let softInput = {};
   if (body.soft !== undefined && body.soft !== null) {
-    object(body.soft, ['preferred_brands', 'priorities', 'preferred_os', 'value_focus', 'spending_intent', 'target_games', 'game_tier']);
+    object(body.soft, ['preferred_brands', 'priorities', 'priority_mode', 'preferred_os', 'value_focus', 'spending_intent', 'conceded_axes', 'target_games', 'game_tier']);
     softInput = body.soft;
   }
 
@@ -360,11 +376,18 @@ function validateCandidateInput(body, profileSmartphone = {}) {
       ? option(softInput.preferred_os, OS_VALUES)
       : (profileSmartphone.preferred_os || null)
   };
+  if (softInput.priority_mode !== undefined && softInput.priority_mode !== null) {
+    mergedSoft.priority_mode = option(softInput.priority_mode, ['auto', 'ranked', 'equal']);
+  }
   if (softInput.value_focus !== undefined) {
     mergedSoft.value_focus = option(softInput.value_focus, ['performance', 'camera']);
   }
   if (softInput.spending_intent !== undefined) {
     mergedSoft.spending_intent = option(softInput.spending_intent, ['budget_saver', 'value', 'balanced', 'premium']);
+  }
+  if (softInput.conceded_axes !== undefined && softInput.conceded_axes !== null) {
+    const ca = list(softInput.conceded_axes, ['battery', 'camera', 'performance', 'portability', 'display', 'price'], 0, 6);
+    if (ca.length) mergedSoft.conceded_axes = ca;
   }
   if (softInput.target_games !== undefined && softInput.target_games !== null) {
     if (!Array.isArray(softInput.target_games) || softInput.target_games.length > 5 ||
@@ -410,8 +433,14 @@ function validateCandidateInput(body, profileSmartphone = {}) {
       allowed_brands,
       required_os,
       min_storage_gb,
+      ...(min_ram_gb !== null ? { min_ram_gb } : {}),
       max_weight_g,
       min_refresh_hz,
+      ...(min_screen_inches !== null ? { min_screen_inches } : {}),
+      ...(max_screen_inches !== null ? { max_screen_inches } : {}),
+      ...(min_battery_mah !== null ? { min_battery_mah } : {}),
+      ...(min_wired_charging_w !== null ? { min_wired_charging_w } : {}),
+      ...(min_release_year !== null ? { min_release_year } : {}),
       require_5g,
       require_wireless_charging,
       ...(exclude_foldable ? { exclude_foldable: true } : {})
@@ -444,25 +473,86 @@ function effectiveBudgetPriceKrw(price, now = new Date()) {
   return null;
 }
 
+// 스마트폰 18종 물리·스펙 Hard-Filter 단일 판정 함수(SSOT): matchesHardConditions와 recommendation-ranker 공용
+function checkSmartphoneSpecHardConditions(candidate, hard = {}) {
+  if (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length && !hard.allowed_brands.includes(candidate.brand)) {
+    return { eligible: false, reason: 'BRAND_FILTER_MISMATCH' };
+  }
+  if (hard.required_os && candidate.os !== hard.required_os) {
+    return { eligible: false, reason: 'OS_FILTER_MISMATCH' };
+  }
+  if (hard.min_storage_gb != null) {
+    if (candidate.storage_gb == null || Number(candidate.storage_gb) < hard.min_storage_gb) {
+      return { eligible: false, reason: 'STORAGE_BELOW_MIN' };
+    }
+  }
+  if (hard.min_ram_gb != null) {
+    const r = Number(candidate.ram_gb);
+    if (candidate.ram_gb == null || !Number.isFinite(r) || r < hard.min_ram_gb) {
+      return { eligible: false, reason: 'RAM_BELOW_MIN' };
+    }
+  }
+  if (hard.max_weight_g != null) {
+    const w = Number(candidate.weight_g);
+    if (candidate.weight_g == null || !Number.isFinite(w) || w > hard.max_weight_g) {
+      return { eligible: false, reason: 'WEIGHT_ABOVE_MAX' };
+    }
+  }
+  if (hard.min_refresh_hz != null) {
+    const hz = Number(candidate.refresh_hz);
+    if (candidate.refresh_hz == null || !Number.isFinite(hz) || hz < hard.min_refresh_hz) {
+      return { eligible: false, reason: 'REFRESH_BELOW_MIN' };
+    }
+  }
+  if (hard.min_screen_inches != null) {
+    const sc = Number(candidate.screen_inches);
+    if (candidate.screen_inches == null || !Number.isFinite(sc) || sc < hard.min_screen_inches) {
+      return { eligible: false, reason: 'SCREEN_SIZE_BELOW_MIN' };
+    }
+  }
+  if (hard.max_screen_inches != null) {
+    const sc = Number(candidate.screen_inches);
+    if (candidate.screen_inches == null || !Number.isFinite(sc) || sc > hard.max_screen_inches) {
+      return { eligible: false, reason: 'SCREEN_SIZE_ABOVE_MAX' };
+    }
+  }
+  if (hard.min_battery_mah != null) {
+    const bat = Number(candidate.battery_mah);
+    if (candidate.battery_mah == null || !Number.isFinite(bat) || bat < hard.min_battery_mah) {
+      return { eligible: false, reason: 'BATTERY_MAH_BELOW_MIN' };
+    }
+  }
+  if (hard.min_wired_charging_w != null) {
+    const rawCw = candidate.details_json?.wired_charging_w ?? candidate.wired_charging_w;
+    const cw = Number(rawCw);
+    if (rawCw == null || !Number.isFinite(cw) || cw < hard.min_wired_charging_w) {
+      return { eligible: false, reason: 'WIRED_CHARGING_BELOW_MIN' };
+    }
+  }
+  if (hard.min_release_year != null) {
+    const yr = Number(String(candidate.released_on_kr || '').slice(0, 4));
+    if (!Number.isFinite(yr) || yr < hard.min_release_year) {
+      return { eligible: false, reason: 'RELEASE_YEAR_BELOW_MIN' };
+    }
+  }
+  if (hard.require_5g && candidate.supports_5g !== true && candidate.supports_5g !== 1) {
+    return { eligible: false, reason: 'MISSING_5G' };
+  }
+  if (hard.require_wireless_charging && candidate.wireless_charging !== true && candidate.wireless_charging !== 1) {
+    return { eligible: false, reason: 'MISSING_WIRELESS_CHARGING' };
+  }
+  if (hard.exclude_foldable && isFoldableModel(candidate.model_name)) {
+    return { eligible: false, reason: 'FOLDABLE_EXCLUDED' };
+  }
+  return { eligible: true };
+}
+
 function matchesHardConditions(candidate, hard, nowInput = new Date()) {
   if (!BRANDS.includes(candidate.brand)) return false;
   if (!candidate.phone_verified || !candidate.variant_verified) return false;
   if (!candidate.domestic_model_number || !candidate.released_on_kr || !candidate.os) return false;
   if (!isWithinReleaseWindow(candidate.released_on_kr, nowInput)) return false;
-  if (!hard.allowed_brands.includes(candidate.brand)) return false;
-  if (hard.required_os && candidate.os !== hard.required_os) return false;
-  if (hard.min_storage_gb !== null) {
-    if (candidate.storage_gb === null || candidate.storage_gb === undefined || Number(candidate.storage_gb) < hard.min_storage_gb) return false;
-  }
-  if (hard.max_weight_g !== null) {
-    if (candidate.weight_g === null || candidate.weight_g === undefined || Number(candidate.weight_g) > hard.max_weight_g) return false;
-  }
-  if (hard.min_refresh_hz !== null) {
-    if (candidate.refresh_hz === null || candidate.refresh_hz === undefined || Number(candidate.refresh_hz) < hard.min_refresh_hz) return false;
-  }
-  if (hard.require_5g && candidate.supports_5g !== true && candidate.supports_5g !== 1) return false;
-  if (hard.require_wireless_charging && candidate.wireless_charging !== true && candidate.wireless_charging !== 1) return false;
-  if (hard.exclude_foldable && isFoldableModel(candidate.model_name)) return false;
+  if (!checkSmartphoneSpecHardConditions(candidate, hard).eligible) return false;
   const basisPrice = effectiveBudgetPriceKrw(candidate.price, nowInput);
   if (basisPrice === null) return false;
   if (hard.budget_min_krw != null && basisPrice < hard.budget_min_krw) return false;
@@ -525,11 +615,29 @@ function buildRelaxationQuestions(hard) {
   if (hard.min_storage_gb !== null) {
     questions.push(`최소 저장 용량(${hard.min_storage_gb}GB) 조건을 낮출 수 있나요?`);
   }
+  if (hard.min_ram_gb != null) {
+    questions.push(`최소 RAM(${hard.min_ram_gb}GB) 조건을 낮출 수 있나요?`);
+  }
   if (hard.max_weight_g !== null) {
     questions.push(`최대 무게(${hard.max_weight_g}g) 제한을 완화할 수 있나요?`);
   }
   if (hard.min_refresh_hz !== null) {
     questions.push(`최소 주사율(${hard.min_refresh_hz}Hz) 제한을 완화할 수 있나요?`);
+  }
+  if (hard.min_screen_inches != null) {
+    questions.push(`최소 화면 크기(${hard.min_screen_inches}인치 이상) 조건을 낮출 수 있나요?`);
+  }
+  if (hard.max_screen_inches != null) {
+    questions.push(`최대 화면 크기(${hard.max_screen_inches}인치 이하) 제한을 완화할 수 있나요?`);
+  }
+  if (hard.min_battery_mah != null) {
+    questions.push(`최소 배터리 용량(${hard.min_battery_mah}mAh) 조건을 낮출 수 있나요?`);
+  }
+  if (hard.min_wired_charging_w != null) {
+    questions.push(`최소 유선 충전 출력(${hard.min_wired_charging_w}W) 조건을 낮출 수 있나요?`);
+  }
+  if (hard.min_release_year != null) {
+    questions.push(`출시 연도(${hard.min_release_year}년 이후) 조건을 이전 연도 모델까지 넓힐 수 있나요?`);
   }
   if (hard.allowed_brands.length === 1 || hard.required_os !== null) {
     questions.push('제조사 또는 운영체제(OS) 범위를 넓힐 수 있나요?');
@@ -558,6 +666,7 @@ module.exports = {
   validateCatalogQuery,
   validateCandidateInput,
   requiresFlagship,
+  checkSmartphoneSpecHardConditions,
   matchesHardConditions,
   buildEligibleReasons,
   buildRelaxationQuestions

@@ -21,6 +21,8 @@ const catalogEngine = require('../services/catalog-recommendation-engine');
 const catalogPerformance = require('../services/catalog-performance');
 const gameReqService = require('../services/game-requirements');
 const catalogUpgradeAdvisor = require('../services/catalog-upgrade-advisor');
+const nlParser = require('../services/nl-parser');
+const opsMetrics = require('../services/ops-metrics');
 const { createAiResponseCache } = require('../services/ai-response-cache');
 
 const router = express.Router();
@@ -84,6 +86,10 @@ function buildRecommendCacheKey(aiContext) {
 }
 
 async function analyzeWithCache({ purpose, text, category = null, existingProfile = null, upgrade = false, signal = null }) {
+  const injectionCheck = aiModule.detectPromptInjection(text);
+  if (injectionCheck.detected) {
+    opsMetrics.recordSecurityEvent({ kind: 'prompt_injection' });
+  }
   const profileSummary = existingProfile && existingProfile.confirmed_at
     ? { common: existingProfile.common, smartphone: existingProfile.smartphone }
     : null;
@@ -100,6 +106,7 @@ async function analyzeWithCache({ purpose, text, category = null, existingProfil
     signal,
     budgetMs: TOTAL_RECOMMEND_BUDGET_MS,
     onAbortError: () => catalog.fail('AI_TIMEOUT', 504),
+    shouldCache: res => !res?.degraded_fallback,
     compute: async sharedSignal => {
       const aiRes = await currentAdapter.analyze({
         purpose,
@@ -114,7 +121,9 @@ async function analyzeWithCache({ purpose, text, category = null, existingProfil
         validated,
         model_name: aiRes.model_name,
         prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
-        usage: aiRes.usage || ZERO_USAGE
+        usage: aiRes.usage || ZERO_USAGE,
+        degraded_fallback: Boolean(aiRes.degraded_fallback),
+        fallback_reason: aiRes.fallback_reason || null
       };
     }
   });
@@ -123,6 +132,8 @@ async function analyzeWithCache({ purpose, text, category = null, existingProfil
     model_name: value.model_name,
     prompt_version: value.prompt_version,
     usage: cache_hit ? { ...ZERO_USAGE } : value.usage,
+    degraded_fallback: Boolean(value.degraded_fallback),
+    fallback_reason: value.fallback_reason || null,
     cache_hit
   };
 }
@@ -208,6 +219,68 @@ function db() {
   return connection.getDatabase();
 }
 
+// 공용 트랜잭션 헬퍼: 즉시 종료 상태(no_match/clarify/keep/defer) 원자적 저장
+async function saveImmediateRecommendation({ uid, profileVersion, status, inputSnapshot, resultJson, asOf }) {
+  return db().transaction(async t => {
+    const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
+    if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
+    const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!p || p.version !== profileVersion) throw catalog.fail('PROFILE_CHANGED', 409);
+
+    return db().models.recommendations.create({
+      user_id: uid,
+      status,
+      profile_version: profileVersion,
+      input_snapshot: inputSnapshot,
+      candidates_snapshot: [],
+      result_json: resultJson,
+      validation_errors: null,
+      model_name: null,
+      prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
+      as_of: asOf
+    }, { transaction: t });
+  });
+}
+
+// 공용 트랜잭션 헬퍼: processing → 최종 recommend 원자적 업데이트
+async function finalizeProcessingRecommendation({ uid, processingRowId, profileVersion, status, resultJson, modelName }) {
+  await db().transaction(async t => {
+    const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
+    if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
+    const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!p || p.version !== profileVersion) {
+      await db().models.recommendations.destroy({ where: { id: processingRowId, user_id: uid }, transaction: t });
+      throw catalog.fail('PROFILE_CHANGED', 409);
+    }
+    const row = await db().models.recommendations.findOne({
+      where: { id: processingRowId, user_id: uid },
+      transaction: t,
+      lock: t.LOCK.UPDATE
+    });
+    if (!row) throw catalog.fail('PROFILE_CHANGED', 409);
+
+    await row.update({
+      status,
+      result_json: resultJson,
+      validation_errors: null,
+      model_name: modelName || null
+    }, { transaction: t });
+  });
+}
+
+// 공용 에러 정리 헬퍼: 예외 시 processing → failed 전환
+async function markProcessingFailed({ uid, processingRow, err }) {
+  if (!processingRow || ['AI_INVALID_RESULT', 'CANDIDATES_CHANGED'].includes(err?.code)) return;
+  try {
+    await db().models.recommendations.update(
+      { status: 'failed', validation_errors: [err?.code || 'INTERNAL_ERROR'] },
+      { where: { id: processingRow.id, user_id: uid, status: 'processing' } }
+    );
+  } catch (_) {
+    // ignore secondary cleanup error
+  }
+}
+
 
 // 사용자당 AI 호출 제한: 분당 5회 및 동시 1개 (ARCHITECTURE §1)
 function acquireAiSlot(uid) {
@@ -265,6 +338,35 @@ router.post('/analysis', wrap(async (req, res) => {
   const releaseSlot = acquireAiSlot(uid);
   const reqAbort = createRequestAbortSignal(req, res);
   try {
+    if (input.previous_draft && input.purpose === 'purchase') {
+      const injectionCheck = aiModule.detectPromptInjection(input.text);
+      if (injectionCheck.detected) opsMetrics.recordSecurityEvent({ kind: 'prompt_injection' });
+      const refined = nlParser.applyNaturalLanguageRefinement(
+        input.previous_draft,
+        input.text,
+        input.category || input.previous_draft.category || null
+      );
+      const { conflictUncertainties, conflictQuestions } = nlParser.detectLogicalConflicts({
+        category: refined.draft.category || input.category || 'smartphone',
+        hard: refined.draft.hard,
+        soft: refined.draft.soft
+      });
+      return res.json({
+        data: {
+          draft: refined.draft,
+          questions: conflictQuestions,
+          uncertainties: conflictUncertainties,
+          ai_meta: {
+            model_name: 'local-nl-refinement-v1',
+            prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
+            usage: { ...ZERO_USAGE },
+            cache_hit: false,
+            refinement_applied: true,
+            refinement_changes: refined.changes
+          }
+        }
+      });
+    }
     const analyzed = await analyzeWithCache({
       purpose: input.purpose,
       text: input.text,
@@ -281,7 +383,10 @@ router.post('/analysis', wrap(async (req, res) => {
           model_name: analyzed.model_name,
           prompt_version: analyzed.prompt_version,
           usage: analyzed.usage,
-          cache_hit: analyzed.cache_hit
+          cache_hit: analyzed.cache_hit,
+          ...(analyzed.validated.intent_type ? { intent_type: analyzed.validated.intent_type } : {}),
+          ...(Array.isArray(analyzed.validated.ambiguous_categories) ? { ambiguous_categories: analyzed.validated.ambiguous_categories } : {}),
+          ...(analyzed.degraded_fallback ? { degraded_fallback: true, fallback_reason: analyzed.fallback_reason } : {})
         }
       }
     });
@@ -448,30 +553,19 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
     const alternatives = status === 'no_match' ? await buildSmartphoneAlternatives() : {};
     const reasons = upgradeDecision?.reasons || [];
     const cautions = status === 'keep' ? (searchResult.keep_current_evaluation?.cautions || []) : [];
-    const saved = await db().transaction(async t => {
-      const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
-      if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-      const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!p || p.version !== searchResult.profile_version) throw catalog.fail('PROFILE_CHANGED', 409);
-
-      return db().models.recommendations.create({
-        user_id: uid,
-        status,
-        profile_version: searchResult.profile_version,
-        input_snapshot: inputSnapshot,
-        candidates_snapshot: [],
-        result_json: {
-          items: [],
-          ...alternatives,
-          questions,
-          keep_reasons: reasons,
-          keep_cautions: cautions
-        },
-        validation_errors: null,
-        model_name: null,
-        prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
-        as_of: asOf
-      }, { transaction: t });
+    const saved = await saveImmediateRecommendation({
+      uid,
+      profileVersion: searchResult.profile_version,
+      status,
+      inputSnapshot,
+      resultJson: {
+        items: [],
+        ...alternatives,
+        questions,
+        keep_reasons: reasons,
+        keep_cautions: cautions
+      },
+      asOf
     });
 
     return send(201, {
@@ -481,6 +575,7 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
         profile_version: saved.profile_version,
         as_of: asOf.toISOString(),
         owned_variant_id: ownedVariantId,
+        applied_conditions: { hard: searchResult.input.hard, soft: searchResult.input.soft },
         items: [],
         ...alternatives,
         questions,
@@ -505,31 +600,20 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
   if (rankingResult.status === 'no_match' || rankingResult.top_candidates.length === 0) {
     const alternatives = await buildSmartphoneAlternatives();
     const questions = catalog.buildRelaxationQuestions(searchResult.input.hard);
-    const saved = await db().transaction(async t => {
-      const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
-      if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-      const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!p || p.version !== searchResult.profile_version) throw catalog.fail('PROFILE_CHANGED', 409);
-
-      return db().models.recommendations.create({
-        user_id: uid,
-        status: 'no_match',
-        profile_version: searchResult.profile_version,
-        input_snapshot: inputSnapshot,
-        candidates_snapshot: [],
-        result_json: {
-          items: [],
-          ...alternatives,
-          questions,
-          keep_reasons: [],
-          keep_cautions: [],
-          ranking_policy_version: rankingResult.policy_version
-        },
-        validation_errors: null,
-        model_name: null,
-        prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
-        as_of: asOf
-      }, { transaction: t });
+    const saved = await saveImmediateRecommendation({
+      uid,
+      profileVersion: searchResult.profile_version,
+      status: 'no_match',
+      inputSnapshot,
+      resultJson: {
+        items: [],
+        ...alternatives,
+        questions,
+        keep_reasons: [],
+        keep_cautions: [],
+        ranking_policy_version: rankingResult.policy_version
+      },
+      asOf
     });
 
     return send(201, {
@@ -540,6 +624,7 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
         as_of: asOf.toISOString(),
         owned_variant_id: ownedVariantId,
         ranking_policy_version: rankingResult.policy_version,
+        applied_conditions: { hard: searchResult.input.hard, soft: searchResult.input.soft },
         items: [],
         ...alternatives,
         questions,
@@ -715,27 +800,13 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
       ai_usage: totalUsage
     };
 
-    await db().transaction(async t => {
-      const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
-      if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-      const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!p || p.version !== searchResult.profile_version) {
-        await db().models.recommendations.destroy({ where: { id: processingRow.id, user_id: uid }, transaction: t });
-        throw catalog.fail('PROFILE_CHANGED', 409);
-      }
-      const row = await db().models.recommendations.findOne({
-        where: { id: processingRow.id, user_id: uid },
-        transaction: t,
-        lock: t.LOCK.UPDATE
-      });
-      if (!row) throw catalog.fail('PROFILE_CHANGED', 409);
-
-      await row.update({
-        status: check.result.status,
-        result_json: finalPayload,
-        validation_errors: null,
-        model_name: aiRes.model_name || null
-      }, { transaction: t });
+    await finalizeProcessingRecommendation({
+      uid,
+      processingRowId: processingRow.id,
+      profileVersion: searchResult.profile_version,
+      status: check.result.status,
+      resultJson: finalPayload,
+      modelName: aiRes.model_name
     });
 
     const responseItems = external.measurements.length ? items.map(item => {
@@ -762,6 +833,7 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
         ...(aiFallbackReason ? { ai_fallback_reason: aiFallbackReason } : {}),
         ai_usage: totalUsage,
         performance_source_status: external.status,
+        applied_conditions: { hard: searchResult.input.hard, soft: searchResult.input.soft },
         items: responseItems,
         questions: check.result.questions,
         keep_reasons: check.result.keep_reasons || [],
@@ -769,19 +841,7 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
       }
     }, items);
   } catch (err) {
-    if (
-      processingRow &&
-      !['AI_INVALID_RESULT', 'CANDIDATES_CHANGED'].includes(err.code)
-    ) {
-      try {
-        await db().models.recommendations.update(
-          { status: 'failed', validation_errors: [err.code || 'INTERNAL_ERROR'] },
-          { where: { id: processingRow.id, user_id: uid, status: 'processing' } }
-        );
-      } catch (_) {
-        // ignore secondary cleanup error
-      }
-    }
+    await markProcessingFailed({ uid, processingRow, err });
     throw err;
   } finally {
     releaseSlot();
@@ -1062,36 +1122,25 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
     const cautions = searchResult.upgrade_result?.cautions || [];
     const upgradeDecisionCode = searchResult.upgrade_decision || null;
 
-    const saved = await db().transaction(async t => {
-      const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
-      if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-      const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!p || p.version !== searchResult.profile_version) throw catalog.fail('PROFILE_CHANGED', 409);
-
-      return db().models.recommendations.create({
-        user_id: uid,
-        status,
-        profile_version: searchResult.profile_version,
-        input_snapshot: inputSnapshot,
-        candidates_snapshot: [],
-        result_json: {
-          category: searchResult.category,
-          ...(upgradeDecisionCode ? { upgrade_decision: upgradeDecisionCode } : {}),
-          ...(searchResult.owned_device ? { owned_device: searchResult.owned_device } : {}),
-          items: [],
-          ...alternatives,
-          questions,
-          decision_reasons: reasons,
-          keep_reasons: reasons,
-          keep_cautions: cautions,
-          ranking_policy_version: policyVersion,
-          price_availability: searchResult.price_availability
-        },
-        validation_errors: null,
-        model_name: null,
-        prompt_version: currentAdapter.promptVersion || aiModule.PROMPT_VERSION,
-        as_of: asOf
-      }, { transaction: t });
+    const saved = await saveImmediateRecommendation({
+      uid,
+      profileVersion: searchResult.profile_version,
+      status,
+      inputSnapshot,
+      resultJson: {
+        category: searchResult.category,
+        ...(upgradeDecisionCode ? { upgrade_decision: upgradeDecisionCode } : {}),
+        ...(searchResult.owned_device ? { owned_device: searchResult.owned_device } : {}),
+        items: [],
+        ...alternatives,
+        questions,
+        decision_reasons: reasons,
+        keep_reasons: reasons,
+        keep_cautions: cautions,
+        ranking_policy_version: policyVersion,
+        price_availability: searchResult.price_availability
+      },
+      asOf
     });
 
     return send(201, {
@@ -1105,6 +1154,8 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
         as_of: asOf.toISOString(),
         ranking_policy_version: policyVersion,
         price_availability: searchResult.price_availability,
+        applied_conditions: { hard: searchResult.input.hard, soft: searchResult.input.soft },
+        ...(searchResult.ranking_result?.filter_diagnostics ? { filter_diagnostics: searchResult.ranking_result.filter_diagnostics } : {}),
         items: [],
         ...alternatives,
         questions,
@@ -1258,27 +1309,13 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
       ai_usage: totalUsage
     };
 
-    await db().transaction(async t => {
-      const user = await db().models.users.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE, attributes: ['id'] });
-      if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-      const p = await db().models.profiles.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
-      if (!p || p.version !== searchResult.profile_version) {
-        await db().models.recommendations.destroy({ where: { id: processingRow.id, user_id: uid }, transaction: t });
-        throw catalog.fail('PROFILE_CHANGED', 409);
-      }
-      const row = await db().models.recommendations.findOne({
-        where: { id: processingRow.id, user_id: uid },
-        transaction: t,
-        lock: t.LOCK.UPDATE
-      });
-      if (!row) throw catalog.fail('PROFILE_CHANGED', 409);
-
-      await row.update({
-        status: check.result.status,
-        result_json: finalPayload,
-        validation_errors: null,
-        model_name: aiRes.model_name || null
-      }, { transaction: t });
+    await finalizeProcessingRecommendation({
+      uid,
+      processingRowId: processingRow.id,
+      profileVersion: searchResult.profile_version,
+      status: check.result.status,
+      resultJson: finalPayload,
+      modelName: aiRes.model_name
     });
 
     return send(201, {
@@ -1302,6 +1339,7 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
         explanation_source: explanationSource,
         ...(aiFallbackReason ? { ai_fallback_reason: aiFallbackReason } : {}),
         ai_usage: totalUsage,
+        applied_conditions: { hard: searchResult.input.hard, soft: searchResult.input.soft },
         items,
         questions: check.result.questions,
         keep_reasons: [],
@@ -1309,19 +1347,7 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
       }
     }, items);
   } catch (err) {
-    if (
-      processingRow &&
-      !['AI_INVALID_RESULT', 'CANDIDATES_CHANGED'].includes(err.code)
-    ) {
-      try {
-        await db().models.recommendations.update(
-          { status: 'failed', validation_errors: [err.code || 'INTERNAL_ERROR'] },
-          { where: { id: processingRow.id, user_id: uid, status: 'processing' } }
-        );
-      } catch (_) {
-        // ignore secondary cleanup error
-      }
-    }
+    await markProcessingFailed({ uid, processingRow, err });
     throw err;
   } finally {
     releaseSlot();

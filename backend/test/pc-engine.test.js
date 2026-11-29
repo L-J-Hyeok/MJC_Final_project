@@ -288,3 +288,25 @@ test('6. Precision priorities (quiet, compact_size, coding_ai CUDA, realistic no
   assert.equal(lightRes.status, 'recommend');
   assert.ok(lightRes.builds[0].total_reference_krw <= 1000000);
 });
+
+test('7. Compositional colloquial NL normalization works seamlessly in parsePcNaturalLanguage and recommendPcBuilds', () => {
+  const parsedCheap = pcEngine.parsePcNaturalLanguage('1백8십만 언더로 대박싼거 발열 없고 존나 조용한 배그 게이밍 PC');
+  assert.equal(parsedCheap.hard.budget_max_krw, 1800000);
+  assert.equal(parsedCheap.hard.usage, 'gaming');
+  assert.ok(parsedCheap.hard.target_games.includes('pubg-battlegrounds'));
+  assert.equal(parsedCheap.soft.spending_intent, 'budget_saver');
+  assert.ok(parsedCheap.soft.priorities.includes('quiet'));
+
+  const parsedUnlimited = pcEngine.parsePcNaturalLanguage('예산 상관없이 플래그십 끝판왕 사이버펑크 풀옵 게이밍 PC');
+  assert.equal(parsedUnlimited.hard.budget_unlimited, true);
+  assert.equal(parsedUnlimited.hard.budget_max_krw, undefined);
+  assert.equal(parsedUnlimited.soft.spending_intent, 'premium');
+  assert.ok(parsedUnlimited.soft.priorities.includes('performance'));
+
+  const recUnlimited = pcEngine.recommendPcBuilds({
+    text: '예산 상관없이 플래그십 끝판왕 사이버펑크 게이밍 PC'
+  });
+  assert.equal(recUnlimited.status, 'recommend');
+  assert.equal(recUnlimited.applied_constraints.hard.budget_unlimited, true);
+  assert.equal(recUnlimited.builds[0].compatibility.is_compatible, true);
+});

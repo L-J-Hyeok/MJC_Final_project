@@ -4,6 +4,7 @@ const catalog = require('./smartphone-catalog');
 const catalogEngine = require('./catalog-recommendation-engine');
 const catalogPerformance = require('./catalog-performance');
 const { parseWaterResistanceRank: parseWaterRankNullable } = require('./nl-parser');
+const { normalizeNaturalLanguage } = require('./nl-normalizer');
 const { isPlainObject } = require('./scoring-utils');
 const memberRouter = require('../routes/member');
 
@@ -76,25 +77,29 @@ function validateCatalogUpgradeContextInput(rawContext) {
 }
 
 function inferPainPointsFromReason(category, text, hard = {}) {
-  const t = String(text || '');
+  const raw = String(text || '');
+  const norm = normalizeNaturalLanguage(raw);
+  const t = `${norm.normalizedText} ${raw}`;
   const inferred = [];
   const add = code => {
     if (!inferred.includes(code)) inferred.push(code);
   };
 
-  if (/배터리.*(?:부족|짧|빨리)|사용\s*시간.*짧/i.test(t)) add('battery');
-  if (/무거|무게|휴대.*불편|가벼운/i.test(t) || hard.max_weight_g != null) add('portability');
-  if (/저장\s*공간.*부족|용량.*부족|SSD.*부족/i.test(t) || hard.min_storage_gb != null) add('storage');
-  if (/램.*부족|RAM.*부족|메모리.*부족/i.test(t) || hard.min_ram_gb != null) add('ram');
-  if (/화면.*작|화면.*답답|주사율/i.test(t) || hard.min_refresh_hz != null) add('display');
+  if (/배터리.*(?:부족|짧|빨리|광탈|조루|방전|안\s*가)|광탈|방전(?:\s*(?:빨|심|자주|금방|너무|돼|되))?|사용\s*시간.*짧|충전.*(?:자주|맨날|매일)/i.test(t)) add('battery');
+  if (norm.signals.antiHeavy || /무거|무게|휴대.*불편|가벼운|벽돌|어깨\s*아|손목\s*아/i.test(t) || hard.max_weight_g != null) add('portability');
+  if (/저장\s*공간.*(?:부족|꽉|없|터|모자)|용량.*(?:부족|꽉|없|터|모자)|SSD.*(?:부족|꽉|모자)/i.test(t) || hard.min_storage_gb != null) add('storage');
+  if (/램.*(?:부족|모자)|RAM.*(?:부족|모자)|메모리.*(?:부족|모자|터)/i.test(t) || hard.min_ram_gb != null) add('ram');
+  if (/화면.*(?:작|답답|어둡|흐릿|눈\s*아)|주사율|60\s*Hz.*답답/i.test(t) || hard.min_refresh_hz != null) add('display');
+  if (/카메라.*(?:아쉽|별로|흐릿|구림|안\s*좋)|사진.*(?:흐릿|별로|구림|안\s*좋)/i.test(t)) add('camera');
 
   if (category === 'tablet') {
     if (/펜.*(?:안\s*됨|없|미지원|필요|필기)|필기.*불편|S펜|애플\s*펜슬/i.test(t) || hard.require_pen) add('pen');
     if (/키보드.*(?:연결|작업|필요)/i.test(t) || hard.require_keyboard) add('keyboard');
     if (/셀룰러|LTE|데이터.*개통/i.test(t) || hard.require_cellular) add('cellular');
+    if (norm.signals.antiLag || /느려|버벅|렉|끊김|끊기|발열|성능.*부족/i.test(t)) add('performance');
   } else if (category === 'laptop') {
     if (/외장\s*그래픽|GPU|RTX|그래픽.*부족|게임.*끊김|렌더링/i.test(t) || hard.require_discrete_gpu) add('gpu');
-    if (/느려|성능.*부족|코딩.*느림|컴파일/i.test(t)) add('performance');
+    if (norm.signals.antiLag || /느려|버벅|렉|끊김|끊기|발열|쓰로틀링|성능.*부족|코딩.*느림|컴파일/i.test(t)) add('performance');
   } else if (category === 'smartwatch') {
     if (/아이폰.*(?:바꾸|기변|전환|연동|호환)|갤럭시.*(?:바꾸|기변|전환|연동|호환)|안드로이드.*(?:바꾸|전환|호환)|호환.*안\s*됨/i.test(t)) add('os_ecosystem');
     if (/GPS|러닝|운동.*측정/i.test(t) || hard.require_gps) add('gps');
