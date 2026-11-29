@@ -9,6 +9,15 @@
 
         <div class="toolbar-right">
           <button
+            v-if="personalizedApi"
+            type="button"
+            :class="['personal-compare-pill', { active: personalizedActive }]"
+            :aria-pressed="personalizedActive"
+            @click="togglePersonalization"
+          >
+            {{ personalizedActive ? '내 성향 맞춤 비교 ON' : '내 성향 맞춤 비교' }}
+          </button>
+          <button
             type="button"
             class="spec-help-pill"
             :aria-label="`${label || '제품'} 스펙 용어 쉽게 보기`"
@@ -61,6 +70,26 @@
             </div>
           </template>
         </div>
+      </div>
+      <div v-if="personalizedNotice" class="personal-summary-banner personal-notice-banner" role="status">
+        <span>{{ personalizedNotice }}</span>
+        <router-link v-if="!isLoggedIn" to="/login?next=/compare" class="personal-login-link">로그인하기 →</router-link>
+      </div>
+      <div v-else-if="personalizedActive && personalizedInsights" class="personal-summary-banner" role="region" aria-label="내 성향 기준 요약">
+        <div class="personal-summary-left">
+          <span class="personal-summary-badge">내 성향 적용 중</span>
+          <span
+            v-for="lbl in (personalizedInsights.profile_summary?.summary_labels || [])"
+            :key="lbl"
+            class="personal-summary-chip"
+          >
+            {{ lbl }}
+          </span>
+          <span v-if="personalizedInsights.profile_summary?.owned_device_name" class="personal-owned-tag">
+            보유 기기: {{ personalizedInsights.profile_summary.owned_device_name }}
+          </span>
+        </div>
+        <button type="button" class="personal-off-btn" @click="personalizedActive = false">객관 비교로 돌아가기</button>
       </div>
     </div>
 
@@ -198,8 +227,8 @@
       </div>
       <div v-if="detailsOpen" id="catalog-detail" class="comparison-table" tabindex="0" role="region" :aria-label="label + ' 상세 사양 비교'">
         <div class="compare-objective-bar">
-          <span class="objective-pill">객관적 사양 비교 · 개인화 미적용</span>
-          <small>동일 기준의 정형 수치·기능 지원 여부만 우세를 판정하며, 사용 목적에 따라 선호가 갈리는 항목은 비교 불가로 표시합니다.</small>
+          <span class="objective-pill">{{ personalizedActive ? '내 성향 · 보유 기기 맞춤 비교 적용 중' : '객관적 사양 비교 · 개인화 미적용' }}</span>
+          <small>{{ personalizedActive ? '사용자 성향 프로필 가중치에 따른 핵심 항목(내 성향 핵심)과 우세 기기(맞춤 추천)를 함께 안내합니다.' : '동일 기준의 정형 수치·기능 지원 여부만 우세를 판정하며, 사용 목적에 따라 선호가 갈리는 항목은 비교 불가로 표시합니다.' }}</small>
         </div>
         <table>
           <thead><tr><th scope="col">비교 항목</th>
@@ -215,7 +244,14 @@
                 <div class="row-label-wrap">
                   <span>{{ fieldLabels[field.key] }}</span>
                   <span
-                    v-if="field.verdict"
+                    v-if="personalizedActive && isPersonalKeyField(field)"
+                    class="verdict-badge verdict-personal-key"
+                    :title="personalFieldReason(field) || '사용자 성향 핵심 항목'"
+                  >
+                    내 성향 핵심
+                  </span>
+                  <span
+                    v-else-if="field.verdict"
                     :class="['verdict-badge', `verdict-${verdictTone(field.verdict)}`]"
                     :title="field.verdict.basis"
                   >
@@ -223,10 +259,11 @@
                   </span>
                 </div>
               </th>
-              <td v-for="(value, index) in field.values" :key="index" :class="{ higher: isHigher(field, index) }">
+              <td v-for="(value, index) in field.values" :key="index" :class="{ higher: isHigher(field, index), 'personal-higher': isPersonalWinnerIndex(field, index) }">
                 <span class="cell-val-wrap">
                   <span>{{ formatField(field, value, index) }}</span>
-                  <span v-if="isHigher(field, index)" class="cell-lead-tag">우세</span>
+                  <span v-if="isPersonalWinnerIndex(field, index)" class="cell-lead-tag cell-personal-tag">맞춤 추천</span>
+                  <span v-else-if="isHigher(field, index)" class="cell-lead-tag">우세</span>
                 </span>
               </td>
             </tr>
@@ -290,6 +327,43 @@
           </tr></tbody>
         </table>
       </div>
+
+      <section
+        v-if="personalizedActive && (personalizedLoading || personalizedReport)"
+        class="personal-report-card"
+        role="region"
+        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+      >
+        <div class="personal-report-head">
+          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+          <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
+        </div>
+        <template v-if="personalizedReport">
+          <div class="personal-report-grid">
+            <div class="personal-report-col">
+              <strong>성향 기준 추천 근거</strong>
+              <ul>
+                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+            </div>
+            <div class="personal-report-col">
+              <strong>보유 기기 대비 체감 차이</strong>
+              <p>{{ personalizedReport.owned_device_comparison }}</p>
+              <template v-if="personalizedReport.tradeoffs?.length">
+                <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
+                <ul>
+                  <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                    {{ tr }}
+                  </li>
+                </ul>
+              </template>
+            </div>
+          </div>
+        </template>
+      </section>
     </template>
     <p v-else-if="!loading && models.length" role="status">서로 다른 옵션 2개를 선택하면 사양을 비교할 수 있어요.</p>
 
@@ -387,11 +461,10 @@ const SPEC_GUIDE_BY_CATEGORY = {
   ]
 }
 
-const specHelpOpen = ref(false)
-const specGuideItems = computed(() => SPEC_GUIDE_BY_CATEGORY[props.category] || SPEC_GUIDE_BY_CATEGORY.tablet)
-
 const props = defineProps({
   api: { type: Object, required: true },
+  personalizedApi: { type: Object, default: null },
+  isLoggedIn: { type: Boolean, default: false },
   category: { type: String, required: true },
   label: String,
   initialModelId: [String, Number],
@@ -402,6 +475,9 @@ const props = defineProps({
   thirdSkuId: [String, Number],
   initialVariants: [String, Array]
 })
+
+const specHelpOpen = ref(false)
+const specGuideItems = computed(() => SPEC_GUIDE_BY_CATEGORY[props.category] || SPEC_GUIDE_BY_CATEGORY.tablet)
 const themeStore = useHomeTheme()
 const models = ref([])
 const loading = ref(true)
@@ -432,6 +508,104 @@ const comparing = ref(false)
 const requests = new AbortController()
 const skuRequests = []
 let comparisonRequest
+
+const personalizedActive = ref(false)
+const personalizedInsights = ref(null)
+const personalizedReport = ref(null)
+const personalizedLoading = ref(false)
+const personalizedNotice = ref('')
+const personalizedCache = new Map()
+let personalizedRequest = null
+
+function normalizePersonalFieldKey(key) {
+  if (key === 'reference_price' || key === 'price_amount') return 'price_krw'
+  return key
+}
+
+function isPersonalKeyField(field) {
+  if (!personalizedActive.value || !personalizedInsights.value) return false
+  const list = personalizedInsights.value.important_fields
+  if (!Array.isArray(list)) return false
+  const mapped = normalizePersonalFieldKey(field.key)
+  return list.includes(field.key) || list.includes(mapped)
+}
+
+function personalFieldReason(field) {
+  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return ''
+  const mapped = normalizePersonalFieldKey(field.key)
+  const rec = personalizedInsights.value.field_recommendations[field.key] || personalizedInsights.value.field_recommendations[mapped]
+  return rec?.reason_label || ''
+}
+
+function isPersonalWinnerIndex(field, index) {
+  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return false
+  const item = result.value?.items?.[index]
+  if (!item?.sku?.sku_id) return false
+  const mapped = normalizePersonalFieldKey(field.key)
+  const rec = personalizedInsights.value.field_recommendations[field.key] || personalizedInsights.value.field_recommendations[mapped]
+  if (!rec || !Array.isArray(rec.winner_ids)) return false
+  return rec.winner_ids.includes(String(item.sku.sku_id))
+}
+
+async function loadPersonalization() {
+  if (!personalizedActive.value || !props.personalizedApi) return
+  if (selections.value.length < 2) return
+  const cacheKey = `${props.category}:${selectionKey.value}`
+  if (personalizedCache.has(cacheKey)) {
+    const cached = personalizedCache.get(cacheKey)
+    personalizedInsights.value = cached.insights
+    personalizedReport.value = cached.report
+    return
+  }
+  personalizedRequest?.abort()
+  const current = new AbortController()
+  personalizedRequest = current
+  personalizedLoading.value = true
+  personalizedNotice.value = ''
+  try {
+    const items = visibleSlots.value
+      .filter(s => s.modelId && s.skuId)
+      .map(s => ({ model_id: s.modelId, sku_id: s.skuId }))
+    const body = { category: props.category, items }
+    const [insRes, repRes] = await Promise.all([
+      props.personalizedApi.insights(body, current.signal),
+      props.personalizedApi.report(body, current.signal)
+    ])
+    if (current.signal.aborted) return
+    personalizedInsights.value = insRes?.data || null
+    personalizedReport.value = repRes?.data || null
+    personalizedCache.set(cacheKey, {
+      insights: personalizedInsights.value,
+      report: personalizedReport.value
+    })
+  } catch (err) {
+    if (!current.signal.aborted) {
+      personalizedActive.value = false
+      personalizedNotice.value = memberMessage(err) || '개인화 비교 정보를 불러오지 못했어요.'
+    }
+  } finally {
+    if (!current.signal.aborted) personalizedLoading.value = false
+  }
+}
+
+function togglePersonalization() {
+  personalizedNotice.value = ''
+  if (personalizedActive.value) {
+    personalizedActive.value = false
+    return
+  }
+  if (!props.isLoggedIn) {
+    personalizedNotice.value = '내 성향·보유 기기 맞춤 비교는 로그인 후 이용할 수 있어요.'
+    return
+  }
+  if (selections.value.length < 2) {
+    personalizedNotice.value = '비교할 기기 2개 이상을 먼저 선택해 주세요.'
+    return
+  }
+  personalizedActive.value = true
+  detailsOpen.value = true
+  loadPersonalization()
+}
 
 const fieldLabels = {
   battery: '배터리', color: '색상', case_material: '케이스 재질', band: '밴드', released_on: '출시일',
@@ -738,7 +912,12 @@ async function refresh() {
   }
 }
 
-watch(selectionKey, refresh)
+watch(selectionKey, () => {
+  refresh()
+  if (personalizedActive.value) {
+    loadPersonalization()
+  }
+})
 watch(
   () => [props.initialModelId, props.initialSkuId, props.peerModelId, props.peerSkuId, props.thirdModelId, props.thirdSkuId],
   () => {
@@ -752,6 +931,7 @@ onBeforeUnmount(() => {
   requests.abort()
   skuRequests.forEach(request => request.abort())
   comparisonRequest?.abort()
+  personalizedRequest?.abort()
 })
 </script>
 
@@ -1037,6 +1217,140 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   color: var(--mute, #71717a);
   border: 1px solid var(--line, #e5e5e7);
   background: transparent;
+}
+.verdict-personal-key {
+  color: var(--acc2, #1d4ed8);
+  background: rgba(37, 99, 235, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+.personal-higher {
+  font-weight: 700;
+  background: rgba(37, 99, 235, 0.08);
+}
+.cell-personal-tag {
+  color: var(--acc2, #1d4ed8);
+  background: rgba(37, 99, 235, 0.16);
+}
+.personal-compare-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text, #111111);
+  border-radius: 9999px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.personal-compare-pill.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+.personal-summary-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.06);
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  font-size: 13px;
+}
+.personal-summary-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.personal-summary-badge {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.personal-summary-chip {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line2, #d4d4d8);
+  font-size: 12px;
+  font-weight: 600;
+}
+.personal-owned-tag {
+  font-size: 12px;
+  color: var(--text2, #52525b);
+  font-weight: 600;
+}
+.personal-off-btn {
+  background: transparent;
+  border: none;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--acc2, #1d4ed8);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.personal-login-link {
+  font-weight: 700;
+  color: var(--acc2, #1d4ed8);
+  text-decoration: underline;
+}
+.personal-report-card {
+  margin-top: 20px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  background: var(--card, #ffffff);
+}
+.personal-report-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  color: var(--acc2, #1d4ed8);
+  margin-bottom: 4px;
+}
+.personal-report-head h3 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 750;
+}
+.personal-report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 720px) {
+  .personal-report-grid { grid-template-columns: 1fr; }
+}
+.personal-report-col strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.personal-report-col ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.personal-report-col p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tradeoff-title {
+  margin-top: 10px;
 }
 .cell-val-wrap {
   display: inline-flex;

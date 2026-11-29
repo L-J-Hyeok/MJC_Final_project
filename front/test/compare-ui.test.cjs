@@ -714,11 +714,57 @@ test('CatalogComparison compiles cleanly and exposes verdict & performance compa
 
 test('comparison detailed table rowheaders and group headings use dual-theme tokens to preserve dark-mode contrast', () => {
   const globalCss = fs.readFileSync(path.join(root, 'styles/global.css'), 'utf8').replace(/\r\n/g, '\n')
+  const homeThemeCss = fs.readFileSync(path.join(root, 'styles/home-theme.css'), 'utf8').replace(/\r\n/g, '\n')
   const catalogVue = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8').replace(/\r\n/g, '\n')
+  const specVue = fs.readFileSync(path.join(root, 'components/SpecComparison.vue'), 'utf8').replace(/\r\n/g, '\n')
 
   const legacyIdx = globalCss.indexOf('.comparison-table tbody th{background:#f7f8fa')
   const overrideIdx = globalCss.indexOf('.comparison-table tbody th {\n  background: var(--card-inner, #f7f8fa);')
   assert.ok(overrideIdx > legacyIdx && overrideIdx !== -1, 'global.css must override legacy #f7f8fa tbody th background with theme token')
   assert.ok(catalogVue.includes('th[scope="row"] { min-width: 106px; background: var(--card-inner, #fafafa); color: var(--text, #111111); }'))
   assert.ok(catalogVue.includes('.group-heading, .group-heading th { background: var(--fill2, #f5f5f7); color: var(--text, #111111); }'))
+  assert.ok(catalogVue.includes('.verdict-personal-key {\n  color: var(--acc2, #1d4ed8);'))
+  assert.ok(specVue.includes('.verdict-personal-key {\n  color: var(--acc2, #1d4ed8);'))
+  assert.ok(homeThemeCss.includes("[data-home-theme='dark'] .comparison-table th[scope=\"row\"]"))
+})
+
+test('SpecComparison renders personalized badges only when personalizedActive is true', async () => {
+  const insights = {
+    profile_summary: {
+      has_profile: true,
+      has_owned_device: false,
+      summary_labels: ['가성비 중시', '휴대성 중시'],
+      owned_device_name: null
+    },
+    preferred_item_id: String(mockApplePhone.variant_id),
+    important_fields: ['weight_g', 'price_krw'],
+    field_recommendations: {
+      weight_g: { winner_ids: [String(mockSamsungPhone.variant_id)], reason_label: '성향 기준 휴대성(무게) 우세' },
+      price_krw: { winner_ids: [String(mockSamsungPhone.variant_id)], reason_label: '성향 기준 예산 적합도 우세' }
+    }
+  }
+
+  const htmlOff = await renderTable({
+    products: [mockSamsungPhone, mockApplePhone],
+    count: 2,
+    category: 'smartphone',
+    defaultExpanded: true,
+    personalizedActive: false,
+    personalizedInsights: insights
+  })
+  assert.ok(!htmlOff.includes('내 성향 핵심'))
+  assert.ok(!htmlOff.includes('맞춤 추천'))
+
+  const htmlOn = await renderTable({
+    products: [mockSamsungPhone, mockApplePhone],
+    count: 2,
+    category: 'smartphone',
+    defaultExpanded: true,
+    personalizedActive: true,
+    personalizedInsights: insights
+  })
+  assert.ok(htmlOn.includes('내 성향 핵심'))
+  assert.ok(htmlOn.includes('맞춤 추천'))
+  assert.ok(htmlOn.includes('verdict-personal-key'))
+  assert.ok(htmlOn.includes('cell-personal-tag'))
 })

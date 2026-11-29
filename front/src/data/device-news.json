@@ -1,0 +1,41 @@
+{
+  "checkedOn": "2026-11-16",
+  "articles": [
+    {
+      "id": "google-pixel-tag",
+      "category": "액세서리",
+      "publisher": "Google 블로그",
+      "publishedOn": "2026-11-10",
+      "title": "Google, 분실물 추적기 Pixel Tag 출시 소식",
+      "summary": "지갑이나 가방에 넣어 두면 Find Hub로 위치를 찾을 수 있어요. 지원 기기에서는 가까이 있는 태그의 방향과 거리도 확인할 수 있어요.",
+      "sourceUrl": "https://blog.google/products-and-platforms/devices/pixel/november-2026-pixel-drop/"
+    },
+    {
+      "id": "apple-macbook-pro-proled",
+      "category": "노트북",
+      "publisher": "Apple Newsroom",
+      "publishedOn": "2026-10-28",
+      "title": "터치 화면을 갖춘 MacBook Pro 공개",
+      "summary": "새 MacBook Pro 14·16에 터치를 지원하는 PROLED XDR 디스플레이와 M5 Pro 또는 M5 Max 칩이 들어가요.",
+      "sourceUrl": "https://www.apple.com/kr/newsroom/2026/10/apple-unveils-groundbreaking-macbook-pro-with-proled-xdr-display/"
+    },
+    {
+      "id": "apple-iphone-duo",
+      "category": "스마트폰",
+      "publisher": "Apple Newsroom",
+      "publishedOn": "2026-10-23",
+      "title": "첫 폴더블 iPhone Duo 공식 출시",
+      "summary": "Apple 최초의 접이식 iPhone이 10월 23일부터 Apple Store에서 판매되기 시작했어요.",
+      "sourceUrl": "https://www.apple.com/kr/newsroom/2026/10/iphone-duo-arrives-at-apple-store-locations-worldwide/"
+    },
+    {
+      "id": "samsung-galaxy-tab-s12",
+      "category": "태블릿",
+      "publisher": "삼성전자 뉴스룸",
+      "publishedOn": "2026-10-06",
+      "title": "갤럭시 탭 S12 울트라·S12+ 국내 출시",
+      "summary": "울트라 모델은 14.6형 화면을 갖췄고, S12+는 전작보다 얇고 가벼워졌어요. 두 모델 모두 S펜을 지원해요.",
+      "sourceUrl": "https://news.samsung.com/kr/%EC%82%BC%EC%84%B1%EC%A0%84%EC%9E%90-%EA%B0%A4%EB%9F%AD%EC%8B%9C-%ED%83%AD-s12-%EC%8B%9C%EB%A6%AC%EC%A6%88%C2%B7%EC%8A%A4%EB%A7%88%ED%8A%B8%ED%83%9C%EA%B7%B83-%EA%B5%AD%EB%82%B4-%EC%B6%9C"
+    }
+  ]
+}

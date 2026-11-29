@@ -33,6 +33,8 @@
       :category="activeCategory"
       :label="currentCategoryLabel"
       :api="catalogApi"
+      :personalized-api="personalizedApi"
+      :is-logged-in="isLoggedIn"
       :initial-model-id="route.query?.model_id"
       :initial-sku-id="route.query?.sku_id"
       :peer-model-id="route.query?.peer_model_id"
@@ -69,6 +71,14 @@
           </div>
 
           <div class="toolbar-right">
+            <button
+              type="button"
+              :class="['personal-compare-pill', { active: personalizedActive }]"
+              :aria-pressed="personalizedActive"
+              @click="togglePersonalization"
+            >
+              {{ personalizedActive ? '내 성향 맞춤 비교 ON' : '내 성향 맞춤 비교' }}
+            </button>
             <button
               type="button"
               class="spec-help-pill"
@@ -127,6 +137,26 @@
             </template>
           </div>
         </div>
+        <div v-if="personalizedNotice" class="personal-summary-banner personal-notice-banner" role="status">
+          <span>{{ personalizedNotice }}</span>
+          <router-link v-if="!isLoggedIn" to="/login?next=/compare" class="personal-login-link">로그인하기 →</router-link>
+        </div>
+        <div v-else-if="personalizedActive && personalizedInsights" class="personal-summary-banner" role="region" aria-label="내 성향 기준 요약">
+          <div class="personal-summary-left">
+            <span class="personal-summary-badge">내 성향 적용 중</span>
+            <span
+              v-for="lbl in (personalizedInsights.profile_summary?.summary_labels || [])"
+              :key="lbl"
+              class="personal-summary-chip"
+            >
+              {{ lbl }}
+            </span>
+            <span v-if="personalizedInsights.profile_summary?.owned_device_name" class="personal-owned-tag">
+              보유 기기: {{ personalizedInsights.profile_summary.owned_device_name }}
+            </span>
+          </div>
+          <button type="button" class="personal-off-btn" @click="personalizedActive = false">객관 비교로 돌아가기</button>
+        </div>
       </div>
 
       <!-- Skeleton Loading Indicator (Zero Layout Shift) -->
@@ -152,14 +182,60 @@
         :count="count"
         :show-diff-only="showDiffOnly"
         :category="activeCategory"
+        :personalized-active="personalizedActive"
+        :personalized-insights="personalizedInsights"
         @select="openPicker"
         @change="openPicker"
         @remove="removeSlot"
         @select-variant="onSelectVariant"
       />
 
+      <!-- Personalized Comparison Report Card -->
+      <section
+        v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
+        class="personal-report-card"
+        role="region"
+        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+      >
+        <div class="personal-report-head">
+          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+          <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
+        </div>
+        <template v-if="personalizedReport">
+          <div class="personal-report-grid">
+            <div class="personal-report-col">
+              <strong>성향 기준 추천 근거</strong>
+              <ul>
+                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+            </div>
+            <div class="personal-report-col">
+              <strong>보유 기기 대비 체감 차이</strong>
+              <p>{{ personalizedReport.owned_device_comparison }}</p>
+              <template v-if="personalizedReport.tradeoffs?.length">
+                <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
+                <ul>
+                  <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                    {{ tr }}
+                  </li>
+                </ul>
+              </template>
+            </div>
+          </div>
+        </template>
+      </section>
+
       <!-- Comparison Footnotes & Policy Notices -->
       <div class="compare-notes">
+        <div class="compare-handoff-strip">
+          <span>비교 중인 {{ currentCategoryLabel }} 후보 중 어떤 기기가 내 예산·사용 목적에 맞는지 고민되시나요?</span>
+          <router-link :to="`/recommend?category=${activeCategory}`" class="compare-to-recommend-link">
+            AI {{ currentCategoryLabel }} 맞춤 추천 받기 →
+          </router-link>
+        </div>
         <p>• ‘값 다름’ 표시는 기기 간 사양 차이를 안내하며, 더 우수한 제품이라는 뜻이 아닙니다.</p>
         <p>• 스마트폰은 검증된 공식 카탈로그 데이터베이스를 연동하며, 미공개(pending) 모델은 노출되지 않습니다.</p>
 
@@ -285,6 +361,7 @@ import { useRoute, useRouter } from 'vue-router'
 import SpecComparison from '../components/SpecComparison.vue'
 import { useMemberApi, memberMessage } from '../composables/useMemberApi'
 import { createSmartphoneApi } from '../api/smartphones'
+import { createComparePersonalizationApi } from '../api/comparePersonalization'
 import CatalogComparison from '../components/CatalogComparison.vue'
 import { createCatalogApi } from '../api/catalog'
 import { request } from '../api/client'
@@ -294,6 +371,7 @@ const route = useRoute() || { query: {} }
 const router = useRouter()
 const memberApi = useMemberApi()
 const phoneApi = createSmartphoneApi(memberApi)
+const personalizedApi = createComparePersonalizationApi(memberApi)
 
 const catalogApi = createCatalogApi(request)
 const categories = ref([{ code: 'smartphone', label: '스마트폰' }])
@@ -312,6 +390,10 @@ const smartphoneCatalog = ref([])
 
 // Slots holding selected devices for current category (indices 0, 1, 2)
 const selectedSlots = ref([null, null, null])
+
+const selectedProducts = computed(() => {
+  return selectedSlots.value.slice(0, count.value)
+})
 
 // Quick select dropdown bindings for slots 0, 1, 2
 const quickSlot1 = ref('')
@@ -334,8 +416,90 @@ const pickerQuery = ref('')
 const pickerBrand = ref('all')
 
 const abortController = new AbortController()
+let personalizedRequest = null
 
 const isLoggedIn = computed(() => !!store.state.user)
+
+const personalizedActive = ref(false)
+const personalizedInsights = ref(null)
+const personalizedReport = ref(null)
+const personalizedLoading = ref(false)
+const personalizedNotice = ref('')
+const personalizedCache = new Map()
+
+const activeSmartphoneItems = computed(() => {
+  return selectedProducts.value
+    .filter(p => p && (p.variant_id || p.id))
+    .map(p => ({ variant_id: Number(p.variant_id || p.id) }))
+    .filter(x => Number.isFinite(x.variant_id) && x.variant_id > 0)
+})
+
+const activeSmartphoneSelectionKey = computed(() => {
+  return activeSmartphoneItems.value.map(x => x.variant_id).join(',')
+})
+
+async function loadSmartphonePersonalization() {
+  if (!personalizedActive.value) return
+  const items = activeSmartphoneItems.value
+  if (items.length < 2) return
+  const cacheKey = `smartphone:${activeSmartphoneSelectionKey.value}`
+  if (personalizedCache.has(cacheKey)) {
+    const cached = personalizedCache.get(cacheKey)
+    personalizedInsights.value = cached.insights
+    personalizedReport.value = cached.report
+    return
+  }
+  personalizedRequest?.abort()
+  const current = new AbortController()
+  personalizedRequest = current
+  personalizedLoading.value = true
+  personalizedNotice.value = ''
+  try {
+    const body = { category: 'smartphone', items }
+    const [insRes, repRes] = await Promise.all([
+      personalizedApi.insights(body, current.signal),
+      personalizedApi.report(body, current.signal)
+    ])
+    if (current.signal.aborted) return
+    personalizedInsights.value = insRes?.data || null
+    personalizedReport.value = repRes?.data || null
+    personalizedCache.set(cacheKey, {
+      insights: personalizedInsights.value,
+      report: personalizedReport.value
+    })
+  } catch (err) {
+    if (!current.signal.aborted) {
+      personalizedActive.value = false
+      personalizedNotice.value = memberMessage(err) || '개인화 비교 정보를 불러오지 못했어요.'
+    }
+  } finally {
+    if (!current.signal.aborted) personalizedLoading.value = false
+  }
+}
+
+function togglePersonalization() {
+  personalizedNotice.value = ''
+  if (personalizedActive.value) {
+    personalizedActive.value = false
+    return
+  }
+  if (!isLoggedIn.value) {
+    personalizedNotice.value = '내 성향·보유 기기 맞춤 비교는 로그인 후 이용할 수 있어요.'
+    return
+  }
+  if (activeSmartphoneItems.value.length < 2) {
+    personalizedNotice.value = '비교할 스마트폰 2개 이상을 먼저 선택해 주세요.'
+    return
+  }
+  personalizedActive.value = true
+  loadSmartphonePersonalization()
+}
+
+watch(activeSmartphoneSelectionKey, () => {
+  if (personalizedActive.value && activeSmartphoneItems.value.length >= 2) {
+    loadSmartphonePersonalization()
+  }
+})
 
 const currentCategoryLabel = computed(() => categories.value.find(item => item.code === activeCategory.value)?.label)
 
@@ -453,10 +617,6 @@ const groupedSmartphoneModels = computed(() => {
     if (ba !== bb) return ba.localeCompare(bb)
     return String(a.model_name || '').localeCompare(String(b.model_name || ''), 'ko')
   })
-})
-
-const selectedProducts = computed(() => {
-  return selectedSlots.value.slice(0, count.value)
 })
 
 const filteredCatalog = computed(() => {
@@ -674,6 +834,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   abortController.abort()
+  personalizedRequest?.abort()
 })
 </script>
 
@@ -1096,6 +1257,148 @@ onBeforeUnmount(() => {
 .spec-help-pill:hover {
   border-color: var(--acc, #0077ff);
   color: var(--acc, #0077ff);
+}
+.personal-compare-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text, #111111);
+  border-radius: 9999px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.personal-compare-pill.active {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+.personal-summary-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.06);
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  font-size: 13px;
+}
+.personal-summary-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.personal-summary-badge {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.personal-summary-chip {
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line2, #d4d4d8);
+  font-size: 12px;
+  font-weight: 600;
+}
+.personal-owned-tag {
+  font-size: 12px;
+  color: var(--text2, #52525b);
+  font-weight: 600;
+}
+.personal-off-btn {
+  background: transparent;
+  border: none;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--acc2, #1d4ed8);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.personal-login-link {
+  font-weight: 700;
+  color: var(--acc2, #1d4ed8);
+  text-decoration: underline;
+}
+.personal-report-card {
+  margin-top: 22px;
+  margin-bottom: 18px;
+  padding: 22px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  background: var(--card, #ffffff);
+}
+.personal-report-eyebrow {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  color: var(--acc2, #1d4ed8);
+  margin-bottom: 4px;
+}
+.personal-report-head h3 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 750;
+}
+.personal-report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 720px) {
+  .personal-report-grid { grid-template-columns: 1fr; }
+}
+.personal-report-col strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.personal-report-col ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.personal-report-col p {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tradeoff-title {
+  margin-top: 10px;
+}
+.compare-handoff-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--card, #f5f5f7);
+  border: 1px solid var(--line, #e5e5e7);
+  font-size: 13px;
+  color: var(--text, #111111);
+}
+.compare-to-recommend-link {
+  font-weight: 700;
+  color: var(--acc, #111111);
+  text-decoration: underline;
+  white-space: nowrap;
 }
 .spec-qmark {
   display: inline-grid;

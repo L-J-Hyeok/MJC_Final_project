@@ -1,0 +1,45 @@
+{
+  "checkedOn": "2026-11-16",
+  "offers": [
+    {
+      "id": "samsung-galaxy-review-relay-2026",
+      "brand": "삼성전자",
+      "devices": "갤럭시 스마트폰",
+      "title": "갤럭시 리뷰 릴레이",
+      "benefit": "리뷰당 삼성월렛 1만~2만P",
+      "condition": "갤럭시 S26 시리즈 등 대상 기기를 신규 구매·개통한 뒤 삼성닷컴 앱에서 리뷰 응모를 완료해야 합니다. 언박싱 리뷰는 1만P, 11월 16일부터 접수하는 2주 사용 리뷰는 2만P입니다.",
+      "purchase": { "start": "2026-11-01", "end": "2026-12-31" },
+      "claim": { "start": "2026-11-09", "end": "2027-01-31" },
+      "sourceUrl": "https://www.samsung.com/sec/event/galaxy-suneung-2026/promotion/"
+    },
+    {
+      "id": "samsung-tab-ott-2026",
+      "brand": "삼성전자",
+      "devices": "갤럭시 탭",
+      "title": "갤럭시 탭 탭스기빙데이",
+      "benefit": "OTT 3개월 이용권 1종",
+      "condition": "갤럭시 탭 S11 등 대상 모델 구매 후 삼성닷컴 앱에서 디즈니+, 웨이브, 티빙 중 하나를 받아 해당 서비스에 등록하세요. 디즈니+는 이용 기간 종료 후 유료로 전환됩니다.",
+      "purchase": { "start": "2026-11-01", "end": "2026-11-30" },
+      "claim": { "start": "2026-11-01", "end": "2026-12-03" },
+      "sourceUrl": "https://www.samsung.com/sec/event/galaxy-tabs12/tabsgivingday-promotion/"
+    },
+    {
+      "id": "apple-education",
+      "brand": "Apple",
+      "devices": "Mac · iPad",
+      "title": "Apple 교육 할인",
+      "benefit": "대상 Mac·iPad 교육 할인가",
+      "condition": "교육 할인 자격 인증이 필요합니다. 모델과 구성별 가격은 Apple 교육 스토어에서 확인하세요.",
+      "sourceUrl": "https://www.apple.com/kr-edu/store"
+    },
+    {
+      "id": "apple-trade-in",
+      "brand": "Apple",
+      "devices": "스마트폰 · 태블릿 · 컴퓨터",
+      "title": "Apple Trade In",
+      "benefit": "보상 판매 크레딧",
+      "condition": "보상 금액은 대상 모델과 기기 상태에 따라 달라집니다. 새 기기 구매에 연계할 경우 수령 후 14일 이내에 기존 기기가 Apple에 도착해야 합니다.",
+      "sourceUrl": "https://www.apple.com/kr/shop/trade-in"
+    }
+  ]
+}

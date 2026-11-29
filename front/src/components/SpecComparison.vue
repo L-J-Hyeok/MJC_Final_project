@@ -316,7 +316,14 @@
                       <span class="spec-label-text">{{ field.label }}</span>
                       <span v-if="differs(field)" class="difference-label">값 다름</span>
                       <span
-                        v-if="fieldVerdict(field)"
+                        v-if="personalizedActive && isPersonalKeyField(field)"
+                        class="verdict-badge verdict-personal-key"
+                        :title="personalFieldReason(field) || '사용자 성향 핵심 항목'"
+                      >
+                        내 성향 핵심
+                      </span>
+                      <span
+                        v-else-if="fieldVerdict(field)"
                         :class="['verdict-badge', `verdict-${verdictTone(fieldVerdict(field))}`]"
                         :title="fieldVerdict(field).basis"
                       >
@@ -327,7 +334,7 @@
                   <td
                     v-for="(product, i) in slots"
                     :key="'td-' + field.key + '-' + i"
-                    :class="['spec-value-cell', { 'spec-cell-lead': isSlotLeader(field, i) }]"
+                    :class="['spec-value-cell', { 'spec-cell-lead': isSlotLeader(field, i), 'spec-cell-personal-lead': isPersonalWinnerSlot(field, product) }]"
                   >
                     <template v-if="product">
                       <div class="spec-value-wrap">
@@ -343,7 +350,8 @@
                         <span v-else :class="{ 'is-unknown': isUnknown(field.format(product)) }">
                           {{ field.format(product) }}
                         </span>
-                        <span v-if="isSlotLeader(field, i)" class="cell-lead-tag">우세</span>
+                        <span v-if="isPersonalWinnerSlot(field, product)" class="cell-lead-tag cell-personal-tag">맞춤 추천</span>
+                        <span v-else-if="isSlotLeader(field, i)" class="cell-lead-tag">우세</span>
                       </div>
                     </template>
                     <template v-else>
@@ -391,7 +399,9 @@ const props = defineProps({
   count: { type: Number, default: 2 },
   showDiffOnly: { type: Boolean, default: false },
   category: { type: String, default: 'smartphone' },
-  defaultExpanded: { type: Boolean, default: false }
+  defaultExpanded: { type: Boolean, default: false },
+  personalizedActive: { type: Boolean, default: false },
+  personalizedInsights: { type: Object, default: null }
 })
 
 const emit = defineEmits(['select', 'remove', 'change', 'select-variant'])
@@ -1281,6 +1291,35 @@ function isSlotLeader(f, slotIdx) {
   return Boolean(v && Array.isArray(v.leader_indices) && v.leader_indices.includes(slotIdx))
 }
 
+function normalizePersonalFieldKey(key) {
+  if (key === 'price_amount' || key === 'reference_price') return 'price_krw'
+  return key
+}
+
+function isPersonalKeyField(f) {
+  if (!props.personalizedActive || !props.personalizedInsights) return false
+  const list = props.personalizedInsights.important_fields
+  if (!Array.isArray(list)) return false
+  const mapped = normalizePersonalFieldKey(f.key)
+  return list.includes(f.key) || list.includes(mapped)
+}
+
+function personalFieldReason(f) {
+  if (!props.personalizedActive || !props.personalizedInsights?.field_recommendations) return ''
+  const mapped = normalizePersonalFieldKey(f.key)
+  const rec = props.personalizedInsights.field_recommendations[f.key] || props.personalizedInsights.field_recommendations[mapped]
+  return rec?.reason_label || ''
+}
+
+function isPersonalWinnerSlot(f, product) {
+  if (!props.personalizedActive || !product || !props.personalizedInsights?.field_recommendations) return false
+  const mapped = normalizePersonalFieldKey(f.key)
+  const rec = props.personalizedInsights.field_recommendations[f.key] || props.personalizedInsights.field_recommendations[mapped]
+  if (!rec || !Array.isArray(rec.winner_ids)) return false
+  const pid = String(product.variant_id || product.id || '')
+  return Boolean(pid && rec.winner_ids.includes(pid))
+}
+
 const visibleCategories = computed(() => {
   const cats = currentCategories.value
   if (!props.showDiffOnly) return cats
@@ -2047,9 +2086,20 @@ const visibleCategories = computed(() => {
   background: transparent;
 }
 
+.verdict-personal-key {
+  color: var(--acc2, #1d4ed8);
+  background: rgba(37, 99, 235, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+
 .spec-cell-lead {
   font-weight: 700;
   background: var(--fill2, #f5f5f7);
+}
+
+.spec-cell-personal-lead {
+  font-weight: 700;
+  background: rgba(37, 99, 235, 0.08);
 }
 
 .cell-lead-tag {
@@ -2062,6 +2112,11 @@ const visibleCategories = computed(() => {
   font-weight: 700;
   color: var(--sem-ok-ink, #0f766e);
   background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
+}
+
+.cell-personal-tag {
+  color: var(--acc2, #1d4ed8);
+  background: rgba(37, 99, 235, 0.16);
 }
 
 @media (max-width: 800px) {

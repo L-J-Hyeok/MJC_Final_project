@@ -148,7 +148,8 @@
               <div>
                 <strong>최근 추천 이력</strong>
                 <small v-if="latestRec">
-                  {{ formatBudget(latestRec.input_snapshot?.hard?.budget_max_krw) }} · {{ latestRecPicks }}
+                  [{{ categoryLabels[latestRec.category || latestRec.input_snapshot?.category || 'smartphone'] || '스마트폰' }}]
+                  {{ formatBudget(latestRec.input_snapshot?.hard) }} · {{ latestRecPicks }}
                 </small>
                 <small v-else>저장된 AI 추천 이력이 없습니다.</small>
               </div>
@@ -682,8 +683,12 @@ function formatDate(iso) {
   return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(d)
 }
 
-function formatBudget(krw) {
-  const n = Number(krw)
+function formatBudget(krwOrHard) {
+  if (krwOrHard && typeof krwOrHard === 'object') {
+    if (krwOrHard.budget_unlimited) return '예산 무제한'
+    return formatBudget(krwOrHard.budget_max_krw)
+  }
+  const n = Number(krwOrHard)
   if (!Number.isFinite(n) || n <= 0) return '예산 미지정'
   return n >= 10000 ? `최대 ${Math.round(n / 10000)}만원` : `${n.toLocaleString('ko-KR')}원`
 }

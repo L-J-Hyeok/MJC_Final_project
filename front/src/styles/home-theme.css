@@ -285,6 +285,24 @@ html.snap-lock body {
   color: var(--text2);
 }
 
+/* Detailed comparison table high-contrast dark-mode enforcement */
+[data-home-theme='dark'] .comparison-table th,
+[data-home-theme='dark'] .comparison-table td,
+[data-home-theme='dark'] .comparison-table th[scope="row"],
+[data-home-theme='dark'] .comparison-table .spec-label-cell,
+[data-home-theme='dark'] .comparison-table .group-heading th,
+[data-home-theme='dark'] .comparison-table .category-header-row th,
+[data-home-theme='dark'] .comparison-table .category-title {
+  color: var(--text, #f8fafc);
+}
+
+[data-home-theme='dark'] .comparison-table .verdict-muted,
+[data-home-theme='dark'] .comparison-table .perf-method-meta,
+[data-home-theme='dark'] .comparison-table .perf-source-link,
+[data-home-theme='dark'] .comparison-table .th-slot-index {
+  color: var(--text2, #cbd5e1);
+}
+
 [data-home-theme] .v-btn.bg-primary {
   background-color: var(--acc) !important;
   color: #ffffff !important;

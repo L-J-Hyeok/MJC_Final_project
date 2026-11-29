@@ -3,7 +3,7 @@
     <header class="member-heading">
       <span class="eyebrow">MY RECOMMENDATIONS</span>
       <h1>나의 추천 이력</h1>
-      <p>저장된 과거 스마트폰 AI 추천 기록입니다. (최근 90일 보관 정책 반영)</p>
+      <p>저장된 과거 AI 기기 추천 및 업그레이드 진단 기록입니다. (최근 90일 보관 정책 반영)</p>
     </header>
 
     <!-- Loading State -->
@@ -21,9 +21,9 @@
     <div v-if="!loading && !items.length && !error" class="member-card empty-history">
       <v-icon icon="mdi-history" size="48" class="mb-3" />
       <h2>저장된 추천 이력이 없어요</h2>
-      <p>나의 생활스타일과 구매 성향에 꼭 맞는 스마트폰 추천을 받아보세요.</p>
+      <p>나의 생활스타일과 구매 성향에 꼭 맞는 IT 기기 추천을 받아보세요.</p>
       <div class="mt-4">
-        <AppButton to="/recommend">AI 스마트폰 추천 받기</AppButton>
+        <AppButton to="/recommend">AI 제품 추천 받기</AppButton>
       </div>
     </div>
 
@@ -32,6 +32,10 @@
       <v-card v-for="rec in items" :key="rec.id" class="member-card history-item-card">
         <div class="history-card-header">
           <div class="header-left">
+            <span class="category-badge">
+              <v-icon :icon="categoryIcon(resolveCategory(rec))" size="13" class="mr-1" />
+              {{ categoryLabel(resolveCategory(rec)) }}
+            </span>
             <span class="status-badge" :class="`status-${rec.status}`">
               {{ statusLabel(rec.status) }}
             </span>
@@ -52,13 +56,25 @@
         <!-- Input Conditions Summary -->
         <div class="history-conditions">
           <span class="cond-item">
-            <strong>최대 예산:</strong> {{ formatBudget(rec.input_snapshot?.hard?.budget_max_krw) }}
+            <strong>예산:</strong> {{ formatBudget(rec.input_snapshot?.hard) }}
           </span>
           <span class="cond-item">
             <strong>사용 목적:</strong> {{ formatUsages(rec.input_snapshot?.hard?.usages) }}
           </span>
-          <span class="cond-item" v-if="rec.input_snapshot?.soft?.preferred_brands?.length">
+          <span class="cond-item" v-if="rec.input_snapshot?.hard?.allowed_brands?.length">
+            <strong>필수 제조사:</strong> {{ formatBrands(rec.input_snapshot?.hard?.allowed_brands) }}
+          </span>
+          <span class="cond-item" v-else-if="rec.input_snapshot?.soft?.preferred_brands?.length">
             <strong>선호 제조사:</strong> {{ formatBrands(rec.input_snapshot?.soft?.preferred_brands) }}
+          </span>
+          <span class="cond-item" v-if="rec.input_snapshot?.hard?.excluded_brands?.length">
+            <strong>제외 제조사:</strong> {{ formatBrands(rec.input_snapshot?.hard?.excluded_brands) }}
+          </span>
+          <span class="cond-item" v-if="formatPriorities(rec.input_snapshot?.soft)">
+            <strong>{{ rec.input_snapshot?.soft?.priority_mode === 'equal' ? '우선순위(동등):' : '우선순위:' }}</strong> {{ formatPriorities(rec.input_snapshot?.soft) }}
+          </span>
+          <span class="cond-item" v-if="formatExtraSpecs(rec.input_snapshot?.hard)">
+            <strong>세부 조건:</strong> {{ formatExtraSpecs(rec.input_snapshot?.hard) }}
           </span>
         </div>
 
@@ -67,10 +83,10 @@
           <template v-if="rec.status === 'recommend' && rec.items?.length">
             <span class="summary-label">추천 기기 ({{ rec.items.length }}종):</span>
             <div class="device-pill-list">
-              <span v-for="item in rec.items" :key="item.variant_id" class="device-pill">
-                <v-icon icon="mdi-cellphone" size="14" class="mr-1" />
-                {{ item.product?.model_name || '스마트폰' }}
-                <small v-if="item.product?.storage_gb">({{ item.product.storage_gb }}GB)</small>
+              <span v-for="item in rec.items" :key="item.variant_id || item.sku_id" class="device-pill">
+                <v-icon :icon="categoryIcon(resolveCategory(rec))" size="14" class="mr-1" />
+                {{ item.product?.model_name || categoryLabel(resolveCategory(rec)) }}
+                <small v-if="item.product?.storage_gb">({{ item.product.storage_gb >= 1024 ? `${item.product.storage_gb / 1024}TB` : `${item.product.storage_gb}GB` }})</small>
               </span>
             </div>
           </template>
@@ -93,6 +109,9 @@
 
         <!-- Detail Action Link -->
         <div class="history-card-actions">
+          <router-link :to="`/recommend?category=${resolveCategory(rec)}`" class="rerun-link">
+            이 카테고리로 다시 추천받기
+          </router-link>
           <router-link :to="`/recommendations/${rec.id}`" class="detail-link">
             상세 추천 결과 및 근거 보기 →
           </router-link>
@@ -141,7 +160,47 @@ const purposes = {
 
 const brands = {
   samsung: '삼성',
-  apple: '애플'
+  apple: 'Apple',
+  lg: 'LG',
+  asus: 'ASUS',
+  lenovo: '레노버',
+  hp: 'HP',
+  dell: 'Dell',
+  acer: 'Acer',
+  msi: 'MSI',
+  sony: '소니',
+  bose: '보스',
+  sennheiser: '젠하이저',
+  jbl: 'JBL',
+  'harman kardon': 'Harman Kardon'
+}
+
+const categoryLabels = {
+  smartphone: '스마트폰',
+  tablet: '태블릿',
+  laptop: '노트북',
+  smartwatch: '스마트워치',
+  earbuds: '무선이어폰',
+  speaker: '스피커'
+}
+
+function resolveCategory(rec) {
+  return rec?.category || rec?.input_snapshot?.category || rec?.items?.[0]?.category || 'smartphone'
+}
+
+function categoryLabel(cat) {
+  return categoryLabels[cat] || '스마트폰'
+}
+
+function categoryIcon(cat) {
+  return ({
+    smartphone: 'mdi-cellphone',
+    tablet: 'mdi-tablet',
+    laptop: 'mdi-laptop',
+    smartwatch: 'mdi-watch-variant',
+    earbuds: 'mdi-headphones',
+    speaker: 'mdi-speaker'
+  })[cat] || 'mdi-devices'
 }
 
 function statusLabel(status) {
@@ -169,9 +228,70 @@ function formatDate(isoStr) {
   })
 }
 
-function formatBudget(val) {
-  if (typeof val !== 'number' || !Number.isFinite(val)) return '정보 없음'
-  return `${val.toLocaleString('ko-KR')}원`
+function formatBudget(valOrHard) {
+  if (valOrHard && typeof valOrHard === 'object') {
+    if (valOrHard.budget_unlimited) return '예산 제한 없음'
+    const min = Number(valOrHard.budget_min_krw)
+    const max = Number(valOrHard.budget_max_krw)
+    if (min > 0 && max > 0) return `${min.toLocaleString('ko-KR')}원 ~ ${max.toLocaleString('ko-KR')}원`
+    if (max > 0) return `${max.toLocaleString('ko-KR')}원 이하`
+    return '정보 없음'
+  }
+  if (typeof valOrHard !== 'number' || !Number.isFinite(valOrHard)) return '정보 없음'
+  return `${valOrHard.toLocaleString('ko-KR')}원`
+}
+
+function formatPriorities(soft) {
+  if (!soft || !Array.isArray(soft.priorities) || !soft.priorities.length) return ''
+  const labels = {
+    battery: '배터리',
+    camera: '카메라',
+    portability: '휴대성',
+    performance: '성능',
+    display: '디스플레이'
+  }
+  if (soft.priority_mode === 'equal') {
+    return soft.priorities.map(p => labels[p] || p).join(' = ')
+  }
+  return soft.priorities.map((p, i) => `${i + 1}.${labels[p] || p}`).join(' > ')
+}
+
+function formatExtraSpecs(hard) {
+  if (!hard || typeof hard !== 'object') return ''
+  const parts = []
+  if (hard.required_os) parts.push(`OS ${String(hard.required_os).toUpperCase()}`)
+  if (hard.compatible_os) parts.push(`${String(hard.compatible_os).toUpperCase()} 호환`)
+  if (Number(hard.min_ram_gb) > 0) parts.push(`RAM ${hard.min_ram_gb}GB+`)
+  if (Number(hard.min_storage_gb) > 0) {
+    parts.push(hard.min_storage_gb >= 1024 ? `용량 ${hard.min_storage_gb / 1024}TB+` : `용량 ${hard.min_storage_gb}GB+`)
+  }
+  if (Number(hard.max_weight_g) > 0) parts.push(`${hard.max_weight_g}g 이하`)
+  if (Number(hard.min_refresh_hz) > 0) parts.push(`${hard.min_refresh_hz}Hz+`)
+  if (Number(hard.min_screen_inches) > 0) parts.push(`${hard.min_screen_inches}인치+`)
+  if (Number(hard.max_screen_inches) > 0) parts.push(`${hard.max_screen_inches}인치 이하`)
+  if (Number(hard.min_battery_mah) > 0) parts.push(`${hard.min_battery_mah}mAh+`)
+  if (Number(hard.min_battery_wh) > 0) parts.push(`${hard.min_battery_wh}Wh+`)
+  if (Number(hard.min_battery_hours) > 0) parts.push(`${hard.min_battery_hours}시간+`)
+  if (Number(hard.min_wired_charging_w) > 0) parts.push(`충전 ${hard.min_wired_charging_w}W+`)
+  if (Number(hard.min_power_w) > 0) parts.push(`출력 ${hard.min_power_w}W+`)
+  if (Number(hard.min_gpu_tier) > 0) parts.push(`RTX ${hard.min_gpu_tier}+`)
+  if (Number(hard.min_case_size_mm) > 0 || Number(hard.max_case_size_mm) > 0) {
+    parts.push(hard.min_case_size_mm && hard.max_case_size_mm ? `${hard.min_case_size_mm}~${hard.max_case_size_mm}mm` : `${hard.min_case_size_mm || hard.max_case_size_mm}mm`)
+  }
+  if (Number(hard.min_release_year) > 0) parts.push(`${hard.min_release_year}년+`)
+  if (Array.isArray(hard.required_codecs) && hard.required_codecs.length) parts.push(hard.required_codecs.join('/'))
+  if (Array.isArray(hard.required_ports) && hard.required_ports.length) parts.push(hard.required_ports.map(p => String(p).toUpperCase()).join('/'))
+  if (hard.require_pen) parts.push('펜 지원')
+  if (hard.require_anc) parts.push('ANC')
+  if (hard.require_discrete_gpu) parts.push('외장 GPU')
+  if (hard.require_water_resistance) parts.push('방수')
+  if (hard.require_gps) parts.push('GPS')
+  if (hard.require_cellular) parts.push('셀룰러')
+  if (hard.require_multipoint) parts.push('멀티포인트')
+  if (hard.require_transparency_mode) parts.push('주변소리')
+  if (hard.require_multipairing) parts.push('멀티페어링')
+  if (hard.exclude_foldable) parts.push('폴더블 제외')
+  return parts.join(' · ')
 }
 
 function formatUsages(arr) {
@@ -181,7 +301,7 @@ function formatUsages(arr) {
 
 function formatBrands(arr) {
   if (!Array.isArray(arr) || !arr.length) return '전체'
-  return arr.map(b => brands[b] || b).join(', ')
+  return arr.map(b => brands[String(b).toLowerCase()] || b).join(', ')
 }
 
 async function loadInitial() {
@@ -295,6 +415,17 @@ onBeforeUnmount(() => controller.abort())
   padding: 4px 10px;
   border-radius: 9999px;
 }
+.category-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--fill2, #f4f4f5);
+  color: var(--text, #111111);
+  border: 1px solid var(--line, #e5e5e7);
+}
 .status-recommend {
   background: var(--acc, #111111);
   color: #ffffff;
@@ -392,10 +523,23 @@ onBeforeUnmount(() => controller.abort())
 }
 .history-card-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--line, #f4f4f5);
+}
+.rerun-link {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text2, #52525b);
+  text-decoration: none;
+}
+.rerun-link:hover {
+  color: var(--text, #111111);
+  text-decoration: underline;
 }
 .detail-link {
   font-size: 13px;

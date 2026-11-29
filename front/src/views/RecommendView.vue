@@ -377,6 +377,85 @@
     </details>
 
     <div ref="resultRegion" tabindex="-1" class="recommendation-output">
+      <!-- AI Recognized Conditions Chip Bar (One-Click Filter Removal) -->
+      <div
+        v-if="recognizedConditionChips.length && result"
+        class="recognized-conditions-bar"
+        role="region"
+        aria-label="AI가 인식한 추천 조건"
+      >
+        <div class="recognized-bar-header">
+          <div class="recognized-title-wrap">
+            <span class="recognized-badge">AI 조건 인식</span>
+            <strong>자연어에서 추출된 맞춤 필터</strong>
+            <small>태그의 ✕ 버튼을 누르면 해당 제약 조건을 해제하고 즉시 다시 추천합니다.</small>
+          </div>
+          <button
+            v-if="hasRemovableConditionChips"
+            type="button"
+            class="recognized-reset-btn"
+            :disabled="busy"
+            @click="resetOptionalConditions"
+          >
+            부가 제약 모두 해제
+          </button>
+        </div>
+        <div class="recognized-chips-list">
+          <span
+            v-for="chip in recognizedConditionChips"
+            :key="chip.id"
+            :class="['recognized-chip', `chip-${chip.tone || 'default'}`]"
+          >
+            <span class="chip-category">{{ chip.group }}</span>
+            <strong class="chip-value">{{ chip.label }}</strong>
+            <button
+              v-if="chip.removable"
+              type="button"
+              class="chip-remove-btn"
+              :disabled="busy"
+              :aria-label="`${chip.group} ${chip.label} 조건 해제`"
+              @click="removeConditionChip(chip)"
+            >
+              ✕
+            </button>
+          </span>
+        </div>
+
+        <!-- Interactive Priority Ranking Bar (Activated when >=2 priorities detected) -->
+        <PriorityRankerBar
+          v-if="activePriorityList.length >= 2"
+          :priorities="activePriorityList"
+          :initial-priorities="initialPriorityOrder"
+          :mode="activePriorityMode"
+          :category="appliedRecommendationBody?.category || activeCategory"
+          :disabled="busy"
+          :default-open="false"
+          @apply="applyPriorityReorder"
+        />
+
+        <!-- One-Click Relaxation Suggestions when result.status === 'no_match' -->
+        <div
+          v-if="result.status === 'no_match' && noMatchRelaxActions.length"
+          class="nomatch-relax-strip"
+          role="region"
+          aria-label="원클릭 조건 완화 재추천"
+        >
+          <span class="nomatch-relax-label">⚡ 바로 완화해 재추천받기:</span>
+          <div class="nomatch-relax-btns">
+            <button
+              v-for="act in noMatchRelaxActions"
+              :key="act.id"
+              type="button"
+              class="nomatch-relax-btn"
+              :disabled="busy"
+              @click="applyNoMatchRelaxAction(act)"
+            >
+              {{ act.label }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <RecommendationResult
         :result="result"
         :loading="busy"
@@ -391,6 +470,7 @@
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import AppButton from '../components/AppButton.vue'
+import PriorityRankerBar from '../components/PriorityRankerBar.vue'
 import RecommendationQuestions from '../components/RecommendationQuestions.vue'
 import RecommendationResult from '../components/RecommendationResult.vue'
 import { useMemberApi } from '../composables/useMemberApi'
@@ -409,6 +489,662 @@ const conversationText = ref('')
 const retryConversation = ref(false)
 const resultRegion = ref(null)
 const currentStep = ref(1)
+const appliedRecommendationBody = ref(null)
+const initialPriorityOrder = ref([])
+
+const activePriorityList = computed(() => {
+  const list = appliedRecommendationBody.value?.soft?.priorities
+  return Array.isArray(list) ? list : []
+})
+
+const activePriorityMode = computed(() => {
+  const mode = appliedRecommendationBody.value?.soft?.priority_mode
+  return mode === 'ranked' || mode === 'equal' ? mode : 'auto'
+})
+
+async function applyPriorityReorder({ priorities, priority_mode }) {
+  if (!appliedRecommendationBody.value || !Array.isArray(priorities) || priorities.length < 2) return
+  const next = JSON.parse(JSON.stringify(appliedRecommendationBody.value))
+  next.soft = next.soft || {}
+  next.soft.priorities = [...priorities]
+  next.soft.priority_mode = priority_mode === 'equal' ? 'equal' : (priority_mode === 'auto' ? 'auto' : 'ranked')
+  await reRunWithModifiedBody(next)
+}
+
+const BRAND_DISPLAY_KR = {
+  samsung: '삼성',
+  apple: 'Apple',
+  lg: 'LG',
+  asus: 'ASUS',
+  lenovo: '레노버',
+  hp: 'HP',
+  dell: 'Dell',
+  acer: 'Acer',
+  msi: 'MSI',
+  sony: '소니',
+  bose: '보스',
+  sennheiser: '젠하이저',
+  jbl: 'JBL',
+  'harman kardon': 'Harman Kardon'
+}
+
+const PRIORITY_DISPLAY_KR = {
+  price: '가격·예산',
+  battery: '배터리',
+  performance: '성능',
+  camera: '카메라',
+  weight: '가벼운 무게',
+  portability: '휴대성',
+  display: '디스플레이',
+  storage: '저장용량',
+  ram: '메모리(RAM)',
+  sound: '음질·출력',
+  anc: '노이즈캔슬링',
+  durability: '내구성·방수',
+  gaming: '게이밍',
+  health: '건강·운동 센서',
+  connectivity: '연결성'
+}
+
+const SPENDING_INTENT_KR = {
+  budget_strict: '초가성비·최저가 우선',
+  value: '가성비 중심',
+  flagship: '프리미엄·플래그십 우선'
+}
+
+const recognizedConditionChips = computed(() => {
+  const body = appliedRecommendationBody.value
+  if (!body || !body.hard) return []
+  const h = body.hard || {}
+  const s = body.soft || {}
+  const chips = []
+
+  if (h.budget_unlimited) {
+    chips.push({ id: 'budget_unlimited', group: '예산', label: '예산 제한 없음', tone: 'hard', removable: false })
+  } else if (Number(h.budget_max_krw) > 0) {
+    chips.push({
+      id: 'budget_max_krw',
+      group: '최대 예산',
+      label: `${Number(h.budget_max_krw).toLocaleString('ko-KR')}원 이하`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.budget_min_krw) > 0) {
+    chips.push({
+      id: 'budget_min_krw',
+      group: '최소 예산',
+      label: `${Number(h.budget_min_krw).toLocaleString('ko-KR')}원 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Array.isArray(h.usages) && h.usages.length) {
+    chips.push({
+      id: 'usages',
+      group: '용도',
+      label: h.usages.map(u => purposes[u] || u).join(' · '),
+      tone: 'hard',
+      removable: false
+    })
+  }
+
+  if (Array.isArray(h.allowed_brands) && h.allowed_brands.length) {
+    for (const b of h.allowed_brands) {
+      chips.push({
+        id: `allowed_brand:${b}`,
+        field: 'allowed_brands',
+        val: b,
+        group: '필수 제조사',
+        label: BRAND_DISPLAY_KR[String(b).toLowerCase()] || b,
+        tone: 'hard',
+        removable: true
+      })
+    }
+  }
+
+  if (Array.isArray(h.excluded_brands) && h.excluded_brands.length) {
+    for (const b of h.excluded_brands) {
+      chips.push({
+        id: `excluded_brand:${b}`,
+        field: 'excluded_brands',
+        val: b,
+        group: '제외 제조사',
+        label: `${BRAND_DISPLAY_KR[String(b).toLowerCase()] || b} 제외`,
+        tone: 'warn',
+        removable: true
+      })
+    }
+  }
+
+  if (h.required_os) {
+    chips.push({
+      id: 'required_os',
+      field: 'required_os',
+      group: '필수 OS',
+      label: String(h.required_os).toUpperCase(),
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (h.compatible_os) {
+    chips.push({
+      id: 'compatible_os',
+      field: 'compatible_os',
+      group: '호환 OS',
+      label: `${String(h.compatible_os).toUpperCase()} 연동`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_ram_gb) > 0) {
+    chips.push({
+      id: 'min_ram_gb',
+      field: 'min_ram_gb',
+      group: 'RAM',
+      label: `${h.min_ram_gb}GB 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_storage_gb) > 0) {
+    chips.push({
+      id: 'min_storage_gb',
+      field: 'min_storage_gb',
+      group: '저장용량',
+      label: h.min_storage_gb >= 1024 ? `${h.min_storage_gb / 1024}TB 이상` : `${h.min_storage_gb}GB 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.max_weight_g) > 0) {
+    chips.push({
+      id: 'max_weight_g',
+      field: 'max_weight_g',
+      group: '무게 상한',
+      label: `${Number(h.max_weight_g).toLocaleString('ko-KR')}g 이하`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_refresh_hz) > 0) {
+    chips.push({
+      id: 'min_refresh_hz',
+      field: 'min_refresh_hz',
+      group: '주사율',
+      label: `${h.min_refresh_hz}Hz 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_screen_inches) > 0) {
+    chips.push({
+      id: 'min_screen_inches',
+      field: 'min_screen_inches',
+      group: '화면 하한',
+      label: `${h.min_screen_inches}인치 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.max_screen_inches) > 0) {
+    chips.push({
+      id: 'max_screen_inches',
+      field: 'max_screen_inches',
+      group: '화면 상한',
+      label: `${h.max_screen_inches}인치 이하`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_battery_mah) > 0) {
+    chips.push({
+      id: 'min_battery_mah',
+      field: 'min_battery_mah',
+      group: '배터리 용량',
+      label: `${Number(h.min_battery_mah).toLocaleString('ko-KR')}mAh 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_battery_wh) > 0) {
+    chips.push({
+      id: 'min_battery_wh',
+      field: 'min_battery_wh',
+      group: '배터리 용량',
+      label: `${h.min_battery_wh}Wh 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_battery_hours) > 0) {
+    chips.push({
+      id: 'min_battery_hours',
+      field: 'min_battery_hours',
+      group: '재생 시간',
+      label: `${h.min_battery_hours}시간 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_wired_charging_w) > 0) {
+    chips.push({
+      id: 'min_wired_charging_w',
+      field: 'min_wired_charging_w',
+      group: '고속 충전',
+      label: `${h.min_wired_charging_w}W 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_power_w) > 0) {
+    chips.push({
+      id: 'min_power_w',
+      field: 'min_power_w',
+      group: '정격 출력',
+      label: `${h.min_power_w}W 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_water_resistance_rank) > 0) {
+    const rankLabel = h.min_water_resistance_rank >= 90 ? '5ATM 이상'
+      : h.min_water_resistance_rank >= 77 ? 'IP68 이상'
+      : h.min_water_resistance_rank >= 76 ? 'IP67 이상'
+      : 'IPX4 이상'
+    chips.push({
+      id: 'min_water_resistance_rank',
+      field: 'min_water_resistance_rank',
+      group: '방수 등급',
+      label: rankLabel,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_gpu_tier) > 0) {
+    chips.push({
+      id: 'min_gpu_tier',
+      field: 'min_gpu_tier',
+      group: 'GPU 등급',
+      label: `RTX ${h.min_gpu_tier} 이상`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_case_size_mm) > 0 || Number(h.max_case_size_mm) > 0) {
+    const label = h.min_case_size_mm && h.max_case_size_mm
+      ? `${h.min_case_size_mm}~${h.max_case_size_mm}mm`
+      : h.min_case_size_mm ? `${h.min_case_size_mm}mm 이상` : `${h.max_case_size_mm}mm 이하`
+    chips.push({
+      id: 'case_size_mm',
+      field: 'case_size_mm',
+      group: '워치 크기',
+      label,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Number(h.min_release_year) > 0) {
+    chips.push({
+      id: 'min_release_year',
+      field: 'min_release_year',
+      group: '출시 연도',
+      label: `${h.min_release_year}년 이후`,
+      tone: 'hard',
+      removable: true
+    })
+  }
+
+  if (Array.isArray(h.required_codecs) && h.required_codecs.length) {
+    for (const c of h.required_codecs) {
+      chips.push({
+        id: `codec:${c}`,
+        field: 'required_codecs',
+        val: c,
+        group: '필수 코덱',
+        label: c,
+        tone: 'hard',
+        removable: true
+      })
+    }
+  }
+
+  if (Array.isArray(h.required_ports) && h.required_ports.length) {
+    for (const p of h.required_ports) {
+      chips.push({
+        id: `port:${p}`,
+        field: 'required_ports',
+        val: p,
+        group: '필수 포트',
+        label: String(p).toUpperCase(),
+        tone: 'hard',
+        removable: true
+      })
+    }
+  }
+
+  const boolGates = [
+    ['require_pen', '스타일러스 펜 필수'],
+    ['require_keyboard', '키보드 지원 필수'],
+    ['require_cellular', '셀룰러(LTE/5G) 필수'],
+    ['require_discrete_gpu', '외장 그래픽(dGPU) 필수'],
+    ['require_anc', '노이즈캔슬링(ANC) 필수'],
+    ['require_water_resistance', '방수 지원 필수'],
+    ['require_gps', '단독 GPS 필수'],
+    ['require_wireless_charging', '무선충전 필수'],
+    ['require_5g', '5G 지원 필수'],
+    ['require_multipoint', '멀티포인트 필수'],
+    ['require_transparency_mode', '주변소리 듣기 필수'],
+    ['require_multipairing', '멀티페어링 필수'],
+    ['exclude_foldable', '폴더블 제외']
+  ]
+  for (const [k, label] of boolGates) {
+    if (h[k]) {
+      chips.push({ id: k, field: k, group: '필수 기능', label, tone: 'hard', removable: true })
+    }
+  }
+
+  if (s.spending_intent && SPENDING_INTENT_KR[s.spending_intent]) {
+    chips.push({
+      id: 'spending_intent',
+      field: 'spending_intent',
+      scope: 'soft',
+      group: '소비 성향',
+      label: SPENDING_INTENT_KR[s.spending_intent],
+      tone: 'soft',
+      removable: true
+    })
+  }
+
+  if (Array.isArray(s.preferred_brands) && s.preferred_brands.length) {
+    for (const b of s.preferred_brands) {
+      if (Array.isArray(h.allowed_brands) && h.allowed_brands.includes(b)) continue
+      chips.push({
+        id: `preferred_brand:${b}`,
+        field: 'preferred_brands',
+        scope: 'soft',
+        val: b,
+        group: '선호 제조사',
+        label: BRAND_DISPLAY_KR[String(b).toLowerCase()] || b,
+        tone: 'soft',
+        removable: true
+      })
+    }
+  }
+
+  if (Array.isArray(s.priorities) && s.priorities.length) {
+    const isEqual = s.priority_mode === 'equal'
+    chips.push({
+      id: 'priorities',
+      field: 'priorities',
+      scope: 'soft',
+      group: isEqual ? '우선순위 (동등)' : '우선순위',
+      label: isEqual
+        ? s.priorities.map(p => PRIORITY_DISPLAY_KR[p] || p).join(' = ')
+        : s.priorities.map((p, idx) => `${idx + 1}.${PRIORITY_DISPLAY_KR[p] || p}`).join(' > '),
+      tone: 'soft',
+      removable: true
+    })
+  }
+
+  if (Array.isArray(s.conceded_axes) && s.conceded_axes.length) {
+    chips.push({
+      id: 'conceded_axes',
+      field: 'conceded_axes',
+      scope: 'soft',
+      group: '양보 축',
+      label: s.conceded_axes.map(ax => `${PRIORITY_DISPLAY_KR[ax] || ax} 무관`).join(' · '),
+      tone: 'soft',
+      removable: true
+    })
+  }
+
+  if (Array.isArray(s.target_games) && s.target_games.length) {
+    chips.push({
+      id: 'target_games',
+      field: 'target_games',
+      scope: 'soft',
+      group: '타겟 게임',
+      label: s.target_games.join(', '),
+      tone: 'soft',
+      removable: true
+    })
+  }
+
+  return chips
+})
+
+const hasRemovableConditionChips = computed(() => recognizedConditionChips.value.some(c => c.removable))
+
+const noMatchRelaxActions = computed(() => {
+  if (result.value?.status !== 'no_match' || !appliedRecommendationBody.value) return []
+  const h = appliedRecommendationBody.value.hard || {}
+  const actions = []
+
+  const altFirst = Array.isArray(result.value?.budget_alternatives) ? result.value.budget_alternatives[0] : null
+  if (altFirst && Number(altFirst.price_krw) > 0) {
+    const bumpedBudget = Math.ceil(Number(altFirst.price_krw) / 10000) * 10000
+    actions.push({
+      id: 'bump_budget_alt',
+      label: `예산을 ${bumpedBudget.toLocaleString('ko-KR')}원으로 완화 (${altFirst.model_name} 포함)`,
+      mutate: (next) => {
+        next.hard.budget_max_krw = bumpedBudget
+        delete next.hard.budget_unlimited
+      }
+    })
+  } else if (Number(h.budget_max_krw) > 0) {
+    const plus30 = Math.round((Number(h.budget_max_krw) * 1.3) / 50000) * 50000
+    actions.push({
+      id: 'bump_budget_30pct',
+      label: `예산을 ${plus30.toLocaleString('ko-KR')}원으로 +30% 완화`,
+      mutate: (next) => {
+        next.hard.budget_max_krw = plus30
+      }
+    })
+  }
+
+  if (Number(h.min_ram_gb) > 8) {
+    actions.push({
+      id: 'relax_ram',
+      label: `RAM 제한(${h.min_ram_gb}GB+) 해제`,
+      mutate: (next) => { delete next.hard.min_ram_gb }
+    })
+  }
+
+  if (Number(h.min_storage_gb) > 128) {
+    actions.push({
+      id: 'relax_storage',
+      label: `저장용량 제한(${h.min_storage_gb}GB+) 해제`,
+      mutate: (next) => { delete next.hard.min_storage_gb }
+    })
+  }
+
+  if (Number(h.max_weight_g) > 0) {
+    actions.push({
+      id: 'relax_weight',
+      label: `무게 상한(${h.max_weight_g}g 이하) 해제`,
+      mutate: (next) => { delete next.hard.max_weight_g }
+    })
+  }
+
+  if (Number(h.min_gpu_tier) > 0) {
+    actions.push({
+      id: 'relax_gpu_tier',
+      label: `RTX 등급(RTX ${h.min_gpu_tier}+) 제한 완화`,
+      mutate: (next) => { delete next.hard.min_gpu_tier }
+    })
+  }
+
+  if (Number(h.min_screen_inches) > 0 || Number(h.max_screen_inches) > 0) {
+    actions.push({
+      id: 'relax_screen',
+      label: '화면 크기(인치) 제한 해제',
+      mutate: (next) => {
+        delete next.hard.min_screen_inches
+        delete next.hard.max_screen_inches
+      }
+    })
+  }
+
+  if (Number(h.min_battery_mah) > 0 || Number(h.min_battery_wh) > 0 || Number(h.min_battery_hours) > 0) {
+    actions.push({
+      id: 'relax_battery',
+      label: '배터리 수치 제한 해제',
+      mutate: (next) => {
+        delete next.hard.min_battery_mah
+        delete next.hard.min_battery_wh
+        delete next.hard.min_battery_hours
+      }
+    })
+  }
+
+  if (
+    Number(h.min_wired_charging_w) > 0 ||
+    Number(h.min_power_w) > 0 ||
+    Number(h.min_water_resistance_rank) > 0 ||
+    Number(h.min_case_size_mm) > 0 ||
+    Number(h.max_case_size_mm) > 0 ||
+    Number(h.min_release_year) > 0 ||
+    (Array.isArray(h.required_codecs) && h.required_codecs.length) ||
+    (Array.isArray(h.required_ports) && h.required_ports.length) ||
+    h.require_multipoint ||
+    h.require_transparency_mode ||
+    h.require_multipairing
+  ) {
+    actions.push({
+      id: 'relax_fine_specs',
+      label: '세부 물리·코덱·포트 제한 일괄 해제',
+      mutate: (next) => {
+        delete next.hard.min_wired_charging_w
+        delete next.hard.min_power_w
+        delete next.hard.min_water_resistance_rank
+        delete next.hard.min_case_size_mm
+        delete next.hard.max_case_size_mm
+        delete next.hard.min_release_year
+        delete next.hard.required_codecs
+        delete next.hard.required_ports
+        delete next.hard.require_multipoint
+        delete next.hard.require_transparency_mode
+        delete next.hard.require_multipairing
+      }
+    })
+  }
+
+  if ((Array.isArray(h.allowed_brands) && h.allowed_brands.length) || (Array.isArray(h.excluded_brands) && h.excluded_brands.length) || h.required_os) {
+    actions.push({
+      id: 'relax_brand_os',
+      label: '제조사 · OS 필수 제한 해제',
+      mutate: (next) => {
+        delete next.hard.allowed_brands
+        delete next.hard.excluded_brands
+        delete next.hard.required_os
+      }
+    })
+  }
+
+  return actions.slice(0, 4)
+})
+
+async function applyNoMatchRelaxAction(act) {
+  if (!act || typeof act.mutate !== 'function' || !appliedRecommendationBody.value) return
+  const next = JSON.parse(JSON.stringify(appliedRecommendationBody.value))
+  next.hard = next.hard || {}
+  next.soft = next.soft || {}
+  act.mutate(next)
+  if (next.hard.budget_max_krw) form.budget = next.hard.budget_max_krw
+  await reRunWithModifiedBody(next)
+}
+
+async function reRunWithModifiedBody(nextBody) {
+  if (busy.value || !ready.value || !nextBody) return
+  busy.value = true
+  error.value = ''
+  try {
+    profile.value = (await api.profile(controller.signal)).data
+    nextBody.expected_profile_version = profile.value.version
+    const response = await api.recommend(nextBody, controller.signal)
+    if (!['recommend', 'no_match', 'clarify', 'keep', 'defer'].includes(response.data?.status)) {
+      throw { code: 'INVALID_RESPONSE' }
+    }
+    appliedRecommendationBody.value = JSON.parse(JSON.stringify(nextBody))
+    result.value = response.data
+  } catch (e) {
+    if (e.name !== 'AbortError') error.value = recommendationMessage(e)
+  } finally {
+    busy.value = false
+    await nextTick()
+    resultRegion.value?.focus()
+  }
+}
+
+async function removeConditionChip(chip) {
+  if (!chip?.removable || !appliedRecommendationBody.value) return
+  const next = JSON.parse(JSON.stringify(appliedRecommendationBody.value))
+  next.hard = next.hard || {}
+  next.soft = next.soft || {}
+
+  if (chip.id === 'budget_max_krw') {
+    delete next.hard.budget_max_krw
+    next.hard.budget_unlimited = true
+  } else if (chip.id === 'budget_min_krw') {
+    delete next.hard.budget_min_krw
+  } else if (chip.scope === 'soft') {
+    if (chip.field === 'preferred_brands' && chip.val) {
+      next.soft.preferred_brands = (next.soft.preferred_brands || []).filter(b => b !== chip.val)
+    } else {
+      delete next.soft[chip.field]
+    }
+  } else if (['allowed_brands', 'excluded_brands', 'required_codecs', 'required_ports'].includes(chip.field)) {
+    next.hard[chip.field] = (next.hard[chip.field] || []).filter(b => b !== chip.val)
+    if (!next.hard[chip.field].length) delete next.hard[chip.field]
+  } else if (chip.field === 'case_size_mm') {
+    delete next.hard.min_case_size_mm
+    delete next.hard.max_case_size_mm
+  } else if (chip.field) {
+    delete next.hard[chip.field]
+  }
+
+  await reRunWithModifiedBody(next)
+}
+
+async function resetOptionalConditions() {
+  if (!appliedRecommendationBody.value) return
+  const prev = appliedRecommendationBody.value
+  const next = {
+    category: prev.category || activeCategory.value,
+    expected_profile_version: profile.value?.version,
+    purchase_reason: prev.purchase_reason || conversationText.value || '조건 완화 재추천',
+    hard: {
+      ...(prev.hard?.budget_max_krw ? { budget_max_krw: prev.hard.budget_max_krw } : { budget_unlimited: true }),
+      usages: Array.isArray(prev.hard?.usages) && prev.hard.usages.length ? prev.hard.usages : ['communication']
+    },
+    soft: {
+      preferred_brands: [],
+      priorities: []
+    },
+    ...(prev.replacement_device_id ? { replacement_device_id: prev.replacement_device_id } : {}),
+    ...(prev.upgrade_context ? { upgrade_context: prev.upgrade_context } : {})
+  }
+  await reRunWithModifiedBody(next)
+}
 
 const route = useRoute() || { query: {} }
 const devices = ref([])
@@ -601,6 +1337,7 @@ function switchCategory(code) {
   if (activeCategory.value === code) return
   activeCategory.value = code
   result.value = null
+  appliedRecommendationBody.value = null
   error.value = ''
   dialog.value = null
   const match = filteredDevices.value[0]
@@ -715,6 +1452,24 @@ function restoreConversation(data) {
   if (!conversationText.value) conversationText.value = data.conversation.text
   if (isUpgradeRoute.value) form.deviceId = data.conversation.replacement_device_id
   result.value = data
+  const snap = data.applied_conditions || data.input_snapshot || (data.conversation?.confirmed ? {
+    hard: data.conversation.confirmed,
+    soft: data.conversation.confirmed_soft || {}
+  } : null)
+  if (snap && (snap.hard || snap.soft)) {
+    appliedRecommendationBody.value = {
+      category: 'smartphone',
+      expected_profile_version: profile.value?.version,
+      purchase_reason: data.conversation?.text || conversationText.value || '스마트폰 자연어 상담',
+      hard: {
+        ...(snap.hard || {}),
+        usages: Array.isArray(snap.hard?.usages) && snap.hard.usages.length ? snap.hard.usages : (form.usages.length ? form.usages : ['communication'])
+      },
+      soft: { ...(snap.soft || {}) },
+      ...(data.conversation?.replacement_device_id ? { replacement_device_id: data.conversation.replacement_device_id } : {})
+    }
+    initialPriorityOrder.value = Array.isArray(snap.soft?.priorities) ? [...snap.soft.priorities] : []
+  }
 }
 
 async function sendTurn(body) {
@@ -771,11 +1526,24 @@ async function startConversation() {
     let draft = {}
     let analysisQuestions = []
     let analysisUncertainties = []
+    const isRefinementPatch = Boolean(
+      !isUpgradeRoute.value &&
+      appliedRecommendationBody.value &&
+      appliedRecommendationBody.value.category === activeCategory.value &&
+      /(?:올려|늘려|보태|더\s*쓰|추가|낮춰|줄여|깎아|내려|빼고|빼줘|제외|풀어|해제|없이|말고|상관없|무관|대신|말고는|에서\s+\d)/.test(conversationText.value)
+    )
     try {
       const analysisRes = await api.analyze({
         purpose: 'purchase',
         text: conversationText.value,
-        category: activeCategory.value
+        category: activeCategory.value,
+        ...(isRefinementPatch ? {
+          previous_draft: {
+            category: activeCategory.value,
+            hard: appliedRecommendationBody.value.hard || {},
+            soft: appliedRecommendationBody.value.soft || {}
+          }
+        } : {})
       }, controller.signal)
       draft = analysisRes.data?.draft || {}
       analysisQuestions = Array.isArray(analysisRes.data?.questions) ? analysisRes.data.questions : []
@@ -823,6 +1591,20 @@ async function startConversation() {
       ...(draft.hard?.min_ram_gb ? { min_ram_gb: draft.hard.min_ram_gb } : {}),
       ...(draft.hard?.max_weight_g ? { max_weight_g: draft.hard.max_weight_g } : {}),
       ...(draft.hard?.min_refresh_hz ? { min_refresh_hz: draft.hard.min_refresh_hz } : {}),
+      ...(draft.hard?.min_screen_inches ? { min_screen_inches: draft.hard.min_screen_inches } : {}),
+      ...(draft.hard?.max_screen_inches ? { max_screen_inches: draft.hard.max_screen_inches } : {}),
+      ...(draft.hard?.min_battery_mah ? { min_battery_mah: draft.hard.min_battery_mah } : {}),
+      ...(draft.hard?.min_battery_wh ? { min_battery_wh: draft.hard.min_battery_wh } : {}),
+      ...(draft.hard?.min_battery_hours ? { min_battery_hours: draft.hard.min_battery_hours } : {}),
+      ...(draft.hard?.min_wired_charging_w ? { min_wired_charging_w: draft.hard.min_wired_charging_w } : {}),
+      ...(draft.hard?.min_power_w ? { min_power_w: draft.hard.min_power_w } : {}),
+      ...(draft.hard?.min_water_resistance_rank ? { min_water_resistance_rank: draft.hard.min_water_resistance_rank } : {}),
+      ...(draft.hard?.min_gpu_tier ? { min_gpu_tier: draft.hard.min_gpu_tier } : {}),
+      ...(draft.hard?.min_case_size_mm ? { min_case_size_mm: draft.hard.min_case_size_mm } : {}),
+      ...(draft.hard?.max_case_size_mm ? { max_case_size_mm: draft.hard.max_case_size_mm } : {}),
+      ...(draft.hard?.min_release_year ? { min_release_year: draft.hard.min_release_year } : {}),
+      ...(Array.isArray(draft.hard?.required_codecs) && draft.hard.required_codecs.length ? { required_codecs: draft.hard.required_codecs } : {}),
+      ...(Array.isArray(draft.hard?.required_ports) && draft.hard.required_ports.length ? { required_ports: draft.hard.required_ports } : {}),
       ...(draft.hard?.require_pen ? { require_pen: true } : {}),
       ...(draft.hard?.require_keyboard ? { require_keyboard: true } : {}),
       ...(draft.hard?.require_cellular ? { require_cellular: true } : {}),
@@ -831,6 +1613,9 @@ async function startConversation() {
       ...(draft.hard?.require_discrete_gpu ? { require_discrete_gpu: true } : {}),
       ...(draft.hard?.require_gps ? { require_gps: true } : {}),
       ...(draft.hard?.require_wireless_charging ? { require_wireless_charging: true } : {}),
+      ...(draft.hard?.require_multipoint ? { require_multipoint: true } : {}),
+      ...(draft.hard?.require_transparency_mode ? { require_transparency_mode: true } : {}),
+      ...(draft.hard?.require_multipairing ? { require_multipairing: true } : {}),
       ...(Array.isArray(draft.hard?.unsupported_requirements) && draft.hard.unsupported_requirements.length ? { unsupported_requirements: draft.hard.unsupported_requirements } : {})
     }
 
@@ -840,6 +1625,7 @@ async function startConversation() {
       preferred_os: draft.soft?.preferred_os || null,
       ...(draft.soft?.spending_intent ? { spending_intent: draft.soft.spending_intent } : {}),
       ...(draft.soft?.value_focus ? { value_focus: draft.soft.value_focus } : {}),
+      ...(Array.isArray(draft.soft?.conceded_axes) && draft.soft.conceded_axes.length ? { conceded_axes: draft.soft.conceded_axes } : {}),
       ...(Array.isArray(draft.soft?.target_games) && draft.soft.target_games.length ? { target_games: draft.soft.target_games } : {}),
       ...(draft.soft?.game_tier ? { game_tier: draft.soft.game_tier } : {})
     }
@@ -910,6 +1696,8 @@ async function startConversation() {
     if (!['recommend', 'no_match', 'clarify', 'keep', 'defer'].includes(response.data?.status)) {
       throw { code: 'INVALID_RESPONSE' }
     }
+    appliedRecommendationBody.value = JSON.parse(JSON.stringify(recBody))
+    initialPriorityOrder.value = Array.isArray(recBody.soft?.priorities) ? [...recBody.soft.priorities] : []
     result.value = response.data
     if (response.data?.status === 'clarify' && response.data?.questions?.length) {
       dialog.value = {
@@ -980,6 +1768,7 @@ async function submit() {
     if (!['recommend', 'no_match', 'clarify', 'keep', 'defer'].includes(response.data?.status)) {
       throw { code: 'INVALID_RESPONSE' }
     }
+    appliedRecommendationBody.value = JSON.parse(JSON.stringify(reqBody))
     result.value = response.data
   } catch (e) {
     if (e.name !== 'AbortError') error.value = recommendationMessage(e)
@@ -1024,6 +1813,170 @@ onBeforeUnmount(() => controller.abort())
   margin-bottom: 16px;
   font-size: 14px;
   color: var(--text2, #52525b);
+}
+
+.recognized-conditions-bar {
+  margin: 18px 0 14px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line, #e5e5e7);
+  background: var(--card, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recognized-bar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.recognized-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.recognized-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.recognized-title-wrap small {
+  color: var(--mute, #71717a);
+  font-size: 12px;
+}
+
+.recognized-reset-btn {
+  background: transparent;
+  border: 1px solid var(--line2, #d4d4d8);
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text2, #52525b);
+  cursor: pointer;
+}
+
+.recognized-reset-btn:hover:not(:disabled) {
+  border-color: var(--acc, #111111);
+  color: var(--text, #111111);
+}
+
+.recognized-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recognized-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--fill, #f8fafc);
+  color: var(--text, #111111);
+}
+
+.recognized-chip.chip-hard {
+  border-color: rgba(37, 99, 235, 0.3);
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.recognized-chip.chip-warn {
+  border-color: rgba(220, 38, 38, 0.3);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.recognized-chip.chip-soft {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.07);
+}
+
+.chip-category {
+  font-size: 11px;
+  color: var(--mute, #71717a);
+  font-weight: 600;
+}
+
+.chip-value {
+  font-weight: 700;
+}
+
+.chip-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text, #111111);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+}
+
+.chip-remove-btn:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.18);
+  color: #b91c1c;
+}
+
+.nomatch-relax-strip {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line2, #d4d4d8);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.nomatch-relax-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b45309;
+}
+
+.nomatch-relax-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nomatch-relax-btn {
+  padding: 6px 13px;
+  border-radius: 9999px;
+  border: 1px solid rgba(217, 119, 6, 0.4);
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--text, #111111);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.nomatch-relax-btn:hover:not(:disabled) {
+  background: #d97706;
+  border-color: #d97706;
+  color: #ffffff;
 }
 
 .alert-link {

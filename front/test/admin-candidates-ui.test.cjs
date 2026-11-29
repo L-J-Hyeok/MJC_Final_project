@@ -43,6 +43,7 @@ const adminView = load('views/AdminCandidatesView.vue', {
   '../components/AdminManagementSettings.vue': { __esModule: true, default: {render:()=>null} },
   '../components/CommunityModeration.vue': { __esModule: true, default: {render:()=>null} },
   '../components/AdminEditorial.vue': { __esModule: true, default: { render: () => null } },
+  '../components/CommunityModeration.vue': { __esModule: true, default: { render: () => null } },
   '../components/AppButton.vue': { __esModule: true, default: appButtonComponent },
   '../components/StatusPanel.vue': { __esModule: true, default: statusPanelComponent },
   '../api/admin': {

@@ -91,9 +91,26 @@
                 <span class="pc-muted">({{ result.interpreted_input.parser_provider === 'gemini' ? 'Gemini AI 분석' : '정밀 규칙 분석' }} · 아래 1~3단계에 자동 반영됨)</span>
               </div>
               <p class="pc-nl-understood__text">{{ result.interpreted_input.summary }}</p>
+              <div v-if="pcRecognizedChips.length" class="pc-nl-chip-row" aria-label="추출된 PC 견적 조건">
+                <span v-for="c in pcRecognizedChips" :key="c.id" class="pc-nl-cond-chip">
+                  <small>{{ c.group }}</small>
+                  <strong>{{ c.label }}</strong>
+                </span>
+              </div>
               <ul v-if="result.interpreted_input.assumptions?.length" class="pc-nl-assumptions">
                 <li v-for="(a, idx) in result.interpreted_input.assumptions" :key="idx">{{ a }}</li>
               </ul>
+              <PriorityRankerBar
+                v-if="pcActivePriorities.length >= 2"
+                :priorities="pcActivePriorities"
+                :initial-priorities="pcInitialPriorityOrder"
+                :mode="form.priorityMode"
+                category="pc"
+                :disabled="loading"
+                :default-open="false"
+                apply-label="이 우선순위로 견적 다시 산출"
+                @apply="applyPcPriorityReorder"
+              />
             </div>
           </div>
 
@@ -247,6 +264,20 @@
                 {{ p.label }}
               </button>
             </div>
+
+            <PriorityRankerBar
+              v-if="form.priorities.length >= 2"
+              :priorities="form.priorities"
+              :initial-priorities="pcInitialPriorityOrder.length ? pcInitialPriorityOrder : form.priorities"
+              :mode="form.priorityMode"
+              category="pc"
+              :disabled="loading"
+              :default-open="true"
+              :show-apply-button="Boolean(result)"
+              apply-label="이 우선순위로 견적 다시 산출"
+              @change="onPcPriorityDraftChange"
+              @apply="applyPcPriorityReorder"
+            />
 
             <div v-if="Object.keys(keepOwnedPartIds).length" class="pc-keep-banner">
               <label class="pc-checkbox">
@@ -964,6 +995,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import PriorityRankerBar from '../components/PriorityRankerBar.vue'
 import { useHomeTheme } from '../composables/useHomeTheme'
 import { buildShoppingMallLinks } from '../utils/shopping'
 import { getPcPartFallbackSvg, getPcPartInsight, getPcPartSpecChips } from '../utils/pcPartVisuals'
@@ -1028,8 +1060,26 @@ const form = reactive({
   budgetKrw: 2100000,
   cpuBrand: 'any',
   spendingIntent: 'balanced',
-  priorities: ['performance', 'upgradeability']
+  priorities: ['performance', 'upgradeability'],
+  priorityMode: 'auto'
 })
+const pcInitialPriorityOrder = ref(['performance', 'upgradeability'])
+const pcActivePriorities = computed(() => {
+  const applied = result.value?.applied_constraints?.soft?.priorities
+  if (Array.isArray(applied) && applied.length) return applied
+  return form.priorities
+})
+
+function onPcPriorityDraftChange({ priorities, priority_mode }) {
+  form.priorities = [...priorities]
+  form.priorityMode = priority_mode || 'auto'
+}
+
+async function applyPcPriorityReorder({ priorities, priority_mode }) {
+  form.priorities = [...priorities]
+  form.priorityMode = priority_mode || 'ranked'
+  await runRecommend(false)
+}
 
 const ownedFormSlots = reactive([
   { category: 'cpu', label: 'CPU', modelName: 'AMD Ryzen 5 5600', placeholder: '예: Ryzen 5 5600 / i5-12400F' },
@@ -1104,6 +1154,99 @@ const categoryOrder = [
 ]
 
 const activeBuild = computed(() => builds.value[selectedBuildIdx.value] || null)
+
+const pcRecognizedChips = computed(() => {
+  const app = result.value?.applied_constraints || result.value?.interpreted_input?.applied_constraints
+  if (!app || !app.hard) return []
+  const h = app.hard || {}
+  const s = app.soft || {}
+  const list = []
+
+  const usageObj = usageOptions.find(u => u.id === h.usage)
+  if (usageObj) list.push({ id: 'usage', group: '용도', label: usageObj.label })
+
+  if (h.budget_unlimited) {
+    list.push({ id: 'budget', group: '예산', label: '예산 무제한' })
+  } else if (Number(h.budget_max_krw) > 0) {
+    list.push({ id: 'budget', group: '예산 상한', label: `${formatManWon(h.budget_max_krw)} 이하` })
+  }
+
+  if (h.display_target?.resolution) {
+    const resMap = { '1080p': 'FHD', '1440p': 'QHD', '2160p': '4K UHD' }
+    const hz = h.display_target.refresh_hz ? ` · ${h.display_target.refresh_hz}Hz` : ''
+    list.push({ id: 'display', group: '해상도', label: `${resMap[h.display_target.resolution] || h.display_target.resolution}${hz}` })
+  }
+
+  if (h.cpu_brand && h.cpu_brand !== 'any') {
+    list.push({ id: 'cpu', group: 'CPU 브랜드', label: h.cpu_brand === 'amd' ? 'AMD 라이젠' : 'Intel 코어' })
+  }
+
+  if (h.require_x3d) {
+    list.push({ id: 'x3d', group: 'CPU 아키텍처', label: '3D V-Cache(X3D) 필수' })
+  }
+
+  if (h.gpu_brand && h.gpu_brand !== 'any') {
+    list.push({ id: 'gpu_brand', group: 'GPU 제조사', label: h.gpu_brand === 'nvidia' ? 'NVIDIA GeForce RTX' : 'AMD Radeon RX' })
+  }
+
+  if (Number(h.min_vram_gb) > 0) {
+    list.push({ id: 'vram', group: '최소 VRAM', label: `${h.min_vram_gb}GB 이상` })
+  }
+
+  if (Number(h.min_ram_gb) > 0) {
+    list.push({ id: 'ram_gb', group: '최소 RAM', label: `${h.min_ram_gb}GB 이상` })
+  }
+
+  if (h.memory_type) {
+    list.push({ id: 'mem_type', group: '메모리 규격', label: h.memory_type })
+  }
+
+  if (Number(h.min_storage_gb) > 0) {
+    list.push({ id: 'storage_gb', group: '최소 SSD', label: h.min_storage_gb >= 1000 ? `${Math.round(h.min_storage_gb / 1000)}TB 이상` : `${h.min_storage_gb}GB 이상` })
+  }
+
+  if (h.cooler_type) {
+    list.push({ id: 'cooler_type', group: '쿨러 방식', label: h.cooler_type === 'AIO' ? '수랭 쿨러' : '공랭 쿨러' })
+  }
+
+  if (Number(h.min_psu_wattage_w) > 0) {
+    list.push({ id: 'psu_w', group: '최소 파워', label: `${h.min_psu_wattage_w}W 이상` })
+  }
+
+  if (h.require_wifi) {
+    list.push({ id: 'wifi', group: '네트워크', label: 'Wi-Fi 보드 필수' })
+  }
+
+  if (Array.isArray(h.target_games) && h.target_games.length) {
+    const titles = h.target_games.map(slug => gameOptions.find(g => g.slug === slug)?.title || slug)
+    list.push({ id: 'games', group: '타겟 게임', label: titles.join(', ') })
+  }
+
+  if (h.game_tier) {
+    const tierObj = tierOptions.find(t => t.id === h.game_tier)
+    if (tierObj) list.push({ id: 'tier', group: '목표 사양', label: tierObj.label })
+  }
+
+  if (h.form_factor_limit) {
+    list.push({ id: 'ff', group: '폼팩터', label: h.form_factor_limit })
+  }
+
+  if (s.spending_intent) {
+    const intObj = intentOptions.find(i => i.id === s.spending_intent)
+    if (intObj) list.push({ id: 'intent', group: '성향', label: intObj.label })
+  }
+
+  if (Array.isArray(s.priorities) && s.priorities.length) {
+    const pMap = { performance: '성능', quiet: '저소음·발열', upgradeability: '업그레이드성', budget_efficiency: '가성비', compact_size: '소형 크기' }
+    list.push({ id: 'prio', group: '우선순위', label: s.priorities.map((p, i) => `${i + 1}.${pMap[p] || p}`).join(' > ') })
+  }
+
+  if (s.color_theme) {
+    list.push({ id: 'color', group: '색상 테마', label: s.color_theme === 'WHITE' ? '화이트' : '블랙' })
+  }
+
+  return list
+})
 
 const budgetBreakdown = computed(() => {
   const b = activeBuild.value
@@ -1513,25 +1656,32 @@ async function runRecommend(useNaturalLanguage = false) {
   try {
     const disp = displayOptions.find(d => d.id === form.displayKey) || displayOptions[1]
     const useNl = useNaturalLanguage === true && Boolean(nlText.value.trim())
-    const payload = {
-      ...(useNl ? { text: nlText.value.trim() } : {}),
-      defer_ai_report: true,
-      hard: {
-        usage: form.usage,
-        budget_max_krw: form.budgetKrw,
-        cpu_brand: form.cpuBrand,
-        target_games: form.targetGames,
-        game_tier: form.gameTier,
-        display_target: { resolution: disp.resolution, refresh_hz: disp.refresh_hz },
-        ...(useKeepOwned.value && Object.keys(keepOwnedPartIds.value).length
-          ? { keep_owned_part_ids: keepOwnedPartIds.value }
-          : {})
-      },
-      soft: {
-        spending_intent: form.spendingIntent,
-        priorities: form.priorities
-      }
-    }
+    const ownedMap = (useKeepOwned.value && Object.keys(keepOwnedPartIds.value).length)
+      ? keepOwnedPartIds.value
+      : null
+    const payload = useNl
+      ? {
+          text: nlText.value.trim(),
+          defer_ai_report: true,
+          ...(ownedMap ? { hard: { keep_owned_part_ids: ownedMap } } : {})
+        }
+      : {
+          defer_ai_report: true,
+          hard: {
+            usage: form.usage,
+            budget_max_krw: form.budgetKrw,
+            cpu_brand: form.cpuBrand,
+            target_games: form.targetGames,
+            game_tier: form.gameTier,
+            display_target: { resolution: disp.resolution, refresh_hz: disp.refresh_hz },
+            ...(ownedMap ? { keep_owned_part_ids: ownedMap } : {})
+          },
+          soft: {
+            spending_intent: form.spendingIntent,
+            priorities: form.priorities,
+            ...(form.priorityMode && form.priorityMode !== 'auto' ? { priority_mode: form.priorityMode } : {})
+          }
+        }
     const res = await recommendPcBuilds(payload)
     result.value = res.data
     builds.value = res.data.builds || []
@@ -1545,7 +1695,11 @@ async function runRecommend(useNaturalLanguage = false) {
     // Sync wizard UI controls when natural language text overrode constraints
     const applied = res.data.applied_constraints
     if (useNl && applied?.hard) {
-      if (applied.hard.budget_max_krw) form.budgetKrw = applied.hard.budget_max_krw
+      if (applied.hard.budget_unlimited) {
+        form.budgetKrw = 4500000
+      } else if (applied.hard.budget_max_krw) {
+        form.budgetKrw = applied.hard.budget_max_krw
+      }
       if (applied.hard.usage) form.usage = applied.hard.usage
       form.cpuBrand = applied.hard.cpu_brand || 'any'
       if (Array.isArray(applied.hard.target_games) && applied.hard.target_games.length) {
@@ -1556,9 +1710,14 @@ async function runRecommend(useNaturalLanguage = false) {
         const matchedDisp = displayOptions.find(d => d.resolution === applied.hard.display_target.resolution)
         if (matchedDisp) form.displayKey = matchedDisp.id
       }
+      if (applied.soft?.spending_intent) {
+        form.spendingIntent = applied.soft.spending_intent
+      }
       if (Array.isArray(applied.soft?.priorities) && applied.soft.priorities.length) {
         form.priorities = [...applied.soft.priorities]
+        pcInitialPriorityOrder.value = [...applied.soft.priorities]
       }
+      form.priorityMode = applied.soft?.priority_mode || 'auto'
     }
   } catch (err) {
     errorMsg.value = err.message || '견적 추천 중 오류가 발생했습니다.'
@@ -2886,5 +3045,29 @@ onMounted(() => {
 .pc-table th:first-child,
 .pc-table td:first-child {
   text-align: left;
+}
+.pc-nl-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+.pc-nl-cond-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 119, 255, 0.1);
+  border: 1px solid rgba(0, 119, 255, 0.25);
+  font-size: 12px;
+}
+.pc-nl-cond-chip small {
+  color: var(--mute, #64748b);
+  font-size: 11px;
+}
+.pc-nl-cond-chip strong {
+  color: var(--acc, #0077ff);
+  font-weight: 700;
 }
 </style>

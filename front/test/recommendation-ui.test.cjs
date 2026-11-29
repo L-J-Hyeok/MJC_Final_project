@@ -29,6 +29,7 @@ test('RecommendView renders 3-step guided wizard with budget presets, usage card
   const appBtn=load('components/AppButton.vue').default
   const view=load('views/RecommendView.vue',{
     '../components/AppButton.vue':{__esModule:true,default:appBtn},
+    '../components/PriorityRankerBar.vue':{__esModule:true,default:{render:()=>null}},
     '../components/RecommendationQuestions.vue':{__esModule:true,default:{render:()=>null}},
     '../components/RecommendationResult.vue':{__esModule:true,default:component},
     '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
@@ -69,6 +70,7 @@ test('RecommendView adapts heading on /upgrade route',async()=>{
  const appBtn=load('components/AppButton.vue').default;
  const view=load('views/RecommendView.vue',{
   '../components/AppButton.vue':{__esModule:true,default:appBtn},
+  '../components/PriorityRankerBar.vue':{__esModule:true,default:{render:()=>null}},
   '../components/RecommendationQuestions.vue':{__esModule:true,default:{render:()=>null}},
     '../components/RecommendationResult.vue':{__esModule:true,default:component},
   '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
@@ -116,4 +118,99 @@ test('changing color updates the comparison SKU without changing the selected co
   assert(nodes().some(node => node.props?.href === price.danawa_product_url))
   const texts = nodes().map(node => node.text).join(' ')
   for (const expected of ['256GB', '337,000원']) assert(texts.includes(expected))
+})
+
+test('RecommendView compiles cleanly with AI-recognized condition chips and one-click filter removal', () => {
+  const source = fs.readFileSync(path.join(root, 'views/RecommendView.vue'), 'utf8')
+  const compiled = compileScript(parse(source).descriptor, { id: 'test-rec-view', inlineTemplate: true }).content
+  assert.ok(compiled.includes('recognizedConditionChips'))
+  assert.ok(compiled.includes('removeConditionChip'))
+  assert.ok(compiled.includes('resetOptionalConditions'))
+  assert.ok(compiled.includes('noMatchRelaxActions'))
+  assert.ok(compiled.includes('applyNoMatchRelaxAction'))
+  assert.ok(compiled.includes('min_screen_inches'))
+  assert.ok(compiled.includes('min_battery_wh'))
+  assert.ok(compiled.includes('min_gpu_tier'))
+  assert.ok(compiled.includes('required_codecs'))
+  assert.ok(compiled.includes('conceded_axes'))
+  assert.ok(compiled.includes('previous_draft'))
+  assert.ok(compiled.includes('자연어에서 추출된 맞춤 필터'))
+})
+
+test('PcBuilderView compiles cleanly with NL condition chips and budget_unlimited sync', () => {
+  const source = fs.readFileSync(path.join(root, 'views/PcBuilderView.vue'), 'utf8')
+  const compiled = compileScript(parse(source).descriptor, { id: 'test-pc-view', inlineTemplate: true }).content
+  assert.ok(compiled.includes('pcRecognizedChips'))
+  assert.ok(compiled.includes('budget_unlimited'))
+  assert.ok(compiled.includes('require_x3d'))
+  assert.ok(compiled.includes('min_vram_gb'))
+  assert.ok(compiled.includes('min_psu_wattage_w'))
+})
+
+test('HistoryView and RecommendationDetailView compile cleanly with 6-category and extra condition chips support', () => {
+  const histSource = fs.readFileSync(path.join(root, 'views/HistoryView.vue'), 'utf8')
+  const histCompiled = compileScript(parse(histSource).descriptor, { id: 'test-hist-view', inlineTemplate: true }).content
+  assert.ok(histCompiled.includes('resolveCategory'))
+  assert.ok(histCompiled.includes('formatExtraSpecs'))
+  assert.ok(histCompiled.includes('min_gpu_tier'))
+  assert.ok(histCompiled.includes('required_codecs'))
+
+  const detailSource = fs.readFileSync(path.join(root, 'views/RecommendationDetailView.vue'), 'utf8')
+  const detailCompiled = compileScript(parse(detailSource).descriptor, { id: 'test-detail-view', inlineTemplate: true }).content
+  assert.ok(detailCompiled.includes('snapshotDetailChips'))
+  assert.ok(detailCompiled.includes('resolvedCategory'))
+  assert.ok(detailCompiled.includes('min_battery_wh'))
+  assert.ok(detailCompiled.includes('required_ports'))
+  assert.ok(detailCompiled.includes('priority_mode'))
+})
+
+test('PRIO-UI-01: PriorityRankerBar hides for <2 priorities, renders ranked/equal controls and tradeoff hint for >=2', async () => {
+  const rankerComp = load('components/PriorityRankerBar.vue').default
+
+  const singleHtml = await renderToString(vue.createSSRApp(rankerComp, {
+    priorities: ['battery'],
+    category: 'smartphone',
+    defaultOpen: true
+  }))
+  assert.ok(!singleHtml.includes('priority-ranker-card'), '우선순위 1개일 때는 숨겨져야 함')
+
+  const multiHtml = await renderToString(vue.createSSRApp(rankerComp, {
+    priorities: ['portability', 'battery', 'camera'],
+    initialPriorities: ['portability', 'battery', 'camera'],
+    mode: 'ranked',
+    category: 'smartphone',
+    defaultOpen: true
+  }))
+  assert.ok(multiHtml.includes('priority-ranker-card'))
+  assert.ok(multiHtml.includes('1순위'))
+  assert.ok(multiHtml.includes('2순위'))
+  assert.ok(multiHtml.includes('3순위'))
+  assert.ok(multiHtml.includes('휴대성 · 무게'))
+  assert.ok(multiHtml.includes('반비례해요'))
+  assert.ok(multiHtml.includes('이 우선순위로 다시 추천'))
+
+  const equalHtml = await renderToString(vue.createSSRApp(rankerComp, {
+    priorities: ['portability', 'battery'],
+    mode: 'equal',
+    category: 'laptop',
+    defaultOpen: true
+  }))
+  assert.ok(equalHtml.includes('동등'))
+  assert.ok(equalHtml.includes('모든 조건을 비슷하게 반영해요'))
+
+  const pcSource = fs.readFileSync(path.join(root, 'views/PcBuilderView.vue'), 'utf8')
+  const pcCompiled = compileScript(parse(pcSource).descriptor, { id: 'test-pc-prio', inlineTemplate: true }).content
+  assert.ok(pcCompiled.includes('PriorityRankerBar'))
+  assert.ok(pcCompiled.includes('applyPcPriorityReorder'))
+  assert.ok(pcCompiled.includes('priorityMode'))
+
+  const pcRankerHtml = await renderToString(vue.createSSRApp(rankerComp, {
+    priorities: ['performance', 'budget_efficiency'],
+    mode: 'ranked',
+    category: 'pc',
+    defaultOpen: true
+  }))
+  assert.ok(pcRankerHtml.includes('최대 성능 (CPU · GPU)'))
+  assert.ok(pcRankerHtml.includes('가성비 · 예산 절약'))
+  assert.ok(pcRankerHtml.includes('트레이드오프'))
 })
