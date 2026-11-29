@@ -55,18 +55,20 @@
 | `backend/routes/smartphones.js` | `/api/*` | 스마트폰 목록/상세, 추천 후보 조회 (`POST /recommendation-candidates`) | `services/smartphone-catalog.js`, `smartphone-price-preview.js`, `danawa-seller-prices.js`, `product-publication.js` | 스마트폰 필터·상세 DTO·가격 미리보기 변경 시 |
 | `backend/routes/catalog.js` | `/api/catalog/*` | 6개 제품군 카테고리, 모델/SKU 목록·상세, 모델·SKU 비교 | `services/catalog-comparison.js`, `catalog-price-availability.js`, `catalog-validation.js`, `product-publication.js` | 공통 카탈로그 조회·비교 API 확장 시 |
 | `backend/routes/upgrade-offers.js` | `/api/*` | 보유 스마트폰 3년 경과 업그레이드 알림 조회 및 유예/숨김 상태 저장 | `services/upgrade-advisor.js`, `smartphone-catalog.js` | 업그레이드 알림 노출 조건·스누즈 기간 변경 시 |
-| `backend/routes/recommendations.js` | `/api/*` | 성향 분석, AI 추천(스마트폰/공통 카탈로그), 대화형 질문·답변, 이력 CRUD | `services/ai-adapter.js`, `recommendation-ranker.js`, `catalog-recommendation-engine.js`, `recommendation-validator.js`, `budget-alternatives.js`, `upgrade-advisor.js`, `catalog-upgrade-advisor.js`, `recommendation-conversation.js` | 추천 흐름, 이력 저장 구조, 대화형 추천 변경 시 |
+| `backend/routes/recommendations.js` | `/api/*` | 성향 분석, AI 추천(스마트폰/공통 카탈로그), 대화형 질문·답변, 이력 CRUD | `services/ai-adapter.js`, `recommendation-ranker.js`, `catalog-recommendation-engine.js`, `catalog-explainer.js`, `recommendation-validator.js`, `budget-alternatives.js`, `upgrade-advisor.js`, `catalog-upgrade-advisor.js`, `recommendation-conversation.js` | 추천 흐름, 이력 저장 구조, 대화형 추천 변경 시 |
 | `backend/routes/admin-candidates.js` | `/api/admin/*` | 관리자 세션 확인, 후보 기기 목록·상세, 검수/DB 등록 | `auth/admin.js`, `services/smartphone-candidate-*.js`, `admin-storage-postgres.js` | 관리자 후보 검수·승인 절차 변경 시 |
 | `backend/routes/admin-dashboard.js` | `/api`, `/api/admin/*` | 공개 공지/소식/네비게이션 조회 및 관리자 대시보드·회원·공지·가격스냅샷 관리 | `services/admin-dashboard.js`, `admin-storage-postgres.js`, `editorial-postgres.js` | 관리자 통계·공지·소식·메뉴 설정 변경 시 |
 | `backend/routes/community.js` | `/api/editorial/community*`, `/api/admin/community*` | 커뮤니티 글·익명 댓글·추천/조회수·기기태그·모더레이션 | `services/editorial-postgres.js`, `community-details.js`, `comment-aliases.js` | 커뮤니티 상호작용/모더레이션 변경 시 |
-| `backend/routes/pc.js` | `/api/pc/*` | 조립 PC 부품 조회, 자연어+가중치 Top-3 견적 추천, 12대 호환성·스왑, AI 설명, 보유 PC 진단, 견적 저장 | `services/pc/catalog.js`, `services/pc/engine.js`, `services/ai-adapter.js` | 조립 PC 견적·호환성·저장 API 변경 시 |
+| `backend/routes/pc.js` | `/api/pc/*` | 조립 PC 부품 조회, 자연어+가중치 Top-3 견적 추천, 12대 호환성·스왑, AI 설명, 보유 PC 진단, 견적 저장 | `services/pc/catalog.js`, `services/pc/engine.js`, `services/pc/compatibility.js`, `services/ai-adapter.js` | 조립 PC 견적·호환성·저장 API 변경 시 |
 
 ### 2-4. 핵심 서비스 (`backend/services/`)
 
 - **추천 · 순위 · 검증 엔진**:
-  - `scoring-utils.js`: 추천·업그레이드·PC-FIT 엔진 공통 점수/가중치/숫자 정규화 유틸(`isPlainObject`, `clamp01`, `toFiniteNumber`, `normalizeWeights`, `computeWeightedScore`).
+  - `scoring-utils.js`: 추천·업그레이드·PC-FIT 엔진 공통 점수/가중치/숫자 정규화 및 정책 유틸(`isPlainObject`, `clamp01`, `toFiniteNumber`, `normalizeWeights`, `computeWeightedScore`, `resolvePriorityPolicy`, `summarizeExclusionDiagnostics`).
   - `recommendation-ranker.js`: 스마트폰 가중치(`computeUserMetricWeights`), 자격 검증(`validateCandidateEligibility`), 결정적 점수/순위 산정(`rankSmartphoneCandidates`), 내부 점수 제거(`stripInternalRankingFields`), AI 실패 시 폴백(`buildFallbackRecommendationOutput`).
   - `catalog-recommendation-engine.js`: 비스마트폰 5개 제품군(`COMMON_CATEGORIES`) 및 전체 6개 제품군 입력 검증, 후보 조회(`fetchPublicCatalogCandidates`), `hard` 조건 검사, `rankCatalogCandidates`, `validateCatalogRecommendationOutput`, `buildCatalogFallbackRecommendationOutput`.
+  - `catalog-explainer.js`: 6개 제품군 추천 근거·이유·트레이드오프·개인화 요약 및 `no_match` 완화 질문 생성(`buildCatalogRecommendationExplanation`, `buildCatalogRelaxationQuestions` 등 — `catalog-recommendation-engine.js`에서도 re-export).
+  - `pc/compatibility.js`: 조립 PC 12대 호환성 규칙·스왑 진단·`socket:memory_type` 사전 인덱싱(`pc/engine.js`와 분리된 순수 호환성 모듈).
   - `recommendation-validator.js`: `validateAnalysisInput/Output`, `validateRecommendationOutput` — Gemini 응답이 서버 제공 `variant_id`, `rank`, `ALLOWED_REASON_CODES`, `ALLOWED_PROFILE_REFS`, 수치 `evidence`를 위반하면 즉시 거부.
   - `budget-alternatives.js`: `alternativeHard()`, `build()` — `RECOMMENDATION_MAX_BUDGET_OVERRUN_KRW` 설정 시 예산 소폭 초과 대안 생성 (`official_launch` 및 `development_only` 제외).
   - `recommendation-conversation.js`: 인메모리(TTL) 기반 다중 턴 추천 질문/답변 세션 관리.
