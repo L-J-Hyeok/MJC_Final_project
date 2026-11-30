@@ -6,14 +6,21 @@
       <router-link v-if="categoryLink" :to="categoryLink">{{ categoryLabel }}</router-link>
       <span v-else>기기 상세</span>
     </nav>
-    <header class="detail-page-heading"><span>DEVICE DETAIL</span><h1>기기 상세 정보</h1></header>
+    <header class="detail-page-heading"><h1>기기 상세 정보</h1></header>
     <p v-if="loading" class="detail-state" role="status">기기 정보를 불러오고 있습니다.</p>
     <section v-else-if="error" class="detail-state" role="alert"><h2>{{ errorTitle }}</h2><p>{{ error }}</p><button v-if="retryable" @click="retry++">다시 불러오기</button><router-link to="/products">전체 기기 탐색</router-link></section>
     <template v-else-if="model">
       <div class="detail-layout">
       <section class="detail-product-column" aria-labelledby="device-title">
         <header class="product-topline">
-          <h2 id="device-title" class="hero-model-name">{{ model.model_name }}</h2>
+          <div class="product-title-row">
+            <h2 id="device-title" class="hero-model-name">{{ model.model_name }}</h2>
+            <button v-if="savedProduct" type="button" class="detail-save-button" :aria-pressed="isSaved"
+              :aria-label="model.model_name + ' 찜'" :title="isSaved ? '찜 해제' : '찜하기'"
+              :disabled="selecting" @click="toggleSaved">
+              <BookmarkIcon :saved="isSaved" />
+            </button>
+          </div>
           <p v-if="releaseDateLabel" class="release-caption">출시일 {{ releaseDateLabel }}</p>
         </header>
         <div class="product-visual-pedestal">
@@ -45,7 +52,7 @@
           <template v-else-if="!sku"><h2>최저가 추이</h2><p class="option-notice">{{ skus.length ? '옵션을 선택하면 해당 구성의 가격 추이를 확인할 수 있습니다.' : '공개된 제품 옵션이 없어 가격 추이를 표시할 수 없습니다.' }}</p></template>
           <p class="trend-disclaimer">수집 시점의 참고 가격이며 현재 최저가·재고를 보장하지 않습니다.</p>
         </section>
-        <DeviceRelatedNews :category="model.category" :model-id="model.model_id" :model-name="model.model_name"/>
+        <DeviceRelatedNews :model="model" />
       </aside>
       <section class="detail-specifications" aria-label="기기 사양과 출처">
       <div class="apple-section-divider" aria-hidden="true"/>
@@ -82,6 +89,7 @@
         :model-name="model.model_name"
       />
     </template>
+    <RecentDevices placement="detail"/>
   </main>
 </template>
 
@@ -90,6 +98,7 @@ import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { request } from '../api/client'
 import { createCatalogApi } from '../api/catalog'
+import { CATEGORY_DEFINITIONS, mapCatalogModel, mapSmartphoneGroups } from '../api/unifiedCatalog.js'
 import MallLookupBar from '../components/common/MallLookupBar.vue'
 import PriceTrendChart from '../components/common/PriceTrendChart.vue'
 import DeviceRelatedNews from '../components/DeviceRelatedNews.vue'
@@ -97,12 +106,18 @@ import DeviceSpecsModal from '../components/DeviceSpecsModal.vue'
 import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
 import DeviceOptions from '../components/DeviceOptions.vue'
 import DeviceConfigurationCards from '../components/DeviceConfigurationCards.vue'
+import RecentDevices from '../components/product/RecentDevices.vue'
+import BookmarkIcon from '../components/product/BookmarkIcon.vue'
+import { useRecentDevices } from '../composables/useRecentDevices'
+import { useSavedStore } from '../composables/useCatalogStore.js'
 import { skuValue } from '../utils/catalogComparison'
 import { detailConfigurationCards, detailOptionGroups, matchingDetailSkus, planDetailOption } from '../utils/deviceDetailOptions'
 import { formatPriceCheckedAt } from '../utils/priceDisplay'
 import { deviceCategories, detailSelection, loadDeviceDetail, deviceSpecRows, detailCompareRoute, safeDeviceLink, skuLabel, detailPrice, detailVisualSpecs, detailImageBounds } from '../utils/deviceDetail'
 
 const route = useRoute(), router = useRouter(), api = createCatalogApi(request)
+const recentHistory = useRecentDevices()
+const savedStore = useSavedStore()
 const model = ref(null), sku = ref(null), skus = ref([]), loading = ref(true), error = ref(''), errorTitle = ref(''), retryable = ref(false), retry = ref(0), imageFailed = ref(false)
 const categoryLabel = computed(() => Object.hasOwn(deviceCategories, route.params.category) ? deviceCategories[route.params.category] : '')
 const categoryLink = computed(() => categoryLabel.value
@@ -132,6 +147,41 @@ function optionPlan(key,value){return planDetailOption(skus.value,optionGroups.v
 function chooseDimension(key,value){const plan=optionPlan(key,value);if(!plan)return;pendingChoices.value=plan.pending;optionNotice.value=plan.notice;if(plan.sku)chooseOption(String(plan.sku.sku_id))}
 function chooseExact(value){optionNotice.value='';chooseOption(String(value))}
 const price = computed(() => selecting.value ? null : detailPrice(sku.value))
+const savedProduct = computed(() => {
+  const device = model.value
+  if (!device) return null
+  if (device.category === 'smartphone') {
+    const options = sku.value ? [sku.value] : skus.value
+    return mapSmartphoneGroups(options.map(option => ({
+      smartphone_id: device.model_id,
+      variant_id: option.sku_id,
+      model_name: device.model_name,
+      brand_name: device.brand_name || device.brand,
+      price_krw: detailPrice(option)?.amount_minor,
+      image_url: safeDeviceLink(option.variant_image_url || option.image_url || device.image_url, true),
+    })))[0] ?? null
+  }
+  const category = CATEGORY_DEFINITIONS.find(item => item.dbCategory === device.category)
+  return mapCatalogModel(category, { ...device, image_url: safeDeviceLink(device.image_url, true) })
+})
+const isSaved = computed(() => Boolean(savedProduct.value && savedStore.has(savedProduct.value.slug)))
+function toggleSaved() {
+  const product = savedProduct.value
+  if (!product || selecting.value) return
+  savedStore.toggle({
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    brandName: product.brand.name,
+    categorySlug: product.category.dbCategory,
+    categoryName: product.category.name,
+    variantId: product.defaultVariantId,
+    modelId: product.modelId,
+    priceKrw: product.currentLowestPriceKrw,
+    thumbnailUrl: product.thumbnailUrl,
+    compareRoute: product.compareRoute,
+  })
+}
 const specRows = computed(() => model.value ? deviceSpecRows(model.value.category, model.value, sku.value) : [])
 const compareRoute = computed(() => model.value && sku.value ? detailCompareRoute(model.value.category, model.value, sku.value) : null)
 const showCompareAction = computed(() => Boolean(compareRoute.value && !loading.value && !selecting.value && !error.value))
@@ -161,7 +211,11 @@ function chooseOption(value) {
 }
 watch(() => [route.params.category, route.params.modelId, route.query.variant, route.query.sku, retry.value], async (_, previous, onCleanup) => {
   const controller = new AbortController()
-  onCleanup(() => controller.abort())
+  const visit = recentHistory.beginVisit()
+  onCleanup(() => {
+    controller.abort()
+    recentHistory.finishVisit(visit)
+  })
   specsModal.value?.close()
   const sameModel=model.value?.category===route.params.category && String(model.value?.model_id)===route.params.modelId
   loading.value=!sameModel; selecting.value=sameModel; error.value=''; imageFailed.value=false; retryable.value=false
@@ -169,13 +223,22 @@ watch(() => [route.params.category, route.params.modelId, route.query.variant, r
   try {
     const selection = detailSelection(route.params, route.query)
     const result = await loadDeviceDetail(api, selection, controller.signal)
-    if (!controller.signal.aborted) { model.value=result.model; sku.value=result.sku; skus.value=result.skus; if(result.sku)pendingChoices.value={} }
+    if (!controller.signal.aborted) {
+      model.value=result.model; sku.value=result.sku; skus.value=result.skus
+      if (result.sku) {
+        pendingChoices.value={}
+        recentHistory.record(result.model, result.sku, image.value, visit)
+      }
+    }
   } catch (err) {
     if (controller.signal.aborted) return
     if (err.code === 'INVALID_DEVICE' || err.status === 422) { errorTitle.value='기기 주소를 확인해 주세요'; error.value='제품군 또는 모델·옵션 ID가 올바르지 않습니다.' }
     else if (err.status === 404 || err.status === 403) { errorTitle.value='공개된 기기 정보를 찾을 수 없습니다'; error.value='기기나 옵션이 없거나 삭제·비공개 상태일 수 있습니다. 다른 모델이나 옵션으로 자동 변경하지 않습니다.' }
     else { errorTitle.value='기기 정보를 불러오지 못했습니다'; error.value='잠시 후 다시 시도해 주세요.'; retryable.value=true }
-  } finally { if (!controller.signal.aborted) {loading.value=false;selecting.value=false} }
+  } finally {
+    recentHistory.finishVisit(visit)
+    if (!controller.signal.aborted) {loading.value=false;selecting.value=false}
+  }
 }, {immediate:true})
 </script>
 
@@ -193,7 +256,7 @@ watch(() => [route.params.category, route.params.modelId, route.query.variant, r
   text-decoration:underline;
   text-underline-offset:3px;
 }
-.device-detail{max-width:1160px;margin:0 auto;padding:28px 32px 64px;color:var(--text);overflow-wrap:anywhere;min-width:0}.device-detail a{color:inherit;text-decoration:none}.detail-breadcrumb{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--text-sub);margin-bottom:22px}.detail-page-heading{margin-bottom:28px}.detail-page-heading>span{font-size:11px;letter-spacing:.14em;color:var(--text-sub)}.detail-page-heading h1{font-size:28px;font-weight:800;letter-spacing:-.04em;margin:8px 0 0}
+.device-detail{max-width:1160px;margin:0 auto;padding:28px 32px 64px;color:var(--text);overflow-wrap:anywhere;min-width:0}.device-detail a{color:inherit;text-decoration:none}.detail-breadcrumb{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--text-sub);margin-bottom:22px}.detail-page-heading{margin-bottom:28px}.detail-page-heading h1{font-size:28px;font-weight:800;letter-spacing:-.04em;margin:8px 0 0}
 .detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0 32px;align-items:start}.detail-product-column{grid-column:1;grid-row:1;min-width:0;width:100%;max-width:640px;justify-self:center;display:flex;flex-direction:column;align-items:center;text-align:center}.detail-insights{grid-column:2;grid-row:1 / span 2;min-width:0;width:100%;max-width:360px;justify-self:end;display:grid;gap:20px}.detail-specifications{grid-column:1;grid-row:2;min-width:0;width:100%;max-width:640px;justify-self:center}.product-topline{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:20px;text-align:start}
 .product-visual-pedestal{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:clamp(320px,31vw,420px);padding:24px;background:var(--surface-white);border:1px solid var(--line);border-radius:16px;margin-bottom:24px}.product-photo{display:block;width:100%;height:100%;object-fit:contain;object-position:center}.reference-caption-pill{position:absolute;bottom:8px;max-width:calc(100% - 20px);padding:4px 8px;border-radius:99px;background:var(--surface-white);color:var(--text-sub);font-size:11px}.detail-placeholder{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--text-sub);font-size:14px}.hero-model-name{font-size:clamp(28px,3vw,38px);font-weight:800;line-height:1.3;letter-spacing:-.035em;margin:0;max-width:100%;word-break:keep-all}.release-caption{font-size:13px;line-height:1.7;color:var(--text-sub);margin:0}
 .option-notice{font-size:13px;line-height:1.8;color:var(--text-sub);max-width:100%;margin:6px 0}
@@ -244,4 +307,31 @@ watch(() => [route.params.category, route.params.modelId, route.query.variant, r
   :global(body.has-tray .device-detail){--detail-compare-offset:var(--compare-tray-height,128px)}
   :global(body.has-tray:has(.device-detail--compare-visible)){padding-bottom:calc(80px + var(--compare-tray-height,128px))}
 }
+.product-title-row {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  max-width:100%;
+}
+.product-title-row .hero-model-name { min-width:0; overflow-wrap:anywhere; }
+.detail-save-button {
+  flex:0 0 auto;
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  padding:0;
+  border:1px solid var(--hairline-strong);
+  border-radius:9px;
+  background:var(--card-inner);
+  color:var(--text-sub);
+  cursor:pointer;
+}
+.detail-save-button:hover,.detail-save-button[aria-pressed="true"] {
+  border-color:var(--acc);
+  color:var(--acc2);
+}
+.detail-save-button[aria-pressed="true"] { background:var(--action-subtle); }
+.detail-save-button:focus-visible { outline:2px solid var(--acc2); outline-offset:3px; }
+.detail-save-button:disabled { cursor:wait; }
 </style>

@@ -22,6 +22,16 @@
 
 관련 회귀 검증 파일은 `front/test/device-detail.test.cjs`다. 이 문서 항목은 코드 구조를 기록하며, 실제 브라우저의 모든 너비·테마에서 재검증했다는 뜻은 아니다. 이번 문서 최신화에는 백엔드·공용 DB·Storage 변경이나 Git 커밋·푸시가 포함되지 않는다.
 
+### 기기 상세와 전체 기기 목록의 최근 본 기기
+
+- `RecentDevices.vue`는 상세 `/products/:category/:modelId`와 목록 `/products`의 오른쪽 여백에 고정된다. 표시 기준은 상세 가로 1536px 이상, 목록 가로 1728px 이상이며 두 화면 모두 세로 540px 이상이다. 중앙 본문과 24px 간격을 두고, 헤더 아래에서 비교 트레이 위까지 사용한다. 긴 목록은 패널 안에서 스크롤할 수 있다.
+- 행에는 30px 썸네일과 줄바꿈 가능한 15px 기기 전체 이름을 굵기 700으로 표시한다. 제목은 15px, 행 높이는 최소 44px이며 패널은 오른쪽 여백 안에서 최대 240px까지 사용한다. 링크의 툴팁에는 기기명만 표시한다. 행 오른쪽의 `×`는 해당 옵션 기록만 지우고, ‘전체 지우기’는 이 기능의 전체 기록을 비운다. 개별 삭제 뒤에는 인접한 삭제 버튼이나 패널 제목으로 키보드 포커스를 옮긴다.
+- `useRecentDevices.js`는 두 화면의 상태를 공유하고, 상세 조회에서 실제 옵션이 확정된 경우만 브라우저 `localStorage`에 최대 5개까지 최신순으로 저장한다. 같은 모델·옵션은 맨 앞으로 이동하고 다른 옵션은 별도로 유지한다. 항목을 누르면 기존 경로로 이동해 스마트폰의 `?variant=` 또는 다른 기기군의 `?sku=`를 복원한다.
+- 개별·전체 삭제는 저장소에도 반영한다. 삭제 전에 시작된 조회는 지운 항목을 다시 저장하지 않으며, 이후 새로 방문하면 다시 기록한다. 기존에 저장된 옵션 ID도 그대로 읽는다. 저장소에 접근할 수 없는 경우 같은 탭에서 화면을 이동해도 메모리의 기록을 사용한다.
+
+### 기기 상세의 찜
+
+- 기기명 옆의 34px 찜 버튼은 목록과 같은 15px `BookmarkIcon.vue`를 사용하며, 목록과 마이페이지가 쓰는 `useSavedStore`에 연결된다. 찜 상태는 카탈로그와 같은 모델 키로 판단하므로 색상·용량이나 SKU를 바꿔도 유지된다. 상세에서 스마트폰을 찜하면 선택 variant를 비교와 마이페이지 가격 추이에 사용한다. 선택값이 없으면 상세에서 조회한 옵션 중 카탈로그 매퍼가 고른 대표 variant를 사용한다. 다른 제품군은 기존 목록처럼 모델 ID를 사용한다.
 
 ## 단일 기기 상세 (2026-11-25)
 
@@ -83,7 +93,7 @@
   - `HistoryView.vue` (`/history`): 추천 이력 목록 조회·삭제
   - `PcBuilderView.vue` (`/pc`): 조립 PC (`PC-FIT`) 8부품 맞춤 견적·12대 호환성·2단계 비동기 AI 리포트·예산 배분 차트·게임 체감 게이지·내 저장 견적함 및 2개 견적 비교
   - `EditorialView.vue` (`/community`, `/community/:id`, `/notices`): 휴대폰 이야기(익명 댓글·추천·조회수·관련 기기 태그·사진 첨부) 및 공지사항
-  - `NewsView.vue` (`/news`, `/news/:id`): IT 뉴스(카드 스택 헤드라인·원문 발행일·관련 기기·CC0 자료사진)
+  - `NewsView.vue` (`/news`, `/news/:id`)는 사진이 확인된 기사를 상단에서 2×2로 순환하고, 목록과 상세에서는 같은 뉴스 사진 정보를 조회한다. 상세의 관련 기기가 세 개면 한 줄에 배치한다. [뉴스 구현 기록](NEWS_IMPLEMENTATION.md)
   - `AdminCandidatesView.vue` (`/admin`, `/admin/test2`는 `/admin`으로 리다이렉트): 통합 관리자 대시보드(운영 요약·이용 추이·가격 상태·후보 검수·콘텐츠 발행·모더레이션·메뉴 설정·회원 관리)
   - `PlaceholderView.vue`: 확장용 공통 안내 뷰
   - `ErrorView.vue` (`/error`, `/:pathMatch(.*)*`): 오류 및 404 안내 (`StatusPanel.vue`)
@@ -109,6 +119,8 @@
 | **조립 PC (`PC-FIT`)** | `/pc` | `PcBuilderView.vue` | 내장 위자드·예산 차트·호환성·저장 견적 비교 모달 | `GET /api/pc/parts`, `POST /api/pc/builds/recommend`, `/explain`, `/swap`, `/compatibility`, `/compare`, `/owned/diagnosis`, `/builds/save*`, `/saved*` | 조회 공개 / 저장 **예** | 자연어/위자드 8부품 견적 산출, 12대 호환성·부품 교체, 보유 PC 진단, 견적 저장·비교·공유 |
 | **커뮤니티 · IT 뉴스 · 공지** | `/community*`, `/news*`, `/notices` | `EditorialView.vue`, `NewsView.vue` | `CommunityEditor`, `CommunityComments`, `CommunityDeviceCard`, `NewsHeadlines` | `GET /api/editorial/*`, `/api/announcements`, `POST/PUT/DELETE /api/editorial/community*` | 조회 공개 / 작성 **예** | 커뮤니티 글·익명 댓글·추천·기기 태그, IT 뉴스 탐색, 공지사항 확인 |
 | **관리자 대시보드** | `/admin` (`/admin/test2` 리다이렉트) | `AdminCandidatesView.vue` | `AdminEditorial`, `AdminManagementSettings`, `AdminMenuSettings`, `AdminPriceHealth`, `AdminReviewDesk`, `CommunityModeration` | `GET /api/admin/session`, `/overview`, `/ops-health`, `/activity`, `/users`, `/candidates*`, `/editorial*`, `/announcements*`, `/navigation-settings` | **예** (관리자) | 운영 통계·헬스 확인, 후보 검수·승인, 공지·뉴스·메뉴 관리, 커뮤니티 모더레이션 |
+
+- **기기 이야기 검색** — `/community`의 게시글 검색은 가로 580px 초과 화면에서 분류 오른쪽에, 580px 이하 화면에서 분류 아래에 표시한다. 제목·본문 검색과 분류 필터를 함께 적용하며, 일치하는 글이 없으면 검색 결과 없음 메시지를 표시한다. 검색창은 IT 뉴스 검색창과 같은 라이트·다크 테마 색상과 여백을 사용한다.
 
 ---
 

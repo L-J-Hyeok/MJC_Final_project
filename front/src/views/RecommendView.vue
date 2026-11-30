@@ -1,7 +1,7 @@
 <template>
   <section class="member-page section-wrap recommend-page">
     <header class="member-heading">
-      <span class="eyebrow">{{ isUpgradeRoute ? 'UPGRADE ADVISOR · 보유 기기 유지·교체 판단' : ('AI RECOMMENDATION · ' + currentCategoryLabel + ' 구매 가이드') }}</span>
+      <span class="eyebrow">{{ isUpgradeRoute ? '보유 기기 유지·교체 판단' : currentCategoryLabel + ' 구매 가이드' }}</span>
       <h1>{{ isUpgradeRoute ? (activeCategory === 'smartphone' ? '지금 스마트폰을 바꿀 때일까요?' : `지금 ${currentCategoryLabel}을(를) 바꿀 때일까요?`) : `나에게 맞는 ${currentCategoryLabel} 찾기` }}</h1>
       <p>{{ isUpgradeRoute ? `현재 보유 중인 ${currentCategoryLabel}과 불편 항목을 바탕으로 유지(KEEP)·보류(DEFER)·교체 추천을 객관적으로 판단해 드려요.` : '단계별로 조건을 선택하면 저장된 프로필과 내부 제품 데이터를 바탕으로 AI가 추천해 드려요.' }}</p>
 

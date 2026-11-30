@@ -4,7 +4,7 @@ export function isHeadlineReadingTarget(target) {
 }
 // Keep the cover visually varied without inventing popularity or ranking data.
 export function selectHeadlineStories(rows, limit = 5) {
-  const available = rows.filter(row => row.source_published_on)
+  const available = rows.filter(row => Number.isFinite(Date.parse(row.source_published_on)))
   const selected = [], categories = new Set()
   for (const row of available) {
     const category = row.product_category || 'industry'
@@ -36,7 +36,10 @@ export function createHeadlineRotation({ onChange = () => {}, schedule = setTime
     move,
     select(next) { if (Number.isInteger(next) && next >= 0 && next < items.length) { index = next; sync() } },
     setItems(next) { const id = items[index]?.id; items = [...next]; const found = items.findIndex(item => item.id === id); index = found < 0 ? 0 : found; sync() },
-    setFlag(name, value) { if (Object.hasOwn(flags, name)) { flags[name] = Boolean(value); sync() } },
+    setFlag(name, value) {
+      const next = Boolean(value)
+      if (Object.hasOwn(flags, name) && flags[name] !== next) { flags[name] = next; sync() }
+    },
     dispose() { flags.running = false; if (timer !== null) cancel(timer); timer = null }
   }
 }

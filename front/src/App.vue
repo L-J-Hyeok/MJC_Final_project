@@ -122,7 +122,7 @@
             <span v-if="n.badge" class="nav-badge">{{ n.badge }}</span>
           </router-link>
 
-          <!-- 4. 소식 ▾ (휴대폰 이야기 · IT 뉴스 · 공지사항 통합 드롭다운) -->
+          <!-- 4. 소식 ▾ (기기 이야기 · IT 뉴스 · 공지사항 통합 드롭다운) -->
           <div
             class="nav-dropdown"
             :class="{ 'is-open': communityMenuOpen }"
@@ -154,7 +154,7 @@
               </svg>
             </router-link>
 
-            <div class="nav-dropdown__menu" role="menu" aria-label="휴대폰 이야기, IT 뉴스, 공지사항 바로가기">
+            <div class="nav-dropdown__menu" role="menu" aria-label="기기 이야기, IT 뉴스, 공지사항 바로가기">
               <router-link
                 v-for="board in communityNavItems"
                 :key="board.path"
@@ -542,7 +542,7 @@ const noticeTickerDuration = computed(() => {
 })
 
 const communityNavItems = [
-  { ...boards.community, sub: '구매 가이드 · 사용 팁' },
+  { ...boards.community, sub: Object.values(boards.community.categories).join(' · ') },
   { ...boards.news, sub: '신제품 · 업계 소식' },
   { ...boards.notices, sub: '서비스 안내 · 점검' },
 ]

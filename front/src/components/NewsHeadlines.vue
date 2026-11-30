@@ -1,77 +1,214 @@
 <template>
-  <section v-if="items.length" class="headline" aria-label="주요 기사" @pointerdown="rotation.setFlag('pressed',true)" @focusin="focusEntered" @focusout="leaveFocus">
+  <section v-if="items.length" class="headline" aria-label="주요 기사" @focusin="focusEntered" @focusout="leaveFocus">
     <div class="headline-copy">
-      <span class="section-kicker">기기로움 매거진 · 주요 소식</span>
+      <span class="section-kicker">주요 소식</span>
       <h1>IT 뉴스</h1>
-      <p class="headline-intro">기기를 이해하는 새로운 시선.<br>알아두면 좋은 변화를 골라 전합니다.</p>
+      <p class="headline-intro">새로운 기기와 소프트웨어 업데이트 소식을 전합니다.</p>
       <div v-if="state.active" class="current-story" aria-live="off">
         <span class="current-category">{{ labels[state.active.product_category] || 'IT 소식' }}</span>
-        <h2>{{ state.active.title }}</h2>
+        <h2><router-link :to="articlePath(state.active)" class="headline-cta">{{ state.active.title }}</router-link></h2>
         <p>{{ intro(state.active) }}</p>
-        <router-link :to="articlePath(state.active)" class="headline-cta">기사 읽기 <span aria-hidden="true">↗</span></router-link>
       </div>
-      <div v-if="items.length>1" class="headline-controls" aria-label="주요 기사 전환">
-        <button type="button" aria-label="이전 기사" @click="rotation.move(-1)">←</button>
-        <span class="position" aria-live="off" aria-atomic="true">{{ state.index+1 }} <span>/ {{ items.length }}</span></span>
-        <button type="button" aria-label="다음 기사" @click="rotation.move(1)">→</button>
-        <button v-if="!state.reduced" type="button" class="play-control" :aria-pressed="!state.paused" @click="rotation.setFlag('paused',!state.paused)">{{ state.paused ? '자동 재생' : '일시정지' }}</button>
-        <span v-else class="motion-note">움직임 줄이기 적용</span>
-      </div>
-      <div v-if="items.length>1" class="rotation-status" role="status"><span v-if="state.reduced">자동 전환 꺼짐 · 움직임 줄이기 설정</span><span v-else-if="state.paused">자동 전환 일시정지</span><span v-else-if="state.hovered || state.focused || state.pressed">기사를 선택하는 동안 잠시 정지</span><div class="rotation-progress" :key="state.active?.id + '-' + state.paused + '-' + state.hovered + '-' + state.focused + '-' + state.pressed" :class="{'is-running':state.running && !state.reduced && !state.paused && !state.hovered && !state.focused && !state.pressed && !state.hidden}" aria-hidden="true"><span /></div></div>
     </div>
-    <div @mouseenter="rotation.setFlag('hovered',true)" @mouseleave="rotation.setFlag('hovered',false)" class="card-stage" :class="{'reduced-motion':state.reduced,'is-swapping':Boolean(leavingId)}" role="group" aria-label="헤드라인 카드">
-      <router-link v-for="(item,index) in items" :key="item.id" :to="articlePath(item)" class="headline-card" :class="{'is-front':rank(index)===0,'is-back':rank(index)>0,'is-leaving':item.id===leavingId}" :style="cardStyle(index)" :aria-hidden="rank(index)>0?'true':undefined" :tabindex="rank(index)>0?-1:0" :inert="rank(index)>0?true:undefined">
-        <div class="card-masthead"><span class="card-category-mark">{{ labels[item.product_category] || 'IT 소식' }}</span><span class="card-header-title">{{ item.title }}</span><span class="card-number">{{ String(index+1).padStart(2,'0') }}</span></div>
-        <NewsArticleImage :article="item" :eager="rank(index)===0" class="headline-photo" />
-        <div class="card-byline"><div><span>{{ item.publisher || sourceHost(item) }}</span><time>{{ formatDate(item.source_published_on) }}</time></div><span class="card-open" aria-hidden="true">↗</span></div>
-      </router-link>
+    <div ref="stage" class="card-stage" :class="{ 'is-flowing': canFlow, 'is-single-column': columns.length === 1, 'reduced-motion': state.reduced }"
+      role="group" aria-label="헤드라인 카드">
+      <div v-for="(column, columnIndex) in columns" :key="columnIndex" class="headline-track" :class="{ 'track-down': columnIndex === 1 }">
+        <router-link v-for="(item, rowIndex) in column" :key="item.id" :to="articlePath(item)" class="headline-card"
+          :class="{ 'is-front': item.id === state.active?.id && (columnIndex === 0 || !canFlow) }"
+          :aria-current="item.id === state.active?.id && isReadable(columnIndex, rowIndex) ? 'true' : undefined"
+          :tabindex="isReadable(columnIndex, rowIndex) ? undefined : -1"
+          :aria-hidden="isReadable(columnIndex, rowIndex) ? undefined : 'true'">
+          <NewsArticleImage :article="item" editorial hide-caption eager class="headline-photo" @unavailable="emit('photo-unavailable', $event)" />
+          <div class="card-copy">
+            <div class="card-heading">
+              <span class="card-category-mark">{{ labels[item.product_category] || 'IT 소식' }}</span>
+              <span class="card-open" aria-hidden="true">↗</span>
+            </div>
+            <span class="card-header-title">{{ item.title }}</span>
+          </div>
+        </router-link>
+      </div>
     </div>
   </section>
 </template>
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import NewsArticleImage from './NewsArticleImage.vue'
 import { createHeadlineRotation, isHeadlineReadingTarget } from '../utils/headlineRotation'
 const props=defineProps({items:{type:Array,default:()=>[]},labels:{type:Object,default:()=>({})}})
-const state=ref({index:0,active:null,paused:false,reduced:false})
-const leavingId=ref(null)
-let swapTimer=null
-const rotation=createHeadlineRotation({delay:4500,onChange:next=>{
-  const previous=state.value.active?.id
-  if(previous && next.active?.id && previous!==next.active.id && !next.reduced){
-    if(swapTimer!==null)clearTimeout(swapTimer)
-    leavingId.value=previous
-    swapTimer=setTimeout(()=>{leavingId.value=null;swapTimer=null},650)
+const emit = defineEmits(['photo-unavailable'])
+const state=ref({index:0,active:null,reduced:false})
+const stage = ref(null)
+const secondHalf = ref(false)
+let progress = 0
+
+function paintProgress(value) {
+  progress = value
+  secondHalf.value = value >= .5
+  stage.value?.style.setProperty('--headline-flow-progress', value)
+}
+
+function scheduleMotion(advance, duration) {
+  const clock = { frame: null, previousTime: null }
+  function tick(time) {
+    const delta = time - (clock.previousTime ?? time)
+    clock.previousTime = time
+    paintProgress(Math.min(1, progress + delta / duration))
+    if (progress === 1) advance()
+    else clock.frame = window.requestAnimationFrame(tick)
   }
-  if(next.reduced){leavingId.value=null;if(swapTimer!==null)clearTimeout(swapTimer);swapTimer=null}
-  state.value=next
-}})
-watch(()=>props.items,items=>rotation.setItems(items),{immediate:true})
+  clock.frame = window.requestAnimationFrame(tick)
+  return clock
+}
+
+const rotation = createHeadlineRotation({
+  delay: 4500,
+  schedule: scheduleMotion,
+  cancel: clock => window.cancelAnimationFrame(clock.frame),
+  onChange(next) {
+    if (state.value.active?.id !== next.active?.id) paintProgress(0)
+    state.value = next
+  },
+})
+watch(() => props.items, items => {
+  paintProgress(0)
+  rotation.setItems(items)
+}, { immediate: true })
+
+const canFlow = computed(() => props.items.length >= 4)
+const columns = computed(() => {
+  const { items } = props
+  if (!canFlow.value) return [items.slice(0, 2), items.slice(2)].filter(column => column.length)
+
+  const { index } = state.value
+  const articleAt = offset => items[(index + offset) % items.length]
+  const right = items.length >= 6 ? 4 : 3
+  // Both tracks advance by one card per tick. The third row is the incoming buffer.
+  return [[0, 1, 2].map(articleAt), [right + 1, right, right - 1].map(articleAt)]
+})
+
+function isReadable(columnIndex, rowIndex) {
+  if (!canFlow.value) return true
+  const from = Number(columnIndex === 0 ? secondHalf.value : !secondHalf.value)
+  return rowIndex >= from && rowIndex < from + 2
+}
 const articlePath=item=>'/news/'+encodeURIComponent(item.id)
-const intro=item=>(item.body||item.excerpt||'').split(/\n\s*\n/)[0].replace(/^##\s+/,'')
-const rank=index=>(index-state.value.index+props.items.length)%props.items.length
-const cardStyle=index=>{const depth=rank(index);return {'--depth':Math.min(depth,3),zIndex:props.items[index].id===leavingId.value?props.items.length+2:props.items.length-depth,visibility:props.items[index].id===leavingId.value?'visible':depth>3?'hidden':'visible'}}
-const sourceHost=item=>{try{return new URL(item.source_url).hostname}catch{return '출처 확인'}}
-const formatDate=value=>{if(!value)return '원문 날짜 정보 없음';const d=new Date(value);return Number.isNaN(d.getTime())?'원문 날짜 정보 없음':new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium'}).format(d)}
-function focusEntered(event){rotation.setFlag('focused',isHeadlineReadingTarget(event.target))}
+const intro=item=>(item.excerpt||item.body||'').split(/\n\s*\n/)[0].replace(/^##\s+/,'')
+function focusEntered(event) {
+  rotation.setFlag('focused', event.target?.matches?.(':focus-visible') && isHeadlineReadingTarget(event.target))
+}
 function leaveFocus(event){if(!event.currentTarget.contains(event.relatedTarget))rotation.setFlag('focused',false)}
 let media
 const visibilityChanged=()=>rotation.setFlag('hidden',document.hidden)
-const motionChanged=event=>rotation.setFlag('reduced',event.matches)
-const releasePointer=()=>rotation.setFlag('pressed',false)
-onMounted(()=>{media=window.matchMedia('(prefers-reduced-motion: reduce)');motionChanged(media);media.addEventListener('change',motionChanged);document.addEventListener('visibilitychange',visibilityChanged);visibilityChanged();window.addEventListener('pointerup',releasePointer);window.addEventListener('pointercancel',releasePointer);rotation.setFlag('running',true)})
-onBeforeUnmount(()=>{if(swapTimer!==null)clearTimeout(swapTimer);rotation.dispose();window.removeEventListener('pointerup',releasePointer);window.removeEventListener('pointercancel',releasePointer);media?.removeEventListener('change',motionChanged);document.removeEventListener('visibilitychange',visibilityChanged)})
+const motionChanged = event => {
+  rotation.setFlag('reduced', event.matches)
+  if (event.matches) paintProgress(0)
+}
+onMounted(() => {
+  media = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  if (media) {
+    motionChanged(media)
+    media.addEventListener?.('change', motionChanged)
+  }
+  document.addEventListener('visibilitychange', visibilityChanged)
+  visibilityChanged()
+  rotation.setFlag('running', true)
+})
+onBeforeUnmount(() => {
+  rotation.dispose()
+  media?.removeEventListener?.('change', motionChanged)
+  document.removeEventListener('visibilitychange', visibilityChanged)
+})
 </script>
 <style scoped>
-.headline{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:46px;padding:42px 0 40px;margin-bottom:28px;min-width:0}.headline-copy{min-width:0;padding:16px 0}.section-kicker{color:#90a0b6;font-size:11px;letter-spacing:.1em;font-weight:650}.headline h1{font-size:clamp(40px,4.5vw,58px);letter-spacing:-.065em;line-height:1.1;margin:15px 0 21px;font-weight:800;color:#f4f6fb}.headline-intro{font-size:14px;line-height:1.95;color:#a7b2c5;margin:0}.current-story{margin-top:28px;padding-top:25px;border-top:1px solid #2a3444}.current-category{font-size:11px;color:#82b9ee;font-weight:650}.current-story h2{font-size:23px;line-height:1.55;letter-spacing:-.035em;margin:12px 0;color:#ecf0f7;overflow-wrap:anywhere;word-break:keep-all}.current-story p{font-size:13px;line-height:1.95;color:#a4afc0;margin:0;overflow-wrap:anywhere}.headline-cta{display:inline-flex;align-items:center;justify-content:space-between;gap:38px;padding:13px 18px;background:#d9e8fa;color:#14283e;text-decoration:none;border-radius:9px;font-size:12px;font-weight:750;margin-top:22px;transition:background .2s}.headline-cta:hover{background:#fff}.headline-controls{display:flex;align-items:center;gap:11px;margin-top:24px;flex-wrap:wrap}.headline-controls button{min-width:36px;min-height:36px;border:1px solid #3a4558;border-radius:50%;font-size:15px;color:#cfd7e7;background:#192231}.headline-controls button:hover{background:#283549}.headline-controls .play-control{border-radius:7px;font-size:11px;padding:7px 11px;margin-left:4px}.position{font-size:12px;font-variant-numeric:tabular-nums;color:#eef2fa}.position>span{color:#8d9aad}.motion-note{font-size:10px;color:#a4afc0}.card-stage{display:grid;grid-template-columns:minmax(0,1fr);isolation:isolate;min-width:0;padding:88px 76px 30px 6px;perspective:1000px}.headline-card{grid-area:1/1;display:flex;flex-direction:column;min-width:0;padding:6px;border:1px solid #494553;border-radius:19px;color:#f3f2f8;background:#2b2833;text-decoration:none;box-shadow:0 18px 34px rgba(0,0,0,.3);transform-origin:50% 50%;transform:translate(calc(var(--depth)*20px),calc(var(--depth)*-25px)) rotate(calc(3deg - var(--depth)*.6deg));transition:transform .75s cubic-bezier(.22,.75,.25,1),opacity .5s;opacity:calc(1 - var(--depth)*.08);box-sizing:border-box}.headline-card.is-back{pointer-events:none;user-select:none}.headline-card.is-front{border-color:#514b5d}.card-masthead{display:flex;align-items:center;gap:9px;padding:10px 10px 12px;min-width:0;color:#d6d1e0}.card-category-mark{font-size:10px;white-space:nowrap;flex-shrink:0;color:#aeb7ca}.card-header-title{font-size:11px;font-weight:600;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;min-width:0}.card-number{margin-left:auto;font-size:9px;color:#8d889b;flex-shrink:0}.card-stage .headline-photo{min-height:300px;border-radius:12px}.photo-kicker{font-size:10px;letter-spacing:.05em;color:#d0d9e9}.headline-photo h3{font-size:clamp(23px,2.35vw,30px);font-weight:750;line-height:1.5;letter-spacing:-.04em;color:#fff;margin:12px 0 0;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 2px 14px #000}.card-byline{padding:12px 11px 6px;display:flex;justify-content:space-between;align-items:center;gap:12px}.card-byline>div{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:10px;color:#bdb7c9;line-height:1.7}.card-open{font-size:22px;color:#e3ddeb}a:focus-visible,button:focus-visible{outline:3px solid #8dbcf1;outline-offset:5px}.reduced-motion .headline-card{transition:none;transform:none}.reduced-motion .is-back{visibility:hidden!important}@media(max-width:1000px){.headline{gap:28px}.card-stage{padding-right:62px}.card-stage .headline-photo{min-height:285px}.headline-photo h3{font-size:25px}.current-story h2{font-size:21px}}@media(max-width:800px){.headline{grid-template-columns:minmax(0,1fr);gap:8px;padding:24px 0}.headline-copy{padding:0}.headline-intro br{display:none}.current-story{margin-top:22px;padding-top:20px}.headline-controls{margin-top:18px}.card-stage{max-width:650px;width:100%;margin:0 auto;padding:76px 64px 25px 2px;box-sizing:border-box}.card-stage .headline-photo{min-height:300px}}@media(max-width:480px){.card-stage{padding:58px 38px 20px 0}.headline-card{transform:translate(calc(var(--depth)*10px),calc(var(--depth)*-18px)) rotate(calc(2deg - var(--depth)*.35deg));border-radius:15px;padding:5px}.card-stage .headline-photo{min-height:270px;border-radius:9px}.headline-photo h3{font-size:23px}.card-masthead{padding:8px 7px 10px}.card-category-mark{font-size:9px}.card-header-title{font-size:10px}.card-byline{padding:10px 7px 4px}.current-story h2{font-size:22px}}@media(prefers-reduced-motion:reduce){.headline-card{transition:none;transform:none}.headline-card.is-back{visibility:hidden!important}}
+.headline { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; margin-bottom: 36px; padding: 26px 0 18px; min-width: 0; }
+.headline-copy { min-width: 0; overflow-wrap: anywhere; }
+.section-kicker, .current-category { color: var(--acc2); font-size: 12px; font-weight: 700; }
+.headline h1 { margin: 8px 0 10px; color: var(--text); font-size: clamp(34px, 4.5vw, 52px); letter-spacing: -.045em; line-height: 1.15; }
+.headline-intro, .current-story p { margin: 0; color: var(--text-sub); font-size: 14px; line-height: 1.7; }
+.current-story { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.current-story h2 { margin: 6px 0 8px; color: var(--text); font-size: clamp(19px, 2.15vw, 25px); line-height: 1.45; letter-spacing: -.03em; }
+.headline-cta { color: inherit; text-decoration: none; }
+.headline-cta:hover, .headline-card:hover .card-header-title { text-decoration: underline; text-underline-offset: 3px; }
 
-/* Photo-first deck: preserve the reference's large, uninterrupted image planes. */
-.headline{grid-template-columns:minmax(0,.68fr) minmax(0,1.32fr);gap:44px;padding:34px 0 42px}.headline-copy{padding-bottom:20px}.headline h1{font-size:48px}.headline-intro{font-size:13px}.current-story{margin-top:26px}.current-story h2{font-size:24px;line-height:1.6}.current-story p{font-size:12px;line-height:1.9}.card-stage{padding:115px 78px 45px 14px;perspective:1300px}.headline-card{border-radius:17px;padding:5px;background:linear-gradient(160deg,#35313e,#25232d);border:1px solid #4c4658;box-shadow:0 24px 46px -15px rgba(0,0,0,.65);transform:translate3d(calc(var(--depth)*25px),calc(var(--depth)*-34px),calc(var(--depth)*-30px)) rotateY(-9deg) skewY(4deg);transition:transform .75s cubic-bezier(.2,.8,.2,1),opacity .55s}.card-masthead{padding:11px 11px 13px;gap:10px}.card-category-mark{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.06);font-size:0}.card-category-mark:before{content:'✦';font-size:13px;color:#c0b8d1}.card-header-title{font-size:12px;color:#ddd6e8;font-weight:650}.card-stage .headline-photo{min-height:335px;border-radius:11px}.card-stage .headline-photo :deep(.photo-content){display:none}.card-stage .headline-photo :deep(figcaption){font-size:8px;opacity:.75;padding:9px 12px}.card-stage .headline-photo :deep(.product-photo img){padding:18px}.card-byline{padding:9px 10px 4px}.card-byline>div{font-size:9px;color:#a9a2b8}.card-open{font-size:18px}.card-stage.is-swapping{pointer-events:none}.headline-card.is-leaving{animation:deck-drop .65s cubic-bezier(.3,.01,.7,1) both;pointer-events:none}
-@keyframes deck-drop{0%{opacity:1;transform:translate3d(0,0,0) rotateY(-9deg) skewY(4deg)}55%{opacity:.8;transform:translate3d(-10px,60px,30px) rotateY(-7deg) skewY(4deg)}100%{opacity:0;transform:translate3d(-20px,100px,-70px) rotateY(-4deg) skewY(4deg)}}
-@media(max-width:1000px){.headline{gap:26px;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}.card-stage{padding:96px 65px 35px 4px}.headline-card{transform:translate3d(calc(var(--depth)*20px),calc(var(--depth)*-29px),calc(var(--depth)*-25px)) rotateY(-7deg) skewY(3deg)}.card-stage .headline-photo{min-height:300px}.current-story h2{font-size:21px}}
-@media(max-width:800px){.headline{grid-template-columns:minmax(0,1fr);gap:0}.headline-copy{padding-bottom:0}.card-stage{max-width:660px;padding:104px 66px 40px 6px;margin-top:0}.headline h1{font-size:42px}.card-stage .headline-photo{min-height:320px}}
-@media(max-width:480px){.card-stage{padding:76px 38px 34px 2px}.headline-card{transform:translate3d(calc(var(--depth)*11px),calc(var(--depth)*-23px),calc(var(--depth)*-15px)) rotateY(-5deg) skewY(3deg)}.card-stage .headline-photo{min-height:270px}.card-header-title{font-size:10px}.card-masthead{padding:8px}.headline h1{font-size:39px}.current-story h2{font-size:22px}}
-@media(prefers-reduced-motion:reduce){.headline-card,.headline-card.is-leaving{animation:none;transition:none;transform:none}.headline-card.is-back{visibility:hidden!important}}.reduced-motion .headline-card{animation:none;transition:none;transform:none}
-
-.rotation-status{margin-top:15px;font-size:10px;color:#96a5ba;line-height:1.8}.rotation-progress{height:2px;background:#29364a;margin-top:10px;width:130px;border-radius:2px;overflow:hidden}.rotation-progress>span{display:block;width:100%;height:100%;background:#94bddf;transform:scaleX(0);transform-origin:left}.rotation-progress.is-running>span{animation:headline-progress 4.5s linear forwards}@keyframes headline-progress{to{transform:scaleX(1)}}@media(prefers-reduced-motion:reduce){.rotation-progress.is-running>span{animation:none}}
+.card-stage {
+  --headline-card-gap: 12px;
+  --headline-card-height: clamp(172px, 43vw, 192px);
+  --headline-card-step: calc(var(--headline-card-height) + var(--headline-card-gap));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--headline-card-gap);
+  min-width: 0;
+}
+.card-stage.is-flowing {
+  block-size: calc(2 * var(--headline-card-height) + var(--headline-card-gap));
+  overflow: hidden;
+  overflow: clip;
+  mask-image: linear-gradient(to bottom, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
+.headline-track {
+  display: grid;
+  grid-auto-rows: var(--headline-card-height);
+  align-self: start;
+  gap: var(--headline-card-gap);
+  min-width: 0;
+}
+.is-flowing .headline-track {
+  transform: translate3d(0, calc(-1 * var(--headline-card-step) * var(--headline-flow-progress, 0)), 0);
+}
+.is-flowing .track-down {
+  transform: translate3d(0, calc(var(--headline-card-step) * (var(--headline-flow-progress, 0) - 1)), 0);
+}
+.is-flowing .track-down { display: none; }
+.headline-card {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: 16px;
+  background: var(--surface-white);
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.headline-card.is-front {
+  border-color: var(--acc2);
+  border-color: color-mix(in srgb, var(--acc2) 68%, var(--line2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc2) 10%, transparent);
+}
+.headline-card:hover, .headline-card:focus-visible { border-color: var(--acc2); }
+/* Preserve room for longer headlines on narrow cards. */
+.headline-card:has(.headline-photo) {
+  grid-template-rows: minmax(0, 7fr) minmax(max-content, 3fr);
+}
+.headline-card .headline-photo {
+  contain: size;
+  min-width: 0;
+  background: var(--fill);
+  border-bottom: 1px solid var(--line);
+}
+.headline-photo :deep(img) { box-sizing: border-box; object-fit: contain; }
+.card-copy { display: grid; align-content: center; min-width: 0; gap: 2px; padding: 5px 10px 6px; }
+.headline-card:not(:has(.headline-photo)) .card-copy { gap: 7px; padding: 14px; }
+.card-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-category-mark { color: var(--acc2); font-size: 10px; font-weight: 750; line-height: 1.2; }
+.card-header-title { color: var(--text); font-size: 14px; font-weight: 700; line-height: 1.25; word-break: keep-all; }
+.headline-card:not(:has(.headline-photo)) .card-header-title { font-size: 16px; }
+.card-open { color: var(--acc2); font-size: 13px; line-height: 1; }
+.headline :focus-visible { outline: 2px solid var(--acc2); outline-offset: 3px; }
+.headline .headline-card:focus-visible { outline-offset: -3px; }
+.card-stage:focus-within, .card-stage.reduced-motion { mask-image: none; }
+@media (min-width: 761px) {
+  .headline { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: clamp(20px, 4vw, 48px); padding-top: 36px; }
+  .card-stage { --headline-card-height: clamp(180px, 18vw, 204px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card-stage.is-single-column { grid-template-columns: minmax(0, 1fr); }
+  .is-flowing .track-down { display: grid; }
+}
+.reduced-motion .headline-card { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .card-stage .headline-card { transition: none; }
+}
 </style>

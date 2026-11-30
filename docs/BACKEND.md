@@ -119,6 +119,7 @@
 | **추천 · 분석 · 이력** | `POST /api/analysis`<br>`POST /api/recommendations`<br>`POST /api/catalog/:category/recommendation-candidates`<br>`POST /api/catalog/:category/recommendations`<br>`GET/POST /api/recommendations/conversation`<br>`GET /api/recommendations`, `GET/DELETE /api/recommendations/:id` | 자연어 `text` / `conditions` (`hard`, `soft`), `upgrade_context`, `conversation_id`, `answers` | `status` (`recommend`/`clarify`), `items` (순위·사유코드·증빙·설명), `budget_alternatives`, `upgrade_decision`, `questions`, 이력 목록/상세 |
 | **조립 PC (`PC-FIT`)** | `GET /api/pc/parts`<br>`POST /api/pc/builds/recommend`, `/builds/explain`<br>`POST /api/pc/compatibility`, `/builds/swap`<br>`POST /api/pc/compare`, `GET/POST /api/pc/owned/diagnosis`<br>`POST /api/pc/builds/save`, `GET /builds/saved`, `POST /builds/saved/:id/share`, `GET /builds/shared/:token`, `DELETE /builds/saved/:id` | `text`/`hard`/`soft`, `part_ids`, `swap_category`, `owned_devices`, `ai_report` | 8부품 Top-3 견적(What-If 제안), 12대 호환성·병목·게임 충족, AI 설명 캐시, 저장 견적 CRUD 및 HMAC 공유 |
 | **커뮤니티 · 공지 · 소식** | `GET /api/navigation-settings`, `/api/announcements`, `/api/editorial/:channel`<br>`GET /api/editorial/community/:id/comments`<br>`POST /api/editorial/community/:id/view`<br>`PUT /api/editorial/community/:id/recommendation`<br>`POST/PUT/DELETE /api/editorial/community*` | 게시글(`title`, `body`, `category`, `device`), 댓글(`body`), `recommended` | 익명 닉네임·연결 기기·조회/추천 수, 댓글 익명 번호(`익명 1..N` / `작성자`) |
+| **IT 뉴스 사진** | `GET /api/editorial/news-photos` | 공개 읽기 요청 | `data` 배열의 기사 ID·원문 URL·사진 URL·대체 텍스트·캡션·제공처·사진 출처·이용 조건 |
 | **업그레이드 알림** | `GET /api/upgrade-offer`<br>`PUT /api/upgrade-offer/state` | `owned_device_id`, `action` (`snooze`, `dismiss`, `reset`) | 3년 경과 알림 노출 대상 기기, `snooze_until`, 상태 업데이트 결과 |
 | **관리자 대시보드 · 검수** | `GET /api/admin/overview`, `/ops-health`, `/activity`, `/users`, `/price-targets`<br>`POST /api/admin/price-snapshot`, `PUT /api/admin/navigation-settings`<br>`GET/POST/PUT/DELETE /api/admin/announcements*`, `/editorial*`<br>`GET /api/admin/session`, `/candidates*` | 관리자 세션 + 공지/소식/가격스냅샷/후보검수(`approve`, `hold`, `reject`) | 운영 통계·헬스(DB 풀·HTTP/AI 지연·감사 로그·커버리지), 회원 목록/삭제, 수동 가격 스냅샷 |
 
@@ -155,18 +156,18 @@
 
 ## 5. DB 및 데이터 관리
 
-- **공식 DB**: 팀 공용 **Supabase PostgreSQL** (총 **35개** 운영 테이블 — 기본 15개 + 확장 마이그레이션 `002`~`010` 20개)
+- **공식 DB**: 팀 공용 **Supabase PostgreSQL** (총 **36개** 운영 테이블 — 기본 15개 + 확장 마이그레이션 `002`~`011` 21개)
   - 사용자/서비스(5): `users`, `sessions`, `profiles`, `owned_devices`, `recommendations`
   - 스마트폰 전용(4): `smartphones`, `smartphone_variants`, `price_observations`, `smartphone_performance_measurements`
   - 공통 카탈로그(6): `catalog_categories`, `catalog_models`, `catalog_price_groups`, `catalog_skus`, `catalog_price_observations`, `catalog_admin_events`
-  - 확장 마이그레이션(20, `002`~`010`): `admin_announcements`, `games`, `game_platforms`, `game_requirements`, `catalog_performance_measurements`, `editorial_posts`, `editorial_comments`, `admin_storage_documents`, `admin_candidate_review_history`, `pc_parts`, `pc_part_benchmarks`, `pc_part_price_observations`, `pc_builds`, `editorial_post_devices`, `editorial_post_metrics`, `editorial_post_views`, `editorial_post_recommendations`, `editorial_comment_aliases`, `editorial_news_metadata`, `community_photos`
+  - 확장 마이그레이션(21, `002`~`011`): `admin_announcements`, `games`, `game_platforms`, `game_requirements`, `catalog_performance_measurements`, `editorial_posts`, `editorial_comments`, `admin_storage_documents`, `admin_candidate_review_history`, `pc_parts`, `pc_part_benchmarks`, `pc_part_price_observations`, `pc_builds`, `editorial_post_devices`, `editorial_post_metrics`, `editorial_post_views`, `editorial_post_recommendations`, `editorial_comment_aliases`, `editorial_news_metadata`, `community_photos`, `editorial_news_photos`
 - **데이터 구성**: 카테고리 마스터 **6건**(`catalog_categories`) + 공개 완제품 **190모델**(실측 성능 **484건**, 가격 관측 **230건**) + 조립 PC 8대 부품 **340건**(벤치마크 **271건**, 다나와 참고가 **196건**). *(상세 최신 기준선은 [`docs/DEVICE_DATA_MANAGEMENT.md`](DEVICE_DATA_MANAGEMENT.md) 및 [`docs/PC_FIT_IMPLEMENTATION_SUMMARY.md`](PC_FIT_IMPLEMENTATION_SUMMARY.md) 참조)*
 - **Sequelize 모델 위치**: `backend/db/models.js` 및 `backend/db/catalog-models.js`.
 - **PostgreSQL 마이그레이션 및 Import 도구**:
   - DDL 실행기: `backend/db/migrate-postgres.js` (`001-supabase-schema.sql`)
   - 시드 복구: `backend/scripts/migrate-smartphones-postgres.js`, `backend/scripts/migrate-common-catalog-postgres.js`
   - 범용 Import: `backend/scripts/import-common-catalog.js`
-- **팀 Supabase에 마이그레이션·시드 재실행 금지 이유**: 공용 Supabase에는 이미 35개 운영 테이블(기본 15개 + 확장 20개)과 카탈로그·가격·벤치마크 데이터가 적재되어 있습니다. 재실행 시 중복 시도·운영 중단 위험이 있으므로 신규 빈 PostgreSQL 구축 시에만 사용합니다.
+- **팀 Supabase에 마이그레이션·시드 재실행 금지 이유**: 공용 Supabase에는 이미 36개 운영 테이블(기본 15개 + 확장 21개)과 카탈로그·가격·벤치마크 데이터가 적재되어 있습니다. 재실행 시 중복 시도·운영 중단 위험이 있으므로 신규 빈 PostgreSQL 구축 시에만 사용합니다.
 - **보류 중인 MySQL 전용 테스트 상태**: `common-catalog.mysql.test.js`, `danawa-price-integration.test.js`, `smartphone-registration-isolated.test.js` 3종은 PostgreSQL용 통합 테스트로 대체되기 전까지 검증 공백 방지를 위해 보류 중입니다.
 
 ---

@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useCompareStore, useSavedStore } from '../../composables/useCatalogStore.js'
 import MallLookupBar from '../common/MallLookupBar.vue'
 import TechIcon from '../common/TechIcon.vue'
+import BookmarkIcon from './BookmarkIcon.vue'
 import { deviceInfoRoute } from '../../utils/communityPresentation'
 
 const props = defineProps({
@@ -253,19 +254,7 @@ function toggleBookmark(e) {
           :title="isSaved ? '관심 기종 찜 해제' : '관심 기종으로 찜하기'"
           @click="toggleBookmark"
         >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            :fill="isSaved ? 'currentColor' : 'none'"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
-          </svg>
+          <BookmarkIcon :saved="isSaved" />
         </button>
       </div>
       <p v-if="feedbackMsg" class="pcard__feedback">{{ feedbackMsg }}</p>

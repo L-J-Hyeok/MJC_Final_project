@@ -14,9 +14,7 @@
         /></label>
         <label
           >분류<select v-model="draft.category">
-            <option value="buying">구매 고민</option>
-            <option value="usage">사용 후기</option>
-            <option value="compare">비교 이야기</option>
+            <option v-for="(label, value) in boards.community.categories" :key="value" :value="value">{{ label }}</option>
           </select></label
         >
         <label
@@ -103,6 +101,7 @@ import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { useStore } from "vuex";
 import { useRouter } from "vue-router";
 import { request } from "../api/client";
+import { boards } from "../data/editorial";
 import CommunityDevicePicker from "./CommunityDevicePicker.vue";
 import CommunityPhotoEditor from "./CommunityPhotoEditor.vue";
 import {

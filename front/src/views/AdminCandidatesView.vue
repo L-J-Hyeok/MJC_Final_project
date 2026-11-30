@@ -1126,7 +1126,7 @@ const editorialDirty = ref(false);
 const sideItems = [
   { id: 'settings', label: '관리 설정', icon: 'mdi-tune-variant', description: '휴대폰·IT 기기, 조립 PC, 공통 서비스 설정을 관리합니다.' },
   { id: 'overview', label: '운영 홈', icon: 'mdi-view-dashboard-outline', description: '검수 대기와 추천 결과에서 먼저 볼 항목을 확인하세요.' },
-  { id: 'editorial', label: '콘텐츠 발행', icon: 'mdi-file-document-edit-outline', description: '휴대폰 이야기, IT 뉴스, 공지사항을 작성하고 공개 상태를 관리하세요.' },
+  { id: 'editorial', label: '콘텐츠 발행', icon: 'mdi-file-document-edit-outline', description: '기기 이야기, IT 뉴스, 공지사항을 작성하고 공개 상태를 관리하세요.' },
   { id: 'operations', label: '이용 추이', icon: 'mdi-chart-timeline-variant', description: '기간별 가입과 추천 요청 수를 확인하세요.' },
   { id: 'analytics', label: '추천 결과 점검', icon: 'mdi-chart-bar', description: '기기를 추천한 경우와 조건에 맞는 기기를 찾지 못한 경우를 구분해 보세요.' },
   { id: 'price-health', label: '가격 수집 상태', icon: 'mdi-database-search-outline', description: '제품군별 마지막 수집 시각과 확인이 필요한 항목을 봅니다.' },

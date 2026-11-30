@@ -1,8 +1,8 @@
 export const boards = {
   community: {
     path: '/community',
-    title: '휴대폰 이야기',
-    categories: { buying: '구매 가이드', usage: '사용 팁', compare: '기기 비교' },
+    title: '기기 이야기',
+    categories: { buying: '구매 고민', usage: '사용 후기', compare: '기기 비교' },
   },
   news: {
     path: '/news',

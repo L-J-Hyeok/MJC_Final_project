@@ -88,6 +88,7 @@ function editorialPath(channel, id) {
 }
 
 export const fetchEditorial = (channel, id, signal) => request('/api' + editorialPath(channel, id), { signal });
+export const fetchNewsPhotos = signal => request('/api/editorial/news-photos', { signal });
 export const fetchAdminEditorial = (channel, signal) => request('/api/admin' + editorialPath(channel), { signal });
 export const saveAdminEditorial = (channel, body, id) => request('/api/admin' + editorialPath(channel, id), {
   method: id ? 'PUT' : 'POST', body,

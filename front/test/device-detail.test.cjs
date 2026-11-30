@@ -1,15 +1,33 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
-const {parse,compileScript}=require('@vue/compiler-sfc'),{transformSync}=require('@babel/core'),vue=require('vue'),{renderToString}=require('@vue/server-renderer')
+const {parse,compileScript,compileStyle}=require('@vue/compiler-sfc'),{transformSync}=require('@babel/core'),vue=require('vue'),{renderToString}=require('@vue/server-renderer')
 function load(file,mocks={},inline=true){
  const source=fs.readFileSync(path.join(__dirname,'../src',file),'utf8')
  const script=file.endsWith('.vue')?compileScript(parse(source).descriptor,{id:'detail-test',inlineTemplate:inline}).content:source
  const code=transformSync(script,{configFile:false,babelrc:false,plugins:[require.resolve('@babel/plugin-transform-modules-commonjs')]}).code
  const module={exports:{}}
- new Function('require','module','exports',code)(name=>mocks[name]||(name==='../components/common/ReviewMediaShelf.vue'?{default:{render:()=>null}}:name==='../components/DeviceOptions.vue'||name==='../components/DeviceConfigurationCards.vue'?load('components/'+name.split('/').at(-1),{'../utils/deviceDetailOptions':optionHelpers,'../utils/deviceDetail':helpers,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}}):name==='../components/DeviceSpecsModal.vue'?load('components/DeviceSpecsModal.vue'):name.endsWith('/storageCapacity.js')?require(path.resolve(__dirname,'../src/utils/storageCapacity.js')):require(name)),module,module.exports)
+ const resolve=name=>{
+  if(mocks[name])return mocks[name]
+  if(name==='../composables/useRecentDevices')return recentHistory
+  if(name==='../components/product/RecentDevices.vue')return load('components/product/RecentDevices.vue',{'../../composables/useRecentDevices':recentHistory})
+  if(name==='../components/product/BookmarkIcon.vue')return load('components/product/BookmarkIcon.vue')
+  if(name==='../composables/useCatalogStore.js')return savedCatalog
+  if(name==='../api/unifiedCatalog.js')return unifiedCatalog
+  if(name.startsWith('.') && /\.(?:js|json)$/.test(name)){
+   const target=path.posix.join(path.posix.dirname(file),name)
+   return name.endsWith('.json')?require(path.resolve(__dirname,'../src',target)):load(target)
+  }
+  return name==='../components/common/ReviewMediaShelf.vue'?{default:{render:()=>null}}:name==='../components/DeviceOptions.vue'||name==='../components/DeviceConfigurationCards.vue'?load('components/'+name.split('/').at(-1),{'../utils/deviceDetailOptions':optionHelpers,'../utils/deviceDetail':helpers,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}}):name==='../components/DeviceSpecsModal.vue'?load('components/DeviceSpecsModal.vue'):require(name)
+ }
+ new Function('require','module','exports',code)(resolve,module,module.exports)
  return module.exports
 }
 const helpers=load('utils/deviceDetail.js'),priceHelpers=load('utils/priceDisplay.js'),catalog=load('api/catalog.js')
+const unifiedCatalog=load('api/unifiedCatalog.js')
+const loadSavedCatalog=()=>load('composables/useCatalogStore.js')
+let savedCatalog=loadSavedCatalog()
 const presentation=load('utils/communityPresentation.js')
+const loadRecentHistory=()=>load('composables/useRecentDevices.js',{'../utils/communityPresentation':presentation,'../utils/deviceDetail':helpers})
+let recentHistory=loadRecentHistory()
 const comparison=load('utils/catalogComparison.js')
 const optionHelpers=load('utils/deviceDetailOptions.js',{'./catalogComparison':comparison,'./deviceDetail':helpers})
 const stub={__esModule:true,default:{render:()=>null}}
@@ -17,6 +35,33 @@ const trendStub={__esModule:true,default:{props:{category:{},variantId:{},modelI
 const model={model_id:'31',category:'smartphone',brand:'삼성',model_name:'<script>기기</script>',specifications:{chipset:'확인된 칩',screen_inches:6.2,details:{ois:false}},image_url:'https://example.com/image.png'}
 const sku={sku_id:'90000505',model_id:'31',storage_gb:256,color:'파랑',reference_price:{amount_minor:'123000',currency:'KRW',scope:'capacity_common',observed_at:'2026-11-24T00:00:00Z'}}
 function apiFor(category='smartphone',options=[sku]){return {model:async()=>({data:{...model,category}}),skus:async()=>options}}
+const historyStorageKey='kikirowum:recent-devices:v1'
+function mockHistoryStorage(t,initial={}){
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'window')
+ const previousModule=recentHistory
+ const values=new Map(Object.entries(initial))
+ Object.defineProperty(globalThis,'window',{configurable:true,value:{localStorage:{
+  getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key),
+ }}})
+ recentHistory=loadRecentHistory()
+ t.after(()=>{
+  recentHistory=previousModule
+  if(previous)Object.defineProperty(globalThis,'window',previous)
+  else delete globalThis.window
+ })
+ return values
+}
+async function renderCatalog(router,theme){
+ const view=load('views/CatalogView.vue',{
+  '../api/unifiedCatalog.js':{fetchUnifiedCatalog:async()=>[],filterUnifiedProducts:()=>[]},
+  '../composables/useHomeTheme.js':{useHomeTheme:()=>({current:theme})},
+  '../composables/useCatalogStore.js':{useSavedStore:()=>({count:0,has:()=>false})},
+  '../components/product/ProductCard.vue':stub,
+  '../components/common/EmptyState.vue':stub,
+  '../styles/home-theme.css':{},
+ }).default
+ return renderToString(vue.createSSRApp(view).use(router))
+}
 async function render(params={category:'smartphone',modelId:'31'},query={variant:'90000505'},api=apiFor(),newsComponent=stub,linkRouter){
  const mockedVue={...vue,watch(source,fn){if(typeof source!=='function')return vue.watch(source,fn);const task=fn(source(),undefined,()=>{});vue.onServerPrefetch(()=>task);return ()=>{}}}
  const view=load('views/DeviceDetailView.vue',{'vue':mockedVue,'vue-router':{useRoute:()=>({params,query,path:'/products/'+params.category+'/'+params.modelId}),useRouter:()=>({replace:async()=>{}})},'../api/catalog':{createCatalogApi:()=>api},'../api/client':{request:()=>{}},'../utils/priceDisplay':priceHelpers,'../utils/deviceDetail':helpers,'../utils/deviceDetailOptions':optionHelpers,'../utils/catalogComparison':comparison,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'},'../components/common/MallLookupBar.vue':stub,'../components/common/PriceTrendChart.vue':trendStub,'../components/DeviceRelatedNews.vue':newsComponent}).default
@@ -60,6 +105,83 @@ test('all category headers show only the model and valid calendar release date, 
   if(expected)assert(html.includes(`출시일 ${expected}`))
   else assert(!html.includes('class="release-caption"'))
  }
+})
+test('detail favorites share catalog identity and profile data across options, navigation and reload', async t => {
+ const stored = mockHistoryStorage(t)
+ const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+ const previousCatalog = savedCatalog
+ Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:window.localStorage })
+ savedCatalog = loadSavedCatalog()
+ const store = savedCatalog.useSavedStore()
+ const scope = vue.effectScope()
+ t.after(() => {
+  scope.stop()
+  savedCatalog = previousCatalog
+  if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage)
+  else delete globalThis.localStorage
+ })
+ const second = { ...sku, sku_id:'90000506', storage_gb:512 }
+ const route = vue.reactive({ params:{category:'smartphone',modelId:'31'}, query:{variant:sku.sku_id} })
+ const api = {
+  model: async (category, id) => ({ data:{ ...model, category, model_id:id, model_name:id === '31' ? model.model_name : 'Other device' } }),
+  skus: async (_, id) => [sku, second].map(option => ({ ...option, model_id:id })),
+ }
+ const view = load('views/DeviceDetailView.vue', {
+  'vue-router':{useRoute:()=>route,useRouter:()=>({ replace(){} })},
+  '../api/catalog':{createCatalogApi:()=>api}, '../api/client':{},
+  '../utils/priceDisplay':priceHelpers,'../utils/deviceDetail':helpers,
+  '../utils/deviceDetailOptions':optionHelpers,'../utils/catalogComparison':comparison,
+  '../components/common/MallLookupBar.vue':stub,'../components/common/PriceTrendChart.vue':trendStub,
+  '../components/DeviceRelatedNews.vue':stub,
+ }, false).default
+ const state = scope.run(() => view.setup({}, { expose(){} }))
+ const settle = () => new Promise(resolve => setImmediate(resolve))
+ const profile = load('components/profile/SavedDevicesSection.vue', {
+  '../../composables/useCatalogStore.js':savedCatalog,
+  '../common/PriceTrendChart.vue':trendStub,
+ }).default
+ const renderProfile = () => {
+  const app = vue.createSSRApp(profile)
+  app.component('router-link', { render:()=>vue.h('a') })
+  return renderToString(app)
+ }
+ const [phone] = unifiedCatalog.mapSmartphoneGroups([{
+  smartphone_id:'31', variant_id:sku.sku_id, brand_name:model.brand, model_name:model.model_name,
+ }])
+ await settle()
+ store.toggle({ slug:phone.slug, name:phone.name })
+ assert.equal(state.isSaved.value, true)
+ assert.match(await render(), /class="detail-save-button" aria-pressed="true"[^>]+title="찜 해제"[^>]*><svg width="15" height="15"[^>]*fill="currentColor"[^>]*><path d="m19 21-7-4/)
+ route.query.variant = second.sku_id
+ await settle()
+ assert.equal(state.isSaved.value, true)
+ state.toggleSaved()
+ assert.equal(store.has(phone.slug), false)
+ assert.match(await renderProfile(), /class="saved-empty"/)
+ state.toggleSaved()
+ assert.equal(store.items[0].variantId, second.sku_id)
+ assert.equal(store.items[0].compareRoute.query.variants, second.sku_id)
+ assert.match(await renderProfile(), /data-variant="90000506"/)
+ assert.equal(loadSavedCatalog().useSavedStore().has(phone.slug), true)
+
+ route.params.modelId = '32'
+ await settle()
+ assert.equal(state.isSaved.value, false)
+ route.params = { category:'laptop', modelId:'31' }
+ route.query = { sku:sku.sku_id }
+ await settle()
+ const laptopCategory = unifiedCatalog.CATEGORY_DEFINITIONS.find(item => item.slug === 'laptop')
+ const laptop = unifiedCatalog.mapCatalogModel(laptopCategory, model)
+ state.toggleSaved()
+ assert.equal(store.has(laptop.slug), true)
+ route.query.sku = second.sku_id
+ await settle()
+ assert.equal(state.isSaved.value, true)
+ assert.match(await renderProfile(), /data-category="laptop" data-model="31"/)
+ assert.equal(JSON.parse(stored.get('gikiroum:saved')).length, 2)
+ store.remove(laptop.slug)
+ assert.equal(state.isSaved.value, false)
+ assert.equal(loadSavedCatalog().useSavedStore().has(laptop.slug), false)
 })
 test('laptop detail keeps the product image above spacious option chips and preserves exact configuration selection',async()=>{
  const params={category:'laptop',modelId:'31'}
@@ -213,7 +335,7 @@ test('smartwatch summaries show OS requirements and original sensor items across
 })
 test('two-column layout has icon-value-caption hierarchy, specification dialog and no comparison-only controls',async()=>{
  const html=await render()
- assert.match(html,/<header class="detail-page-heading"><span>DEVICE DETAIL<\/span><h1>기기 상세 정보<\/h1><\/header>/)
+ assert.match(html,/<header class="detail-page-heading"><h1>기기 상세 정보<\/h1><\/header>/)
  assert(html.includes('detail-layout'));assert(html.includes('detail-insights'));assert(html.includes('data-chart="open"'));assert(html.includes('data-variant="90000505"'));assert(html.indexOf('detail-insights')<html.indexOf('detail-specifications'));assert(html.includes('detail-product-column'));assert(html.includes('visual-spec-block'));assert(html.includes('spec-icon-holder'));assert(html.includes('spec-headline-val'))
  assert.equal((html.match(/다른 기기와 비교하기/g)||[]).length,1);assert(html.indexOf('detail-insights')<html.indexOf('hero-price-box'));assert(html.indexOf('hero-price-box')<html.indexOf('hero-change-btn'));assert(html.indexOf('hero-change-btn')<html.indexOf('data-chart'));assert(!html.includes('선택한 구성 ·'));assert(!html.includes('exact-options'));assert(html.includes('variant-pill-btn'));assert(html.includes('aria-pressed="true"'));assert(html.includes('aria-haspopup="dialog"'));assert(html.includes('aria-controls="device-detailed-specs"'));assert(!html.includes('detailed-panel'))
  for(const text of ['차이 있는 항목만 보기','기기 1 선택','기기 2 선택','cols-2','cols-3','comparison-table'])assert(!html.includes(text))
@@ -403,22 +525,175 @@ test('image fitting preserves the original URL, ignores stale loads and resets w
 
 test('news failure remains local while the device price, chart target and comparison link remain available',async()=>{
  const mockVue={...vue,watch(source,callback){const task=callback(source(),undefined,()=>{});vue.onServerPrefetch(()=>task)}}
- const news=load('components/DeviceRelatedNews.vue',{'vue':mockVue,'../api/admin':{fetchEditorial:async()=>{throw new Error('News offline')}},'../utils/deviceDetail':helpers,'../data/device-news-links.json':require('../src/data/device-news-links.json')})
+ const editorial=load('utils/newsEditorial.js',{'../data/news-edition.json':[],'./deviceDetail':helpers})
+ const news=load('components/DeviceRelatedNews.vue',{'vue':mockVue,'../api/admin':{fetchEditorial:async()=>{throw new Error('News offline')}},'../utils/deviceDetail':helpers,'../utils/newsEditorial':editorial,'./NewsArticleImage.vue':stub})
  const html=await render(undefined,undefined,undefined,news)
- assert(html.includes('관련 뉴스를 불러오지 못했습니다'));assert(html.includes('123,000원'));assert(html.includes('data-chart="open"'));assert(html.includes('다른 기기와 비교하기'));assert(html.includes('공식 뉴스룸')===false)
+ assert(!html.includes('related-news-title'));assert(!html.includes('/news/guide-'));assert(html.includes('123,000원'));assert(html.includes('data-chart="open"'));assert(html.includes('다른 기기와 비교하기'));assert(html.includes('공식 뉴스룸')===false)
 })
 
-test('detail request cancellation protects rapid option changes and prevents state writes after unmount',async()=>{
+test('detail shows one model-matched news card with its own model photo and internal article link',async()=>{
+ const mockVue={...vue,watch(source,callback){const task=callback(source(),undefined,()=>{});vue.onServerPrefetch(()=>task)}}
+ const story=(id,modelId,date)=>({
+  id,title:'기사 '+id,body:'공식 발표 내용',source_published_on:date,
+  related_devices:[{category:'smartphone',model_id:modelId,image_url:'/images/linked-device.png'}],
+ })
+ const rows=[story('another-model','32','2026-11-30'),story('old','31','2026-02-12'),story('matched','31','2026-09-09')]
+ const editorial=load('utils/newsEditorial.js',{'../data/news-edition.json':[]})
+ const image={__esModule:true,default:{props:['article'],setup:props=>()=>vue.h('img',{'data-news-photo':props.article.photo?.url})}}
+ const news=load('components/DeviceRelatedNews.vue',{
+  'vue':mockVue,'../api/admin':{fetchEditorial:async()=>({data:rows})},
+  '../utils/deviceDetail':helpers,'../utils/newsEditorial':editorial,'./NewsArticleImage.vue':image
+ })
+ const html=await render(undefined,undefined,undefined,news)
+ assert(html.includes('related-news-title'))
+ assert(html.includes('/news/matched'))
+ assert(!html.includes('/news/another-model'))
+ assert(!html.includes('/news/old'))
+ assert(html.includes('data-news-photo="https://example.com/image.png"'))
+})
+
+test('detail request cancellation also protects recent history from stale loads, clearing during selection and unmount',async t=>{
+ const stored=mockHistoryStorage(t)
  const calls=[],route=vue.reactive({params:{category:'smartphone',modelId:'31'},query:{variant:'1'},path:'/products/smartphone/31'})
  const options=[{...sku,sku_id:'1'},{...sku,sku_id:'2'},{...sku,sku_id:'3'}]
  const api={model:(category,id,signal)=>new Promise(resolve=>calls.push({signal,resolve})),skus:async()=>options}
  const view=load('views/DeviceDetailView.vue',{'vue-router':{useRoute:()=>route,useRouter:()=>({replace(){}})},'../api/catalog':{createCatalogApi:()=>api},'../api/client':{request(){}},'../utils/priceDisplay':priceHelpers,'../utils/deviceDetail':helpers,'../utils/deviceDetailOptions':optionHelpers,'../utils/catalogComparison':comparison,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'},'../components/common/MallLookupBar.vue':stub,'../components/common/PriceTrendChart.vue':trendStub,'../components/DeviceRelatedNews.vue':stub},false).default
  const scope=vue.effectScope(),state=scope.run(()=>view.setup({},{expose(){}}))
+ t.after(()=>scope.stop())
+ assert.equal(stored.has(historyStorageKey),false)
  route.query.variant='2';await vue.nextTick();assert(calls[0].signal.aborted)
  calls[1].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.equal(state.sku.value.sku_id,'2')
  calls[0].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.equal(state.sku.value.sku_id,'2')
- route.query.variant='3';await vue.nextTick();scope.stop();assert(calls[2].signal.aborted)
- calls[2].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.equal(state.sku.value.sku_id,'2')
+ assert.deepEqual(JSON.parse(stored.get(historyStorageKey)).map(entry=>entry.optionId),['2'])
+ route.query.variant='3';await vue.nextTick();state.recentHistory.clear()
+ calls[2].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.equal(state.sku.value.sku_id,'3')
+ assert.equal(stored.has(historyStorageKey),false)
+ assert.deepEqual(state.recentHistory.devices.value,[])
+ route.query.variant='9';await vue.nextTick()
+ calls[3].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.match(state.error.value,/비공개/)
+ assert.equal(stored.has(historyStorageKey),false)
+ route.query={};await vue.nextTick()
+ calls[4].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.equal(state.sku.value,null)
+ assert.equal(stored.has(historyStorageKey),false)
+ route.query.variant='1';await vue.nextTick();scope.stop();assert(calls[5].signal.aborted)
+ calls[5].resolve({data:model});await new Promise(resolve=>setImmediate(resolve));assert.equal(state.sku.value,null)
+ assert.equal(stored.has(historyStorageKey),false)
+})
+
+test('recent history separates exact options, promotes revisits and keeps five entries across reload and clear',t=>{
+ const stored=mockHistoryStorage(t,{unrelated:'keep'})
+ const history=recentHistory.useRecentDevices()
+ for(let option=1;option<=7;option++)history.record(model,{...sku,sku_id:String(option)},null,history.beginVisit())
+ assert.deepEqual(history.devices.value.map(entry=>entry.optionId),['7','6','5','4','3'])
+ history.record(model,{...sku,sku_id:'4'},'/images/phone.png',history.beginVisit())
+ const reloaded=loadRecentHistory().useRecentDevices()
+ assert.deepEqual(reloaded.devices.value.map(entry=>entry.optionId),['4','7','6','5','3'])
+ assert.equal(reloaded.devices.value[0].image,'/images/phone.png')
+ reloaded.clear()
+ assert.deepEqual(reloaded.devices.value,[])
+ assert.deepEqual(loadRecentHistory().useRecentDevices().devices.value,[])
+ assert.equal(stored.get('unrelated'),'keep')
+})
+
+test('unreadable storage and invalid history entries do not block history or device detail',async t=>{
+ const stored=mockHistoryStorage(t,{[historyStorageKey]:'[bad JSON'})
+ assert.deepEqual(recentHistory.useRecentDevices().devices.value,[])
+ const valid={category:'smartphone',modelId:'31',optionId:'2',name:'Phone',optionLabel:'256GB',image:'javascript:alert(1)'}
+ stored.set(historyStorageKey,JSON.stringify([null,{...valid,optionId:'0'},valid,valid,{...valid,category:'pc'}]))
+ assert.deepEqual(loadRecentHistory().useRecentDevices().devices.value,[{category:'smartphone',modelId:'31',optionId:'2',name:'Phone',image:null}])
+ Object.defineProperty(window,'localStorage',{get(){throw new Error('Storage blocked')}})
+ const history=recentHistory.useRecentDevices()
+ history.record(model,sku,null,history.beginVisit())
+ assert.equal(history.devices.value.length,1)
+ assert.equal(recentHistory.useRecentDevices().devices.value.length,1)
+ history.clear()
+ assert.deepEqual(history.devices.value,[])
+ const html=await render()
+ assert.match(html,/123,000원/)
+ assert.match(html,/다른 기기와 비교하기/)
+})
+
+test('detail and catalog render the same recent names and restore exact variant and SKU',async t=>{
+ mockHistoryStorage(t)
+ const history=recentHistory.useRecentDevices()
+ history.record(model,sku,'/images/phone.png',history.beginVisit())
+ history.record({...model,category:'earbuds',model_id:'121',model_name:'Galaxy Buds3 FE'},
+  {...sku,sku_id:'145',model_id:'121',sku_code:'SM-R420NZKAKOO',color:'블랙'},null,history.beginVisit())
+ const {createRouter,createMemoryHistory}=require('vue-router')
+ const router=createRouter({history:createMemoryHistory(),routes:[
+  {path:'/products',component:stub.default},{path:'/products/:category/:modelId',component:stub.default},{path:'/compare',component:stub.default},
+ ]})
+ await router.push('/products/smartphone/31?variant='+sku.sku_id)
+ const html=await render(undefined,undefined,undefined,stub,router)
+ const panel=html.match(/<aside class="recent-devices[^>]*>([\s\S]*?)<\/aside>/)[1]
+ assert.match(panel,/<button type="button" aria-disabled="false">전체 지우기<\/button>/)
+ assert.match(panel,/<img[^>]*\balt(?:="")?(?=\s|>)/)
+ const links=[...panel.matchAll(/href="([^"]+)"/g)].map(([,url])=>url)
+ assert.deepEqual(links,['/products/smartphone/31?variant=90000505','/products/earbuds/121?sku=145'])
+ assert.match(panel,/title="Galaxy Buds3 FE"/)
+ assert.match(panel,/<\/a><button type="button" class="recent-devices__remove" aria-label="Galaxy Buds3 FE 기록 삭제">×<\/button>/)
+ assert.doesNotMatch(panel,/SM-R420|옵션 #|블랙/)
+ for(const url of links){
+  const {params,query}=router.resolve(url)
+  const selection=helpers.detailSelection(params,query)
+  const option={...sku,model_id:params.modelId,sku_id:query.variant||query.sku}
+  const api={model:async()=>({data:{...model,category:params.category,model_id:params.modelId}}),skus:async()=>[option]}
+  const result=await helpers.loadDeviceDetail(api,selection)
+  assert.equal(result.sku.sku_id,query.variant||query.sku)
+ }
+ await router.push('/products')
+ for(const theme of ['white','dark']){
+  const catalog=await renderCatalog(router,theme)
+  const catalogPanel=catalog.match(/<aside class="recent-devices recent-devices--catalog"[^>]*>([\s\S]*?)<\/aside>/)[1]
+  assert(catalog.includes(`data-home-theme="${theme}"`))
+  assert.deepEqual([...catalogPanel.matchAll(/href="([^"]+)"/g)].map(([,url])=>url),links)
+ }
+ history.clear()
+ assert.match(await renderCatalog(router,'dark'),/최근 본 기기가 없습니다/)
+})
+
+test('removing a single exact option blocks its pending visit and preserves unrelated visits and reloads',t=>{
+ const stored=mockHistoryStorage(t)
+ const detail=recentHistory.useRecentDevices(),catalog=recentHistory.useRecentDevices()
+ const recordOption=(id,store=detail,visit=store.beginVisit())=>store.record(model,{...sku,sku_id:id},null,visit)
+ recordOption('1')
+ recordOption('2')
+ const pendingRemoved=detail.beginVisit(),pendingOther=detail.beginVisit()
+ const removed=catalog.devices.value.find(entry=>entry.optionId==='2')
+ catalog.remove(removed)
+ recordOption('2',detail,pendingRemoved)
+ recordOption('3',detail,pendingOther)
+ assert.equal(detail.devices,catalog.devices)
+ assert.deepEqual(JSON.parse(stored.get(historyStorageKey)).map(entry=>entry.optionId),['3','1'])
+ assert.deepEqual(loadRecentHistory().useRecentDevices().devices.value.map(entry=>entry.optionId),['3','1'])
+ recordOption('2')
+ assert.deepEqual(catalog.devices.value.map(entry=>entry.optionId),['2','3','1'])
+})
+
+test('recent-device remove action keeps keyboard focus on an adjacent action or the panel heading',t=>{
+ mockHistoryStorage(t)
+ const history=recentHistory.useRecentDevices()
+ history.record(model,sku,null,history.beginVisit())
+ history.record(model,{...sku,sku_id:'2'},null,history.beginVisit())
+ const component=load('components/product/RecentDevices.vue',{'../../composables/useRecentDevices':recentHistory},false).default
+ const state=component.setup({placement:'detail'},{expose(){}})
+ const focus=[],action={focus:()=>focus.push('action')}
+ state.heading.value={focus:()=>focus.push('heading')}
+ state.removeDevice(history.devices.value[0],{currentTarget:{parentElement:{nextElementSibling:{querySelector:()=>action}}}})
+ state.removeDevice(history.devices.value[0],{currentTarget:{parentElement:{}}})
+ assert.deepEqual(focus,['action','heading'])
+ assert.deepEqual(history.devices.value,[])
+})
+
+test('recent-device fixed panel compiles locally scoped tray clearance and separate desktop breakpoints',()=>{
+ const file='components/product/RecentDevices.vue'
+ const {descriptor}=parse(fs.readFileSync(path.join(__dirname,'../src',file),'utf8'))
+ const {errors,code}=compileStyle({source:descriptor.styles[0].content,filename:file,id:'recent-test',scoped:true})
+ assert.deepEqual(errors,[])
+ assert.match(code,/\.recent-devices\[data-v-recent-test\]\s*\{[^}]*display: none;[^}]*position: fixed;/)
+ assert.match(code,/body\.has-tray \.recent-devices\[data-v-recent-test\][^}]*var\(--compare-tray-height, 84px\)/)
+ assert.match(code,/@media \(min-width: 1536px\) and \(min-height: 540px\)\s*\{\s*\.recent-devices--detail/)
+ assert.match(code,/@media \(min-width: 1728px\) and \(min-height: 540px\)\s*\{\s*\.recent-devices--catalog/)
 })
 
 test('storage formatting preserves exact option values and RAM stays GB',()=>{

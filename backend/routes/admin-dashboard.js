@@ -18,6 +18,7 @@ const menuPaths = ['/recommend', '/compare', '/upgrade', '/pc'];
 const editorial = createEditorialStore();
 const { createStorage } = require('../services/admin-storage-postgres');
 const { createPhotos } = require('../services/community-photos');
+const { createNewsPhotos } = require('../services/news-photos');
 
 async function readMenu(file = menuFile) {
   try {
@@ -37,12 +38,16 @@ function createPublicAnnouncementsRouter(options = {}) {
   const storage = createStorage(getDb);
   const details = require('../services/community-details').createDetails(getDb);
   const news = require('../services/news-metadata').createNewsMetadata(getDb);
+  const newsPhotos = createNewsPhotos(getDb);
   router.get('/navigation-settings', wrap(async (_req, res) => {
     res.set('Cache-Control', 'no-store').json({ data: options.menuFile ? await readMenu(options.menuFile) : await storage.readMenu() });
   }));
   router.get('/announcements', wrap(async (_req, res) => {
     const items = await adminDash.listAnnouncements(getDb(), { onlyActive: true });
     res.json({ data: items });
+  }));
+  router.get('/editorial/news-photos', wrap(async (_req, res) => {
+    res.set('Cache-Control', 'no-store').json({ data: await newsPhotos.list() });
   }));
   router.get('/editorial/:channel', wrap(async (req, res) => {
     const rows = await posts.list(req.params.channel);

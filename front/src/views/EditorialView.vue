@@ -12,7 +12,7 @@
     <header v-if="!articleId" class="editorial-header" :class="{ 'news-masthead': channel === 'news' }">
       <div>
         <h1>{{ board.title }}</h1>
-        <p v-if="channel === 'community'">구매 가이드부터 사용 팁까지, 휴대폰을 고르고 쓰는 이야기.</p>
+        <p v-if="channel === 'community'">스마트폰부터 노트북, 이어폰까지. 써 본 기기와 궁금한 점을 나눠보세요.</p>
         <p v-else-if="channel === 'news'">신제품 발표, 소프트웨어 업데이트, IT 업계 소식.</p>
         <p v-else>기기로운의 서비스 변경과 점검 일정을 확인하세요.</p>
       </div>
@@ -37,8 +37,9 @@
           </div>
           <h1>{{ article.title }}</h1>
 
-          <p class="article-body"><template v-for="(part,index) in communityBodyParts(article.body, channel === 'community' ? article.related_device : null)" :key="index"><router-link v-if="part.linked" class="device-hashtag" :to="deviceInfoRoute(article.related_device)">{{ part.text }}</router-link><span v-else>{{ part.text }}</span></template></p>
+          <p class="article-body"><template v-for="(part,index) in communityBodyParts(comparisonDevice?.body ?? article.body, channel === 'community' ? article.related_device : null)" :key="index"><router-link v-if="part.linked" class="device-hashtag" :to="deviceInfoRoute(article.related_device)">{{ part.text }}</router-link><span v-else>{{ part.text }}</span></template></p>
           <router-link v-if="channel === 'community' && article.related_device" class="device-hashtag" :to="deviceInfoRoute(article.related_device)">{{ article.related_device.hashtag }}</router-link>
+          <router-link v-if="comparisonDevice" class="device-hashtag comparison-device-link" :to="comparisonDevice.route">함께 비교한 기기 · {{ comparisonDevice.name }}</router-link>
           <CommunityPhotoGallery v-if="channel === 'community'" :photos="article.photos || []" :title="article.title" />
           <a v-if="article.source_url" class="return-link" :href="article.source_url" target="_blank" rel="noopener noreferrer">원문 · 출처 보기 ↗</a>
           <CommunityEditor v-if="channel === 'community'" class="article-management" mode="post" :article="article" @changed="load" />
@@ -52,14 +53,15 @@
 
       <div v-else>
         <CommunityEditor v-if="channel === 'community'" @changed="load" />
-        <label v-if="channel !== 'notices'">제목·본문 검색 <input v-model="search" type="search" maxlength="100" /></label>
-        <div class="board-toolbar">
+        <label v-if="channel === 'news'">제목·본문 검색 <input v-model="search" type="search" maxlength="100" /></label>
+        <div class="board-toolbar" :class="{ 'board-toolbar--community': channel === 'community' }">
           <div class="topic-filter" role="group" :aria-label="channel === 'notices' ? '공지 유형' : '주제 필터'">
             <button type="button" :aria-pressed="category === ''" @click="category = ''">전체</button>
             <button v-for="(label, value) in board.categories" :key="value" type="button"
               :aria-pressed="category === value" @click="category = value">{{ label }}</button>
           </div>
-
+          <input v-if="channel === 'community'" v-model="search" class="community-search" type="search"
+            maxlength="100" placeholder="게시글 검색" aria-label="게시글 검색" />
         </div>
 
         <p v-if="!visibleRows.length" class="editorial-state board-empty">{{ emptyMessage }}</p>
@@ -86,7 +88,7 @@
                     <h3>
                       {{ post.title }}
                     </h3>
-                    <p>{{ post.excerpt }}</p>
+                    <p>{{ communityExcerpt(post) }}</p>
                   </div>
                   <img v-if="post.photos?.length" class="story-photo" :src="post.photos[0].src" :alt="post.title + ' 대표 사진'" loading="lazy" @error="$event.target.alt='사진을 불러오지 못했습니다.'" />
                 </div>
@@ -135,7 +137,7 @@ import CommunityEditor from '../components/CommunityEditor.vue'
 import CommunityPhotoGallery from '../components/CommunityPhotoGallery.vue'
 import CommunityEngagement from '../components/CommunityEngagement.vue'
 import CommunityDeviceCard from '../components/CommunityDeviceCard.vue'
-import {communityTime,communityBodyParts,deviceInfoRoute} from '../utils/communityPresentation'
+import {communityTime,communityBodyParts,communityComparisonDevice,communityExcerpt,deviceInfoRoute} from '../utils/communityPresentation'
 
 const props = defineProps({ channel: { type: String, required: true } })
 const route = useRoute()
@@ -143,6 +145,9 @@ const board = computed(() => boards[props.channel])
 const articleId = computed(() => route.params.id || '')
 const rows = ref([])
 const article = ref(null)
+const comparisonDevice = computed(() => props.channel === 'community' && article.value?.category === 'compare'
+  ? communityComparisonDevice(article.value.body)
+  : null)
 const category = ref('')
 const search = ref('')
 const loading = ref(false)
@@ -158,6 +163,7 @@ const visibleRows = computed(() => {
 })
 const emptyMessage = computed(() => {
   if (props.channel === 'notices') return category.value ? '이 유형에 공개된 공지가 없습니다.' : '현재 공개된 공지가 없습니다.'
+  if (props.channel === 'community' && search.value.trim()) return '검색 조건에 맞는 게시글이 없습니다.'
   if (category.value) return '이 주제에 공개된 게시물이 없습니다.'
   return props.channel === 'news' ? '아직 발행된 뉴스가 없습니다.' : '아직 공개된 이야기가 없습니다.'
 })
@@ -194,6 +200,7 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
 .story-text { min-width:0; }
 .story-photo { width:84px; height:64px; object-fit:contain; padding:4px; border:1px solid var(--line); border-radius:10px; background:var(--fill,var(--card)); display:block; }
 .device-hashtag{display:inline-block;margin:0 0 4px;color:var(--acc);font-weight:650;overflow-wrap:anywhere}.device-hashtag:hover{text-decoration:underline}
+.comparison-device-link{display:table}
 .article-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:24px}.article-layout.has-device{grid-template-columns:minmax(0,1fr) 300px}.article-main{min-width:0}.story-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px}.article-meta{flex-wrap:wrap}
 @media(max-width:850px){.article-layout.has-device{grid-template-columns:minmax(0,1fr)}}
 .editorial { max-width:1240px; padding-top:36px; padding-bottom:80px; }
@@ -222,6 +229,23 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
 .news-masthead h1 { font-size:clamp(38px,6vw,68px); }
 .board-toolbar,.feed-heading { display:flex; justify-content:space-between; align-items:center; gap:12px 18px; flex-wrap:wrap; }
 .board-toolbar { margin-bottom:20px; }
+.board-toolbar--community { display:grid; grid-template-columns:auto minmax(0,1fr); }
+.community-search {
+  justify-self:end;
+  width:min(100%, 460px);
+  min-width:0;
+  min-height:44px;
+  padding:10px 12px;
+  border:1px solid var(--line2);
+  border-radius:10px;
+  background:var(--surface-white);
+  color:var(--text);
+  caret-color:currentColor;
+  font:inherit;
+  font-size:14px;
+}
+.community-search::placeholder { color:var(--text-sub); opacity:1; }
+.community-search:focus-visible { outline:2px solid var(--acc2); outline-offset:2px; }
 .editorial--notices .board-toolbar { padding-top:2px; }
 .topic-filter { display:flex; flex-wrap:wrap; gap:6px; }
 .topic-filter button { min-height:38px; padding:7px 13px; border-radius:9px; color:var(--mute,var(--muted)); font-size:13px; }
@@ -313,6 +337,10 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
   .notice-list summary::after { grid-column:3; grid-row:1; }
   .notice-list time { grid-column:2; text-align:left; }
   .notice-list .article-body { padding:2px 14px 16px; }
+}
+@media(max-width:580px) {
+  .board-toolbar--community { grid-template-columns:minmax(0,1fr); }
+  .community-search { width:100%; font-size:16px; }
 }
 @media(max-width:480px) {
   .editorial-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }

@@ -43,6 +43,24 @@ export function deviceInfoRoute(device) {
   return { path: '/products/' + device.category + '/' + device.model_id,
     query: device.category === 'smartphone' ? {variant:String(device.variant_id)} : device.sku_id != null ? {sku:String(device.sku_id)} : {} };
 }
+
+// A trailing product link keeps the second model in the post without adding another side card.
+export function communityComparisonDevice(body) {
+  const match = /\n\n\[([^\]\r\n]+)\]\(\/products\/(smartphone|tablet|laptop|smartwatch|earbuds|speaker)\/([1-9]\d{0,18})(?:\?variant=([1-9]\d{0,18}))?\)$/.exec(body || "");
+  if (!match) return null;
+  const [, name, category, modelId, variantId] = match;
+  if ((category === "smartphone") !== Boolean(variantId)) return null;
+  const route = deviceInfoRoute({ category, model_id: modelId, variant_id: variantId });
+  return route ? { body: body.slice(0, match.index), name, route } : null;
+}
+
+export function communityExcerpt(post) {
+  const comparison = post.category === "compare" && communityComparisonDevice(post.body);
+  if (!comparison) return post.excerpt;
+  const excerpt = comparison.body.replace(/\s+/g, " ");
+  return excerpt.length > 150 ? excerpt.slice(0, 150) + "…" : excerpt;
+}
+
 export function communityBodyParts(body, device) {
   const text = String(body || ""),
     tag = device?.hashtag;

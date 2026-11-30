@@ -5,6 +5,7 @@ import { fetchUnifiedCatalog, filterUnifiedProducts } from '../api/unifiedCatalo
 import { useHomeTheme } from '../composables/useHomeTheme.js'
 import { useSavedStore } from '../composables/useCatalogStore.js'
 import ProductCard from '../components/product/ProductCard.vue'
+import RecentDevices from '../components/product/RecentDevices.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import '../styles/home-theme.css'
 
@@ -500,6 +501,7 @@ watch(
         </div>
       </template>
     </section>
+    <RecentDevices placement="catalog" />
   </div>
 </template>
 

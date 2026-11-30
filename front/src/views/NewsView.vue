@@ -1,49 +1,292 @@
 <template>
-  <main class="news-page container">
-    <nav class="news-nav" aria-label="소식 메뉴"><router-link to="/community">휴대폰 이야기</router-link><router-link to="/news" aria-current="page">IT 뉴스</router-link><router-link to="/notices">공지사항</router-link></nav>
+  <main class="news-page">
+    <nav class="news-nav" aria-label="소식 메뉴">
+      <router-link to="/community">기기 이야기</router-link>
+      <router-link to="/news" aria-current="page">IT 뉴스</router-link>
+      <router-link to="/notices">공지사항</router-link>
+    </nav>
+
     <template v-if="!route.params.id">
-      <NewsHeadlines v-if="!loading && !error && hero.length" :items="hero" :labels="labels" />
-      <header v-else class="news-intro"><span class="eyebrow">기기로움 매거진</span><h1>IT 뉴스<span class="heading-dot">.</span></h1><p>새로운 기기부터 매일의 업데이트까지, 알아두면 좋은 소식을 읽기 쉽게 정리합니다.</p></header>
-      <section id="news-feed" aria-labelledby="feed-heading"><div class="feed-heading"><div><span class="eyebrow">소식 모아보기</span><h2 id="feed-heading">기기와 이어지는 소식</h2></div><span>{{ filtered.length }}개 기사</span></div>
-        <div class="news-tools"><label class="search-label"><span>기사 검색</span><input v-model="search" type="search" placeholder="제목, 요약, 관련 기기 검색" maxlength="100"></label><label class="related-filter"><input v-model="relatedOnly" type="checkbox">관련 기기 있는 기사</label></div>
-        <div class="news-filters" role="group" aria-label="제품군 필터"><button v-for="(label,key) in {all:'전체',...labels}" :key="key" :aria-pressed="category===key" @click="category=key">{{ label }}</button></div>
-        <p v-if="loading" role="status" class="news-state">소식을 불러오고 있습니다.</p>
-        <div v-else-if="error" role="alert" class="news-state"><p>{{ error }}</p><button @click="load">다시 불러오기</button></div>
-        <p v-else-if="!filtered.length" class="news-state">{{ rows.length && !search && category==='all' && !relatedOnly ? '주요 기사에서 소식을 확인해 주세요.' : rows.length ? '검색 조건에 맞는 기사가 없습니다.' : '아직 공개된 IT 뉴스가 없습니다.' }}</p>
-        <div v-else class="news-grid"><article v-for="item in feedRows.slice(0,limit)" :key="item.id" class="news-card"><router-link :to="'/news/'+item.id" class="news-card-link"><NewsArticleImage :article="item" class="feed-photo" /><div class="news-card-copy"><div class="source-line">{{ item.publisher || sourceHost(item) }}<span>{{ date(item.source_published_on) }}</span></div><h3>{{ item.title }}</h3><p>{{ intro(item) }}</p><span v-if="item.related_devices?.length" class="device-badge">관련 기기 {{ item.related_devices.length }}개</span><small class="summary-label">기기로움 편집 · 공개 자료 기반</small></div></router-link></article></div>
-        <button v-if="limit < feedRows.length" class="more-news" @click="limit+=9">기사 더 보기 ({{ Math.min(limit,feedRows.length) }}/{{ feedRows.length }})</button>
+      <NewsHeadlines v-if="hero.length" :items="hero" :labels="labels" @photo-unavailable="excludeHeadlinePhoto" />
+      <header v-else class="news-intro">
+        <h1>IT 뉴스</h1>
+        <p>새로운 기기와 소프트웨어 업데이트 소식을 전합니다.</p>
+      </header>
+
+      <section id="news-feed" aria-labelledby="feed-heading">
+        <div class="feed-heading">
+          <h2 id="feed-heading">기사 목록</h2>
+          <span>{{ filtered.length }}개 기사</span>
+        </div>
+        <div class="news-tools">
+          <label>
+            <span>기사 검색</span>
+            <input v-model="search" type="search" placeholder="제목, 요약, 관련 기기 검색" maxlength="100">
+          </label>
+          <label class="related-filter">
+            <input v-model="relatedOnly" type="checkbox">
+            관련 기기 있는 기사
+          </label>
+        </div>
+        <div class="news-filters" role="group" aria-label="제품군 필터">
+          <button v-for="(label, key) in { all: '전체', ...labels }" :key="key" type="button" :aria-pressed="category === key" @click="category = key">{{ label }}</button>
+        </div>
+        <p v-if="loading && !rows.length" class="news-state" role="status">소식을 불러오고 있습니다.</p>
+        <div v-else-if="error" class="news-state" role="alert">
+          <p>{{ error }}</p>
+          <button type="button" @click="retry++">다시 불러오기</button>
+        </div>
+        <p v-else-if="!filtered.length" class="news-state">
+          {{ rows.length ? '검색 조건에 맞는 기사가 없습니다.' : '아직 공개된 IT 뉴스가 없습니다.' }}
+        </p>
+        <p v-if="feedNotice" class="feed-notice" role="status">{{ feedNotice }} <button type="button" @click="retry++">다시 불러오기</button></p>
+
+        <div v-if="feedRows.length" class="news-grid">
+          <article v-for="item in feedRows.slice(0, limit)" :key="item.id" class="news-card">
+            <router-link :to="articlePath(item)" class="news-card-link">
+              <div class="news-card-copy">
+                <div class="source-line">
+                  <span>{{ item.publisher || sourceHost(item) }}</span>
+                  <time v-if="item.source_published_on" :datetime="item.source_published_on">{{ date(item.source_published_on) }}</time>
+                </div>
+                <h3>{{ item.title }}</h3>
+                <p>{{ intro(item) }}</p>
+                <span v-if="item.related_devices?.length" class="device-badge">관련 기기 {{ item.related_devices.length }}개</span>
+              </div>
+              <NewsArticleImage :article="item" editorial hide-caption class="feed-photo" />
+            </router-link>
+          </article>
+        </div>
+        <button v-if="limit < feedRows.length" type="button" class="more-news" @click="limit += pageSize">기사 더 보기 ({{ Math.min(limit, feedRows.length) }}/{{ feedRows.length }})</button>
       </section>
     </template>
-    <template v-else><router-link class="back-link" to="/news">← IT 뉴스 목록</router-link><p v-if="loading" role="status" class="news-state">기사를 불러오고 있습니다.</p><div v-else-if="error" class="news-state" role="alert"><p>{{ error }}</p><button @click="load">다시 시도</button></div><article v-else-if="article" class="news-detail"><div class="eyebrow">{{ labels[article.product_category] || 'IT NEWS' }}</div><h1>{{ article.title }}</h1><p class="detail-source">{{ article.publisher || sourceHost(article) }} · 원문 발행 {{ date(article.source_published_on) }}</p><NewsArticleImage :article="article" eager class="detail-photo" /><p class="summary-notice">기기로움 편집 · 공개 자료 기반. 직접 취재·실사용한 후기가 아니며, 발표 내용과 편집자의 해석을 구분해 정리했습니다.</p><div class="detail-body"><template v-for="(block,index) in articleBlocks" :key="index"><h2 v-if="block.heading">{{ block.heading }}</h2><p v-else>{{ block.text }}</p></template></div><section v-if="article.related_devices?.length" class="related-devices"><h2>기사 속 기기, 더 살펴보기</h2><CommunityDeviceCard v-for="device in article.related_devices" :key="device.model_id || device.variant_id" :device="device" /></section><p v-else class="connection-note">{{ article.connection_note || '이 기사는 특정 DB 모델과 연결되지 않은 제품군 소식입니다.' }}</p><footer class="article-sources"><h2>출처와 원문</h2><a :href="article.source_url" target="_blank" rel="noopener noreferrer" class="source-button">원문에서 확인하기 ↗</a><p v-if="article.source_title" class="original-title">원문 제목: {{ article.source_title }}</p></footer><small class="registration-date">서비스 공개일 {{ date(article.published_at) }}</small></article></template>
-    <details class="image-credits"><summary>사진 출처 및 사용 안내</summary><p>자료사진은 기사 속 특정 모델이나 현장 사진이 아닙니다. 동일 모델이 확인되는 경우 관련 제품 이미지를 사용합니다.</p><a v-for="photo in photoCredits" :key="photo.url" :href="photo.source" target="_blank" rel="noopener noreferrer">{{ photo.author || photo.title }} · {{ photo.license }} ↗</a></details>
+
+    <template v-else>
+      <router-link class="back-link" to="/news">← IT 뉴스 목록</router-link>
+      <p v-if="loading" class="news-state" role="status">기사를 불러오고 있습니다.</p>
+      <div v-else-if="error" class="news-state" role="alert">
+        <p>{{ error }}</p>
+        <button v-if="retryable" type="button" @click="retry++">다시 시도</button>
+      </div>
+      <article v-else-if="article" class="news-detail">
+        <div class="eyebrow">{{ labels[article.product_category] || 'IT 뉴스' }}</div>
+        <h1>{{ article.title }}</h1>
+        <p v-if="lead" class="article-lead">{{ lead }}</p>
+        <p class="detail-source">
+          {{ article.publisher || sourceHost(article) }}
+          <template v-if="article.source_published_on">
+            · 원문 발행 <time :datetime="article.source_published_on">{{ date(article.source_published_on) }}</time>
+          </template>
+        </p>
+        <NewsArticleImage :article="article" editorial eager class="detail-photo" />
+        <div class="detail-body">
+          <template v-for="(block, index) in articleBlocks" :key="index">
+            <h2 v-if="block.heading">{{ block.heading }}</h2>
+            <p v-else>{{ block.text }}</p>
+          </template>
+        </div>
+        <section v-if="article.related_devices?.length" class="related-devices"
+          :class="{ 'three-across': article.related_devices.length === 3 }">
+          <h2>기사 속 기기</h2>
+          <CommunityDeviceCard v-for="device in article.related_devices" :key="device.category + ':' + device.model_id + ':' + (device.variant_id || '')" :device="device" />
+        </section>
+        <footer v-if="sourceUrl" class="article-sources">
+          <h2>출처와 원문</h2>
+          <a :href="sourceUrl" target="_blank" rel="noopener noreferrer">원문에서 확인하기 ↗</a>
+          <p v-if="article.source_title">{{ article.source_title }}</p>
+        </footer>
+        <small v-if="article.published_at" class="registration-date">서비스 공개일 {{ date(article.published_at) }}</small>
+      </article>
+    </template>
   </main>
 </template>
+
 <script setup>
-import {computed,ref,watch} from 'vue'
-import {useRoute} from 'vue-router'
-import {fetchEditorial} from '../api/admin'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { fetchEditorial, fetchNewsPhotos } from '../api/admin'
 import CommunityDeviceCard from '../components/CommunityDeviceCard.vue'
 import NewsHeadlines from '../components/NewsHeadlines.vue'
-import {selectHeadlineStories} from '../utils/headlineRotation'
 import NewsArticleImage from '../components/NewsArticleImage.vue'
-import photoCredits from '../data/news-photo-credits.json'
-const route=useRoute(),rows=ref([]),article=ref(null),loading=ref(false),error=ref(''),search=ref(''),category=ref('all'),relatedOnly=ref(false),limit=ref(9)
-const labels={smartphone:'스마트폰',tablet:'태블릿',laptop:'노트북',smartwatch:'스마트워치',earbuds:'이어폰',speaker:'스피커',pc:'PC·부품',industry:'산업·기술'}
-const symbols={smartphone:'▯',tablet:'▱',laptop:'⌘',smartwatch:'◷',earbuds:'♫',speaker:'◉',pc:'▦',industry:'✳'}
-const sourceHost=item=>{try{return new URL(item.source_url).hostname}catch{return '출처 확인'}}
-const date=value=>{if(!value)return '날짜 정보 없음';const d=new Date(value);return Number.isNaN(d.getTime())?'날짜 정보 없음':new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium'}).format(d)}
-const filtered=computed(()=>rows.value.filter(item=>(category.value==='all'||item.product_category===category.value)&&(!relatedOnly.value||item.related_devices?.length)&&[item.title,item.body,item.excerpt,...(item.related_devices||[]).map(d=>d.name)].join(' ').toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())))
-const hero=computed(()=>selectHeadlineStories(rows.value))
-const feedRows=computed(()=>search.value.trim()||category.value!=='all'||relatedOnly.value?filtered.value:filtered.value.filter(item=>!hero.value.some(featured=>featured.id===item.id)))
-const intro=item=>(item.body || item.excerpt || '').split(/\n\s*\n/)[0].replace(/^##\s+/,'')
-const articleBlocks=computed(()=>(article.value?.body || '').split(/\n\s*\n/).filter(Boolean).map(text=>text.startsWith('## ')?{heading:text.slice(3)}:{text}))
-let requestNumber=0
-async function load(){const current=++requestNumber;loading.value=true;error.value='';article.value=null;try{const result=await fetchEditorial('news',route.params.id||undefined);if(current!==requestNumber)return;if(route.params.id)article.value=result.data;else rows.value=[...(result.data||[])].sort((a,b)=>String(b.source_published_on||b.published_at||'').localeCompare(String(a.source_published_on||a.published_at||'')))}catch(e){if(current===requestNumber)error.value=e.status===404?'기사가 없거나 현재 공개되지 않았습니다.':'뉴스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'}finally{if(current===requestNumber)loading.value=false}}
-watch(()=>route.params.id,load,{immediate:true});watch([search,category,relatedOnly],()=>{limit.value=9})
-</script>
-<style scoped>
-.news-page{width:100%;max-width:1200px;margin:0 auto;padding:30px 28px 88px;box-sizing:border-box;min-width:0}.news-page *{box-sizing:border-box}.news-nav{display:flex;flex-wrap:wrap;gap:24px;padding-bottom:22px;border-bottom:1px solid var(--line,#e3e6ec);font-size:13px}.news-nav a{text-decoration:none;color:var(--muted,#677383)}.news-nav [aria-current]{color:var(--acc,#3567dc);font-weight:700}.news-intro{padding:38px 0 30px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted,#677383)}.news-intro h1{font-size:46px;font-weight:800;letter-spacing:-.055em;line-height:1.2;margin:10px 0 16px}.heading-dot{color:var(--acc,#3567dc)}.news-intro p{font-size:14px;color:var(--muted,#677383);line-height:1.8;margin:0;max-width:650px}.article-kicker{font-size:10px;font-weight:650;color:var(--acc,#3567dc);line-height:1.6}.read-story{font-size:11px;font-weight:650;color:var(--acc,#3567dc)}.feed-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:24px}.feed-heading h2{font-size:25px;letter-spacing:-.04em;margin:8px 0 0}.feed-heading>span{font-size:12px;color:var(--muted,#677383);white-space:nowrap}.news-tools{display:flex;align-items:center;gap:24px}.search-label{flex:1;min-width:0}.search-label>span{display:block;font-size:12px;margin-bottom:8px}.search-label input{width:100%;border:1px solid var(--line,#ddd);border-radius:10px;padding:13px 16px;background:var(--surface,transparent);color:inherit;font:inherit;font-size:13px}.related-filter{display:flex;gap:8px;font-size:12px;white-space:nowrap;align-items:center}.news-filters{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 28px}.news-filters button{border:1px solid var(--line,#ddd);border-radius:24px;padding:8px 14px;font-size:12px}.news-filters [aria-pressed=true]{background:var(--acc,#3567dc);border-color:transparent;color:white}.news-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.news-card{min-width:0;border:1px solid var(--line,#ddd);border-radius:16px;background:var(--surface,transparent)}.news-card-link{color:inherit;text-decoration:none;display:flex;flex-direction:column;height:100%}.category-art{min-height:145px;position:relative;padding:20px;background:#e9edf6;color:#314870;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px}.category-art>span{font-size:12px;font-weight:600}.category-art strong{font-size:66px;font-weight:500;line-height:1;opacity:.5}.category-art small{display:none}.art-tablet,.art-smartwatch{background:#e5efe8;color:#335849}.art-pc,.art-industry{background:#f0e8dc;color:#6a5134}.art-earbuds,.art-speaker{background:#ece7f3;color:#64517d}.news-card-copy{padding:22px;display:flex;flex-direction:column;align-items:flex-start;gap:13px;flex:1}.source-line{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;font-size:10px;line-height:1.6;color:var(--muted,#677383);width:100%}.news-card h3{font-size:18px;line-height:1.6;letter-spacing:-.025em;margin:0;overflow-wrap:anywhere;word-break:keep-all}.news-card p{font-size:12px;line-height:1.9;color:var(--muted,#677383);margin:0;overflow-wrap:anywhere}.device-badge{display:inline-block;font-size:10px;padding:5px 8px;border-radius:7px;background:#e9effb;color:#365b9f}.summary-label{display:block;margin-top:auto;padding-top:4px;font-size:10px;color:var(--muted,#677383)}.news-state{padding:65px 16px;text-align:center;color:var(--muted,#677383)}.news-state button,.more-news{border:1px solid var(--line,#ddd);padding:12px 24px;border-radius:12px}.more-news{display:block;margin:36px auto}.back-link{display:inline-block;margin:28px 0;color:var(--acc,#3567dc);font-size:13px}.news-detail{max-width:760px;margin:0 auto}.news-detail h1{font-size:clamp(28px,3.2vw,40px);line-height:1.4;letter-spacing:-.045em;margin:18px 0;overflow-wrap:anywhere;word-break:keep-all}.detail-source,.original-title,.connection-note,.registration-date{font-size:12px;color:var(--muted,#677383);line-height:1.9;overflow-wrap:anywhere}.summary-notice{padding:17px 20px;border-left:3px solid var(--acc,#3567dc);background:var(--surface,transparent);font-size:12px;line-height:1.9;margin:28px 0}.detail-body{font-size:16px;line-height:2;overflow-wrap:anywhere;word-break:normal}.detail-body p{white-space:pre-line;margin:0 0 24px}.detail-body h2{font-size:22px;line-height:1.55;letter-spacing:-.03em;margin:36px 0 16px}.source-button{display:inline-block;margin:28px 0 10px;padding:13px 20px;border-radius:10px;background:var(--acc,#3567dc);color:white;text-decoration:none}.related-devices{display:grid;gap:16px;margin:40px 0}.related-devices h2{font-size:21px}.related-devices :deep(.device-card){position:static;max-width:100%;min-width:0}.related-devices :deep(img){max-width:100%;object-fit:contain}.registration-date{display:block;margin-top:24px}.article-sources{margin-top:36px;border-top:1px solid var(--line,#ddd);padding-top:24px}.article-sources h2{font-size:18px}.article-sources .source-button{margin-top:10px}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #6b95f4;outline-offset:4px}@media(max-width:900px){.news-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.news-page{padding:22px 18px 60px}.news-intro{padding:28px 0 24px}.news-intro h1{font-size:38px}.news-grid{grid-template-columns:minmax(0,1fr)}.news-tools{align-items:stretch;flex-direction:column;gap:14px}.feed-heading h2{font-size:22px}.news-nav{gap:18px;font-size:12px}.detail-body{font-size:15px}.news-filters{gap:7px}.news-filters button{padding:8px 11px}}
+import bundledPhotos from '../data/news-photos.json'
+import { selectHeadlineStories } from '../utils/headlineRotation'
+import { findEditionArticle, isNewsArticle, mergeNewsArticles, mixNewsFeedPhotos, withNewsSummary } from '../utils/newsEditorial'
+import { indexEditorialPhotos, withEditorialPhoto } from '../utils/newsPhotography'
+import { safeDeviceLink } from '../utils/deviceDetail'
 
-/* News surface: explicit colors keep text and image cards coherent across app themes. */
-.news-page{color:#e8edf6;background:linear-gradient(180deg,#101722 0%,#0c1520 65%,#101722 100%);border-radius:22px;margin-top:20px;padding-top:30px;padding-bottom:60px}.news-nav{border-color:#283344}.news-nav a{color:#a5b1c5}.news-nav [aria-current]{color:#9bc6f5}.news-intro h1,.feed-heading h2,.news-card h3,.news-detail h1,.related-devices h2{color:#f1f4fa}.news-intro p,.eyebrow,.feed-heading>span{color:#9ba8bd}.news-tools .search-label>span,.related-filter{color:#bac6d8}.search-label input{background:#151f2e;border-color:#334055;color:#e7edf8}.search-label input::placeholder{color:#7e8da5}.news-filters button{background:#182232;border-color:#344056;color:#b9c7da}.news-filters [aria-pressed=true]{background:#d8e8fa;border-color:#d8e8fa;color:#172c44}.news-card{background:#172131;border-color:#2e394b;box-shadow:0 9px 24px rgba(0,0,0,.12);transition:border-color .2s,transform .2s}.news-card:hover{border-color:#607590;transform:translateY(-3px)}.news-card .feed-photo{min-height:205px;border-radius:15px 15px 0 0}.news-card p{font-size:13px;line-height:1.9;color:#a6b3c7}.news-card h3{font-size:19px}.news-card-copy{padding:23px;gap:14px}.news-card .source-line,.summary-label{color:#93a4bf}.device-badge{background:#23394e;color:#afd0f0}.more-news,.news-state button{background:#192638;border-color:#3a4c64;color:#d7e4f4}.detail-source,.original-title,.connection-note,.registration-date{color:#9eacc2}.summary-notice{background:#192436;color:#a8bad1;border-left-color:#8cafd5}.detail-body h2,.detail-body p{color:#d8e0ee}.detail-body p{line-height:2.05}.news-detail .detail-photo{min-height:360px;border-radius:17px;margin:24px 0}.image-credits{border-top:1px solid #2b374b;margin-top:44px;padding-top:20px;font-size:11px;line-height:1.9;color:#8d9db6}.image-credits summary{cursor:pointer}.image-credits a{display:block;color:#a1bddf;margin-top:7px;text-decoration:none}.image-credits p{max-width:720px}.related-devices :deep(.device-card){background:#1b293b;border:1px solid #35435a;color:#e5edf9}.related-devices :deep(.device-card small){color:#a0b3cb}.related-devices :deep(.device-card h2){color:#eef3fb}@media(max-width:600px){.news-page{margin-top:12px;border-radius:16px;padding-inline:18px}.news-card .feed-photo{min-height:210px}.news-detail .detail-photo{min-height:250px}.news-card h3{font-size:20px}}
+const labels = { smartphone: '스마트폰', tablet: '태블릿', laptop: '노트북', smartwatch: '스마트워치', earbuds: '이어폰', speaker: '스피커', pc: 'PC·부품', industry: '산업·기술' }
+const route = useRoute()
+const remoteRows = ref([])
+const selected = ref(null)
+const photos = ref(new Map())
+const unavailableHeadlinePhotos = ref(new Set())
+const rows = computed(() => mergeNewsArticles(remoteRows.value).map(item => withEditorialPhoto(item, photos.value)))
+const article = computed(() => selected.value && withEditorialPhoto(selected.value, photos.value))
+const loading = ref(false)
+const error = ref('')
+const retryable = ref(false)
+const feedNotice = ref('')
+const retry = ref(0)
+const search = ref('')
+const category = ref('all')
+const relatedOnly = ref(false)
+const pageSize = 10
+const limit = ref(pageSize)
+const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium' })
+
+const articlePath = item => '/news/' + encodeURIComponent(item.id)
+const sourceHost = item => { try { return new URL(item.source_url).hostname } catch { return '출처 확인' } }
+const date = value => {
+  const timestamp = Date.parse(value)
+  return Number.isFinite(timestamp) ? dateFormat.format(timestamp) : '날짜 정보 없음'
+}
+const intro = item => (item.excerpt || item.body || '').split(/\n\s*\n/)[0].replace(/^##\s+/, '')
+const hero = computed(() => selectHeadlineStories(rows.value.filter(item =>
+  item.editorial_photo && !unavailableHeadlinePhotos.value.has(item.editorial_photo.url)), 6))
+
+function excludeHeadlinePhoto(url) {
+  unavailableHeadlinePhotos.value.add(url)
+}
+const filtered = computed(() => {
+  const term = search.value.trim().toLocaleLowerCase()
+  return rows.value.filter(item => {
+    if (category.value !== 'all' && item.product_category !== category.value) return false
+    if (relatedOnly.value && !item.related_devices?.length) return false
+    return [item.title, item.excerpt, item.body, ...(item.related_devices || []).map(device => device.name)]
+      .join(' ').toLocaleLowerCase().includes(term)
+  })
+})
+const feedRows = computed(() => search.value.trim() || category.value !== 'all' || relatedOnly.value
+  ? filtered.value
+  : mixNewsFeedPhotos(filtered.value.filter(item => !hero.value.some(featured => featured.id === item.id)), pageSize))
+const articleBlocks = computed(() => (article.value?.body || '').split(/\n\s*\n/).filter(Boolean)
+  .map(text => text.startsWith('## ') ? { heading: text.slice(3) } : { text }))
+const lead = computed(() => {
+  const excerpt = article.value?.excerpt?.trim()
+  if (!excerpt || articleBlocks.value[0]?.text?.startsWith(excerpt.replace(/(?:…|\.\.\.)$/, ''))) return ''
+  return excerpt
+})
+const sourceUrl = computed(() => safeDeviceLink(article.value?.source_url))
+
+watch(() => [route.params.id, retry.value], async ([id], previous, onCleanup) => {
+  const controller = new AbortController()
+  const { signal } = controller
+  onCleanup(() => controller.abort())
+  loading.value = true
+  error.value = ''
+  retryable.value = false
+  feedNotice.value = ''
+  selected.value = null
+  unavailableHeadlinePhotos.value.clear()
+
+  const photographRequest = fetchNewsPhotos(signal).then(({ data }) => {
+    if (!signal.aborted) photos.value = indexEditorialPhotos(data)
+  }).catch(err => {
+    // A front-end preview may still be using an older server without the photo route.
+    if (!signal.aborted) photos.value = indexEditorialPhotos(err.status === 404 ? bundledPhotos : [])
+  })
+
+  try {
+    if (!id) {
+      const { data } = await fetchEditorial('news', undefined, signal)
+      if (!signal.aborted && Array.isArray(data)) remoteRows.value = data
+      return
+    }
+
+    const bundled = findEditionArticle(id)
+    const item = bundled || (!String(id).startsWith('guide-') && (await fetchEditorial('news', id, signal)).data)
+    if (signal.aborted) return
+    if (isNewsArticle(item)) selected.value = withNewsSummary(item)
+    else error.value = '기사가 없거나 현재 공개되지 않았습니다.'
+  } catch (err) {
+    if (signal.aborted) return
+    if (!id && rows.value.length) feedNotice.value = '일부 소식을 불러오지 못했습니다.'
+    else if (err.status === 404) error.value = '기사가 없거나 현재 공개되지 않았습니다.'
+    else {
+      error.value = '뉴스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      retryable.value = true
+    }
+  } finally {
+    if (!signal.aborted) loading.value = false
+    await photographRequest
+  }
+}, { immediate: true })
+
+watch([search, category, relatedOnly], () => { limit.value = pageSize })
+</script>
+
+<style scoped>
+.news-page { box-sizing: border-box; width: 100%; max-width: 1200px; min-width: 0; margin: 0 auto; padding: 30px 28px 88px; color: var(--text); }
+.news-nav { display: flex; flex-wrap: wrap; gap: 12px 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.news-nav a { color: var(--text-sub); text-decoration: none; }
+.news-nav [aria-current] { color: var(--acc2); font-weight: 700; }
+.news-intro { padding: 36px 0; }
+.news-intro h1 { margin: 0 0 12px; font-size: clamp(32px, 5vw, 48px); letter-spacing: -.04em; }
+.news-intro p { margin: 0; color: var(--text-sub); }
+.feed-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 18px; }
+.feed-heading h2 { margin: 0; font-size: 24px; letter-spacing: -.035em; }
+.feed-heading > span { color: var(--text-sub); font-size: 13px; }
+.news-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; }
+.news-tools label:first-child { flex: 1 1 250px; min-width: 0; }
+.news-tools label > span { display: block; margin-bottom: 6px; color: var(--text-sub); font-size: 13px; }
+.news-tools input[type='search'] { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--surface-white); color: var(--text); }
+.news-tools input::placeholder { color: var(--text-sub); }
+.related-filter { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }
+.related-filter input { accent-color: var(--acc); }
+.news-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
+.news-page button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--surface-white); color: var(--text); cursor: pointer; }
+.news-filters [aria-pressed='true'] { border-color: var(--acc2); color: var(--acc2); font-weight: 700; }
+.news-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
+.news-card { display: flex; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-white); }
+.news-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.news-card-link { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.news-card-link:focus-visible { outline-offset: -4px; }
+.news-card-link:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
+.news-card-copy { display: flex; flex: 1; flex-direction: column; align-self: stretch; min-width: 0; gap: 7px; }
+.news-card-link .feed-photo { flex: none; width: clamp(90px, 17vw, 168px); aspect-ratio: 4 / 3; border-radius: 9px; background: transparent; }
+.news-card-link .feed-photo :deep(img) { height: 100%; object-fit: contain; }
+.source-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--text-sub); font-size: 11px; }
+.news-card h3 { margin: 0; font-size: 16px; line-height: 1.5; }
+.news-card p { margin: 0; color: var(--text-sub); font-size: 13px; line-height: 1.65; }
+.device-badge { margin-top: auto; color: var(--acc2); font-size: 11px; }
+.news-state, .feed-notice { color: var(--text-sub); font-size: 14px; }
+.news-state { padding: 36px 0; text-align: center; }
+.feed-notice { margin: 10px 0 16px; }
+.more-news { display: block; margin: 22px auto 0; }
+.back-link { display: inline-block; margin: 24px 0; color: var(--acc2); }
+.news-detail { max-width: 760px; margin: 0 auto; }
+.eyebrow { color: var(--acc2); font-size: 13px; font-weight: 700; }
+.news-detail h1 { margin: 8px 0 14px; font-size: clamp(25px, 4vw, 39px); line-height: 1.28; letter-spacing: -.035em; }
+.article-lead { margin: 0 0 12px; color: var(--text2); font-size: 16px; line-height: 1.7; }
+.detail-source, .registration-date, .article-sources p { color: var(--text-sub); font-size: 12px; }
+.detail-photo { margin: 22px 0; border: 1px solid var(--line); border-radius: 14px; }
+.detail-photo :deep(img) { height: auto; max-height: 520px; }
+.detail-photo :deep(figcaption) { padding: 8px 12px; font-size: 12px; }
+.detail-body { margin-top: 26px; color: var(--text); font-size: 15px; line-height: 1.85; }
+.detail-body p { margin: 0 0 16px; white-space: pre-line; }
+.detail-body h2 { margin: 28px 0 8px; font-size: 20px; }
+.related-devices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 26px 0; }
+.related-devices.three-across { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.related-devices > h2 { grid-column: 1 / -1; margin: 0; font-size: 18px; }
+.related-devices :deep(.device-card) { position: static; min-width: 0; padding: 14px; border-color: var(--line); background: var(--surface-white); }
+.related-devices :deep(img) { width: 100%; max-height: 120px; object-fit: contain; }
+.three-across :deep(.device-card) { display: flex; flex-direction: column; align-self: stretch; }
+.three-across :deep(.device-card a) { margin-top: auto; }
+.article-sources { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); }
+.article-sources h2 { margin: 0 0 8px; font-size: 17px; }
+.article-sources a { color: var(--acc2); }
+.registration-date { display: block; margin-top: 14px; }
+.news-page { overflow-wrap: anywhere; }
+.news-page :focus-visible { outline: 2px solid var(--acc2); outline-offset: 3px; }
+@media (max-width: 760px) { .news-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 580px) {
+  .news-page { padding: 20px 16px 54px; }
+  .related-devices { grid-template-columns: minmax(0, 1fr); }
+  .related-devices.three-across { gap: 6px; }
+  .three-across :deep(.device-card) { padding: 8px; border-radius: 12px; }
+  .three-across :deep(img) { margin: 8px 0; max-height: 84px; }
+  .three-across :deep(.device-card h2) { margin: 6px 0 8px; font-size: 13px; }
+  .three-across :deep(.device-card a) { display: grid; place-items: center; min-height: 44px; padding: 6px 3px; font-size: 11px; word-break: keep-all; }
+  .news-card-link { gap: 10px; padding: 12px; }
+}
 </style>

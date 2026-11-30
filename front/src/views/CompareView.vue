@@ -1,6 +1,5 @@
 <template>
   <section class="section-wrap compare-page">
-    <span class="eyebrow">SIDE BY SIDE</span>
     <div class="section-heading">
       <div>
         <h1>제품 스펙 비교</h1>
