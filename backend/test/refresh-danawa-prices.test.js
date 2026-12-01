@@ -356,13 +356,13 @@ test('Advisory lock busy and lock-lost mid-write abort remaining DB writes immed
   assert.equal(writeAttempts, 1); // 1st committed, 2nd halted immediately on lock loss
 });
 
-test('GitHub Actions workflow enforces schedule gated solely by PRICE_AUTO_REFRESH_ENABLED, manual plan default, rotation state cache, concurrency, and minimal secrets', () => {
+test('GitHub Actions workflow keeps schedule disabled (commented out) while preserving PRICE_AUTO_REFRESH_ENABLED guard, manual plan default, rotation state cache, concurrency, and minimal secrets', () => {
   const ymlPath = path.resolve(__dirname, '../../.github/workflows/refresh-danawa-prices.yml');
   const yml = fs.readFileSync(ymlPath, 'utf8');
   assert.match(yml, /workflow_dispatch:/);
   assert.match(yml, /default:\s*'plan'/);
-  assert.match(yml, /^\s+schedule:/m);
-  assert.match(yml, /cron:\s*'17 0 \* \* \*'/); // 09:17 KST (00:17 UTC)
+  assert.doesNotMatch(yml, /^\s+schedule:/m); // daily cron disabled to prevent automated Danawa requests
+  assert.match(yml, /#\s*schedule:/);
   assert.match(yml, /vars\.PRICE_AUTO_REFRESH_ENABLED\s*==\s*'true'/);
   assert.match(yml, /PRICE_AUTO_REFRESH_ENABLED:\s*\$\{\{\s*vars\.PRICE_AUTO_REFRESH_ENABLED\s*\|\|\s*'false'\s*\}\}/);
   assert.match(yml, /github\.event_name\s*==\s*'workflow_dispatch'\s*\|\|\s*vars\.PRICE_AUTO_REFRESH_ENABLED\s*==\s*'true'/);

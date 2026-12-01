@@ -91,43 +91,6 @@
         </div>
         <button type="button" class="personal-off-btn" @click="personalizedActive = false">객관 비교로 돌아가기</button>
       </div>
-
-      <section
-        v-if="personalizedActive && (personalizedLoading || personalizedReport)"
-        class="personal-report-card"
-        role="region"
-        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
-      >
-        <div class="personal-report-head">
-          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
-          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
-          <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
-        </div>
-        <template v-if="personalizedReport">
-          <div class="personal-report-grid">
-            <div class="personal-report-col">
-              <strong>성향 기준 추천 근거</strong>
-              <ul>
-                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
-                  {{ reason }}
-                </li>
-              </ul>
-            </div>
-            <div class="personal-report-col">
-              <strong>보유 기기 대비 체감 차이</strong>
-              <p>{{ personalizedReport.owned_device_comparison }}</p>
-              <template v-if="personalizedReport.tradeoffs?.length">
-                <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
-                <ul>
-                  <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
-                    {{ tr }}
-                  </li>
-                </ul>
-              </template>
-            </div>
-          </div>
-        </template>
-      </section>
     </div>
 
     <v-alert v-if="catalogError" type="error" variant="tonal" role="alert">
@@ -137,10 +100,33 @@
     <p v-else-if="!models.length">등록된 공개 제품이 없어요.</p>
     <template v-else>
       <div class="device-grid hero-row" :style="columnStyle">
-        <article v-for="(slot, index) in visibleSlots" :key="index" class="device-column">
+        <article
+          v-for="(slot, index) in visibleSlots"
+          :key="index"
+          :class="[
+            'device-column',
+            {
+              'is-personal-mode': personalizedActive && Boolean(slot.modelId),
+              'is-personal-preferred': isPreferredSlot(slot)
+            }
+          ]"
+        >
           <div class="col-utility">
             <span>{{ modelFor(slot)?.brand || '기기 ' + (index + 1) }}</span>
             <button v-if="slot.modelId" type="button" @click="selectModel(index, null)">제거</button>
+          </div>
+          <div v-if="personalizedActive && slot.modelId && (isPreferredSlot(slot) || personalWinHighlights(slot).length)" class="hero-personal-strip">
+            <span v-if="isPreferredSlot(slot)" class="hero-personal-rank-badge">★ 내 성향 1순위 추천</span>
+            <span v-else class="hero-personal-alt-badge">성향 항목 우세</span>
+            <div v-if="personalWinHighlights(slot).length" class="hero-personal-chips">
+              <span
+                v-for="hl in personalWinHighlights(slot)"
+                :key="`cwin-${index}-${hl}`"
+                :class="['hero-personal-chip', { 'is-preferred': isPreferredSlot(slot) }]"
+              >
+                {{ hl }} 우세
+              </span>
+            </div>
           </div>
           <component
             :is="slotDetailRoute(slot) ? 'router-link' : 'div'"
@@ -251,8 +237,19 @@
         <div v-if="!coreFields.length" class="no-diff-notice">표시할 핵심 사양 차이가 없어요.</div>
         <div v-else class="device-grid specs-matrix" :style="columnStyle">
           <template v-for="field in coreFields" :key="field.key">
-            <div v-for="(itemIndex, column) in resultColumns" :key="column" class="visual-spec-block">
+            <div
+              v-for="(itemIndex, column) in resultColumns"
+              :key="column"
+              :class="[
+                'visual-spec-block',
+                {
+                  'is-personal-win-box': itemIndex !== -1 && isCoreFieldPersonalWinner(field, itemIndex),
+                  'is-personal-key-row': personalizedActive && itemIndex !== -1 && isCoreFieldPersonalKey(field) && !isCoreFieldPersonalWinner(field, itemIndex)
+                }
+              ]"
+            >
               <template v-if="itemIndex !== -1">
+                <span v-if="isCoreFieldPersonalWinner(field, itemIndex)" class="visual-personal-tag">맞춤 추천</span>
                 <div class="spec-icon-holder" aria-hidden="true"><v-icon :icon="specIcon(field.key)" size="26" /></div>
                 <strong :class="['spec-headline-val', {
                   'is-unknown': field.values[itemIndex] == null,
@@ -375,6 +372,53 @@
           </tr></tbody>
         </table>
       </div>
+
+      <section
+        v-if="personalizedActive && (personalizedLoading || personalizedReport)"
+        class="personal-report-card personal-report-compact"
+        role="region"
+        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+      >
+        <div class="personal-report-head">
+          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+          <h3 v-else>내 성향·보유 기기 맞춤 요약을 분석하는 중이에요...</h3>
+        </div>
+        <template v-if="personalizedReport">
+          <div class="personal-report-grid">
+            <div class="personal-report-col">
+              <strong>핵심 근거</strong>
+              <ul>
+                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || []).slice(0, 2)" :key="'pr-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+            </div>
+            <div class="personal-report-col">
+              <strong>보유 기기 대비 요약</strong>
+              <p>{{ personalizedReport.owned_device_comparison }}</p>
+            </div>
+          </div>
+          <details
+            v-if="(personalizedReport.profile_reasons?.length || 0) > 2 || personalizedReport.tradeoffs?.length"
+            class="personal-report-more"
+          >
+            <summary>아쉬운 점 · 추가 근거 보기</summary>
+            <div class="personal-report-more-body">
+              <ul v-if="(personalizedReport.profile_reasons?.length || 0) > 2">
+                <li v-for="(reason, rIdx) in personalizedReport.profile_reasons.slice(2)" :key="'pr-more-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+              <ul v-if="personalizedReport.tradeoffs?.length">
+                <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                  {{ tr }}
+                </li>
+              </ul>
+            </div>
+          </details>
+        </template>
+      </section>
     </template>
     <p v-else-if="!loading && models.length" role="status">서로 다른 옵션 2개를 선택하면 사양을 비교할 수 있어요.</p>
 
@@ -556,6 +600,57 @@ function isPersonalWinnerIndex(field, index) {
   const rec = personalizedInsights.value.field_recommendations[field.key] || personalizedInsights.value.field_recommendations[mapped]
   if (!rec || !Array.isArray(rec.winner_ids)) return false
   return rec.winner_ids.includes(String(item.sku.sku_id))
+}
+
+function isPreferredSlot(slot) {
+  if (!personalizedActive.value || !personalizedInsights.value?.preferred_item_id) return false
+  const skuId = selectedSku(slot)?.sku_id
+  return Boolean(skuId && String(skuId) === String(personalizedInsights.value.preferred_item_id))
+}
+
+function personalWinHighlights(slot) {
+  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return []
+  const skuId = selectedSku(slot)?.sku_id
+  if (!skuId) return []
+  const idStr = String(skuId)
+  const labels = []
+  for (const [k, rec] of Object.entries(personalizedInsights.value.field_recommendations)) {
+    if (rec && Array.isArray(rec.winner_ids) && rec.winner_ids.includes(idStr)) {
+      const label = k === 'price_krw' ? '가격' : (fieldLabels[k] || k)
+      if (!labels.includes(label)) labels.push(label)
+    }
+  }
+  return labels.slice(0, 3)
+}
+
+function coreFieldCandidateKeys(field) {
+  const keys = [field.key, normalizePersonalFieldKey(field.key)]
+  if (field.key === 'display') keys.push('screen_inches', 'refresh_hz')
+  if (field.key === 'battery') keys.push('battery_wh', 'battery_mah', 'battery_hours')
+  if (Array.isArray(field.valueKeys)) {
+    for (const vk of field.valueKeys) {
+      if (vk) keys.push(vk, normalizePersonalFieldKey(vk))
+    }
+  }
+  return [...new Set(keys)]
+}
+
+function isCoreFieldPersonalKey(field) {
+  if (!personalizedActive.value || !personalizedInsights.value) return false
+  const important = Array.isArray(personalizedInsights.value.important_fields)
+    ? personalizedInsights.value.important_fields
+    : []
+  const recs = personalizedInsights.value.field_recommendations || {}
+  return coreFieldCandidateKeys(field).some(k => important.includes(k) || Boolean(recs[k]))
+}
+
+function isCoreFieldPersonalWinner(field, index) {
+  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return false
+  const item = result.value?.items?.[index]
+  if (!item?.sku?.sku_id) return false
+  const idStr = String(item.sku.sku_id)
+  const recs = personalizedInsights.value.field_recommendations
+  return coreFieldCandidateKeys(field).some(k => Array.isArray(recs[k]?.winner_ids) && recs[k].winner_ids.includes(idStr))
 }
 
 async function loadPersonalization() {
@@ -1062,7 +1157,65 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
 }
 .sticky-change-link:hover { border-color: var(--acc, #111111); color: var(--text, #111111); }
 .device-grid { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); column-gap: 32px; }
-.device-column { min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.device-column { min-width: 0; text-align: center; overflow-wrap: anywhere; transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.device-column.is-personal-mode {
+  border-radius: 20px;
+  padding: 16px 14px 18px;
+  border: 1.5px solid var(--line2, #d4d4d8);
+  background: var(--card, transparent);
+}
+.device-column.is-personal-preferred {
+  border: 2px solid #10b981;
+  background: rgba(16, 185, 129, 0.08);
+  box-shadow: 0 10px 26px -14px rgba(16, 185, 129, 0.45);
+}
+.hero-personal-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.hero-personal-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 750;
+}
+.hero-personal-alt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--fill2, #f1f5f9);
+  color: var(--text2, #475569);
+  border: 1px solid var(--line2, #cbd5e1);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.hero-personal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+.hero-personal-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--fill2, #f1f5f9);
+  color: var(--text2, #475569);
+}
+.hero-personal-chip.is-preferred {
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--sem-ok-ink, #047857);
+}
 .col-utility { min-height: 36px; font-size: .82rem; color: var(--text2, #65656b); }
 .col-utility button { text-decoration: underline; }
 .pedestal { height: 240px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
@@ -1108,6 +1261,33 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   align-items: center;
   text-align: center;
   padding: 4px 12px;
+  border-radius: 14px;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.visual-spec-block.is-personal-key-row {
+  padding: 16px 14px;
+  border: 1px solid var(--line2, #e5e5e7);
+  background: var(--card, transparent);
+}
+
+.visual-spec-block.is-personal-win-box {
+  padding: 16px 14px;
+  background: rgba(16, 185, 129, 0.13);
+  border: 1.5px solid rgba(16, 185, 129, 0.52);
+  border-left: 4px solid #10b981;
+}
+
+.visual-personal-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 750;
+  margin-bottom: 8px;
 }
 
 .spec-icon-holder {
@@ -1241,17 +1421,19 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   background: transparent;
 }
 .verdict-personal-key {
-  color: var(--acc2, #1d4ed8);
-  background: rgba(37, 99, 235, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: var(--sem-ok-ink, #047857);
+  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.15));
+  border: 1px solid rgba(16, 185, 129, 0.45);
 }
 .personal-higher {
   font-weight: 700;
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(16, 185, 129, 0.14);
+  box-shadow: inset 4px 0 0 #10b981, inset 0 0 0 1px rgba(16, 185, 129, 0.36);
 }
 .cell-personal-tag {
-  color: var(--acc2, #1d4ed8);
-  background: rgba(37, 99, 235, 0.16);
+  color: #ffffff;
+  background: #059669;
+  border-color: #059669;
 }
 .personal-compare-pill {
   display: inline-flex;
@@ -1269,8 +1451,8 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   transition: all 0.15s ease;
 }
 .personal-compare-pill.active {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: #059669;
+  border-color: #059669;
   color: #ffffff;
 }
 .personal-summary-banner {
@@ -1281,8 +1463,8 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   gap: 10px 14px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: rgba(37, 99, 235, 0.06);
-  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: rgba(16, 185, 129, 0.09);
+  border: 1px solid rgba(16, 185, 129, 0.34);
   font-size: 13px;
 }
 .personal-summary-left {
@@ -1294,7 +1476,7 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
 .personal-summary-badge {
   padding: 2px 9px;
   border-radius: 9999px;
-  background: #1d4ed8;
+  background: #059669;
   color: #ffffff;
   font-size: 11.5px;
   font-weight: 700;
@@ -1303,7 +1485,7 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   padding: 2px 9px;
   border-radius: 9999px;
   background: var(--card, #ffffff);
-  border: 1px solid var(--line2, #d4d4d8);
+  border: 1px solid rgba(16, 185, 129, 0.32);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1317,20 +1499,21 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   border: none;
   font-size: 12px;
   font-weight: 650;
-  color: var(--acc2, #1d4ed8);
+  color: var(--sem-ok-ink, #047857);
   text-decoration: underline;
   cursor: pointer;
 }
 .personal-login-link {
   font-weight: 700;
-  color: var(--acc2, #1d4ed8);
+  color: var(--sem-ok-ink, #047857);
   text-decoration: underline;
 }
 .personal-report-card {
-  margin-top: 20px;
-  padding: 22px 24px;
-  border-radius: 16px;
-  border: 1px solid rgba(37, 99, 235, 0.25);
+  margin-top: 18px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(16, 185, 129, 0.42);
+  border-left: 4px solid #10b981;
   background: var(--card, #ffffff);
 }
 .personal-report-eyebrow {
@@ -1338,41 +1521,56 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.06em;
-  color: var(--acc2, #1d4ed8);
-  margin-bottom: 4px;
+  color: var(--sem-ok-ink, #047857);
+  margin-bottom: 3px;
 }
 .personal-report-head h3 {
-  margin: 0 0 14px;
-  font-size: 18px;
+  margin: 0 0 10px;
+  font-size: 16px;
   font-weight: 750;
+  line-height: 1.4;
 }
 .personal-report-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 @media (max-width: 720px) {
   .personal-report-grid { grid-template-columns: 1fr; }
 }
 .personal-report-col strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .personal-report-col ul {
   margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  line-height: 1.6;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 .personal-report-col p {
-  margin: 0 0 10px;
-  font-size: 13px;
-  line-height: 1.6;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
-.tradeoff-title {
+.personal-report-more {
   margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #e5e5e7);
+  font-size: 12.5px;
+}
+.personal-report-more summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--sem-ok-ink, #047857);
+}
+.personal-report-more-body ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  line-height: 1.55;
+  color: var(--text2, #52525b);
 }
 .cell-val-wrap {
   display: inline-flex;
@@ -1387,8 +1585,9 @@ a { color: inherit; text-decoration: underline; font-size: .83rem; }
   border-radius: 9999px;
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--sem-ok-ink, #0f766e);
-  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
+  color: var(--text2, #475569);
+  background: var(--fill2, rgba(100, 116, 139, 0.14));
+  border: 1px solid var(--line2, rgba(100, 116, 139, 0.25));
 }
 .perf-method-meta {
   display: block;

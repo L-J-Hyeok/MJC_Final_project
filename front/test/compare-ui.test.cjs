@@ -723,8 +723,8 @@ test('comparison detailed table rowheaders and group headings use dual-theme tok
   assert.ok(overrideIdx > legacyIdx && overrideIdx !== -1, 'global.css must override legacy #f7f8fa tbody th background with theme token')
   assert.ok(catalogVue.includes('th[scope="row"] { min-width: 106px; background: var(--card-inner, #fafafa); color: var(--text, #111111); }'))
   assert.ok(catalogVue.includes('.group-heading, .group-heading th { background: var(--fill2, #f5f5f7); color: var(--text, #111111); }'))
-  assert.ok(catalogVue.includes('.verdict-personal-key {\n  color: var(--acc2, #1d4ed8);'))
-  assert.ok(specVue.includes('.verdict-personal-key {\n  color: var(--acc2, #1d4ed8);'))
+  assert.ok(catalogVue.includes('.verdict-personal-key {\n  color: var(--sem-ok-ink, #047857);'))
+  assert.ok(specVue.includes('.verdict-personal-key {\n  color: var(--sem-ok-ink, #047857);'))
   assert.ok(homeThemeCss.includes("[data-home-theme='dark'] .comparison-table th[scope=\"row\"]"))
 })
 
@@ -754,17 +754,23 @@ test('SpecComparison renders personalized badges only when personalizedActive is
   })
   assert.ok(!htmlOff.includes('내 성향 핵심'))
   assert.ok(!htmlOff.includes('맞춤 추천'))
+  assert.ok(!htmlOff.includes('내 성향 1순위 추천'))
+  assert.ok(!htmlOff.includes('is-personal-win-box'))
 
   const htmlOn = await renderTable({
     products: [mockSamsungPhone, mockApplePhone],
     count: 2,
     category: 'smartphone',
-    defaultExpanded: true,
+    defaultExpanded: false,
     personalizedActive: true,
     personalizedInsights: insights
   })
   assert.ok(htmlOn.includes('내 성향 핵심'))
   assert.ok(htmlOn.includes('맞춤 추천'))
+  assert.ok(htmlOn.includes('내 성향 1순위 추천'))
+  assert.ok(htmlOn.includes('is-personal-preferred'))
+  assert.ok(htmlOn.includes('is-personal-win-box'))
+  assert.ok(htmlOn.includes('detailed-panel is-open'))
   assert.ok(htmlOn.includes('verdict-personal-key'))
   assert.ok(htmlOn.includes('cell-personal-tag'))
 })

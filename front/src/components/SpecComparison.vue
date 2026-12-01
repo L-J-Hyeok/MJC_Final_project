@@ -2,7 +2,17 @@
   <div class="apple-compare-root">
     <!-- Apple-Style Independent Vertical Product Columns (Hero Header Row) -->
     <div class="apple-columns-grid hero-row" :class="`cols-${slots.length}`">
-      <div v-for="(product, i) in slots" :key="'hero-' + i" class="apple-hero-col">
+      <div
+        v-for="(product, i) in slots"
+        :key="'hero-' + i"
+        :class="[
+          'apple-hero-col',
+          {
+            'is-personal-mode': personalizedActive && Boolean(product),
+            'is-personal-preferred': isPreferredProduct(product)
+          }
+        ]"
+      >
         <div class="col-utility-row">
           <span v-if="product" class="brand-caption">
             {{ product.brand_name || (product.brand === 'samsung' ? '삼성전자' : product.brand === 'apple' ? 'Apple' : product.brand) }}
@@ -18,6 +28,20 @@
           >
             제거
           </button>
+        </div>
+
+        <div v-if="personalizedActive && product && (isPreferredProduct(product) || personalWinHighlights(product).length)" class="hero-personal-strip">
+          <span v-if="isPreferredProduct(product)" class="hero-personal-rank-badge">★ 내 성향 1순위 추천</span>
+          <span v-else class="hero-personal-alt-badge">성향 항목 우세</span>
+          <div v-if="personalWinHighlights(product).length" class="hero-personal-chips">
+            <span
+              v-for="label in personalWinHighlights(product)"
+              :key="`win-${i}-${label}`"
+              :class="['hero-personal-chip', { 'is-preferred': isPreferredProduct(product) }]"
+            >
+              {{ label }} 우세
+            </span>
+          </div>
         </div>
 
         <Transition name="fade-slide" mode="out-in">
@@ -255,9 +279,16 @@
           <div
             v-for="(product, i) in slots"
             :key="`${specItem.key}-col-${i}`"
-            class="visual-spec-block"
+            :class="[
+              'visual-spec-block',
+              {
+                'is-personal-win-box': isVisualSpecPersonalWinner(specItem, product),
+                'is-personal-key-row': personalizedActive && Boolean(product) && isVisualSpecPersonalKey(specItem) && !isVisualSpecPersonalWinner(specItem, product)
+              }
+            ]"
           >
             <template v-if="product">
+              <span v-if="isVisualSpecPersonalWinner(specItem, product)" class="visual-personal-tag">맞춤 추천</span>
               <div class="spec-icon-holder" aria-hidden="true">
                 <v-icon :icon="specItem.icon" size="26" />
               </div>
@@ -420,7 +451,10 @@ const props = defineProps({
 
 const emit = defineEmits(['select', 'remove', 'change', 'select-variant'])
 
-const detailsExpanded = ref(props.defaultExpanded)
+const detailsExpanded = ref(props.defaultExpanded || props.personalizedActive)
+watch(() => props.personalizedActive, (active) => {
+  if (active) detailsExpanded.value = true
+})
 const failedImages = reactive({})
 const loadedImages = reactive({})
 
@@ -1354,6 +1388,69 @@ function isPersonalWinnerSlot(f, product) {
   return Boolean(pid && rec.winner_ids.includes(pid))
 }
 
+const VISUAL_SPEC_FIELD_KEYS = {
+  display: ['screen_inches', 'refresh_hz'],
+  processor: ['chipset'],
+  camera: ['camera_main_mp', 'camera'],
+  memory: ['ram_gb'],
+  storage: ['storage_gb'],
+  battery: ['battery_mah'],
+  network: ['supports_5g', 'wifi', 'bluetooth'],
+  weight: ['weight_g']
+}
+
+const PERSONAL_FIELD_SHORT_LABELS = {
+  ram_gb: 'RAM',
+  storage_gb: '저장 용량',
+  battery_mah: '배터리',
+  weight_g: '무게',
+  screen_inches: '화면 크기',
+  refresh_hz: '주사율',
+  price_krw: '가격',
+  camera_main_mp: '카메라',
+  chipset: '성능'
+}
+
+function isPreferredProduct(product) {
+  if (!props.personalizedActive || !product || !props.personalizedInsights?.preferred_item_id) return false
+  const pid = String(product.variant_id || product.id || '')
+  return Boolean(pid && pid === String(props.personalizedInsights.preferred_item_id))
+}
+
+function personalWinHighlights(product) {
+  if (!props.personalizedActive || !product || !props.personalizedInsights?.field_recommendations) return []
+  const pid = String(product.variant_id || product.id || '')
+  if (!pid) return []
+  const recs = props.personalizedInsights.field_recommendations
+  const labels = []
+  for (const [k, rec] of Object.entries(recs)) {
+    if (rec && Array.isArray(rec.winner_ids) && rec.winner_ids.includes(pid)) {
+      const label = PERSONAL_FIELD_SHORT_LABELS[k] || k
+      if (!labels.includes(label)) labels.push(label)
+    }
+  }
+  return labels.slice(0, 3)
+}
+
+function isVisualSpecPersonalKey(specItem) {
+  if (!props.personalizedActive || !props.personalizedInsights) return false
+  const keys = VISUAL_SPEC_FIELD_KEYS[specItem.key] || [specItem.key]
+  const important = Array.isArray(props.personalizedInsights.important_fields)
+    ? props.personalizedInsights.important_fields
+    : []
+  const recs = props.personalizedInsights.field_recommendations || {}
+  return keys.some(k => important.includes(k) || Boolean(recs[k]))
+}
+
+function isVisualSpecPersonalWinner(specItem, product) {
+  if (!props.personalizedActive || !product || !props.personalizedInsights?.field_recommendations) return false
+  const pid = String(product.variant_id || product.id || '')
+  if (!pid) return false
+  const keys = VISUAL_SPEC_FIELD_KEYS[specItem.key] || [specItem.key]
+  const recs = props.personalizedInsights.field_recommendations
+  return keys.some(k => Array.isArray(recs[k]?.winner_ids) && recs[k].winner_ids.includes(pid))
+}
+
 const visibleCategories = computed(() => {
   const cats = currentCategories.value
   if (!props.showDiffOnly) return cats
@@ -1456,6 +1553,75 @@ const visibleCategories = computed(() => {
   flex-direction: column;
   align-items: center;
   text-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.apple-hero-col.is-personal-mode {
+  border-radius: 20px;
+  padding: 16px 14px 18px;
+  border: 1.5px solid var(--line2, #d4d4d8);
+  background: var(--card, transparent);
+}
+
+.apple-hero-col.is-personal-preferred {
+  border: 2px solid #10b981;
+  background: rgba(16, 185, 129, 0.08);
+  box-shadow: 0 10px 26px -14px rgba(16, 185, 129, 0.45);
+}
+
+.hero-personal-strip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.hero-personal-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.hero-personal-alt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--fill2, #f1f5f9);
+  color: var(--text2, #475569);
+  border: 1px solid var(--line2, #cbd5e1);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.hero-personal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.hero-personal-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--fill2, #f1f5f9);
+  color: var(--text2, #475569);
+}
+
+.hero-personal-chip.is-preferred {
+  background: rgba(16, 185, 129, 0.16);
+  color: var(--sem-ok-ink, #047857);
 }
 
 .col-utility-row {
@@ -1840,6 +2006,33 @@ const visibleCategories = computed(() => {
   align-items: center;
   text-align: center;
   padding: 4px 12px;
+  border-radius: 14px;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.visual-spec-block.is-personal-key-row {
+  padding: 16px 14px;
+  border: 1px solid var(--line2, #e5e5e7);
+  background: var(--card, transparent);
+}
+
+.visual-spec-block.is-personal-win-box {
+  padding: 16px 14px;
+  background: rgba(16, 185, 129, 0.13);
+  border: 1.5px solid rgba(16, 185, 129, 0.52);
+  border-left: 4px solid #10b981;
+}
+
+.visual-personal-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: #059669;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 750;
+  margin-bottom: 8px;
 }
 
 .spec-icon-holder {
@@ -2121,9 +2314,9 @@ const visibleCategories = computed(() => {
 }
 
 .verdict-personal-key {
-  color: var(--acc2, #1d4ed8);
-  background: rgba(37, 99, 235, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.32);
+  color: var(--sem-ok-ink, #047857);
+  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.15));
+  border: 1px solid rgba(16, 185, 129, 0.45);
 }
 
 .spec-cell-lead {
@@ -2133,7 +2326,8 @@ const visibleCategories = computed(() => {
 
 .spec-cell-personal-lead {
   font-weight: 700;
-  background: rgba(37, 99, 235, 0.08);
+  background: rgba(16, 185, 129, 0.14);
+  box-shadow: inset 4px 0 0 #10b981, inset 0 0 0 1px rgba(16, 185, 129, 0.36);
 }
 
 .cell-lead-tag {
@@ -2144,13 +2338,15 @@ const visibleCategories = computed(() => {
   border-radius: 9999px;
   font-size: 10px;
   font-weight: 700;
-  color: var(--sem-ok-ink, #0f766e);
-  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
+  color: var(--text2, #475569);
+  background: var(--fill2, rgba(100, 116, 139, 0.14));
+  border: 1px solid var(--line2, rgba(100, 116, 139, 0.25));
 }
 
 .cell-personal-tag {
-  color: var(--acc2, #1d4ed8);
-  background: rgba(37, 99, 235, 0.16);
+  color: #ffffff;
+  background: #059669;
+  border-color: #059669;
 }
 
 @media (max-width: 800px) {

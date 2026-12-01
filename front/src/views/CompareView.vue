@@ -156,44 +156,6 @@
           </div>
           <button type="button" class="personal-off-btn" @click="personalizedActive = false">객관 비교로 돌아가기</button>
         </div>
-
-        <!-- Personalized Comparison Report Card (placed immediately below banner when ON) -->
-        <section
-          v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
-          class="personal-report-card"
-          role="region"
-          aria-label="내 성향·보유 기기 맞춤 비교 리포트"
-        >
-          <div class="personal-report-head">
-            <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
-            <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
-            <h3 v-else>내 성향·보유 기기 맞춤 리포트를 분석하는 중이에요...</h3>
-          </div>
-          <template v-if="personalizedReport">
-            <div class="personal-report-grid">
-              <div class="personal-report-col">
-                <strong>성향 기준 추천 근거</strong>
-                <ul>
-                  <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || [])" :key="'pr-' + rIdx">
-                    {{ reason }}
-                  </li>
-                </ul>
-              </div>
-              <div class="personal-report-col">
-                <strong>보유 기기 대비 체감 차이</strong>
-                <p>{{ personalizedReport.owned_device_comparison }}</p>
-                <template v-if="personalizedReport.tradeoffs?.length">
-                  <strong class="tradeoff-title">고려할 아쉬운 점 (Trade-off)</strong>
-                  <ul>
-                    <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
-                      {{ tr }}
-                    </li>
-                  </ul>
-                </template>
-              </div>
-            </div>
-          </template>
-        </section>
       </div>
 
       <!-- Skeleton Loading Indicator (Zero Layout Shift) -->
@@ -226,6 +188,54 @@
         @remove="removeSlot"
         @select-variant="onSelectVariant"
       />
+
+      <!-- Compact Personalized Comparison Report Card (Restored below comparison table) -->
+      <section
+        v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
+        class="personal-report-card personal-report-compact"
+        role="region"
+        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+      >
+        <div class="personal-report-head">
+          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+          <h3 v-else>내 성향·보유 기기 맞춤 요약을 분석하는 중이에요...</h3>
+        </div>
+        <template v-if="personalizedReport">
+          <div class="personal-report-grid">
+            <div class="personal-report-col">
+              <strong>핵심 근거</strong>
+              <ul>
+                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || []).slice(0, 2)" :key="'pr-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+            </div>
+            <div class="personal-report-col">
+              <strong>보유 기기 대비 요약</strong>
+              <p>{{ personalizedReport.owned_device_comparison }}</p>
+            </div>
+          </div>
+          <details
+            v-if="(personalizedReport.profile_reasons?.length || 0) > 2 || personalizedReport.tradeoffs?.length"
+            class="personal-report-more"
+          >
+            <summary>아쉬운 점 · 추가 근거 보기</summary>
+            <div class="personal-report-more-body">
+              <ul v-if="(personalizedReport.profile_reasons?.length || 0) > 2">
+                <li v-for="(reason, rIdx) in personalizedReport.profile_reasons.slice(2)" :key="'pr-more-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+              <ul v-if="personalizedReport.tradeoffs?.length">
+                <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                  {{ tr }}
+                </li>
+              </ul>
+            </div>
+          </details>
+        </template>
+      </section>
 
       <!-- Comparison Footnotes & Policy Notices -->
       <div class="compare-notes">
@@ -1273,8 +1283,8 @@ onBeforeUnmount(() => {
   transition: all 0.15s ease;
 }
 .personal-compare-pill.active {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: #059669;
+  border-color: #059669;
   color: #ffffff;
 }
 .personal-summary-banner {
@@ -1285,8 +1295,8 @@ onBeforeUnmount(() => {
   gap: 10px 14px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: rgba(37, 99, 235, 0.06);
-  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: rgba(16, 185, 129, 0.09);
+  border: 1px solid rgba(16, 185, 129, 0.34);
   font-size: 13px;
 }
 .personal-summary-left {
@@ -1298,7 +1308,7 @@ onBeforeUnmount(() => {
 .personal-summary-badge {
   padding: 2px 9px;
   border-radius: 9999px;
-  background: #1d4ed8;
+  background: #059669;
   color: #ffffff;
   font-size: 11.5px;
   font-weight: 700;
@@ -1307,7 +1317,7 @@ onBeforeUnmount(() => {
   padding: 2px 9px;
   border-radius: 9999px;
   background: var(--card, #ffffff);
-  border: 1px solid var(--line2, #d4d4d8);
+  border: 1px solid rgba(16, 185, 129, 0.32);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1321,21 +1331,22 @@ onBeforeUnmount(() => {
   border: none;
   font-size: 12px;
   font-weight: 650;
-  color: var(--acc2, #1d4ed8);
+  color: var(--sem-ok-ink, #047857);
   text-decoration: underline;
   cursor: pointer;
 }
 .personal-login-link {
   font-weight: 700;
-  color: var(--acc2, #1d4ed8);
+  color: var(--sem-ok-ink, #047857);
   text-decoration: underline;
 }
 .personal-report-card {
-  margin-top: 22px;
-  margin-bottom: 18px;
-  padding: 22px 24px;
-  border-radius: 16px;
-  border: 1px solid rgba(37, 99, 235, 0.25);
+  margin-top: 18px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(16, 185, 129, 0.42);
+  border-left: 4px solid #10b981;
   background: var(--card, #ffffff);
 }
 .personal-report-eyebrow {
@@ -1343,41 +1354,56 @@ onBeforeUnmount(() => {
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.06em;
-  color: var(--acc2, #1d4ed8);
-  margin-bottom: 4px;
+  color: var(--sem-ok-ink, #047857);
+  margin-bottom: 3px;
 }
 .personal-report-head h3 {
-  margin: 0 0 14px;
-  font-size: 18px;
+  margin: 0 0 10px;
+  font-size: 16px;
   font-weight: 750;
+  line-height: 1.4;
 }
 .personal-report-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 @media (max-width: 720px) {
   .personal-report-grid { grid-template-columns: 1fr; }
 }
 .personal-report-col strong {
   display: block;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .personal-report-col ul {
   margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  line-height: 1.6;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 .personal-report-col p {
-  margin: 0 0 10px;
-  font-size: 13px;
-  line-height: 1.6;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
-.tradeoff-title {
+.personal-report-more {
   margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #e5e5e7);
+  font-size: 12.5px;
+}
+.personal-report-more summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--sem-ok-ink, #047857);
+}
+.personal-report-more-body ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  line-height: 1.55;
+  color: var(--text2, #52525b);
 }
 .compare-handoff-strip {
   display: flex;

@@ -1,12 +1,11 @@
 name: Refresh Danawa Prices
 
 on:
-  # Scheduled daily at 09:17 Asia/Seoul (00:17 UTC).
+  # [DISABLED] 다나와 보안·약관 이슈 대응으로 매일 자동 스케줄 비활성화 (기존 Supabase DB 수집 가격 유지)
   # Auto-refresh is OFF by default and controlled exclusively by the single
   # GitHub Repository Variable `PRICE_AUTO_REFRESH_ENABLED` (default/unset = false).
-  # Flipping `PRICE_AUTO_REFRESH_ENABLED` to `true` enables scheduled runs with no YAML changes.
-  schedule:
-    - cron: '17 0 * * *'
+  # schedule:
+  #   - cron: '17 0 * * *'
   workflow_dispatch:
     inputs:
       mode:
