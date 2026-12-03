@@ -40,8 +40,8 @@ flowchart LR
 | `app.js` | 환경변수 로드, 보안 헤더, `ops-metrics` 요청 계측, 13개 라우터 마운트, 표준 에러 코드 매핑(`Cache-Control: no-store`) |
 | `config/loadEnv.js` | `backend/.env` 파싱 및 미설정 환경변수 주입 (비밀값 로그 출력 금지) |
 | `config/database.js` | PostgreSQL 연결 설정 + `backend/certs/prod-ca-2021.crt` 지문/유효기간 검증 (`DB_SSL=false`는 `NODE_ENV=test` 루프백 전용) |
-| `auth/config.js`, `password.js`, `store.js`, `middleware.js`, `limiter.js`, `admin.js` | `scrypt(N=131072)` 해시, SHA-256 `sid_hash` DB 세션, CSRF/Origin 검증, LRU 레이트 리밋, `ADMIN_USER_IDS` 관리자 판별 |
-| `http/async-handler.js`, `request-abort.js` | 비동기 예외 전달 및 클라이언트 연결 해제 시 `AbortSignal` 전파 |
+| `auth/config.js`, `password.js`, `store.js`, `middleware.js`, `require-user.js`, `limiter.js`, `admin.js` | `scrypt(N=131072)` 해시, SHA-256 `sid_hash` DB 세션, CSRF/Origin 검증, 공통 로그인 사용자 검증(`requireUser`), LRU 레이트 리밋, `ADMIN_USER_IDS` 관리자 판별 |
+| `http/async-handler.js`, `error-handler.js`, `request-abort.js` | 비동기 예외 전달, 표준 API 에러 코드/메시지 일원화, 클라이언트 연결 해제 시 `AbortSignal` 전파 |
 
 ### 2-2. 13개 API 라우터 (`backend/routes/`)
 
@@ -64,7 +64,7 @@ flowchart LR
 ### 2-3. 핵심 서비스 계층 (`backend/services/`)
 
 - **6대 기기 추천 · 비교 · 업그레이드**:
-  - `scoring-utils.js`, `recommendation-ranker.js`, `catalog-recommendation-engine.js`, `catalog-explainer.js`, `budget-alternatives.js`, `recommendation-conversation.js`
+  - `scoring-utils.js`, `recommendation-ranker.js`, `catalog-recommendation-engine.js`, `catalog-explainer.js`, `budget-alternatives.js`, `profile-preference-alternatives.js` (자연어 1순위 우선 적용 + 성향 불일치 시 접이식 대안 제안), `recommendation-conversation.js`
   - `upgrade-advisor.js`, `catalog-upgrade-advisor.js` (`KEEP` / `REPLACE` / `DEFER` / `CLARIFY` 판정)
   - `catalog-comparison.js`, `compare-personalization.js`, `smartphone-catalog.js`, `smartphone-price-preview.js`, `catalog-price-availability.js`, `price-history.js`, `product-publication.js`, `smartphone-sales-channel.js`
 - **검증 성능 · 게임 요구사양**:
@@ -74,7 +74,7 @@ flowchart LR
   - `compatibility.js` (12대 물리·전력 호환성 규칙 및 스왑 진단)
   - `engine.js` (7차원 동적 가중치 + 2-Stage Beam Search 8부품 조합 + 예산/게임 적합도 평가)
 - **AI · 자연어 · 운영 관측**:
-  - `ai-adapter.js`, `ai-response-cache.js` (SHA-256 정규화 LRU/TTL + Singleflight), `recommendation-validator.js`, `nl-normalizer.js`, `nl-parser.js`, `ops-metrics.js`
+  - `ai-adapter.js`, `ai-prompts.js`, `ai-response-cache.js` (SHA-256 정규화 LRU/TTL + Singleflight), `recommendation-validator.js`, `nl-normalizer.js`, `nl-parser.js`, `ops-metrics.js`
 - **콘텐츠 · 커뮤니티 · 관리자 · 가격 동기화**:
   - `editorial-postgres.js`, `editorial-store.js`, `editorial-policy.js`, `community-details.js`, `comment-aliases.js`, `community-photos.js`, `community-photo-image.js`, `community-photo-storage.js`, `news-metadata.js`, `news-photos.js`, `review-media.js`, `product-image-resolver.js`
   - `admin-dashboard.js`, `admin-storage-postgres.js`, `smartphone-candidate-*.js`

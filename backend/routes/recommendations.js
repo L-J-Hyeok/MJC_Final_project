@@ -1614,6 +1614,7 @@ function formatHistoricalRecommendation(row) {
     validity_note: '추천 당시 조건의 기록입니다. 현재 구매 전 가격·조건을 다시 확인하세요.',
     items,
     ...(Array.isArray(resultJson.budget_alternatives) ? { budget_alternatives: resultJson.budget_alternatives } : {}),
+    ...(resultJson.profile_preference_alternatives ? { profile_preference_alternatives: resultJson.profile_preference_alternatives } : {}),
     questions: Array.isArray(resultJson.questions) ? resultJson.questions : [],
     keep_reasons: Array.isArray(resultJson.keep_reasons) ? resultJson.keep_reasons : [],
     keep_cautions: Array.isArray(resultJson.keep_cautions) ? resultJson.keep_cautions : [],

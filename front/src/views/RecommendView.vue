@@ -591,7 +591,12 @@ const recognizedConditionChips = computed(() => {
     })
   }
 
-  if (Array.isArray(h.allowed_brands) && h.allowed_brands.length) {
+  const isDefaultAllSmartphoneBrands =
+    (body.category || activeCategory.value) === 'smartphone' &&
+    Array.isArray(h.allowed_brands) &&
+    h.allowed_brands.length >= 2
+
+  if (!isDefaultAllSmartphoneBrands && Array.isArray(h.allowed_brands) && h.allowed_brands.length) {
     for (const b of h.allowed_brands) {
       chips.push({
         id: `allowed_brand:${b}`,
@@ -876,7 +881,7 @@ const recognizedConditionChips = computed(() => {
 
   if (Array.isArray(s.preferred_brands) && s.preferred_brands.length) {
     for (const b of s.preferred_brands) {
-      if (Array.isArray(h.allowed_brands) && h.allowed_brands.includes(b)) continue
+      if (!isDefaultAllSmartphoneBrands && Array.isArray(h.allowed_brands) && h.allowed_brands.includes(b)) continue
       chips.push({
         id: `preferred_brand:${b}`,
         field: 'preferred_brands',

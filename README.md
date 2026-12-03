@@ -36,7 +36,7 @@
 
 ```mermaid
 flowchart LR
-    User["일반 사용자 / 관리자\n(웹 브라우저)"] --> FE["프론트엔드\nVue 3 · Vuetify 3 · Three.js\n(:8080)"]
+    User["일반 사용자 / 관리자\n(웹 브라우저)"] --> FE["프론트엔드\nVue 3 · Vuetify 3 · Canvas 2D\n(:8080)"]
     FE -- "/api 프록시 (CSRF · 세션 쿠키)" --> BE["백엔드 REST API\nNode.js 22 · Express 4 · Sequelize 6\n(:3000)"]
     BE --> AI["Google Gemini AI\n자연어 해석 · 추천 리포트\n(서버 검증기 연동)"]
     BE -- "TLS CA 검증 연결" --> DB[("Supabase PostgreSQL 17\n36개 테이블 · RLS 적용")]
@@ -44,7 +44,7 @@ flowchart LR
 
 | 영역 | 사용 기술 | 주요 특징 |
 |---|---|---|
-| **프론트엔드** | Vue 3, Vuetify 3, Vue Router 4, Vuex 4, Three.js | Spotlight White / Blue Dark 듀얼 테마, 반응형 UI, 3D 히어로, 비교함 트레이 |
+| **프론트엔드** | Vue 3, Vuetify 3, Vue Router 4, Vuex 4 | Spotlight White / Blue Dark 듀얼 테마, 반응형 UI, Canvas 2D 인터랙티브 히어로, 비교함 트레이 |
 | **백엔드** | Node.js 22, Express 4, Sequelize 6, `pg`, Gemini API | 13개 도메인 라우터, 결정적 추천·12대 PC 호환성 엔진, AI 변조 차단 검증, `scrypt` + DB 세션 + CSRF |
 | **데이터베이스** | Supabase PostgreSQL 17 (`public` 36개 테이블) | 전 테이블 RLS 적용, 공개·검증 게이트, `protocol_key` 기반 실측 성능 격리, 가격 이력 보존 |
 

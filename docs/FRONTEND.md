@@ -1,7 +1,7 @@
 # 기기로움 프론트엔드 가이드 (`docs/FRONTEND.md`)
 
 > **프로젝트**: 기기로움(Gigirowoom) — 6대 IT 기기 통합 탐색·비교·AI 추천 & 조립 PC(`PC-FIT`) 웹 플랫폼  
-> **기준 코드**: `front/` (Vue 3 + Vuetify 3 + Vue Router 4 + Vuex 4 + Three.js)  
+> **기준 코드**: `front/` (Vue 3 + Vuetify 3 + Vue Router 4 + Vuex 4)  
 > **관련 문서**: [프로젝트 소개 (`README.md`)](../README.md) · [백엔드 가이드 (`docs/BACKEND.md`)](BACKEND.md) · [데이터베이스 가이드 (`docs/DATABASE.md`)](DATABASE.md)
 
 ---
@@ -13,8 +13,8 @@
 | **코어 프레임워크** | Vue `3.2.13` (Composition API `<script setup>`) | SPA UI 렌더링 및 상태 반응성 |
 | **UI 컴포넌트** | Vuetify `3.0.0-beta.0`, `@mdi/font 5.9.55` | 버튼·모달·알림·레이아웃 보조 |
 | **라우팅 / 상태 관리** | Vue Router `4.0.3`, Vuex `4.0.0` | 페이지 전환, 인증 가드(`requiresAuth`), 전역 로그인 상태 |
-| **3D 비주얼** | Three.js `0.187.0` (동적 임포트) | 메인 랜딩 히어로 3D 인터랙티브 그래픽 (`AuraRibbonBg`, `HeroNeonGlobe`) |
-| **스타일링** | CSS Custom Properties (`home-theme.css`, `global.css`), Less `4` | Spotlight White / Spotlight Blue Dark 듀얼 테마 |
+| **인터랙티브 비주얼** | HTML5 Canvas 2D | 메인 랜딩 히어로 인터랙티브 그래픽 (`AuraRibbonBg`, `HeroNeonGlobe`) |
+| **스타일링** | CSS Custom Properties (`home-theme.css`, `global.css`) | Spotlight White / Spotlight Blue Dark 듀얼 테마 |
 | **빌드 / 개발 서버** | Vue CLI `5` (`webpack`), Node.js `22 LTS` 권장 | `http://127.0.0.1:8080` 개발 서버 + `/api` → `http://127.0.0.1:3000` 프록시 |
 
 ---
@@ -63,7 +63,7 @@ front/
 
 | 경로 | 뷰 파일 | 로그인 | 주요 기능 및 핵심 컴포넌트 |
 |---|---|:---:|---|
-| `/` | `HomeView.vue` | 공개 | 5-슬라이드 메인 히어로, Three.js 3D 배경(`AuraRibbonBg`, `HeroNeonGlobe`), 라이브 AI 프리뷰(`HomeLiveAiPanel`), 공지 티커(`HomeNoticeTicker`), 제품 드리프트 월(`HomeDriftWall`) |
+| `/` | `HomeView.vue` | 공개 | 5-슬라이드 메인 히어로, Canvas 2D 인터랙티브 배경(`AuraRibbonBg`, `HeroNeonGlobe`), 라이브 AI 프리뷰(`HomeLiveAiPanel`), 공지 티커(`HomeNoticeTicker`), 제품 드리프트 월(`HomeDriftWall`) |
 | `/products` | `CatalogView.vue` | 공개 | 6대 기기(스마트폰·태블릿·노트북·스마트워치·무선이어폰·스피커) 통합 탐색, 한/영·초성 검색(`catalogSearch.js`), 브랜드/예산 필터, 찜(`BookmarkIcon`), 최근 본 기기(`RecentDevices`), 하단 비교함(`CompareTray`) |
 | `/products/:category/:modelId` | `DeviceDetailView.vue` | 공개 | 단일 기기 상세(`?variant=` / `?sku=` URL 동기화), 연관 옵션 구성 카드(`DeviceConfigurationCards`) 또는 독립 칩(`DeviceOptions`), 수집 참고가·가격 추이 차트(`PriceTrendChart`), 쇼핑몰 조회(`MallLookupBar`), 리뷰 미디어(`ReviewMediaShelf`), 관련 IT 뉴스(`DeviceRelatedNews`), 전체 스펙표 |
 | `/compare` | `CompareView.vue` | 공개 | 6대 기기 2~3개 나란히 비교 (`SpecComparison.vue` / `CatalogComparison.vue`), Sticky 비교 바, 핵심 4~6지표 + 상세 사양 아코디언, 실측 성능(동일 `protocol_key`), 로그인 시 맞춤형 AI 비교 인사이트 |
