@@ -771,6 +771,21 @@ defineExpose({
   cursor: pointer;
 }
 
+.device-editor {
+  background: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb;
+  border-radius: 18px !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24) !important;
+}
+
+.device-editor[data-home-theme='dark'] {
+  background: #0e1729 !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55) !important;
+}
+
 @media (max-width: 720px) {
   .section-card { padding: 18px; }
   .spotlight { grid-template-columns: 1fr; }

@@ -109,7 +109,7 @@ async function loadUserProfileAndOwned(db, userId, category) {
     ownedRows = ownedRows.map(r => (typeof r.get === 'function' ? r.get({ plain: true }) : r));
   } else if (typeof db?.query === 'function') {
     const [rows] = await db.query(
-      'SELECT id, category, manual_brand, manual_model_name, manual_model_number, manual_storage_gb, manual_specs_json FROM owned_devices WHERE user_id = :uid ORDER BY id DESC LIMIT 10',
+      'SELECT id, category, variant_id, manual_brand, manual_model_name, manual_model_number, manual_storage_gb, manual_specs_json FROM owned_devices WHERE user_id = :uid ORDER BY id DESC LIMIT 10',
       { replacements: { uid: userId } }
     );
     ownedRows = Array.isArray(rows) ? rows : [];
@@ -119,10 +119,60 @@ async function loadUserProfileAndOwned(db, userId, category) {
     const norm = c === 'watch' ? 'smartwatch' : c;
     return norm === category;
   };
-  const owned = ownedRows.find(r => catMatches(r.category)) || null;
-  const ownedName = owned
-    ? [owned.manual_brand, owned.manual_model_name].filter(Boolean).join(' ').trim() || '보유 기기'
-    : null;
+  let owned = ownedRows.find(r => catMatches(r.category)) || null;
+  let ownedName = null;
+  if (owned) {
+    let brandLabel = owned.manual_brand || '';
+    let modelLabel = owned.manual_model_name || '';
+    const extraSpecs = (owned.manual_specs_json && typeof owned.manual_specs_json === 'object' && !Array.isArray(owned.manual_specs_json))
+      ? { ...owned.manual_specs_json }
+      : {};
+
+    if ((!modelLabel || !brandLabel) && owned.variant_id && typeof db?.query === 'function') {
+      try {
+        const [vRows] = await db.query(
+          `SELECT s.brand, s.model_name, s.battery_mah, s.weight_g, s.screen_inches, v.storage_gb, v.ram_gb
+           FROM smartphone_variants v
+           JOIN smartphones s ON s.id = v.smartphone_id
+           WHERE v.id = :vid
+           LIMIT 1`,
+          { replacements: { vid: owned.variant_id } }
+        );
+        const vr = Array.isArray(vRows) ? vRows[0] : null;
+        if (vr) {
+          brandLabel = brandLabel || vr.brand || '';
+          modelLabel = modelLabel || vr.model_name || '';
+          owned = {
+            ...owned,
+            manual_storage_gb: owned.manual_storage_gb ?? vr.storage_gb ?? null,
+            manual_specs_json: {
+              ...extraSpecs,
+              ram_gb: extraSpecs.ram_gb ?? vr.ram_gb ?? null,
+              battery_mah: extraSpecs.battery_mah ?? vr.battery_mah ?? null,
+              weight_g: extraSpecs.weight_g ?? vr.weight_g ?? null,
+              screen_inches: extraSpecs.screen_inches ?? vr.screen_inches ?? null
+            }
+          };
+        }
+      } catch (_) {}
+    } else if ((!modelLabel || !brandLabel) && extraSpecs.catalog_model_id && typeof db?.query === 'function') {
+      try {
+        const [mRows] = await db.query(
+          'SELECT brand, model_name FROM catalog_models WHERE id = :mid LIMIT 1',
+          { replacements: { mid: extraSpecs.catalog_model_id } }
+        );
+        const mr = Array.isArray(mRows) ? mRows[0] : null;
+        if (mr) {
+          brandLabel = brandLabel || mr.brand || '';
+          modelLabel = modelLabel || mr.model_name || '';
+        }
+      } catch (_) {}
+    }
+
+    ownedName = modelLabel
+      ? (brandLabel && !modelLabel.toLowerCase().includes(brandLabel.toLowerCase()) ? `${brandLabel} ${modelLabel}` : modelLabel).trim()
+      : ([brandLabel, modelLabel].filter(Boolean).join(' ').trim() || '보유 기기');
+  }
 
   return {
     profile: { common, smartphone },

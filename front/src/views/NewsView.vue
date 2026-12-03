@@ -1,5 +1,5 @@
 <template>
-  <main class="news-page">
+  <section class="news-page">
     <nav class="news-nav" aria-label="소식 메뉴">
       <router-link to="/community">기기 이야기</router-link>
       <router-link to="/news" aria-current="page">IT 뉴스</router-link>
@@ -98,7 +98,7 @@
         <small v-if="article.published_at" class="registration-date">서비스 공개일 {{ date(article.published_at) }}</small>
       </article>
     </template>
-  </main>
+  </section>
 </template>
 
 <script setup>

@@ -27,6 +27,10 @@ const {
 const PROMPT_VERSION = 'kikirowum-nl-v3';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+const DEFAULT_BAZE_BASE_URL = 'https://factchat-cloud.mindlogic.ai/v1/gateway';
+const DEFAULT_BAZE_MODEL = 'gpt-5.4-mini';
+const BAZE_CREDIT_COOLDOWN_MS = 10 * 60 * 1000;
+const BAZE_TRANSIENT_COOLDOWN_MS = 60 * 1000;
 const CALL_TIMEOUT_MS = 20000;
 const MAX_INPUT_CHARS = 24000;
 const MAX_OUTPUT_TOKENS = 2048;
@@ -681,9 +685,128 @@ function mockRecommend({ aiContext }) {
   };
 }
 
+// --- BAZE API Gateway 호출 (Primary) -> 실패/토큰 소진 시 기존 Gemini 무료 모델 자동 폴백 ---
+
+const bazeCircuit = {
+  disabledUntilMs: 0,
+  lastFailureCode: null
+};
+
+function resetBazeCooldown() {
+  bazeCircuit.disabledUntilMs = 0;
+  bazeCircuit.lastFailureCode = null;
+}
+
+function getBazeConfig(env = process.env) {
+  const apiKey = env.BAZE_API_KEY ? env.BAZE_API_KEY.trim() : '';
+  const baseUrl = (env.BAZE_BASE_URL || DEFAULT_BAZE_BASE_URL).trim().replace(/\/+$/, '');
+  const model = (env.BAZE_MODEL || DEFAULT_BAZE_MODEL).trim() || DEFAULT_BAZE_MODEL;
+  return { apiKey, baseUrl, model };
+}
+
+async function callBazeGatewayJson({
+  bazeApiKey,
+  bazeBaseUrl,
+  bazeModel,
+  systemInstruction,
+  userPayload,
+  responseSchema,
+  signal,
+  timeoutMs = CALL_TIMEOUT_MS
+}) {
+  const serializedPayload = JSON.stringify(userPayload);
+  if (serializedPayload.length > MAX_INPUT_CHARS) {
+    throw fail('INVALID_INPUT', 422);
+  }
+  const url = `${bazeBaseUrl}/chat/completions/`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+  const startedAt = Date.now();
+
+  const systemContent = responseSchema
+    ? `${systemInstruction}\n\n[JSON_OUTPUT_SCHEMA]\nReturn ONLY valid JSON matching this schema:\n${JSON.stringify(responseSchema)}`
+    : systemInstruction;
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bazeApiKey}`
+      },
+      body: JSON.stringify({
+        model: bazeModel,
+        temperature: 0.1,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        ...(responseSchema ? { response_format: { type: 'json_object' } } : {}),
+        messages: [
+          { role: 'system', content: systemContent },
+          { role: 'user', content: serializedPayload }
+        ]
+      }),
+      signal: requestSignal
+    });
+
+    if (!res.ok) {
+      let errMsg = '';
+      try {
+        const errBody = await res.json();
+        errMsg = String(errBody?.error?.message || errBody?.message || '');
+      } catch (_) {}
+      const isCreditOrAuth = [401, 402, 403, 429].includes(res.status)
+        || /credit|quota|balance|insufficient|limit|expired|unauthorized/i.test(errMsg);
+      bazeCircuit.lastFailureCode = `BAZE_HTTP_${res.status}`;
+      bazeCircuit.disabledUntilMs = Date.now() + (isCreditOrAuth ? BAZE_CREDIT_COOLDOWN_MS : BAZE_TRANSIENT_COOLDOWN_MS);
+      console.warn('[ai-adapter] BAZE gateway unavailable, falling back to Gemini free model:', {
+        model: bazeModel,
+        status: res.status,
+        cooldownMs: isCreditOrAuth ? BAZE_CREDIT_COOLDOWN_MS : BAZE_TRANSIENT_COOLDOWN_MS
+      });
+      throw fail(isCreditOrAuth ? 'BAZE_QUOTA_OR_AUTH' : 'BAZE_UNAVAILABLE', res.status);
+    }
+
+    const body = await res.json();
+    const rawContent = body?.choices?.[0]?.message?.content;
+    const rawText = Array.isArray(rawContent)
+      ? rawContent.map(p => (typeof p === 'string' ? p : p?.text || '')).join('')
+      : String(rawContent || '');
+    if (!rawText.trim()) throw fail('AI_RESPONSE_EMPTY', 502);
+    const cleaned = rawText.trim().replace(/^```(?:json)?\s*|\s*```$/gi, '');
+    const parsed = JSON.parse(cleaned);
+    const usage = body?.usage || {};
+    const promptTokens = Number(usage.prompt_tokens || 0);
+    const outputTokens = Number(usage.completion_tokens || 0);
+    opsMetrics.recordAiCall({ latencyMs: Date.now() - startedAt });
+    return {
+      output: parsed,
+      model_name: bazeModel,
+      usage: {
+        prompt_tokens: promptTokens,
+        output_tokens: outputTokens,
+        total_tokens: Number(usage.total_tokens || (promptTokens + outputTokens)),
+        estimated_cost_usd: 0
+      }
+    };
+  } catch (err) {
+    if (signal?.aborted) throw fail('AI_TIMEOUT', 504);
+    if (!err?.code?.startsWith('BAZE_')) {
+      bazeCircuit.lastFailureCode = err?.code || 'BAZE_ERROR';
+      bazeCircuit.disabledUntilMs = Date.now() + BAZE_TRANSIENT_COOLDOWN_MS;
+      console.warn('[ai-adapter] BAZE gateway error, falling back to Gemini free model:', {
+        model: bazeModel,
+        code: bazeCircuit.lastFailureCode
+      });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // --- Gemini API 호출 (네이티브 fetch + 타임아웃 + 토큰 상한 + 프롬프트 인젝션 격리) ---
 
-async function callGeminiJson({ apiKey, model, systemInstruction, userPayload, responseSchema, tools, signal, timeoutMs = CALL_TIMEOUT_MS }) {
+async function callDirectGeminiJson({ apiKey, model, systemInstruction, userPayload, responseSchema, tools, signal, timeoutMs = CALL_TIMEOUT_MS }) {
   if (!apiKey) {
     throw fail('AI_KEY_MISSING', 503);
   }
@@ -790,6 +913,28 @@ async function callGeminiJson({ apiKey, model, systemInstruction, userPayload, r
     model_name: model,
     usage: estimateUsage(model, body.usageMetadata)
   };
+}
+
+async function callGeminiJson(params) {
+  const baze = getBazeConfig(params.env || process.env);
+  const canTryBaze = Boolean(baze.apiKey) && !params.tools && bazeCircuit.disabledUntilMs <= Date.now();
+  if (canTryBaze) {
+    try {
+      return await callBazeGatewayJson({
+        bazeApiKey: baze.apiKey,
+        bazeBaseUrl: baze.baseUrl,
+        bazeModel: baze.model,
+        systemInstruction: params.systemInstruction,
+        userPayload: params.userPayload,
+        responseSchema: params.responseSchema,
+        signal: params.signal,
+        timeoutMs: params.timeoutMs
+      });
+    } catch (err) {
+      if (params.signal?.aborted || err?.code === 'INVALID_INPUT') throw err;
+    }
+  }
+  return callDirectGeminiJson(params);
 }
 
 const ANALYSIS_PROFILE_SCHEMA = {
@@ -1181,11 +1326,14 @@ module.exports = {
   PROMPT_VERSION,
   DEFAULT_GEMINI_MODEL,
   ALLOWED_GEMINI_MODELS,
+  DEFAULT_BAZE_BASE_URL,
+  DEFAULT_BAZE_MODEL,
   CALL_TIMEOUT_MS,
   getAiConfig,
   estimateUsage,
   getGeminiCircuitState,
   resetGeminiCircuitBreaker,
+  resetBazeCooldown,
   detectPromptInjection,
   sanitizeUntrustedTextForPrompt,
   getRecommendResponseSchema,

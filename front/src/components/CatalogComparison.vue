@@ -419,6 +419,29 @@
           </details>
         </template>
       </section>
+
+      <section v-if="activeReviewItem" class="compare-review-section" aria-label="비교 기기 실사용 리뷰">
+        <div v-if="(result.items || []).length > 1" class="compare-review-tabs" role="tablist" aria-label="리뷰를 볼 비교 기기 선택">
+          <button
+            v-for="(entry, idx) in result.items"
+            :key="entry.sku?.sku_id || entry.model?.model_id || idx"
+            type="button"
+            role="tab"
+            class="compare-review-tab"
+            :class="{ active: reviewItemIdx === idx }"
+            :aria-selected="reviewItemIdx === idx"
+            @click="reviewItemIdx = idx"
+          >
+            기기 {{ idx + 1 }} · {{ entry.model?.model_name }}
+          </button>
+        </div>
+        <ReviewMediaShelf
+          mode="device"
+          :category="category"
+          :brand="activeReviewItem.model?.brand || activeReviewItem.model?.brand_name || ''"
+          :model-name="activeReviewItem.model?.model_name || ''"
+        />
+      </section>
     </template>
     <p v-else-if="!loading && models.length" role="status">서로 다른 옵션 2개를 선택하면 사양을 비교할 수 있어요.</p>
 
@@ -456,6 +479,7 @@ import { skuDimensions, skuValue, chooseSku, priceStatusLabel } from '../utils/c
 import { getColorSwatchHex } from '../utils/deviceImages'
 import { memberMessage } from '../composables/useMemberApi'
 import { DANAWA_REFERENCE_LABEL, formatPriceCheckedAt, formatPriceYearMonth, getDanawaProductUrl } from '../utils/priceDisplay'
+import ReviewMediaShelf from './common/ReviewMediaShelf.vue'
 
 const BRAND_KR_MAP = {
   samsung: '삼성',
@@ -558,6 +582,14 @@ const failedImages = ref(new Set())
 const deviceIcons = { tablet: 'mdi-tablet', laptop: 'mdi-laptop', smartwatch: 'mdi-watch-variant',
   earbuds: 'mdi-headphones', speaker: 'mdi-speaker' }
 const result = ref(null)
+const reviewItemIdx = ref(0)
+const activeReviewItem = computed(() => {
+  const list = result.value?.items || []
+  return list[reviewItemIdx.value] || list[0] || null
+})
+watch(() => result.value?.items, (list) => {
+  if (!Array.isArray(list) || reviewItemIdx.value >= list.length) reviewItemIdx.value = 0
+})
 const comparisonError = ref('')
 const comparing = ref(false)
 const requests = new AbortController()
@@ -1744,5 +1776,31 @@ td a, th small { display: block; }
 }
 .catalog-model-link:hover {
   color: var(--acc, #0077ff);
+}
+.compare-review-section {
+  margin-top: 26px;
+}
+.compare-review-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.compare-review-tab {
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.compare-review-tab.active {
+  border-color: var(--acc, #0077ff);
+  background: rgba(0, 119, 255, 0.12);
+  color: var(--acc, #0077ff);
+  font-weight: 700;
 }
 </style>

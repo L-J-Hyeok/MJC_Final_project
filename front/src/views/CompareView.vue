@@ -237,6 +237,30 @@
         </template>
       </section>
 
+      <!-- 비교 기기 유튜브 · 블로그 실사용 리뷰 -->
+      <section v-if="!loading && activeReviewDevice" class="compare-review-section" aria-label="비교 기기 실사용 리뷰">
+        <div v-if="reviewDevices.length > 1" class="compare-review-tabs" role="tablist" aria-label="리뷰를 볼 비교 기기 선택">
+          <button
+            v-for="(item, idx) in reviewDevices"
+            :key="item.variant_id || item.model_name"
+            type="button"
+            role="tab"
+            class="compare-review-tab"
+            :class="{ active: reviewSlotIdx === idx }"
+            :aria-selected="reviewSlotIdx === idx"
+            @click="reviewSlotIdx = idx"
+          >
+            기기 {{ idx + 1 }} · {{ item.model_name }}
+          </button>
+        </div>
+        <ReviewMediaShelf
+          mode="device"
+          category="smartphone"
+          :brand="activeReviewDevice.brand || ''"
+          :model-name="activeReviewDevice.model_name || ''"
+        />
+      </section>
+
       <!-- Comparison Footnotes & Policy Notices -->
       <div class="compare-notes">
         <div class="compare-handoff-strip">
@@ -368,6 +392,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useStore } from 'vuex'
 import { useRoute, useRouter } from 'vue-router'
 import SpecComparison from '../components/SpecComparison.vue'
+import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
 import { useMemberApi, memberMessage } from '../composables/useMemberApi'
 import { createSmartphoneApi } from '../api/smartphones'
 import { createComparePersonalizationApi } from '../api/comparePersonalization'
@@ -402,6 +427,13 @@ const selectedSlots = ref([null, null, null])
 
 const selectedProducts = computed(() => {
   return selectedSlots.value.slice(0, count.value)
+})
+
+const reviewSlotIdx = ref(0)
+const reviewDevices = computed(() => selectedProducts.value.filter(Boolean))
+const activeReviewDevice = computed(() => reviewDevices.value[reviewSlotIdx.value] || reviewDevices.value[0] || null)
+watch(reviewDevices, (list) => {
+  if (reviewSlotIdx.value >= list.length) reviewSlotIdx.value = 0
 })
 
 // Quick select dropdown bindings for slots 0, 1, 2
@@ -1481,5 +1513,31 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--text2, #52525b);
+}
+.compare-review-section {
+  margin-top: 26px;
+}
+.compare-review-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.compare-review-tab {
+  padding: 7px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.compare-review-tab.active {
+  border-color: var(--acc, #0077ff);
+  background: rgba(0, 119, 255, 0.12);
+  color: var(--acc, #0077ff);
+  font-weight: 700;
 }
 </style>

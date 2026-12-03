@@ -37,7 +37,7 @@ const DEMO_SCENARIOS = [
       {
         rank: '1안 · 밸런스 추천',
         name: '7500F + RTX 5060 Ti',
-        price: '₩1,460,270',
+        price: '1,460,270원',
         spec: 'QHD 높음 144Hz · 12대 통과',
         img: PC_SVG_1,
         to: '/pc',
@@ -45,7 +45,7 @@ const DEMO_SCENARIOS = [
       {
         rank: '2안 · 예산 절약',
         name: '5600 + RTX 5060',
-        price: '₩1,128,400',
+        price: '1,128,400원',
         spec: '예산 33만원 절약 견적',
         img: PC_SVG_2,
         to: '/pc',
@@ -61,7 +61,7 @@ const DEMO_SCENARIOS = [
       {
         rank: '후보 A · 카메라/배터리',
         name: 'iPhone 16 Pro',
-        price: '₩1,550,000',
+        price: '1,550,000원',
         spec: '48MP 트리플 · A18 Pro',
         img: '/images/official/variants/smartphone/a3102/black-titanium.jpg',
         to: { path: '/compare', query: { category: 'smartphone' } },
@@ -69,7 +69,7 @@ const DEMO_SCENARIOS = [
       {
         rank: '후보 B · 줌/대화면',
         name: 'Galaxy S25 Ultra',
-        price: '₩1,698,400',
+        price: '1,698,400원',
         spec: '200MP · 5배 줌 · S펜',
         img: '/images/official/variants/smartphone/sm-s938n/titanium-black.png',
         to: { path: '/compare', query: { category: 'smartphone' } },
@@ -85,7 +85,7 @@ const DEMO_SCENARIOS = [
       {
         rank: '노트북 추천',
         name: 'MacBook Air M4',
-        price: '₩1,590,000',
+        price: '1,590,000원',
         spec: '1.24kg · 15시간 배터리',
         img: '/images/official/variants/laptop/a3240/midnight.png',
         to: { path: '/compare', query: { category: 'laptop' } },
@@ -93,7 +93,7 @@ const DEMO_SCENARIOS = [
       {
         rank: '이어폰 추천',
         name: 'Galaxy Buds3 Pro',
-        price: '₩279,000',
+        price: '279,000원',
         spec: '24bit Hi-Fi · 적응형 ANC',
         img: '/images/official/variants/earbuds/sm-r530/silver.png',
         to: { path: '/compare', query: { category: 'earbuds' } },

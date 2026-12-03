@@ -123,5 +123,5 @@ export const menuOptions = [
   { to: '/recommend', label: 'AI 제품 추천' },
   { to: '/compare', label: '제품 스펙 비교' },
   { to: '/upgrade', label: '업그레이드' },
-  { to: '/pc', label: '조립 PC · PC-FIT', badge: '준비 중' }
+  { to: '/pc', label: '조립 PC · PC-FIT' }
 ]

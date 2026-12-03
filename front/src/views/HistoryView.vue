@@ -61,7 +61,7 @@
           <span class="cond-item">
             <strong>사용 목적:</strong> {{ formatUsages(rec.input_snapshot?.hard?.usages) }}
           </span>
-          <span class="cond-item" v-if="rec.input_snapshot?.hard?.allowed_brands?.length">
+          <span class="cond-item" v-if="showAllowedBrands(rec)">
             <strong>필수 제조사:</strong> {{ formatBrands(rec.input_snapshot?.hard?.allowed_brands) }}
           </span>
           <span class="cond-item" v-else-if="rec.input_snapshot?.soft?.preferred_brands?.length">
@@ -297,6 +297,14 @@ function formatExtraSpecs(hard) {
 function formatUsages(arr) {
   if (!Array.isArray(arr) || !arr.length) return '선택 없음'
   return arr.map(u => purposes[u] || u).join(', ')
+}
+
+function showAllowedBrands(rec) {
+  const allowed = rec?.input_snapshot?.hard?.allowed_brands
+  if (!Array.isArray(allowed) || !allowed.length) return false
+  const cat = rec?.category || rec?.result_json?.category || 'smartphone'
+  if (cat === 'smartphone' && allowed.length >= 2) return false
+  return true
 }
 
 function formatBrands(arr) {

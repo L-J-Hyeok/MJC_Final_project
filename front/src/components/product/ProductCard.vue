@@ -35,7 +35,7 @@ const isSaved = computed(() => savedStore.has(props.product.slug))
 
 function formatKrw(amount) {
   if (amount === null || amount === undefined) return '가격 정보 확인 중'
-  return `₩${Number(amount).toLocaleString('ko-KR')}`
+  return `${Number(amount).toLocaleString('ko-KR')}원`
 }
 
 function toggleCompare(e) {

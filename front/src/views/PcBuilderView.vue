@@ -20,6 +20,7 @@
             견적 추천 · 호환성 검사
           </button>
           <button
+            v-if="false"
             type="button"
             role="tab"
             class="pc-tab"
@@ -113,6 +114,19 @@
             </div>
           </div>
 
+          <div class="pc-manual-toggle-row">
+            <button
+              type="button"
+              class="pc-manual-toggle-btn"
+              :aria-expanded="showManualWizard ? 'true' : 'false'"
+              @click="showManualWizard = !showManualWizard"
+            >
+              <span>{{ showManualWizard ? '직접 조건 선택 접기' : '조건을 직접 선택하기' }}</span>
+              <span class="pc-manual-toggle-caret" aria-hidden="true">{{ showManualWizard ? '▴' : '▾' }}</span>
+            </button>
+          </div>
+
+          <div v-if="showManualWizard" class="pc-manual-wizard">
           <div class="pc-stepbar" aria-label="단계별 조건 설정">
             <button
               v-for="s in [1, 2, 3]"
@@ -301,6 +315,7 @@
               </button>
             </div>
           </div>
+          </div>
         </div>
 
         <p v-if="errorMsg" class="pc-alert pc-alert--err" role="alert">{{ errorMsg }}</p>
@@ -357,7 +372,7 @@
         </div>
 
         <!-- 추천 결과 Top 1~3 -->
-        <div v-if="activeBuild" class="pc-result">
+        <div v-if="activeBuild" ref="pcResultEl" class="pc-result">
           <div v-if="builds.length > 1" class="pc-rank-tabs" role="tablist" aria-label="추천 순위별 견적">
             <button
               v-for="(b, idx) in builds"
@@ -535,22 +550,6 @@
                   >
                     <div class="pc-part-actions">
                       <button
-                        type="button"
-                        class="pc-mini-btn"
-                        :disabled="swapLoading || !activeBuild.parts[cat.key]?.alternatives?.cheaper"
-                        @click="handleSwap(cat.key, 'cheaper')"
-                      >
-                        ↓ 더 싸게
-                      </button>
-                      <button
-                        type="button"
-                        class="pc-mini-btn"
-                        :disabled="swapLoading || !activeBuild.parts[cat.key]?.alternatives?.better"
-                        @click="handleSwap(cat.key, 'better')"
-                      >
-                        ↑ 더 좋게
-                      </button>
-                      <button
                         v-if="(cat.key === 'cpu' || cat.key === 'gpu') && activeBuild.parts[cat.key]?.alternatives?.better"
                         type="button"
                         class="pc-mini-btn pc-mini-btn--acc"
@@ -648,7 +647,7 @@
                   class="pc-text-toggle"
                   @click="showAllCompat = !showAllCompat"
                 >
-                  {{ showAllCompat ? '핵심 3가지만 보기' : `전체 ${(activeBuild.compatibility?.rules_passed || []).length}개 검사 모두 보기` }}
+                  {{ showAllCompat ? '핵심 3가지만 보기' : `적용된 호환성 검사 ${(activeBuild.compatibility?.rules_passed || []).length}건 모두 보기` }}
                 </button>
               </div>
 
@@ -705,8 +704,8 @@
         </div>
       </div>
 
-      <!-- TAB 2: 내 PC 진단 -->
-      <div v-if="activeTab === 'owned'" class="pc-section">
+      <!-- TAB 2: 내 PC 진단 (임시 비활성화) -->
+      <div v-if="false && activeTab === 'owned'" class="pc-section">
         <div class="pc-grid">
           <div class="pc-card">
             <h2 class="pc-build-title">보유 PC 부품 진단 (KEEP / REPLACE / CLARIFY)</h2>
@@ -1014,11 +1013,37 @@
         </button>
       </div>
     </div>
+
+    <!-- 견적 산출 완료 팝업 토스트 -->
+    <Transition name="pc-toast-fade">
+      <div
+        v-if="recommendPopup"
+        class="pc-complete-toast"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="pc-complete-toast__badge">{{ recommendPopup.grade }}</div>
+        <div class="pc-complete-toast__body">
+          <strong>맞춤 견적 {{ recommendPopup.count }}종 산출 완료</strong>
+          <p>
+            1순위 견적 <b>{{ formatWon(recommendPopup.totalKrw) }}</b> · 호환성 검증 통과
+          </p>
+        </div>
+        <button
+          type="button"
+          class="pc-complete-toast__close"
+          aria-label="완료 알림 닫기"
+          @click="dismissRecommendPopup"
+        >
+          ✕
+        </button>
+      </div>
+    </Transition>
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
 import PriorityRankerBar from '../components/PriorityRankerBar.vue'
 import { useHomeTheme } from '../composables/useHomeTheme'
 import { buildShoppingMallLinks } from '../utils/shopping'
@@ -1039,6 +1064,7 @@ import {
 const themeStore = useHomeTheme()
 
 const activeTab = ref('build')
+const showManualWizard = ref(false)
 const step = ref(1)
 const nlText = ref('')
 const nlExamples = [
@@ -1067,6 +1093,9 @@ const selectedSavedCompareIds = ref([])
 const showSavedCompareModal = ref(false)
 
 const result = ref(null)
+const pcResultEl = ref(null)
+const recommendPopup = ref(null)
+let recommendPopupTimer = null
 const builds = ref([])
 const selectedBuildIdx = ref(0)
 const compareModal = ref(null)
@@ -1709,6 +1738,27 @@ async function fetchAsyncAiReports(recData) {
   }
 }
 
+function dismissRecommendPopup() {
+  if (recommendPopupTimer) {
+    clearTimeout(recommendPopupTimer)
+    recommendPopupTimer = null
+  }
+  recommendPopup.value = null
+}
+
+function showRecommendPopup(info) {
+  dismissRecommendPopup()
+  recommendPopup.value = info
+  recommendPopupTimer = setTimeout(() => {
+    recommendPopup.value = null
+    recommendPopupTimer = null
+  }, 4500)
+}
+
+onBeforeUnmount(() => {
+  dismissRecommendPopup()
+})
+
 async function runRecommend(useNaturalLanguage = false) {
   loading.value = true
   errorMsg.value = ''
@@ -1754,6 +1804,17 @@ async function runRecommend(useNaturalLanguage = false) {
       fetchAsyncAiReports(res.data)
     }
 
+    if (builds.value.length > 0) {
+      const topBuild = builds.value[0]
+      showRecommendPopup({
+        count: builds.value.length,
+        grade: topBuild.grade || 'A',
+        totalKrw: topBuild.total_reference_krw || 0
+      })
+      await nextTick()
+      pcResultEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+
     // Sync wizard UI controls when natural language text overrode constraints
     const applied = res.data.applied_constraints
     if (useNl && applied?.hard) {
@@ -1793,6 +1854,59 @@ function currentPartIds() {
   return Object.fromEntries(Object.entries(activeBuild.value.parts).map(([k, p]) => [k, p.id]))
 }
 
+async function refreshSwappedBuildReport(buildIdx, swappedBuild) {
+  if (!swappedBuild) return
+  if (explainAbortCtrl) explainAbortCtrl.abort()
+  explainAbortCtrl = new AbortController()
+  aiReportLoading.value = true
+  try {
+    const compactBuild = {
+      rank: swappedBuild.rank,
+      grade: swappedBuild.grade,
+      total_reference_krw: swappedBuild.total_reference_krw,
+      part_ids: Object.fromEntries(Object.entries(swappedBuild.parts || {}).map(([k, p]) => [k, p?.id])),
+      keep_owned_part_ids: useKeepOwned.value ? keepOwnedPartIds.value : {},
+      reason_codes: (swappedBuild.reasons || []).map(r => r.code)
+    }
+    const disp = displayOptions.find(d => d.id === form.displayKey) || displayOptions[1]
+    const constraints = result.value?.applied_constraints || {
+      hard: {
+        usage: form.usage,
+        budget_max_krw: form.budgetKrw,
+        cpu_brand: form.cpuBrand,
+        target_games: form.targetGames,
+        game_tier: form.gameTier,
+        display_target: { resolution: disp.resolution, refresh_hz: disp.refresh_hz }
+      },
+      soft: {
+        spending_intent: form.spendingIntent,
+        priorities: form.priorities
+      }
+    }
+    const res = await explainPcBuilds({ constraints, builds: [compactBuild] }, explainAbortCtrl.signal)
+    const report = res?.data?.reports?.[0]
+    if (report && builds.value[buildIdx]) {
+      builds.value[buildIdx] = {
+        ...builds.value[buildIdx],
+        headline: report.headline || builds.value[buildIdx].headline,
+        explanation: report.explanation || builds.value[buildIdx].explanation,
+        pros: report.pros || [],
+        cons: report.cons || [],
+        upgrade_tip: report.upgrade_tip || ''
+      }
+      if (result.value && res.data.ai_report_meta) {
+        result.value = { ...result.value, ai_report_meta: res.data.ai_report_meta }
+      }
+    }
+  } catch (err) {
+    if (err?.name !== 'AbortError') {
+      // Keep recalculated explanation on transient AI error
+    }
+  } finally {
+    aiReportLoading.value = false
+  }
+}
+
 async function handleSwap(catKey, direction, targetPartId = null, autoFixAll = false) {
   if (!activeBuild.value) return
   swapLoading.value = true
@@ -1812,8 +1926,9 @@ async function handleSwap(catKey, direction, targetPartId = null, autoFixAll = f
       game_tier: form.gameTier,
       ...(Object.keys(ownedInBuild).length ? { keep_owned_part_ids: ownedInBuild } : {})
     })
+    const targetIdx = selectedBuildIdx.value
     const updated = res.data
-    builds.value[selectedBuildIdx.value] = {
+    const swappedBuild = {
       ...activeBuild.value,
       total_reference_krw: updated.total_reference_krw,
       parts: updated.parts,
@@ -1823,8 +1938,14 @@ async function handleSwap(catKey, direction, targetPartId = null, autoFixAll = f
         ? { game_compatibility: updated.game_compatibility }
         : {}),
       suggested_fixes: updated.suggested_fixes || [],
-      explanation: `${updated.swapped_category.toUpperCase()} 부품을 변경하여 12대 호환성 및 다나와 참고가 합계(${formatWon(updated.total_reference_krw)})를 재계산했습니다.`
+      headline: `${updated.swapped_category.toUpperCase()} 교체 반영 · 총액 ${formatWon(updated.total_reference_krw)}`,
+      explanation: `${updated.swapped_category.toUpperCase()} 부품을 변경하여 12대 호환성 및 다나와 참고가 합계(${formatWon(updated.total_reference_krw)})를 재계산했습니다.`,
+      pros: [],
+      cons: [],
+      upgrade_tip: ''
     }
+    builds.value[targetIdx] = swappedBuild
+    refreshSwappedBuildReport(targetIdx, swappedBuild)
   } catch (err) {
     errorMsg.value = err.message || '부품 교체 중 오류가 발생했습니다.'
   } finally {
@@ -1948,9 +2069,7 @@ function formatGameEvidence(g) {
   return parts.join(' · ')
 }
 
-onMounted(() => {
-  runRecommend()
-})
+// 초기 진입 시 자동 산출하지 않고, 사용자가 직접 버튼을 눌러 산출하도록 유지합니다.
 </script>
 
 <style scoped>
@@ -3183,5 +3302,126 @@ onMounted(() => {
 .pc-nl-cond-chip strong {
   color: var(--acc, #0077ff);
   font-weight: 700;
+}
+.pc-manual-toggle-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 14px;
+}
+.pc-manual-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border, rgba(148, 163, 184, 0.28));
+  background: rgba(148, 163, 184, 0.08);
+  color: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.pc-manual-toggle-btn:hover {
+  border-color: var(--acc, #0077ff);
+  background: rgba(0, 119, 255, 0.1);
+}
+.pc-manual-toggle-caret {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.pc-manual-wizard {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--card-border, rgba(148, 163, 184, 0.18));
+}
+.pc-complete-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: rgba(13, 22, 41, 0.96);
+  border: 1px solid rgba(59, 130, 246, 0.42);
+  color: #f8fafc;
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.42);
+  backdrop-filter: blur(10px);
+}
+.pc-page[data-home-theme='white'] .pc-complete-toast {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(0, 119, 255, 0.28);
+  color: #0b1324;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+}
+.pc-complete-toast__badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0077ff, #3b82f6);
+}
+.pc-complete-toast__body {
+  min-width: 0;
+  flex: 1;
+}
+.pc-complete-toast__body strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.pc-complete-toast__body p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: rgba(226, 232, 240, 0.85);
+}
+.pc-page[data-home-theme='white'] .pc-complete-toast__body p {
+  color: #475569;
+}
+.pc-complete-toast__body b {
+  color: #60a5fa;
+  font-weight: 700;
+}
+.pc-page[data-home-theme='white'] .pc-complete-toast__body b {
+  color: #0077ff;
+}
+.pc-complete-toast__close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.65;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.pc-complete-toast__close:hover {
+  opacity: 1;
+}
+.pc-toast-fade-enter-active,
+.pc-toast-fade-leave-active {
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+.pc-toast-fade-enter-from,
+.pc-toast-fade-leave-to {
+  opacity: 0;
+  transform: translateY(12px);
+}
+@media (max-width: 560px) {
+  .pc-complete-toast {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    max-width: none;
+  }
 }
 </style>

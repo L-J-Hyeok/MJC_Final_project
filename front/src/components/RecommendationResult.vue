@@ -157,7 +157,7 @@
                 <div class="stat-tile">
                   <dt>색상</dt>
                   <dd>
-                    <select v-if="item.color_options?.length > 1" aria-label="색상 선택"
+                    <select v-if="item.color_options?.length > 1" class="color-select" aria-label="색상 선택"
                       :value="selectedVariant(item).variant_id" @change="chooseColor(item, $event.target.value)">
                       <option v-for="option in item.color_options" :key="option.variant_id" :value="option.variant_id">
                         {{ option.color }}
@@ -196,17 +196,62 @@
                 </div>
               </div>
 
-              <section v-if="item.comparison_with_owned" class="reasons-section">
-                <h4>현재 기기와 비교</h4>
-                <p v-if="!item.comparison_with_owned.comparable">{{ item.comparison_with_owned.reason }}</p>
-                <dl v-for="(value,key) in item.comparison_with_owned.fields" :key="key">
-                  <dt>{{ comparisonLabels[key] || key }}</dt>
-                  <dd v-if="value.status==='verified_comparison'">{{ value.current }} → {{ value.candidate }} {{ value.unit || '' }}</dd>
-                  <dd v-else-if="key==='price' && value.candidate_total_krw != null">{{ value.candidate_total_krw.toLocaleString('ko-KR') }}원 · {{ value.price_source === 'danawa_reference' ? '다나와 수집 당시 참고 가격' : value.development_only ? '개발용 가격, 실제 구매가 아님' : '수집 당시 참고 가격' }}</dd>
-                  <dd v-else>{{ value.note || '비교 불가: 검증된 자료 부족' }}<span v-if="key==='chipset'"> ({{ value.current || '정보 없음' }} → {{ value.candidate || '정보 없음' }})</span></dd>
-                </dl>
-                <ul><li v-for="note in [...(item.comparison_with_owned.improvements || []),...(item.comparison_with_owned.tradeoffs || []),...(item.comparison_with_owned.cautions || [])]" :key="note">{{ note }}</li></ul>
-                <router-link :to="compareUrl(item)" class="compare-handoff-link">제품 사양 직접 비교</router-link>
+              <section v-if="item.comparison_with_owned" class="reasons-section owned-compare-panel">
+                <div class="owned-compare-head">
+                  <h4>현재 기기와 비교</h4>
+                  <router-link :to="compareUrl(item)" class="compare-handoff-btn">제품 사양 직접 비교 →</router-link>
+                </div>
+                <p v-if="!item.comparison_with_owned.comparable" class="owned-incomparable">{{ item.comparison_with_owned.reason }}</p>
+
+                <template v-else>
+                  <div class="owned-compare-grid">
+                    <div
+                      v-for="[key, value] in structuredComparisonEntries(item.comparison_with_owned.fields)"
+                      :key="key"
+                      class="owned-metric-card"
+                    >
+                      <span class="owned-metric-label">{{ comparisonLabels[key] || key }}</span>
+                      <strong v-if="key === 'price' && value.candidate_total_krw != null" class="owned-metric-val">
+                        {{ value.candidate_total_krw.toLocaleString('ko-KR') }}원
+                        <small class="owned-metric-sub">{{ value.price_source === 'danawa_reference' ? '다나와 참고가' : value.development_only ? '개발용 참고가' : '참고가' }}</small>
+                      </strong>
+                      <strong v-else class="owned-metric-val">
+                        {{ formatComparisonValue(value.current) }} → {{ formatComparisonValue(value.candidate) }}
+                        <span v-if="value.unit" class="owned-metric-unit">{{ formatUnit(value.unit) }}</span>
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div v-if="noteComparisonEntries(item.comparison_with_owned.fields).length" class="owned-note-box">
+                    <div
+                      v-for="[key, value] in noteComparisonEntries(item.comparison_with_owned.fields)"
+                      :key="'note-' + key"
+                      class="owned-note-row"
+                    >
+                      <span class="owned-note-key">{{ comparisonLabels[key] || key }}</span>
+                      <div class="owned-note-body">
+                        <span v-if="key === 'chipset'" class="owned-note-chipset">
+                          {{ value.current || '정보 없음' }} → {{ value.candidate || '정보 없음' }}
+                        </span>
+                        <span class="owned-note-text">{{ value.note || '비교 불가: 검증된 자료 부족' }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <ul
+                    v-if="comparisonSummaryItems(item.comparison_with_owned).length"
+                    class="owned-summary-list"
+                  >
+                    <li
+                      v-for="(entry, idx) in comparisonSummaryItems(item.comparison_with_owned)"
+                      :key="'sum-' + idx"
+                      :class="['owned-summary-item', `is-${entry.kind}`]"
+                    >
+                      <span class="owned-summary-pill">{{ entry.label }}</span>
+                      <span>{{ entry.text }}</span>
+                    </li>
+                  </ul>
+                </template>
               </section>
               <!-- Recommendation Reasons -->
               <div class="reasons-section">
@@ -443,6 +488,41 @@ const resultHeading = computed(() => {
 })
 
 const text = x => typeof x === 'string' ? x : (x?.description || x?.message || '')
+
+function formatComparisonValue(val) {
+  if (val === true) return '지원'
+  if (val === false) return '미지원'
+  if (val === null || val === undefined || val === '') return '정보 없음'
+  return val
+}
+
+function formatUnit(unit) {
+  if (!unit) return ''
+  return unit === 'inches' ? '인치' : unit
+}
+
+function structuredComparisonEntries(fields) {
+  if (!fields || typeof fields !== 'object') return []
+  return Object.entries(fields).filter(([key, val]) =>
+    val && (val.status === 'verified_comparison' || (key === 'price' && val.candidate_total_krw != null))
+  )
+}
+
+function noteComparisonEntries(fields) {
+  if (!fields || typeof fields !== 'object') return []
+  return Object.entries(fields).filter(([key, val]) =>
+    val && !(val.status === 'verified_comparison' || (key === 'price' && val.candidate_total_krw != null))
+  )
+}
+
+function comparisonSummaryItems(comp) {
+  if (!comp) return []
+  return [
+    ...(comp.improvements || []).map(text => ({ kind: 'good', label: '개선', text })),
+    ...(comp.tradeoffs || []).map(text => ({ kind: 'warn', label: '체크', text })),
+    ...(comp.cautions || []).map(text => ({ kind: 'info', label: '참고', text }))
+  ]
+}
 const spec = (value, unit) => value == null ? '정보 없음' : `${value}${unit}`
 const valid = value => typeof value === 'number' && Number.isFinite(value) && value > 0
 const money = value => valid(value) ? `${value.toLocaleString('ko-KR')}원` : '현재 판매가 정보 없음'
@@ -813,6 +893,7 @@ function priceLabel(p) {
   font-weight: 600;
   color: var(--acc2, #2563eb);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .compare-handoff-link:hover {
@@ -825,6 +906,188 @@ function priceLabel(p) {
   margin-top: 16px;
 }
 
+.color-select {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card, #ffffff);
+  color: var(--text, #111111);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.owned-compare-panel {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card-inner, #fafafa);
+  border: 1px solid var(--line, #e5e5e7);
+}
+
+.owned-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.owned-compare-head h4 {
+  margin: 0;
+}
+
+.compare-handoff-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--acc, #0077ff);
+  background: rgba(0, 119, 255, 0.08);
+  color: var(--acc2, #2563eb);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.compare-handoff-btn:hover {
+  background: rgba(0, 119, 255, 0.16);
+}
+
+.owned-incomparable {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text2, #52525b);
+  line-height: 1.5;
+}
+
+.owned-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.owned-metric-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line, #e5e5e7);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.owned-metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mute, #71717a);
+}
+
+.owned-metric-val {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: var(--text, #111111);
+  line-height: 1.35;
+}
+
+.owned-metric-unit,
+.owned-metric-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mute, #71717a);
+  margin-left: 3px;
+}
+
+.owned-note-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fill, #f4f4f5);
+  border: 1px solid var(--line, #e5e5e7);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.owned-note-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.owned-note-key {
+  font-weight: 700;
+  color: var(--text2, #52525b);
+}
+
+.owned-note-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.owned-note-chipset {
+  font-weight: 700;
+  color: var(--text, #111111);
+}
+
+.owned-note-text {
+  color: var(--mute, #71717a);
+  word-break: keep-all;
+}
+
+.owned-summary-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.owned-summary-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line, #e5e5e7);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text2, #3f3f46);
+  word-break: keep-all;
+}
+
+.owned-summary-pill {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.owned-summary-item.is-good .owned-summary-pill {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.owned-summary-item.is-warn .owned-summary-pill {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.owned-summary-item.is-info .owned-summary-pill {
+  background: rgba(59, 130, 246, 0.14);
+  color: #2563eb;
+}
+
 .profile-alt-box {
   margin-top: 24px;
   border: 1px solid var(--line, rgba(148, 163, 184, 0.32));
@@ -832,7 +1095,6 @@ function priceLabel(p) {
   background: var(--fill, rgba(148, 163, 184, 0.06));
   overflow: hidden;
 }
-
 .profile-alt-trigger {
   width: 100%;
   display: flex;
@@ -848,11 +1110,7 @@ function priceLabel(p) {
   cursor: pointer;
   transition: background-color 0.16s ease;
 }
-
-.profile-alt-trigger:hover {
-  background: var(--a08, rgba(37, 99, 235, 0.07));
-}
-
+.profile-alt-trigger:hover { background: var(--a08, rgba(37, 99, 235, 0.07)); }
 .profile-alt-badge {
   flex: 0 0 auto;
   font-size: 12px;
@@ -862,13 +1120,7 @@ function priceLabel(p) {
   background: var(--a15, rgba(37, 99, 235, 0.14));
   color: var(--acc2, #2563eb);
 }
-
-.profile-alt-prompt {
-  flex: 1 1 auto;
-  line-height: 1.5;
-  color: var(--text, #0f172a);
-}
-
+.profile-alt-prompt { flex: 1 1 auto; line-height: 1.5; color: var(--text, #0f172a); }
 .profile-alt-chevron {
   flex: 0 0 auto;
   font-size: 13px;
@@ -880,140 +1132,36 @@ function priceLabel(p) {
   color: var(--acc2, #2563eb);
   white-space: nowrap;
 }
-
-.profile-alt-panel {
-  border-top: 1px solid var(--line, rgba(148, 163, 184, 0.24));
-  padding: 18px 20px;
-}
-
-.profile-alt-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 14px;
-}
-
-.profile-alt-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--chip, rgba(255, 255, 255, 0.78));
-  border: 1px solid var(--line, rgba(148, 163, 184, 0.24));
-}
-
-.profile-alt-thumb {
-  flex: 0 0 92px;
-  width: 92px;
-  height: 92px;
-  border-radius: 12px;
-  background: var(--fill, rgba(148, 163, 184, 0.08));
-  border: 1px solid var(--line, rgba(148, 163, 184, 0.18));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 6px;
-}
-
-.profile-alt-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-.profile-alt-thumb-fallback {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--text2, #64748b);
-  letter-spacing: 0.04em;
-}
-
-.profile-alt-info {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.profile-alt-title-row {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.profile-alt-brand {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text2, #64748b);
-}
-
-.profile-alt-name {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--text, #0f172a);
-  line-height: 1.3;
-}
-
-.profile-alt-model-no {
-  font-size: 12px;
-  color: var(--text2, #64748b);
-}
-
-.profile-alt-spec {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--text2, #475569);
-}
-
-.profile-alt-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.profile-alt-price {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--acc2, #2563eb);
-}
-
-.profile-alt-compare {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--line2, rgba(37, 99, 235, 0.3));
-  background: var(--a08, rgba(37, 99, 235, 0.06));
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--acc2, #2563eb);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.profile-alt-compare:hover {
-  background: var(--a15, rgba(37, 99, 235, 0.14));
-}
+.profile-alt-panel { border-top: 1px solid var(--line, rgba(148, 163, 184, 0.24)); padding: 18px 20px; }
+.profile-alt-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.profile-alt-item { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 14px; background: var(--chip, rgba(255, 255, 255, 0.78)); border: 1px solid var(--line, rgba(148, 163, 184, 0.24)); }
+.profile-alt-thumb { flex: 0 0 92px; width: 92px; height: 92px; border-radius: 12px; background: var(--fill, rgba(148, 163, 184, 0.08)); border: 1px solid var(--line, rgba(148, 163, 184, 0.18)); display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 6px; }
+.profile-alt-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.profile-alt-thumb-fallback { font-size: 15px; font-weight: 800; color: var(--text2, #64748b); letter-spacing: 0.04em; }
+.profile-alt-info { flex: 1 1 auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.profile-alt-title-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.profile-alt-brand { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text2, #64748b); }
+.profile-alt-name { font-size: 17px; font-weight: 800; color: var(--text, #0f172a); line-height: 1.3; }
+.profile-alt-model-no { font-size: 12px; color: var(--text2, #64748b); }
+.profile-alt-spec { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--text2, #475569); }
+.profile-alt-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.profile-alt-price { font-size: 17px; font-weight: 800; color: var(--acc2, #2563eb); }
+.profile-alt-compare { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line2, rgba(37, 99, 235, 0.3)); background: var(--a08, rgba(37, 99, 235, 0.06)); font-size: 13px; font-weight: 700; color: var(--acc2, #2563eb); text-decoration: none; white-space: nowrap; }
+.profile-alt-compare:hover { background: var(--a15, rgba(37, 99, 235, 0.14)); }
 
 @media (max-width: 650px) {
   .price-amount {
     font-size: 20px;
   }
 
-  .spec-stat-grid {
+  .spec-stat-grid,
+  .owned-compare-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .owned-note-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
   }
 
   .profile-alt-trigger,

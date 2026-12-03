@@ -373,8 +373,23 @@ function attachCompatibleAlternatives(parts, cat) {
     const cheaper = candidates
       .filter(c => getPartPriceKrw(c) < curPrice)
       .sort((a, b) => getPartPriceKrw(b) - getPartPriceKrw(a))[0] || null;
+    const isGenuinePerfUpgrade = (c) => {
+      if (k === 'cpu') {
+        const curG = Number(part.specs_json?.gaming_index || 0);
+        const curP = Number(part.specs_json?.productivity_index || 0);
+        const candG = Number(c.specs_json?.gaming_index || 0);
+        const candP = Number(c.specs_json?.productivity_index || 0);
+        if (curG > 0 && candG > 0) return candG > curG && candP >= curP * 0.95;
+      }
+      if (k === 'gpu') {
+        const curG = Number(part.specs_json?.relative_perf_index || 0);
+        const candG = Number(c.specs_json?.relative_perf_index || 0);
+        if (curG > 0 && candG > 0) return candG > curG;
+      }
+      return true;
+    };
     const better = candidates
-      .filter(c => getPartPriceKrw(c) > curPrice)
+      .filter(c => getPartPriceKrw(c) > curPrice && isGenuinePerfUpgrade(c))
       .sort((a, b) => getPartPriceKrw(a) - getPartPriceKrw(b))[0] || null;
 
     result[k] = {

@@ -10,19 +10,19 @@ const examples = [
   {
     prompt: '150만원 이하 배그 QHD 잘 돌아가는 조립 PC 추천해줘',
     names: ['7500F + RTX 5060 Ti', '5600 + RTX 5060'],
-    prices: ['₩1,460,270', '₩1,128,400'],
+    prices: ['1,460,270원', '1,128,400원'],
     links: ['/pc', '/pc'],
   },
   {
     prompt: '사진 잘 나오고 배터리 오래가는 150만원대 스마트폰 추천해줘',
     names: ['iPhone 16 Pro', 'Galaxy S25 Ultra'],
-    prices: ['₩1,550,000', '₩1,698,400'],
+    prices: ['1,550,000원', '1,698,400원'],
     links: ['/compare?category=smartphone', '/compare?category=smartphone'],
   },
   {
     prompt: '노트북이랑 이어폰 같이 쓰기 좋은 조합 추천해줘',
     names: ['MacBook Air M4', 'Galaxy Buds3 Pro'],
-    prices: ['₩1,590,000', '₩279,000'],
+    prices: ['1,590,000원', '279,000원'],
     links: ['/compare?category=laptop', '/compare?category=earbuds'],
   },
 ]
