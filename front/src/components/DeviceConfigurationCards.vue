@@ -33,7 +33,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { getColorSwatchHex } from '../utils/deviceImages'
+import { getColorSwatchHex } from '../utils/colorSwatch'
 
 const props = defineProps({
   choices: { type:Array, required:true },

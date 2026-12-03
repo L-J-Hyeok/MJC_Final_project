@@ -34,7 +34,7 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { optionText, detailOptionLayout, responsiveDetailOptionLayout, detailExactConfigurationChoices, colorOptionLayout } from '../utils/deviceDetailOptions'
-import { getColorSwatchHex } from '../utils/deviceImages'
+import { getColorSwatchHex } from '../utils/colorSwatch'
 
 const props = defineProps({
   category: {type:String,default:''},

@@ -32,14 +32,14 @@ front/
 │   ├── router/index.js            # 전체 라우트 정의 및 로그인/세션 복원 가드
 │   ├── store/index.js             # Vuex 인증 상태(user, authError, restore/login/logout)
 │   ├── api/                       # 도메인별 Express API 클라이언트 (10개)
-│   ├── composables/               # 재사용 상태 훅 4개 (useMemberApi, useRecentDevices, useSavedStore 등)
-│   ├── views/                     # 라우트 단위 페이지 뷰 (15개)
-│   ├── components/                # 도메인·공통 UI 컴포넌트 (46개)
-│   ├── utils/                     # 검색·비교·상세 옵션·가격 표시·이미지 매핑 유틸 (13개)
-│   ├── data/                      # 정적 렌더 매핑·게시판 정의·보조 메타데이터 (9개)
+│   ├── composables/               # 재사용 상태 훅 4개 (useCatalogStore, useHomeTheme, useMemberApi, useRecentDevices)
+│   ├── views/                     # 라우트 단위 페이지 뷰 (14개)
+│   ├── components/                # 도메인·공통 UI 컴포넌트 (44개)
+│   ├── utils/                     # 검색·비교·상세 옵션·가격 표시·색상 스와치·이미지 매핑 유틸 (15개)
+│   ├── data/                      # 정적 렌더 매핑·게시판 정의·보조 메타데이터 (8개)
 │   ├── design/tokens.js           # 듀얼 테마 디자인 토큰 정의
 │   └── styles/                    # home-theme.css, global.css
-└── test/                          # Node 기반 UI/유틸 회귀 테스트 (21개 *.test.cjs)
+└── test/                          # Node 기반 UI/유틸 회귀 테스트 (22개 *.test.cjs)
 ```
 
 ### 2-1. API 클라이언트 (`front/src/api/`)

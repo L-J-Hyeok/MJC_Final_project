@@ -1701,7 +1701,8 @@ async function fetchAsyncAiReports(recData) {
   if (explainAbortCtrl) {
     try { explainAbortCtrl.abort() } catch {}
   }
-  explainAbortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  explainAbortCtrl = ctrl
   aiReportLoading.value = true
   try {
     const compactBuilds = recData.builds.map(b => ({
@@ -1713,8 +1714,9 @@ async function fetchAsyncAiReports(recData) {
     }))
     const res = await explainPcBuilds(
       { constraints: recData.applied_constraints, builds: compactBuilds },
-      explainAbortCtrl?.signal
+      ctrl?.signal
     )
+    if (explainAbortCtrl !== ctrl) return
     const reports = res?.data?.reports
     if (Array.isArray(reports) && reports.length === builds.value.length) {
       builds.value = builds.value.map((b, idx) => ({
@@ -1734,7 +1736,9 @@ async function fetchAsyncAiReports(recData) {
       // Keep server deterministic report cleanly on transient AI error
     }
   } finally {
-    aiReportLoading.value = false
+    if (explainAbortCtrl === ctrl) {
+      aiReportLoading.value = false
+    }
   }
 }
 
@@ -1757,6 +1761,10 @@ function showRecommendPopup(info) {
 
 onBeforeUnmount(() => {
   dismissRecommendPopup()
+  if (explainAbortCtrl) {
+    try { explainAbortCtrl.abort() } catch {}
+    explainAbortCtrl = null
+  }
 })
 
 async function runRecommend(useNaturalLanguage = false) {
@@ -1791,10 +1799,7 @@ async function runRecommend(useNaturalLanguage = false) {
             ...(form.priorityMode && form.priorityMode !== 'auto' ? { priority_mode: form.priorityMode } : {})
           }
         }
-    const [res] = await Promise.all([
-      recommendPcBuilds(payload),
-      new Promise(resolve => setTimeout(resolve, 1300))
-    ])
+    const res = await recommendPcBuilds(payload)
     result.value = res.data
     builds.value = res.data.builds || []
     selectedBuildIdx.value = 0

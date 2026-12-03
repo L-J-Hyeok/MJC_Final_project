@@ -8,7 +8,7 @@
 
 ## 1. 백엔드 아키텍처 개요
 
-기기로움 백엔드는 **Node.js + Express (`~4.16.1`)** 기반의 단일 REST API 서버이며, 공용 **Supabase PostgreSQL 17**과 TLS 암호화(`backend/certs/prod-ca-2021.crt`)로 직접 연결됩니다.
+기기로움 백엔드는 **Node.js + Express (`^4.21.2`)** 기반의 단일 REST API 서버이며, 공용 **Supabase PostgreSQL 17**과 TLS 암호화(`backend/certs/prod-ca-2021.crt`)로 직접 연결됩니다.
 
 ```mermaid
 flowchart LR
@@ -135,7 +135,7 @@ flowchart LR
 | `npm run start` | Express API 서버 실행 (`http://127.0.0.1:3000`) |
 | `npm run db:check` | 공용 Supabase PostgreSQL 연결·버전·TLS 인증서 상태 확인 |
 | `npm run check:syntax` | `backend/` 전체 JS 파일 문법 검사 (`node --check`) |
-| `npm test` | 오프라인 백엔드 전체 단위·통합 테스트 실행 (`70`개 테스트 파일, `AI_PROVIDER=mock`) |
+| `npm test` | 오프라인 백엔드 전체 단위·통합 테스트 실행 (`74`개 테스트 파일, `AI_PROVIDER=mock`) |
 | `npm run test:pc` | PC-FIT 전용 테스트 필터 실행 |
 | `npm run db:migrate` | 신규 빈 PostgreSQL DB 스키마 적용 CLI (`--apply` 필수, 공용 DB 재실행 금지) |
 | `npm run pc:sync` / `pc:sync:full` | 조립 PC 부품 다나와 참고가 보강 동기화 + Supabase 멱등 업서트 |

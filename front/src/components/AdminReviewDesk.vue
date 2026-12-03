@@ -83,7 +83,7 @@
           <p>{{ evidenceText }}</p>
           <p>{{ duplicateText }}</p>
           <ul v-if="sources.length" class="review-sources">
-            <li v-for="(url, index) in sources" :key="url"><a :href="url" target="_blank" rel="noopener noreferrer">공식 출처 {{ index + 1 }} ↗</a></li>
+            <li v-for="(url, index) in sources" :key="url"><a v-if="safeDeviceLink(url)" :href="safeDeviceLink(url)" target="_blank" rel="noopener noreferrer">공식 출처 {{ index + 1 }} ↗</a><span v-else>{{ url }}</span></li>
           </ul>
           <p v-else>연결된 공식 출처가 없습니다.</p>
         </section>
@@ -134,6 +134,7 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
+import { safeDeviceLink } from '../utils/deviceDetail'
 
 const props = defineProps({
   items: { type: Array, required: true },

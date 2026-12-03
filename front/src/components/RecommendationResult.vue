@@ -95,36 +95,59 @@
               <!-- Key Specs Stat Strip -->
               <dl class="spec-stat-grid">
                 <template v-if="!item.category || item.category === 'smartphone'">
-                  <div class="stat-tile">
-                    <dt>저장 용량</dt>
-                    <dd>{{ spec(item.product?.storage_gb, 'GB') }}</dd>
-                  </div>
-                  <div class="stat-tile">
-                    <dt>RAM</dt>
-                    <dd>{{ spec(item.product?.ram_gb, 'GB') }}</dd>
+                  <div
+                    v-for="tile in smartphoneStatTiles(item)"
+                    :key="tile.label"
+                    :class="['stat-tile', { 'is-stat-win': tile.win }]"
+                  >
+                    <dt>
+                      {{ tile.label }}
+                      <span v-if="tile.win" class="stat-win-badge">우세</span>
+                    </dt>
+                    <dd :title="tile.value">{{ tile.value }}</dd>
                   </div>
                 </template>
                 <template v-else-if="item.category === 'tablet'">
-                  <div class="stat-tile">
-                    <dt>화면</dt>
+                  <div :class="['stat-tile', { 'is-stat-win': isMetricWinner(item, 'screen_inches') }]">
+                    <dt>화면<span v-if="isMetricWinner(item, 'screen_inches')" class="stat-win-badge">우세</span></dt>
                     <dd>{{ spec(item.product?.specifications?.screen_inches || item.specifications?.screen_inches, '인치') }}</dd>
                   </div>
-                  <div class="stat-tile">
-                    <dt>저장 / RAM</dt>
+                  <div :class="['stat-tile', { 'is-stat-win': isMetricWinner(item, 'storage_ram') }]">
+                    <dt>저장 / RAM<span v-if="isMetricWinner(item, 'storage_ram')" class="stat-win-badge">우세</span></dt>
                     <dd>{{ spec(item.product?.storage_gb, 'GB') }} / {{ spec(item.product?.ram_gb, 'GB') }}</dd>
+                  </div>
+                  <div
+                    v-for="tile in extraCatalogStatTiles(item)"
+                    :key="tile.label"
+                    :class="['stat-tile', { 'is-stat-win': tile.win }]"
+                  >
+                    <dt>{{ tile.label }}<span v-if="tile.win" class="stat-win-badge">우세</span></dt>
+                    <dd :title="tile.value">{{ tile.value }}</dd>
                   </div>
                 </template>
                 <template v-else-if="item.category === 'laptop'">
                   <div class="stat-tile">
                     <dt>CPU</dt>
-                    <dd>{{ item.product?.options?.cpu || item.options?.cpu || item.product?.processor_model || '정보 없음' }}</dd>
+                    <dd :title="item.product?.options?.cpu || item.options?.cpu || item.product?.processor_model || '정보 없음'">{{ item.product?.options?.cpu || item.options?.cpu || item.product?.processor_model || '정보 없음' }}</dd>
                   </div>
-                  <div class="stat-tile">
-                    <dt>RAM / 저장</dt>
+                  <div :class="['stat-tile', { 'is-stat-win': isMetricWinner(item, 'storage_ram') }]">
+                    <dt>RAM / 저장<span v-if="isMetricWinner(item, 'storage_ram')" class="stat-win-badge">우세</span></dt>
                     <dd>{{ spec(item.product?.ram_gb, 'GB') }} / {{ formatStorage(item.product?.storage_gb) }}</dd>
+                  </div>
+                  <div
+                    v-for="tile in extraCatalogStatTiles(item)"
+                    :key="tile.label"
+                    :class="['stat-tile', { 'is-stat-win': tile.win }]"
+                  >
+                    <dt>{{ tile.label }}<span v-if="tile.win" class="stat-win-badge">우세</span></dt>
+                    <dd :title="tile.value">{{ tile.value }}</dd>
                   </div>
                 </template>
                 <template v-else-if="item.category === 'smartwatch'">
+                  <div v-if="smartwatchCaseSize(item)" class="stat-tile">
+                    <dt>케이스 크기</dt>
+                    <dd>{{ smartwatchCaseSize(item) }}mm</dd>
+                  </div>
                   <div class="stat-tile">
                     <dt>호환 OS</dt>
                     <dd>{{ formatCompatibleOs(item) }}</dd>
@@ -133,25 +156,49 @@
                     <dt>연결</dt>
                     <dd>{{ item.product?.connectivity === 'cellular' ? '셀룰러+GPS' : (item.product?.connectivity || 'Wi-Fi / 블루투스') }}</dd>
                   </div>
+                  <div
+                    v-for="tile in extraCatalogStatTiles(item)"
+                    :key="tile.label"
+                    :class="['stat-tile', { 'is-stat-win': tile.win }]"
+                  >
+                    <dt>{{ tile.label }}<span v-if="tile.win" class="stat-win-badge">우세</span></dt>
+                    <dd :title="tile.value">{{ tile.value }}</dd>
+                  </div>
                 </template>
                 <template v-else-if="item.category === 'earbuds'">
                   <div class="stat-tile">
                     <dt>노이즈캔슬링</dt>
                     <dd>{{ item.product?.specifications?.anc || item.specifications?.anc ? 'ANC 지원' : '일반' }}</dd>
                   </div>
-                  <div class="stat-tile">
-                    <dt>재생 시간</dt>
+                  <div :class="['stat-tile', { 'is-stat-win': isMetricWinner(item, 'battery_hours') }]">
+                    <dt>재생 시간<span v-if="isMetricWinner(item, 'battery_hours')" class="stat-win-badge">우세</span></dt>
                     <dd>{{ item.product?.specifications?.battery_hours ? `${item.product.specifications.battery_hours}시간` : '정보 없음' }}</dd>
+                  </div>
+                  <div
+                    v-for="tile in extraCatalogStatTiles(item)"
+                    :key="tile.label"
+                    :class="['stat-tile', { 'is-stat-win': tile.win }]"
+                  >
+                    <dt>{{ tile.label }}<span v-if="tile.win" class="stat-win-badge">우세</span></dt>
+                    <dd :title="tile.value">{{ tile.value }}</dd>
                   </div>
                 </template>
                 <template v-else-if="item.category === 'speaker'">
-                  <div class="stat-tile">
-                    <dt>정격 출력</dt>
+                  <div :class="['stat-tile', { 'is-stat-win': isMetricWinner(item, 'power_w') }]">
+                    <dt>정격 출력<span v-if="isMetricWinner(item, 'power_w')" class="stat-win-badge">우세</span></dt>
                     <dd>{{ spec(item.product?.specifications?.power_w ?? item.specifications?.power_w ?? item.power_w, 'W') }}</dd>
                   </div>
-                  <div class="stat-tile">
-                    <dt>방수 / 배터리</dt>
+                  <div :class="['stat-tile', { 'is-stat-win': isMetricWinner(item, 'battery_hours') }]">
+                    <dt>방수 / 배터리<span v-if="isMetricWinner(item, 'battery_hours')" class="stat-win-badge">우세</span></dt>
                     <dd>{{ item.product?.specifications?.water_resistance || item.specifications?.water_resistance || '정보 없음' }} / {{ (item.product?.specifications?.battery_hours || item.specifications?.battery_hours) ? `${item.product?.specifications?.battery_hours || item.specifications?.battery_hours}시간` : '정보 없음' }}</dd>
+                  </div>
+                  <div
+                    v-for="tile in extraCatalogStatTiles(item)"
+                    :key="tile.label"
+                    :class="['stat-tile', { 'is-stat-win': tile.win }]"
+                  >
+                    <dt>{{ tile.label }}<span v-if="tile.win" class="stat-win-badge">우세</span></dt>
+                    <dd :title="tile.value">{{ tile.value }}</dd>
                   </div>
                 </template>
                 <div class="stat-tile">
@@ -169,10 +216,13 @@
               </dl>
 
               <!-- Price Block with Semantic Warnings Preserved -->
-              <div class="price-block">
-                <strong :class="['price-type-label', { verified: isVerifiedPrice(item.price) }]">
-                  {{ priceLabel(item.price) }}
-                </strong>
+              <div :class="['price-block', { 'is-price-win': isMetricWinner(item, 'price') }]">
+                <div class="price-head-row">
+                  <strong :class="['price-type-label', { verified: isVerifiedPrice(item.price) }]">
+                    {{ priceLabel(item.price) }}
+                  </strong>
+                  <span v-if="isMetricWinner(item, 'price')" class="stat-win-badge">최저가</span>
+                </div>
                 <p class="price-amount">{{ money(priceAmount(item.price)) }}</p>
                 <p v-if="isDanawaRef(item.price)" class="price-dev-notice">
                   다나와 수집 당시 참고 가격입니다. 실제 최종 결제가격과 다를 수 있으며, 판매 가격은 구매 조건에 따라 달라질 수 있습니다.
@@ -434,6 +484,177 @@ const formatStorage = gb => {
   return `${n}GB`
 }
 
+const formatCameraStat = cam => {
+  if (!cam || typeof cam !== 'object') return null
+  const parts = []
+  if (cam.main_camera_mp) parts.push(`메인 ${cam.main_camera_mp}MP`)
+  if (cam.ultrawide_camera_mp) parts.push(`초광각 ${cam.ultrawide_camera_mp}MP`)
+  else if (cam.front_camera_mp) parts.push(`전면 ${cam.front_camera_mp}MP`)
+  return parts.length ? parts.join(' · ') : null
+}
+
+const extractMetricNumber = (item, metric) => {
+  const p = item?.product || {}
+  const specs = p.specifications || item?.specifications || {}
+  const num = v => {
+    const n = Number(v)
+    return Number.isFinite(n) && n > 0 ? n : null
+  }
+  switch (metric) {
+    case 'battery_mah': return num(p.battery_mah ?? specs.battery_mah)
+    case 'battery_wh': return num(specs.battery_wh)
+    case 'battery_hours': return num(specs.battery_hours)
+    case 'camera_mp': return num(p.camera_specs?.main_camera_mp)
+    case 'display': {
+      const hz = num(p.refresh_hz ?? specs.refresh_hz) || 0
+      const inch = num(p.screen_inches ?? specs.screen_inches) || 0
+      return (hz || inch) ? (hz * 100 + inch) : null
+    }
+    case 'screen_inches': return num(p.screen_inches ?? specs.screen_inches)
+    case 'weight_g': return num(p.weight_g ?? specs.weight_g)
+    case 'storage_gb': return num(p.storage_gb)
+    case 'ram_gb': return num(p.ram_gb)
+    case 'storage_ram': {
+      const st = num(p.storage_gb) || 0
+      const rm = num(p.ram_gb) || 0
+      return (st || rm) ? (st + rm * 100) : null
+    }
+    case 'power_w': return num(specs.power_w ?? item?.power_w)
+    case 'price': {
+      const pr = item?.price || {}
+      return num(pr.total_krw ?? pr.amount_krw ?? pr.budget_basis_krw)
+    }
+    default: return null
+  }
+}
+
+const LOWER_IS_BETTER_METRICS = new Set(['weight_g', 'price'])
+
+const isMetricWinner = (item, metric) => {
+  const items = Array.isArray(props.result?.items) ? props.result.items : []
+  if (items.length < 2) return false
+  const myVal = extractMetricNumber(item, metric)
+  if (myVal === null) return false
+  const vals = items.map(it => extractMetricNumber(it, metric)).filter(v => v !== null)
+  if (vals.length < 2) return false
+  const best = LOWER_IS_BETTER_METRICS.has(metric) ? Math.min(...vals) : Math.max(...vals)
+  const worst = LOWER_IS_BETTER_METRICS.has(metric) ? Math.max(...vals) : Math.min(...vals)
+  if (best === worst) return false
+  return myVal === best
+}
+
+const smartphoneStatTiles = item => {
+  const p = item?.product || {}
+  const applied = props.result?.applied_conditions || props.result?.input_snapshot || {}
+  const priorities = Array.isArray(applied?.soft?.priorities) ? applied.soft.priorities : []
+  const usages = Array.isArray(applied?.hard?.usages) ? applied.hard.usages : []
+  const hard = applied?.hard || {}
+
+  const order = [...priorities]
+  if (hard.min_battery_mah != null && !order.includes('battery')) order.push('battery')
+  if (usages.includes('camera') && !order.includes('camera')) order.push('camera')
+  if ((hard.min_refresh_hz != null || hard.min_screen_inches != null) && !order.includes('display')) order.push('display')
+  if ((usages.includes('gaming') || usages.includes('coding')) && !order.includes('performance')) order.push('performance')
+  if (hard.max_weight_g != null && !order.includes('portability')) order.push('portability')
+
+  const tiles = []
+  const seen = new Set()
+  const addTile = (label, value, win = false) => {
+    if (!label || seen.has(label)) return
+    seen.add(label)
+    tiles.push({ label, value, win })
+  }
+
+  for (const key of order) {
+    if (tiles.length >= 2) break
+    if (key === 'battery' && p.battery_mah != null) {
+      addTile('배터리', `${Number(p.battery_mah).toLocaleString('ko-KR')}mAh`, isMetricWinner(item, 'battery_mah'))
+    } else if (key === 'camera') {
+      const camText = formatCameraStat(p.camera_specs)
+      if (camText) addTile('카메라', camText, isMetricWinner(item, 'camera_mp'))
+    } else if (key === 'display' && (p.screen_inches != null || p.refresh_hz != null)) {
+      const parts = []
+      if (p.screen_inches != null) parts.push(`${p.screen_inches}형`)
+      if (p.refresh_hz != null) parts.push(`${p.refresh_hz}Hz`)
+      addTile('디스플레이', parts.join(' · '), isMetricWinner(item, 'display'))
+    } else if (key === 'performance' && p.chipset) {
+      addTile('칩셋', p.chipset, false)
+    } else if (key === 'portability' && p.weight_g != null) {
+      addTile('무게', `${p.weight_g}g`, isMetricWinner(item, 'weight_g'))
+    } else if (key === 'storage' && p.storage_gb != null) {
+      addTile('저장 용량', spec(p.storage_gb, 'GB'), isMetricWinner(item, 'storage_gb'))
+    }
+  }
+
+  // 기본 저장 용량 / RAM 타일은 우선순위 타일이 2개 미만일 때 보완 (우선순위 타일이 있어도 용량·RAM 요약 유지)
+  if (tiles.length === 0) {
+    addTile('저장 용량', spec(p.storage_gb, 'GB'), isMetricWinner(item, 'storage_gb'))
+    addTile('RAM', spec(p.ram_gb, 'GB'), isMetricWinner(item, 'ram_gb'))
+  } else {
+    addTile('저장 / RAM', `${spec(p.storage_gb, 'GB')} / ${spec(p.ram_gb, 'GB')}`, isMetricWinner(item, 'storage_ram'))
+  }
+  return tiles
+}
+
+const smartwatchCaseSize = item => {
+  return item?.product?.case_size_mm ?? item?.product?.options?.case_size_mm ?? item?.options?.case_size_mm ?? null
+}
+
+const extraCatalogStatTiles = item => {
+  const p = item?.product || {}
+  const specs = p.specifications || item?.specifications || {}
+  const opts = p.options || item?.options || {}
+  const applied = props.result?.applied_conditions || props.result?.input_snapshot || {}
+  const priorities = Array.isArray(applied?.soft?.priorities) ? applied.soft.priorities : []
+  const usages = Array.isArray(applied?.hard?.usages) ? applied.hard.usages : []
+  const hard = applied?.hard || {}
+  const tiles = []
+  const cat = item?.category
+
+  if (cat === 'laptop') {
+    const gpu = opts.gpu || specs.gpu
+    if ((hard.require_discrete_gpu || usages.includes('gaming') || priorities.includes('performance')) && gpu) {
+      tiles.push({ label: 'GPU', value: String(gpu), win: false })
+    } else if ((priorities.includes('display') || hard.min_screen_inches != null || hard.max_screen_inches != null) && specs.screen_inches != null) {
+      const hz = specs.refresh_hz ? ` · ${specs.refresh_hz}Hz` : ''
+      tiles.push({ label: '화면', value: `${specs.screen_inches}인치${hz}`, win: isMetricWinner(item, 'display') })
+    }
+  } else if (cat === 'tablet') {
+    if (hard.require_pen && specs.pen_supported != null) {
+      tiles.push({ label: '펜 입력', value: specs.pen_supported ? '지원' : '미지원', win: false })
+    }
+  } else if (cat === 'smartwatch') {
+    if ((priorities.includes('battery') || hard.min_battery_hours != null) && (specs.battery_hours != null || specs.battery_mah != null)) {
+      if (specs.battery_hours != null) tiles.push({ label: '배터리', value: `최대 ${specs.battery_hours}시간`, win: isMetricWinner(item, 'battery_hours') })
+      else tiles.push({ label: '배터리', value: `${Number(specs.battery_mah).toLocaleString('ko-KR')}mAh`, win: isMetricWinner(item, 'battery_mah') })
+    } else if (specs.water_resistance) {
+      tiles.push({ label: '방수 등급', value: String(specs.water_resistance), win: false })
+    }
+  } else if (cat === 'earbuds') {
+    if (Array.isArray(specs.codecs) && specs.codecs.length && (Array.isArray(hard.required_codecs) && hard.required_codecs.length || priorities.includes('sound'))) {
+      tiles.push({ label: '지원 코덱', value: specs.codecs.slice(0, 3).join(', '), win: false })
+    } else if (specs.water_resistance) {
+      tiles.push({ label: '방수 등급', value: String(specs.water_resistance), win: false })
+    }
+  } else if (cat === 'speaker') {
+    if ((priorities.includes('portability') || hard.max_weight_g != null) && (p.weight_g ?? specs.weight_g) != null) {
+      const w = Number(p.weight_g ?? specs.weight_g)
+      tiles.push({ label: '무게', value: w >= 1000 ? `${(w / 1000).toFixed(2)}kg` : `${w}g`, win: isMetricWinner(item, 'weight_g') })
+    } else if (specs.multipairing === true) {
+      tiles.push({ label: '멀티페어링', value: '지원', win: false })
+    }
+  }
+
+  if (!tiles.length && (priorities.includes('portability') || hard.max_weight_g != null) && (p.weight_g ?? specs.weight_g) != null) {
+    const w = Number(p.weight_g ?? specs.weight_g)
+    tiles.push({ label: '무게', value: w >= 1000 ? `${(w / 1000).toFixed(2)}kg` : `${w}g`, win: isMetricWinner(item, 'weight_g') })
+  } else if (!tiles.length && (priorities.includes('battery') || hard.min_battery_wh != null || hard.min_battery_mah != null)) {
+    if (specs.battery_wh != null) tiles.push({ label: '배터리', value: `${specs.battery_wh}Wh`, win: isMetricWinner(item, 'battery_wh') })
+    else if (specs.battery_mah != null) tiles.push({ label: '배터리', value: `${Number(specs.battery_mah).toLocaleString('ko-KR')}mAh`, win: isMetricWinner(item, 'battery_mah') })
+  }
+  return tiles.slice(0, 1)
+}
+
 const comparisonLabels={
   screen_inches:'화면 크기',
   refresh_hz:'주사율',
@@ -693,6 +914,7 @@ function priceLabel(p) {
 
 .result-card {
   min-width: 0;
+  height: 100%;
   overflow-wrap: anywhere;
   margin: 0 !important;
   padding: 0 !important;
@@ -741,6 +963,10 @@ function priceLabel(p) {
   flex: 1;
 }
 
+.model-head {
+  min-height: 52px;
+}
+
 .model-head h3 {
   font-size: 20px;
   font-weight: 800;
@@ -758,31 +984,72 @@ function priceLabel(p) {
 
 .spec-stat-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
 }
 
 .stat-tile {
   background: var(--fill, #f5f5f7);
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 10px 10px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   text-align: center;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.stat-tile.is-stat-win {
+  background: rgba(16, 185, 129, 0.13);
+  border: 1.5px solid rgba(16, 185, 129, 0.52);
+  border-left: 4px solid #10b981;
 }
 
 .stat-tile dt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   font-size: 11px;
   color: var(--mute, #71717a);
   font-weight: 600;
   margin-bottom: 4px;
 }
 
+.stat-tile.is-stat-win dt {
+  color: var(--sem-ok-ink, #0f766e);
+  font-weight: 700;
+}
+
+.stat-win-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: #ffffff;
+  background: #10b981;
+  letter-spacing: -0.01em;
+}
+
 .stat-tile dd {
   margin: 0;
   font-size: 13px;
   font-weight: 750;
+  line-height: 1.35;
   color: var(--text, #111111);
-  word-break: break-word;
+  word-break: keep-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 /* Price Block */
@@ -791,6 +1058,19 @@ function priceLabel(p) {
   background: var(--card-inner, #fafafa);
   border: 1px solid var(--line, #e5e5e7);
   border-radius: 12px;
+}
+
+.price-block.is-price-win {
+  background: rgba(16, 185, 129, 0.09);
+  border: 1.5px solid rgba(16, 185, 129, 0.45);
+  border-left: 4px solid #10b981;
+}
+
+.price-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .price-type-label {
@@ -853,6 +1133,12 @@ function priceLabel(p) {
 }
 
 /* Reasons */
+.reasons-section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
 .reasons-section h4 {
   font-size: 14px;
   font-weight: 750;
@@ -881,7 +1167,8 @@ function priceLabel(p) {
 }
 
 .result-card-actions {
-  margin-top: 12px;
+  margin-top: auto;
+  padding-top: 12px;
 }
 
 .compare-handoff-link {

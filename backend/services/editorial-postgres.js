@@ -25,13 +25,13 @@ function createStore(getDb = () => connection.getDatabase(), options = {}) {
     if (!uuid(id)) throw policy.fail("NOT_FOUND", 404);
   };
   const transaction = (run) => getDb().transaction(run);
-  async function post(c, id, t, admin = false) {
+  async function post(c, id, t, admin = false, forUpdate = true) {
     channel(c);
     identity(id);
     const [row] = await query(
       `SELECT * FROM public.editorial_posts WHERE channel=:c AND id=:id ${
         admin ? "" : `AND ${visible}`
-      } FOR UPDATE`,
+      }${forUpdate ? " FOR UPDATE" : ""}`,
       { c, id },
       t
     );
@@ -192,24 +192,22 @@ function createStore(getDb = () => connection.getDatabase(), options = {}) {
         return dto(r);
       });
     },
-    async comments(pid, admin = false, viewer = null) {
+    async comments(pid, admin = false, viewer = null, options = {}) {
       identity(pid);
-      return transaction(async (t) => {
-        const parent = await post("community", pid, t, admin);
-        const enabled = await aliases.ready(t);
-        const rows = await query(
-          `SELECT id,post_id,author_id,body,hidden,deleted_at,created_at,updated_at ${
-            enabled ? ",anonymous_number,is_post_author" : ""
-          } FROM public.editorial_comments WHERE post_id=:pid ${
-            admin ? "" : "AND hidden=false AND deleted_at IS NULL"
-          } ORDER BY created_at,id`,
-          { pid },
-          t
-        );
-        return rows.map((row) =>
-          aliases.present(row, parent, viewer, enabled, admin)
-        );
-      });
+      const limit = Math.min(Math.max(Number(options.limit) || 500, 1), 1000);
+      const parent = await post("community", pid, undefined, admin, false);
+      const enabled = await aliases.ready();
+      const rows = await query(
+        `SELECT id,post_id,author_id,body,hidden,deleted_at,created_at,updated_at ${
+          enabled ? ",anonymous_number,is_post_author" : ""
+        } FROM public.editorial_comments WHERE post_id=:pid ${
+          admin ? "" : "AND hidden=false AND deleted_at IS NULL"
+        } ORDER BY created_at,id LIMIT :limit`,
+        { pid, limit }
+      );
+      return rows.map((row) =>
+        aliases.present(row, parent, viewer, enabled, admin)
+      );
     },
     async comment(uid, pid, input, id, remove = false) {
       identity(pid);

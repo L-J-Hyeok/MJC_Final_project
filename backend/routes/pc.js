@@ -513,17 +513,13 @@ function createPcRouter(deps = {}) {
   async function requireActivePcUser(req, message = '로그인이 필요합니다.') {
     const uid = req.session?.user_id;
     if (!uid) throw fail('AUTH_REQUIRED', 401, message);
-    try {
-      const db = deps.db || connection.getDatabase();
-      if (typeof db?.models?.users?.findByPk === 'function') {
-        const found = await db.models.users.findByPk(uid, { attributes: ['id'] });
-        if (!found) {
-          if (typeof req.session?.destroy === 'function') req.session.destroy(() => {});
-          throw fail('AUTH_REQUIRED', 401, message);
-        }
+    const db = deps.db || connection.getDatabase();
+    if (typeof db?.models?.users?.findByPk === 'function') {
+      const found = await db.models.users.findByPk(uid, { attributes: ['id'] });
+      if (!found) {
+        if (typeof req.session?.destroy === 'function') req.session.destroy(() => {});
+        throw fail('AUTH_REQUIRED', 401, message);
       }
-    } catch (err) {
-      if (err?.code === 'AUTH_REQUIRED') throw err;
     }
     return uid;
   }

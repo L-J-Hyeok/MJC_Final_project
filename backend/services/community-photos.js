@@ -9,12 +9,24 @@ const dto=(r,admin=false)=>({id:r.id,src:(admin?'/api/admin/community-photos/':'
 function validateIds(ids){if(!Array.isArray(ids)||ids.length>5||ids.some(id=>!uuid(id))||new Set(ids).size!==ids.length)throw fail('INVALID_PHOTO');}
 function createPhotos(getDb=()=>connection.getDatabase(),{getEnv=()=>process.env,storage=createStorage(getEnv),processor=image}={}){
   const query=async(sql,values={},transaction)=>{const [rows]=await getDb().query(sql,{replacements:values,transaction});return rows;};
+  const TTL_MS=60*1000;
+  let readyCache=null,privateCacheUntil=0;
+  const bypassCache=()=>process.env.NODE_ENV==='test'||Boolean(process.env.NODE_TEST_CONTEXT);
   async function ready(t){
     if(getEnv().COMMUNITY_PHOTOS_ENABLED!=='true'||!storage.configured())return false;
-    const [r]=await query("SELECT to_regclass('public.community_photos') IS NOT NULL AS ready",{},t);return Boolean(r?.ready);
+    if(!t&&!bypassCache()&&readyCache&&readyCache.expiresAt>Date.now())return readyCache.value;
+    const [r]=await query("SELECT to_regclass('public.community_photos') IS NOT NULL AS ready",{},t);
+    const val=Boolean(r?.ready);
+    if(!t&&!bypassCache())readyCache={value:val,expiresAt:Date.now()+TTL_MS};
+    return val;
+  }
+  async function assertPrivateCached(){
+    if(!bypassCache()&&privateCacheUntil>Date.now())return;
+    await storage.assertPrivate();
+    if(!bypassCache())privateCacheUntil=Date.now()+TTL_MS;
   }
   async function requireReady(t){if(!await ready(t))throw fail('PHOTOS_UNAVAILABLE',503);}
-  async function capabilities(){try{if(!processor.available()||!await ready())return {enabled:false};await storage.assertPrivate();return {enabled:true,max_files:5,max_bytes:image.MAX_BYTES};}catch{return {enabled:false};}}
+  async function capabilities(){try{if(!processor.available()||!await ready())return {enabled:false};await assertPrivateCached();return {enabled:true,max_files:5,max_bytes:image.MAX_BYTES};}catch{return {enabled:false};}}
   async function ownedPost(id,uid,t){
     if(!uuid(id))throw fail('NOT_FOUND',404);
     const [p]=await query("SELECT id,author_id FROM public.editorial_posts WHERE id=:id AND channel='community' AND hidden=false AND deleted_at IS NULL",{id},t);
@@ -70,7 +82,7 @@ function createPhotos(getDb=()=>connection.getDatabase(),{getEnv=()=>process.env
     return r;
   }
   async function file(id,uid){
-    const r=await permitted(id,uid);await storage.assertPrivate();const buffer=await storage.get(r.object_key);await permitted(id,uid);return buffer;
+    const r=await permitted(id,uid);await assertPrivateCached();const buffer=await storage.get(r.object_key);await permitted(id,uid);return buffer;
   }
   // Caller must pass the server's authenticated administrator context.
   async function adminFile(id,actor){
@@ -80,7 +92,7 @@ function createPhotos(getDb=()=>connection.getDatabase(),{getEnv=()=>process.env
       const [r]=await query("SELECT f.* FROM public.community_photos f JOIN public.editorial_posts p ON p.id=f.post_id WHERE f.id=:id AND f.state='ready' AND p.channel='community'",{id});
       if(!r)throw fail('NOT_FOUND',404);return r;
     };
-    const r=await check();await storage.assertPrivate();const buffer=await storage.get(r.object_key);await check();return buffer;
+    const r=await check();await assertPrivateCached();const buffer=await storage.get(r.object_key);await check();return buffer;
   }
   async function abandon(id,uid){
     if(!uuid(id))throw fail('NOT_FOUND',404);await requireReady();

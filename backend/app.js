@@ -1,7 +1,6 @@
-var createError = require('http-errors');
 var express = require('express');
-var logger = require('morgan');
 var { randomUUID } = require('node:crypto');
+var appError = require('./http/app-error');
 var opsMetrics = require('./services/ops-metrics');
 
 var app = express();
@@ -48,8 +47,6 @@ app.use(function (req, res, next) {
   next();
 });
 
-// API query strings may contain credentials; do not log API URLs or bodies.
-app.use(logger('dev', { skip: function (req) { return req.originalUrl.split('?')[0].startsWith('/api/'); } }));
 app.use('/api/pc/builds', express.json({ limit: '64kb' }));
 app.use(express.json({ limit: '16kb' }));
 app.use(express.urlencoded({ extended: false, limit: '16kb' }));
@@ -73,7 +70,7 @@ app.use('/api/auth', require('./routes/auth')(authConfig));
 
 // catch 404 and forward to error handler
 app.use(function(req, res, next) {
-  next(createError(404));
+  next(appError('NOT_FOUND', 404));
 });
 
 // error handler

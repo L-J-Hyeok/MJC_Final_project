@@ -14,31 +14,7 @@ module.exports = function createCommunity({
 } = {}) {
   const r = express.Router();
   const viewLimiter = limiterFactory();
-  const user = wrap(async (req, _res, next) => {
-    const uid = req.session?.user_id;
-    if (!uid) {
-      throw Object.assign(new Error("AUTH_REQUIRED"), {
-        code: "AUTH_REQUIRED",
-        status: 401,
-      });
-    }
-    try {
-      const usersModel = require("../db/connection").getDatabase()?.models?.users;
-      if (typeof usersModel?.findByPk === "function") {
-        const found = await usersModel.findByPk(uid, { attributes: ["id"] });
-        if (!found) {
-          if (typeof req.session?.destroy === "function") req.session.destroy(() => {});
-          throw Object.assign(new Error("AUTH_REQUIRED"), {
-            code: "AUTH_REQUIRED",
-            status: 401,
-          });
-        }
-      }
-    } catch (err) {
-      if (err?.code === "AUTH_REQUIRED") throw err;
-    }
-    next();
-  });
+  const user = require("../auth/require-user")();
   const send = (fn) =>
     wrap(async (req, res) => res.json({ data: await fn(req) }));
   r.get(
@@ -49,7 +25,7 @@ module.exports = function createCommunity({
   r.put('/editorial/community-photos/:key', user, (req,_res,next)=>{
     if (!limiter.take('photo:'+req.session.user_id,12,60000)) return next(Object.assign(new Error('PHOTO_LIMIT'),{code:'PHOTO_LIMIT',status:429}));
     next();
-  }, require('body-parser').raw({type:'application/octet-stream',limit:'10mb',inflate:false}), send(req=>photos.upload(String(req.session.user_id),req.params.key,req.body,req.query.post_id)));
+  }, express.raw({type:'application/octet-stream',limit:'10mb',inflate:false}), send(req=>photos.upload(String(req.session.user_id),req.params.key,req.body,req.query.post_id)));
   r.get('/editorial/community-photos/:id',wrap(async(req,res)=>{
     const buffer=await photos.file(req.params.id,req.session?.user_id ? String(req.session.user_id) : null);
     res.set({'Cache-Control':'private, no-store, max-age=0','Vary':'Cookie','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin','Content-Disposition':'inline; filename="community-photo.webp"'}).type('image/webp').send(buffer);

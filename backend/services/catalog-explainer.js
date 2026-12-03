@@ -406,6 +406,85 @@ function validateCatalogRecommendationOutput(aiOutput, aiContext, rankingResult 
       continue;
     }
 
+    // 요청 우선순위·용도·조건에 맞는 확인된 DB 사양 근거를 최상단에 보강 (5대 공통 카테고리 전체)
+    const soft = aiContext?.purchase_conditions?.soft || {};
+    const reqPriorities = Array.isArray(soft.priorities) ? soft.priorities : [];
+    const reqUsages = Array.isArray(hard.usages) ? hard.usages : [];
+    const specs = cand.specifications || {};
+    const opts = cand.options || {};
+    const existingText = verifiedReasons.map(r => r.description).join(' ');
+    const focusReasons = [];
+    const pushFocus = (code, field, value, description, dedupeRx) => {
+      if (dedupeRx && dedupeRx.test(existingText)) return;
+      if (focusReasons.some(r => r.code === code)) return;
+      focusReasons.push({ code, field, value, description });
+    };
+
+    const wantsBattery = reqPriorities.includes('battery') || hard.min_battery_mah != null || hard.min_battery_wh != null || hard.min_battery_hours != null;
+    const wantsDisplay = reqPriorities.includes('display') || hard.min_refresh_hz != null || hard.min_screen_inches != null || hard.max_screen_inches != null;
+    const wantsPortability = reqPriorities.includes('portability') || hard.max_weight_g != null;
+    const wantsPerf = reqPriorities.includes('performance') || reqUsages.includes('gaming') || reqUsages.includes('coding') || hard.require_discrete_gpu === true;
+
+    if (cand.category === 'smartwatch' && (hard.min_case_size_mm != null || hard.max_case_size_mm != null || cand.case_size_mm != null)) {
+      if (cand.case_size_mm != null && (hard.min_case_size_mm != null || hard.max_case_size_mm != null)) {
+        pushFocus('priority_case_size_spec', 'case_size_mm', cand.case_size_mm, `케이스 크기 ${cand.case_size_mm}mm 사양이 요청 조건과 일치합니다.`, /mm/);
+      }
+    }
+    if (wantsBattery) {
+      if (specs.battery_hours != null) {
+        const caseTxt = specs.case_battery_hours ? ` (케이스 포함 최대 ${specs.case_battery_hours}시간)` : '';
+        pushFocus('priority_battery_spec', 'battery_hours', specs.battery_hours, `배터리 재생·사용 시간 최대 ${specs.battery_hours}시간${caseTxt} 사양이 확인되었습니다.`, /배터리|시간/);
+      } else if (specs.battery_wh != null) {
+        pushFocus('priority_battery_spec', 'battery_wh', specs.battery_wh, `배터리 용량 ${specs.battery_wh}Wh 사양이 확인되었습니다.`, /Wh/);
+      } else if (cand.battery_mah != null || specs.battery_mah != null) {
+        const mah = Number(cand.battery_mah ?? specs.battery_mah);
+        pushFocus('priority_battery_spec', 'battery_mah', mah, `배터리 용량 ${mah.toLocaleString('ko-KR')}mAh 사양이 확인되었습니다.`, /mAh/);
+      }
+    }
+    if (wantsDisplay && (cand.screen_inches != null || specs.screen_inches != null || cand.refresh_hz != null || specs.refresh_hz != null)) {
+      const inch = cand.screen_inches ?? specs.screen_inches;
+      const hz = cand.refresh_hz ?? specs.refresh_hz;
+      const parts = [];
+      if (inch != null) parts.push(`${inch}인치`);
+      if (hz != null) parts.push(`최대 ${hz}Hz 주사율`);
+      if (parts.length) {
+        pushFocus('priority_display_spec', 'display', parts.join(' · '), `디스플레이 사양(${parts.join(' · ')})이 확인되었습니다.`, /디스플레이|인치/);
+      }
+    }
+    if (wantsPerf) {
+      const cpu = opts.cpu || specs.cpu || specs.chipset || null;
+      const gpu = opts.gpu || specs.gpu || null;
+      const perfParts = [];
+      if (cpu) perfParts.push(cpu);
+      if (gpu && !/내장|통합|integrated/i.test(String(gpu))) perfParts.push(gpu);
+      if (cand.ram_gb != null) perfParts.push(`RAM ${cand.ram_gb}GB`);
+      if (perfParts.length) {
+        pushFocus('priority_performance_spec', 'cpu', perfParts.join(' · '), `성능 사양(${perfParts.join(' · ')})이 확인되었습니다.`, /외장 그래픽|프로세서/);
+      }
+    }
+    if (wantsPortability && (cand.weight_g != null || specs.weight_g != null)) {
+      const w = Number(cand.weight_g ?? specs.weight_g);
+      const wLabel = w >= 1000 ? `${(w / 1000).toFixed(2)}kg` : `${w}g`;
+      pushFocus('priority_portability_spec', 'weight_g', w, `무게 ${wLabel}으로 휴대성을 고려한 사양입니다.`, /무게/);
+    }
+    if (cand.category === 'earbuds') {
+      if (hard.require_multipoint && specs.multipoint === true) {
+        pushFocus('priority_multipoint_spec', 'multipoint', true, '멀티포인트 동시 연결을 지원하는 모델입니다.', /멀티포인트/);
+      }
+      if (hard.require_transparency_mode && specs.transparency_mode === true) {
+        pushFocus('priority_transparency_spec', 'transparency_mode', true, '주변 소리 듣기(외부 소리 허용) 모드를 지원합니다.', /주변 소리/);
+      }
+    }
+    if (cand.category === 'speaker' && hard.require_multipairing && specs.multipairing === true) {
+      pushFocus('priority_multipairing_spec', 'multipairing', true, '멀티페어링(2대 동시 연결)을 지원합니다.', /멀티페어링/);
+    }
+    if (cand.category === 'tablet' && hard.require_keyboard && specs.keyboard_supported === true) {
+      pushFocus('priority_keyboard_spec', 'keyboard_supported', true, '전용 키보드 액세서리 연결을 지원합니다.', /키보드/);
+    }
+    if (focusReasons.length) {
+      verifiedReasons.unshift(...focusReasons);
+    }
+
     if (!Array.isArray(actual.evidence) || actual.evidence.length === 0) {
       errors.push(`EMPTY_EVIDENCE:${cand.sku_id}`);
       continue;

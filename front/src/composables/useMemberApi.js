@@ -8,7 +8,7 @@ export function useMemberApi() {
     try { return await request(path, options) }
     catch (e) {
       if(e.status===401 || e.code==='CSRF_INVALID') {
-        await store.dispatch('restore')
+        await store.dispatch('restore', { force: true })
         if(!store.state.user && !store.state.authError && route.path!=='/login') {
           clearCsrf()
           await router.replace({path:'/login',query:{next:returnPath,expired:'1'}})

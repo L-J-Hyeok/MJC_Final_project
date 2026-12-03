@@ -23,8 +23,12 @@ function fixture() {
       if (sql.includes("to_regclass")) return [[{ ready: f.enabled }], {}];
       if (sql.includes("pg_advisory")) return [[], {}];
       if (sql.startsWith("SELECT * FROM public.editorial_posts")) {
-        assert(sql.includes("FOR UPDATE"));
-        t.locked = true;
+        if (t) {
+          assert(sql.includes("FOR UPDATE"));
+          t.locked = true;
+        } else {
+          assert(!sql.includes("FOR UPDATE"));
+        }
         const p = posts.get(v.id);
         return [p && p.active && !p.hidden && !p.deleted_at ? [p] : [], {}];
       }

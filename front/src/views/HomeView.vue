@@ -547,10 +547,6 @@ onBeforeUnmount(() => {
                 예산과 일상에 맞춘<br />
                 최적의 기기를 찾습니다.
               </h3>
-              <p>
-                원하는 조건을 한 문장으로 물으면 AI가 공식 DB와 호환성을 확인해 최적의 후보를 추천합니다.
-                <small class="ai-support-note">(현재 실제 추천 지원: 스마트폰 · 조립 PC-FIT)</small>
-              </p>
               <div class="ctas" style="margin-top: 22px">
                 <router-link
                   to="/recommend"
@@ -714,7 +710,7 @@ onBeforeUnmount(() => {
                   <input
                     v-model="searchQuery"
                     name="q"
-                    placeholder="모델명·키워드 검색 (예: Galaxy S25 Ultra, iPhone 17, MacBook)"
+                    placeholder="모델명·키워드 검색 (예: Galaxy S26 Ultra, iPhone 18, MacBook)"
                     aria-label="모델명 검색"
                   />
                   <button type="submit" class="btn">

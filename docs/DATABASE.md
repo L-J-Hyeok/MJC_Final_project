@@ -50,6 +50,7 @@
 | `009` | `009-news-metadata.sql` | `editorial_news_metadata` |
 | `010` | `010-community-photos.sql` | `community_photos` |
 | `011` | `011-news-photos.sql` | `editorial_news_photos` |
+| `012` | `012-rls-and-indexes.sql` | `001`~`004` 20개 테이블 RLS·`REVOKE ALL` 보강 + 미인덱스 FK 19개 및 핫쿼리 복합 인덱스 |
 
 ---
 
@@ -130,7 +131,7 @@ erDiagram
     pc_parts ||--o{ pc_part_benchmarks : "part_id"
     pc_parts ||--o{ pc_part_price_observations : "part_id"
     games ||--o{ game_platforms : "game_id"
-    game_platforms ||--o{ game_requirements : "game_platform_id"
+    game_platforms ||--o{ game_requirements : "platform_id"
 ```
 
 ---

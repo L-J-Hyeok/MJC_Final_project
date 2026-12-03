@@ -41,7 +41,7 @@
           <router-link v-if="channel === 'community' && article.related_device" class="device-hashtag" :to="deviceInfoRoute(article.related_device)">{{ article.related_device.hashtag }}</router-link>
           <router-link v-if="comparisonDevice" class="device-hashtag comparison-device-link" :to="comparisonDevice.route">함께 비교한 기기 · {{ comparisonDevice.name }}</router-link>
           <CommunityPhotoGallery v-if="channel === 'community'" :photos="article.photos || []" :title="article.title" />
-          <a v-if="article.source_url" class="return-link" :href="article.source_url" target="_blank" rel="noopener noreferrer">원문 · 출처 보기 ↗</a>
+          <a v-if="safeDeviceLink(article.source_url)" class="return-link" :href="safeDeviceLink(article.source_url)" target="_blank" rel="noopener noreferrer">원문 · 출처 보기 ↗</a>
           <CommunityEditor v-if="channel === 'community'" class="article-management" mode="post" :article="article" @changed="load" />
         </article>
         <CommunityEngagement v-if="channel === 'community'" :article="article" @metrics="Object.assign(article,$event)" />
@@ -138,6 +138,7 @@ import CommunityPhotoGallery from '../components/CommunityPhotoGallery.vue'
 import CommunityEngagement from '../components/CommunityEngagement.vue'
 import CommunityDeviceCard from '../components/CommunityDeviceCard.vue'
 import {communityTime,communityBodyParts,communityComparisonDevice,communityExcerpt,deviceInfoRoute} from '../utils/communityPresentation'
+import { safeDeviceLink } from '../utils/deviceDetail'
 
 const props = defineProps({ channel: { type: String, required: true } })
 const route = useRoute()

@@ -32,7 +32,6 @@ function load(file, mocks = {}, inlineTemplate = true) {
 }
 const data = load('data/editorial.js')
 const button = { setup: (_, ctx) => () => vue.h('button', ctx.attrs, ctx.slots.default?.()) }
-const comments = load('components/CommunityComments.vue', { '../data/editorial': data }).default
 async function render(component, props = {}) {
   const app = vue.createSSRApp(component, props)
   // Settle the component's immediate async API watcher before SSR renders it.
@@ -41,6 +40,7 @@ async function render(component, props = {}) {
   return renderToString(app)
 }
 const presentation=load('utils/communityPresentation.js')
+const deviceDetail={safeDeviceLink:v=>/^https?:\/\//i.test(String(v||'').trim())?String(v).trim():null}
 const editor=load('components/CommunityEditor.vue',{
  vue:renderingVue,vuex:{useStore:()=>({state:{user:{id:'5'}}})},'vue-router':{useRouter:()=>({push:async()=>{}})},
  '../api/client':{request:async()=>({data:[{id:'comment',body:'댓글 본문',author_name:'익명 1',created_at:'2026-11-19T00:00:00Z',can_edit:false}]})},
@@ -55,8 +55,7 @@ function publicView(api, id = '', inlineTemplate = true) {
     vue: inlineTemplate ? renderingVue : vue, 'vue-router': { useRoute: () => ({ params: { id } }) },
     '../api/admin': api, '../data/editorial': data,
     '../components/CommunityPhotoGallery.vue':{__esModule:true,default:{render:()=>null}},
-    '../components/CommunityComments.vue': { __esModule: true, default: comments },
-    '../components/CommunityEditor.vue': {__esModule:true,default:editor},'../components/CommunityEngagement.vue':engagement,'../components/CommunityDeviceCard.vue':deviceCard,'../utils/communityPresentation':presentation
+    '../components/CommunityEditor.vue': {__esModule:true,default:editor},'../components/CommunityEngagement.vue':engagement,'../components/CommunityDeviceCard.vue':deviceCard,'../utils/communityPresentation':presentation,'../utils/deviceDetail':deviceDetail
   }, inlineTemplate).default
 }
 const post = { id: 'test-post', title: '테스트 발행물', category: 'buying',

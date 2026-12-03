@@ -30,13 +30,17 @@ const statusPanelComponent = load('components/StatusPanel.vue', {
 }).default
 const priceHealthComponent = load('components/AdminPriceHealth.vue').default
 const workspaceSignalsComponent = load('components/AdminWorkspaceSignals.vue').default
-const reviewDeskComponent = load('components/AdminReviewDesk.vue').default
+const safeLinkMock = { safeDeviceLink: v => /^https?:\/\//i.test(String(v || '').trim()) ? String(v).trim() : null }
+const reviewDeskComponent = load('components/AdminReviewDesk.vue', {
+  '../utils/deviceDetail': safeLinkMock
+}).default
 
 const adminView = load('views/AdminCandidatesView.vue', {
   'vue-router': { useRoute: () => ({ query: {}, fullPath: '/admin' }), useRouter: () => ({ replace: async () => {} }) },
   vuex: { useStore: () => ({ dispatch: async () => {} }) },
   '../composables/useHomeTheme': { useHomeTheme: () => ({ isWhite: false }) },
   '../api/messages': { authMessage: () => '로그아웃에 실패했습니다.' },
+  '../utils/deviceDetail': safeLinkMock,
   '../components/AdminPriceHealth.vue': { __esModule: true, default: priceHealthComponent },
   '../components/AdminWorkspaceSignals.vue': { __esModule: true, default: workspaceSignalsComponent },
   '../components/AdminReviewDesk.vue': { __esModule: true, default: reviewDeskComponent },

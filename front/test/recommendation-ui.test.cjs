@@ -35,6 +35,7 @@ test('RecommendView renders 3-step guided wizard with budget presets, usage card
     '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
     'vue-router':{useRoute:()=>({query:{}})},
     '../api/recommendations':api,
+    '../utils/recommendCategoryDetect':load('utils/recommendCategoryDetect.js'),
     '../constants/categories':load('constants/categories.js')
   }).default
   const app=vue.createSSRApp(view)
@@ -77,6 +78,7 @@ test('RecommendView adapts heading on /upgrade route',async()=>{
   '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
   'vue-router':{useRoute:()=>({path:'/upgrade',query:{}})},
   '../api/recommendations':api,
+  '../utils/recommendCategoryDetect':load('utils/recommendCategoryDetect.js'),
   '../constants/categories':load('constants/categories.js')
  }).default;
  const app=vue.createSSRApp(view);

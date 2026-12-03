@@ -475,6 +475,7 @@ import RecommendationQuestions from '../components/RecommendationQuestions.vue'
 import RecommendationResult from '../components/RecommendationResult.vue'
 import { useMemberApi } from '../composables/useMemberApi'
 import { createRecommendationApi, buildRecommendationRequest, recommendationMessage } from '../api/recommendations'
+import { detectCategoryFromText, parseLocalBudgetFallback } from '../utils/recommendCategoryDetect'
 import { DEVICE_CATEGORIES } from '../constants/categories'
 
 const callApi = useMemberApi()
@@ -796,7 +797,7 @@ const recognizedConditionChips = computed(() => {
 
   if (Number(h.min_case_size_mm) > 0 || Number(h.max_case_size_mm) > 0) {
     const label = h.min_case_size_mm && h.max_case_size_mm
-      ? `${h.min_case_size_mm}~${h.max_case_size_mm}mm`
+      ? (Number(h.min_case_size_mm) === Number(h.max_case_size_mm) ? `${h.min_case_size_mm}mm` : `${h.min_case_size_mm}~${h.max_case_size_mm}mm`)
       : h.min_case_size_mm ? `${h.min_case_size_mm}mm 이상` : `${h.max_case_size_mm}mm 이하`
     chips.push({
       id: 'case_size_mm',
@@ -1323,6 +1324,7 @@ function switchCategory(code) {
   appliedRecommendationBody.value = null
   error.value = ''
   dialog.value = null
+  form.budget = ''
   const match = filteredDevices.value[0]
   form.deviceId = match ? String(match.id) : ''
   form.min_storage_gb = null
@@ -1488,6 +1490,12 @@ async function sendTurn(body) {
 
 async function startConversation() {
   if (!conversationText.value.trim() || (isUpgradeRoute.value && !form.deviceId)) return
+  if (!isUpgradeRoute.value) {
+    const detectedCat = detectCategoryFromText(conversationText.value)
+    if (detectedCat && detectedCat !== activeCategory.value) {
+      switchCategory(detectedCat)
+    }
+  }
   if (activeCategory.value === 'smartphone') {
     return sendTurn({
       action: 'start',
@@ -1545,22 +1553,10 @@ async function startConversation() {
       form.priorities = [...draft.soft.priorities]
     }
 
-    const isBudgetUnlimited = draft.hard?.budget_unlimited === true
-    const resolvedBudget = isBudgetUnlimited
-      ? null
-      : (draft.hard?.budget_max_krw || (Number(form.budget) > 0 ? Number(form.budget) : null))
-
-    // 예산 미입력(무제한 아님) 또는 분석 단계에서 충돌·확인 질문이 발생한 경우 임의 예산(200만원)으로 강행하지 않고 clarify로 안내
-    if (!isBudgetUnlimited && !resolvedBudget && !(isUpgradeRoute.value && form.deviceId)) {
-      result.value = {
-        status: 'clarify',
-        category: activeCategory.value,
-        items: [],
-        questions: analysisQuestions.length ? analysisQuestions : ['이번 구매의 최대 예산(원)을 알려주세요.'],
-        uncertainties: analysisUncertainties
-      }
-      return
-    }
+    const localBudget = parseLocalBudgetFallback(conversationText.value)
+    const explicitBudget = draft.hard?.budget_max_krw || localBudget.budget_max_krw || null
+    const isBudgetUnlimited = draft.hard?.budget_unlimited === true || localBudget.budget_unlimited === true || (!explicitBudget && !(isUpgradeRoute.value && form.deviceId))
+    const resolvedBudget = isBudgetUnlimited ? null : explicitBudget
 
     const hard = {
       ...(draft.hard?.budget_min_krw ? { budget_min_krw: draft.hard.budget_min_krw } : {}),
@@ -1606,7 +1602,7 @@ async function startConversation() {
       (Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length > 0) ||
       (Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length > 0) ||
       (Array.isArray(draft.soft?.preferred_brands) && draft.soft.preferred_brands.length > 0) ||
-      Boolean(draft.hard?.required_os || draft.soft?.preferred_os)
+      Boolean(draft.hard?.required_os || draft.hard?.compatible_os || draft.soft?.preferred_os)
 
     const soft = {
       preferred_brands: Array.isArray(draft.soft?.preferred_brands)

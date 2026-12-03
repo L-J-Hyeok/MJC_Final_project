@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DRAFT_SQL_PATH = path.resolve(__dirname, '../db/migration-drafts/006-pc-catalog.draft.sql');
 const PARTS_PATH = path.resolve(__dirname, '../data/pc/pc-parts-catalog.json');
 const BENCH_PATH = path.resolve(__dirname, '../data/pc/pc-part-benchmarks.json');
 const GAME_SUPP_PATH = path.resolve(__dirname, '../data/pc/pc-game-requirements-supplement.json');

@@ -1,5 +1,6 @@
 import { createStore } from 'vuex'
 import { request } from '../api/client'
+let inflightRestore = null
 export default createStore({
  state:{user:null,authError:null,isAdmin:false,sessionChecked:false,adminChecked:false},
  mutations:{
@@ -18,8 +19,20 @@ export default createStore({
   },
   async restore({state,commit,dispatch},opts={}){
    if(!opts.force&&state.sessionChecked)return Boolean(state.user)
-   try{const r=await request('/api/auth/me');commit('user',r.data);commit('error',null);commit('sessionChecked',true);await dispatch('checkAdmin');return true}
-   catch(e){commit('user',null);commit('admin',false);commit('adminChecked',false);commit('sessionChecked',true);commit('error',e.status===401?null:e.code);return false}
+   if(!opts.force&&inflightRestore)return inflightRestore
+   const run=(async()=>{
+    try{const r=await request('/api/auth/me');commit('user',r.data);commit('error',null);commit('sessionChecked',true);await dispatch('checkAdmin');return true}
+    catch(e){
+     const isUnauthorized=e&&e.status===401
+     commit('user',null);commit('admin',false);commit('adminChecked',false);
+     commit('sessionChecked',isUnauthorized);
+     commit('error',isUnauthorized?null:e.code);
+     return false
+    }
+    finally{if(inflightRestore===run)inflightRestore=null}
+   })()
+   inflightRestore=run
+   return run
   },
   async login({commit,dispatch},body){
    const r=await request('/api/auth/login',{method:'POST',body});

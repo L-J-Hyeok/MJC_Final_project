@@ -306,15 +306,27 @@ function loadDiskCacheOnce() {
   }
 }
 
+let persistTimer = null;
+let persistInFlight = Promise.resolve();
+
 function persistDiskCache() {
   if (process.env.NODE_ENV === 'test') return;
-  try {
-    fs.mkdirSync(path.dirname(CACHE_FILE_PATH), { recursive: true });
-    const obj = Object.fromEntries(memoryCache.entries());
-    fs.writeFileSync(CACHE_FILE_PATH, JSON.stringify(obj), 'utf8');
-  } catch {
-    // Non-fatal disk cache write failure
-  }
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    const payload = JSON.stringify(Object.fromEntries(memoryCache.entries()));
+    const tmpPath = `${CACHE_FILE_PATH}.${process.pid}.tmp`;
+    persistInFlight = persistInFlight
+      .then(async () => {
+        await fs.promises.mkdir(path.dirname(CACHE_FILE_PATH), { recursive: true });
+        await fs.promises.writeFile(tmpPath, payload, 'utf8');
+        await fs.promises.rename(tmpPath, CACHE_FILE_PATH);
+      })
+      .catch(() => {
+        // Non-fatal disk cache write failure
+      });
+  }, 500);
+  if (typeof persistTimer.unref === 'function') persistTimer.unref();
 }
 
 function getCachedReview(cacheKey) {

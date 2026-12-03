@@ -476,7 +476,16 @@ import MallLookupBar from './common/MallLookupBar.vue'
 import PriceTrendChart from './common/PriceTrendChart.vue'
 import { useHomeTheme } from '../composables/useHomeTheme.js'
 import { skuDimensions, skuValue, chooseSku, priceStatusLabel } from '../utils/catalogComparison'
-import { getColorSwatchHex } from '../utils/deviceImages'
+import { getColorSwatchHex } from '../utils/colorSwatch'
+import {
+  verdictTone,
+  verdictText as sharedVerdictText,
+  normalizePersonalFieldKey,
+  isPersonalKeyFieldFor,
+  personalFieldReasonFor,
+  isPersonalWinnerFor,
+  personalWinHighlightsFor
+} from '../utils/comparePersonalizationHelpers'
 import { memberMessage } from '../composables/useMemberApi'
 import { DANAWA_REFERENCE_LABEL, formatPriceCheckedAt, formatPriceYearMonth, getDanawaProductUrl } from '../utils/priceDisplay'
 import ReviewMediaShelf from './common/ReviewMediaShelf.vue'
@@ -604,34 +613,17 @@ const personalizedNotice = ref('')
 const personalizedCache = new Map()
 let personalizedRequest = null
 
-function normalizePersonalFieldKey(key) {
-  if (key === 'reference_price' || key === 'price_amount') return 'price_krw'
-  return key
-}
-
 function isPersonalKeyField(field) {
-  if (!personalizedActive.value || !personalizedInsights.value) return false
-  const list = personalizedInsights.value.important_fields
-  if (!Array.isArray(list)) return false
-  const mapped = normalizePersonalFieldKey(field.key)
-  return list.includes(field.key) || list.includes(mapped)
+  return isPersonalKeyFieldFor(personalizedActive.value, personalizedInsights.value, field.key)
 }
 
 function personalFieldReason(field) {
-  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return ''
-  const mapped = normalizePersonalFieldKey(field.key)
-  const rec = personalizedInsights.value.field_recommendations[field.key] || personalizedInsights.value.field_recommendations[mapped]
-  return rec?.reason_label || ''
+  return personalFieldReasonFor(personalizedActive.value, personalizedInsights.value, field.key)
 }
 
 function isPersonalWinnerIndex(field, index) {
-  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return false
   const item = result.value?.items?.[index]
-  if (!item?.sku?.sku_id) return false
-  const mapped = normalizePersonalFieldKey(field.key)
-  const rec = personalizedInsights.value.field_recommendations[field.key] || personalizedInsights.value.field_recommendations[mapped]
-  if (!rec || !Array.isArray(rec.winner_ids)) return false
-  return rec.winner_ids.includes(String(item.sku.sku_id))
+  return isPersonalWinnerFor(personalizedActive.value, personalizedInsights.value, field.key, item?.sku?.sku_id)
 }
 
 function isPreferredSlot(slot) {
@@ -641,18 +633,7 @@ function isPreferredSlot(slot) {
 }
 
 function personalWinHighlights(slot) {
-  if (!personalizedActive.value || !personalizedInsights.value?.field_recommendations) return []
-  const skuId = selectedSku(slot)?.sku_id
-  if (!skuId) return []
-  const idStr = String(skuId)
-  const labels = []
-  for (const [k, rec] of Object.entries(personalizedInsights.value.field_recommendations)) {
-    if (rec && Array.isArray(rec.winner_ids) && rec.winner_ids.includes(idStr)) {
-      const label = k === 'price_krw' ? '가격' : (fieldLabels[k] || k)
-      if (!labels.includes(label)) labels.push(label)
-    }
-  }
-  return labels.slice(0, 3)
+  return personalWinHighlightsFor(personalizedActive.value, personalizedInsights.value, selectedSku(slot)?.sku_id, fieldLabels)
 }
 
 function coreFieldCandidateKeys(field) {
@@ -965,24 +946,8 @@ function metricLabel(metric) {
   return metricLabels[metric] || metric
 }
 
-function verdictTone(verdict) {
-  if (!verdict) return 'muted'
-  if (['a_leads', 'b_leads', 'leader'].includes(verdict.status)) return 'lead'
-  if (verdict.status === 'tie') return 'tie'
-  return 'muted'
-}
-
 function verdictText(verdict) {
-  if (!verdict) return '비교 불가'
-  if (verdict.status === 'a_leads') return '기기 1 우세'
-  if (verdict.status === 'b_leads') return '기기 2 우세'
-  if (verdict.status === 'leader') {
-    const indices = Array.isArray(verdict.leader_indices) ? verdict.leader_indices : []
-    if (indices.length === 1) return `기기 ${indices[0] + 1} 우세`
-    return '공동 우세'
-  }
-  if (verdict.status === 'tie') return '동등'
-  return '비교 불가'
+  return sharedVerdictText(verdict, '비교 불가')
 }
 
 function isPerfLeader(perf, index) {

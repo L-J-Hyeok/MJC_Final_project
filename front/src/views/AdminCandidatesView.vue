@@ -670,7 +670,8 @@
                 <h3>공식 출처 URL</h3>
                 <ul v-if="selectedCandidate.official_sources?.length" class="source-list">
                   <li v-for="url in selectedCandidate.official_sources" :key="url">
-                    <a :href="url" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+                    <a v-if="safeDeviceLink(url)" :href="safeDeviceLink(url)" target="_blank" rel="noopener noreferrer">{{ url }}</a>
+                    <span v-else>{{ url }}</span>
                   </li>
                 </ul>
                 <p v-else class="muted-note">공식 출처 URL 미등록</p>
@@ -1062,6 +1063,7 @@ import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vu
 import { useStore } from 'vuex';
 import { useHomeTheme } from '../composables/useHomeTheme';
 import { authMessage } from '../api/messages';
+import { safeDeviceLink } from '../utils/deviceDetail';
 import AppButton from '../components/AppButton.vue';
 import StatusPanel from '../components/StatusPanel.vue';
 import AdminPriceHealth from '../components/AdminPriceHealth.vue';

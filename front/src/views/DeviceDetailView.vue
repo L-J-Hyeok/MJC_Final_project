@@ -204,7 +204,6 @@ function dateOnly(value) {
 function chooseOption(value) {
   const key = model.value.category === 'smartphone' ? 'variant' : 'sku'
   const query = value ? {[key]:value} : {}
-  if (route.path === '/products/laptop/2' && route.query.preview === 'configuration') query.preview = 'configuration'
   router.replace(configurationCards.value
     ? {path:route.path,query,hash:'#configuration-preview'}
     : {path:route.path,query})

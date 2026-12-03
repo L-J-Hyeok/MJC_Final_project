@@ -134,13 +134,20 @@ async function fetchPricesByVariantIds(variantIds, t, { commonOnly = false, comp
   if (!variantIds.length) return map;
   for (const id of variantIds) map.set(String(id), []);
   const rows = await db().query(
-    `SELECT price_observations.*, NULLIF(CONCAT('', id), '') AS id, NULLIF(CONCAT('', variant_id), '') AS variant_id
-     FROM price_observations
-     WHERE variant_id IN (:variantIds)
-     ORDER BY price_observations.observed_at DESC, price_observations.id DESC`,
+    `SELECT * FROM (
+       SELECT price_observations.*, NULLIF(CONCAT('', id), '') AS id_str, NULLIF(CONCAT('', variant_id), '') AS variant_id_str,
+              ROW_NUMBER() OVER (PARTITION BY variant_id, seller_name ORDER BY observed_at DESC, id DESC) AS rn
+       FROM price_observations
+       WHERE variant_id IN (:variantIds)
+     ) ranked
+     WHERE rn <= 3
+     ORDER BY observed_at DESC, id DESC`,
     { replacements: { variantIds }, type: QueryTypes.SELECT, transaction: t }
   );
   for (const r of rows) {
+    if (r.id_str !== undefined) { r.id = r.id_str; delete r.id_str; }
+    if (r.variant_id_str !== undefined) { r.variant_id = r.variant_id_str; delete r.variant_id_str; }
+    delete r.rn;
     if (comparison) {
       const price = catalog.evaluateObservation(r);
       if (price.color_scope !== 'capacity_common' || !price.reference_usable) continue;
@@ -157,23 +164,30 @@ async function fetchPricesByVariantIds(variantIds, t, { commonOnly = false, comp
   if (missingIds.length) {
     const peerPublication = (await publication.sql(db(), { transaction: t })).replaceAll('v.', 'peer_v.');
     const peerRows = await db().query(
-      `SELECT p.*, NULLIF(CONCAT('', p.id), '') AS id, NULLIF(CONCAT('', p.variant_id), '') AS variant_id,
-              NULLIF(CONCAT('', target_v.id), '') AS target_variant_id
-       FROM smartphone_variants target_v
-       JOIN smartphones s ON s.id = target_v.smartphone_id
-       JOIN smartphone_variants peer_v ON peer_v.smartphone_id = target_v.smartphone_id
-         AND peer_v.storage_gb = target_v.storage_gb
-         AND peer_v.id <> target_v.id
-         AND (peer_v.ram_gb = target_v.ram_gb OR peer_v.ram_gb IS NULL OR target_v.ram_gb IS NULL)
-       JOIN price_observations p ON p.variant_id = peer_v.id
-       WHERE target_v.id IN (:missingIds) AND ${peerPublication}
-         AND p.seller_name = '다나와 기준 최저가'
-         AND p.conditions_text LIKE '%[scope:capacity_common]%'
-         AND p.conditions_text NOT LIKE '%[scope:exact_color]%'
-       ORDER BY p.observed_at DESC, p.id DESC`,
+      `SELECT * FROM (
+         SELECT p.*, NULLIF(CONCAT('', p.id), '') AS id_str, NULLIF(CONCAT('', p.variant_id), '') AS variant_id_str,
+                NULLIF(CONCAT('', target_v.id), '') AS target_variant_id,
+                ROW_NUMBER() OVER (PARTITION BY target_v.id ORDER BY p.observed_at DESC, p.id DESC) AS rn
+         FROM smartphone_variants target_v
+         JOIN smartphones s ON s.id = target_v.smartphone_id
+         JOIN smartphone_variants peer_v ON peer_v.smartphone_id = target_v.smartphone_id
+           AND peer_v.storage_gb = target_v.storage_gb
+           AND peer_v.id <> target_v.id
+           AND (peer_v.ram_gb = target_v.ram_gb OR peer_v.ram_gb IS NULL OR target_v.ram_gb IS NULL)
+         JOIN price_observations p ON p.variant_id = peer_v.id
+         WHERE target_v.id IN (:missingIds) AND ${peerPublication}
+           AND p.seller_name = '다나와 기준 최저가'
+           AND p.conditions_text LIKE '%[scope:capacity_common]%'
+           AND p.conditions_text NOT LIKE '%[scope:exact_color]%'
+       ) ranked_peers
+       WHERE rn <= 3
+       ORDER BY observed_at DESC, id DESC`,
       { replacements: { missingIds }, type: QueryTypes.SELECT, transaction: t }
     );
     for (const peer of peerRows) {
+      if (peer.id_str !== undefined) { peer.id = peer.id_str; delete peer.id_str; }
+      if (peer.variant_id_str !== undefined) { peer.variant_id = peer.variant_id_str; delete peer.variant_id_str; }
+      delete peer.rn;
       const price = catalog.evaluateObservation(peer, now);
       if (!price.reference_usable || price.color_scope !== 'capacity_common') continue;
       map.get(peer.target_variant_id)?.push(peer);

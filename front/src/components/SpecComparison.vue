@@ -225,7 +225,7 @@
                       · {{ offer.eligible ? '구매 조건 확인 가격' : '참고 가격 · 조건 미확인' }}
                     </template>
                     <small> · {{ offer.observed_at }}</small>
-                    <a v-if="offer.danawa_product_url" :href="offer.danawa_product_url" target="_blank" rel="noopener noreferrer">다나와에서 조건 확인</a>
+                    <a v-if="safeDeviceLink(offer.danawa_product_url)" :href="safeDeviceLink(offer.danawa_product_url)" target="_blank" rel="noopener noreferrer">다나와에서 조건 확인</a>
                   </li>
                 </ul>
                 <p v-for="seller in product.seller_price_summary.sellers.filter(s => s.status === 'unknown')" :key="seller.seller_key">
@@ -419,6 +419,16 @@
 import { ref, reactive, computed, watch } from 'vue'
 import MallLookupBar from './common/MallLookupBar.vue'
 import PriceTrendChart from './common/PriceTrendChart.vue'
+import { safeDeviceLink } from '../utils/deviceDetail.js'
+import {
+  verdictTone,
+  verdictText,
+  normalizePersonalFieldKey,
+  isPersonalKeyFieldFor,
+  personalFieldReasonFor,
+  isPersonalWinnerFor,
+  personalWinHighlightsFor
+} from '../utils/comparePersonalizationHelpers.js'
 import {
   resolveDeviceImage,
   isOfficialRender,
@@ -1338,54 +1348,22 @@ function fieldVerdict(f) {
   return { status, leader_indices: leaders, basis: rule.basis }
 }
 
-function verdictTone(v) {
-  if (!v) return 'muted'
-  if (['a_leads', 'b_leads', 'leader'].includes(v.status)) return 'lead'
-  if (v.status === 'tie') return 'tie'
-  return 'muted'
-}
-
-function verdictText(v) {
-  if (!v) return ''
-  if (v.status === 'a_leads') return `기기 ${v.leader_indices[0] + 1} 우세`
-  if (v.status === 'b_leads') return `기기 ${v.leader_indices[0] + 1} 우세`
-  if (v.status === 'leader') return v.leader_indices.length === 1 ? `기기 ${v.leader_indices[0] + 1} 우세` : '공동 우세'
-  if (v.status === 'tie') return '동등'
-  return '비교 불가'
-}
-
 function isSlotLeader(f, slotIdx) {
   const v = fieldVerdict(f)
   return Boolean(v && Array.isArray(v.leader_indices) && v.leader_indices.includes(slotIdx))
 }
 
-function normalizePersonalFieldKey(key) {
-  if (key === 'price_amount' || key === 'reference_price') return 'price_krw'
-  return key
-}
-
 function isPersonalKeyField(f) {
-  if (!props.personalizedActive || !props.personalizedInsights) return false
-  const list = props.personalizedInsights.important_fields
-  if (!Array.isArray(list)) return false
-  const mapped = normalizePersonalFieldKey(f.key)
-  return list.includes(f.key) || list.includes(mapped)
+  return isPersonalKeyFieldFor(props.personalizedActive, props.personalizedInsights, f.key)
 }
 
 function personalFieldReason(f) {
-  if (!props.personalizedActive || !props.personalizedInsights?.field_recommendations) return ''
-  const mapped = normalizePersonalFieldKey(f.key)
-  const rec = props.personalizedInsights.field_recommendations[f.key] || props.personalizedInsights.field_recommendations[mapped]
-  return rec?.reason_label || ''
+  return personalFieldReasonFor(props.personalizedActive, props.personalizedInsights, f.key)
 }
 
 function isPersonalWinnerSlot(f, product) {
-  if (!props.personalizedActive || !product || !props.personalizedInsights?.field_recommendations) return false
-  const mapped = normalizePersonalFieldKey(f.key)
-  const rec = props.personalizedInsights.field_recommendations[f.key] || props.personalizedInsights.field_recommendations[mapped]
-  if (!rec || !Array.isArray(rec.winner_ids)) return false
-  const pid = String(product.variant_id || product.id || '')
-  return Boolean(pid && rec.winner_ids.includes(pid))
+  const pid = product ? String(product.variant_id || product.id || '') : ''
+  return isPersonalWinnerFor(props.personalizedActive, props.personalizedInsights, f.key, pid)
 }
 
 const VISUAL_SPEC_FIELD_KEYS = {
@@ -1418,18 +1396,8 @@ function isPreferredProduct(product) {
 }
 
 function personalWinHighlights(product) {
-  if (!props.personalizedActive || !product || !props.personalizedInsights?.field_recommendations) return []
-  const pid = String(product.variant_id || product.id || '')
-  if (!pid) return []
-  const recs = props.personalizedInsights.field_recommendations
-  const labels = []
-  for (const [k, rec] of Object.entries(recs)) {
-    if (rec && Array.isArray(rec.winner_ids) && rec.winner_ids.includes(pid)) {
-      const label = PERSONAL_FIELD_SHORT_LABELS[k] || k
-      if (!labels.includes(label)) labels.push(label)
-    }
-  }
-  return labels.slice(0, 3)
+  const pid = product ? String(product.variant_id || product.id || '') : ''
+  return personalWinHighlightsFor(props.personalizedActive, props.personalizedInsights, pid, PERSONAL_FIELD_SHORT_LABELS)
 }
 
 function isVisualSpecPersonalKey(specItem) {

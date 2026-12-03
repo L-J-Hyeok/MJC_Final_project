@@ -2,23 +2,19 @@
 
 const express = require('express');
 const reviewMedia = require('../services/review-media');
+const createLimiter = require('../auth/limiter');
 
 const router = express.Router();
 
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX_REQUESTS = 20;
-const rateBuckets = new Map();
+const mediaLimiter = createLimiter();
 
 function mediaRateLimiter(req, res, next) {
   if (process.env.NODE_ENV === 'test') return next();
   const ip = String(req.ip || req.socket?.remoteAddress || 'unknown');
-  const now = Date.now();
-  const entry = rateBuckets.get(ip);
-  if (!entry || now >= entry.resetAt) {
-    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return next();
-  }
-  if (entry.count >= RATE_MAX_REQUESTS) {
+  if (!mediaLimiter.take('media:' + ip, RATE_MAX_REQUESTS, RATE_WINDOW_MS)) {
+    res.set('Retry-After', String(Math.ceil(RATE_WINDOW_MS / 1000)));
     return res.status(429).json({
       error: {
         code: 'RATE_LIMIT_EXCEEDED',
@@ -26,7 +22,6 @@ function mediaRateLimiter(req, res, next) {
       }
     });
   }
-  entry.count += 1;
   return next();
 }
 
