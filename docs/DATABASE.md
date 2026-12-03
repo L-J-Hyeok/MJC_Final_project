@@ -60,10 +60,10 @@
 | 테이블 | 행 수 | 주요 컬럼 및 제약 | 역할 |
 |---|---:|---|---|
 | `users` | 18 | `id` (BIGINT PK), `email` (UNIQUE), `password_hash` (`scrypt`) | 회원 계정 마스터 |
-| `sessions` | 1 | `sid_hash` (`BYTEA` 32B PK), `user_id` (FK, NULL 허용), `data` (`JSONB`), `expires_at` | DB 기반 익명 CSRF 및 로그인 세션 (`bin/www` 15분 주기 만료 정리) |
+| `sessions` | 4 *(실시간 변동)* | `sid_hash` (`BYTEA` 32B PK), `user_id` (FK, NULL 허용), `data` (`JSONB`), `expires_at` | DB 기반 익명 CSRF 및 로그인 세션 (`bin/www` 15분 주기 만료 정리) |
 | `profiles` | 18 | `user_id` (PK/FK), `common_json`, `smartphone_json`, `version` (낙관적 잠금), `confirmed_at` | 사용자 구매 성향·예산·우선순위 프로필 |
 | `owned_devices` | 8 | `id`, `user_id`, `variant_id` (스마트폰 연결), `category`, `manual_*`, `manual_specs_json` | 보유 기기 관리 (`ck_owned_mode`로 카탈로그 연결 vs 수동 입력 배타 제약) |
-| `recommendations` | 23 | `id`, `user_id`, `status`, `input_snapshot`, `candidates_snapshot`, `result_json`, `prompt_version` | 추천 요청·후보·AI 검증 결과의 불변 스냅샷 (90일 이력 조회) |
+| `recommendations` | 36 *(실시간 변동)* | `id`, `user_id`, `status`, `input_snapshot`, `candidates_snapshot`, `result_json`, `prompt_version` | 추천 요청·후보·AI 검증 결과의 불변 스냅샷 (90일 이력 조회) |
 
 ### 3-2. 스마트폰 전용 도메인 (4개)
 
@@ -83,7 +83,7 @@
 | `catalog_skus` | 163 | `model_id`, `category_code`, `sku_code`, `storage_gb`, `ram_gb`, `color`, `connectivity`, `options_json` | 비스마트폰 세부 판매 SKU 옵션 |
 | `catalog_price_groups` | 0 | `model_id`, `configuration_json`, `configuration_key` | 동일 사양 가격 공유 확장 테이블 |
 | `catalog_price_observations` | 136 | `model_id`, `sku_id`, `price_group_id`, `seller_name`, `amount_minor`, `currency`, `observed_at`, `checked_at`, `target_key` (생성 컬럼) | 공통 5대 기기 가격 관측 이력 |
-| `catalog_performance_measurements` | 409 | `model_id`, `sku_id`, `category_code`, `metric`, `measurement_scope` (`device_measured` / `chipset_reference`), `measured_value`, `protocol_key`, `observation_key`, `verification_status` | 공통 5대 기기 검증 성능 실측치 (`verified` 404 + `rejected` 5) |
+| `catalog_performance_measurements` | 409 | `model_id`, `sku_id`, `category_code`, `metric`, `evidence_kind` (`device_measured` / `chipset_reference`), `measured_value`, `protocol_key`, `observation_key`, `verification_status` | 공통 5대 기기 검증 성능 실측치 (`verified` 404 + `rejected` 5) |
 | `catalog_admin_events` | 86 | `actor_user_id`, `model_id`, `sku_id`, `action`, `changes_json` | 카탈로그 관리자 변경·적재 감사 로그 |
 
 ### 3-4. 조립 PC (`PC-FIT`) · 게임 요구사양 도메인 (7개)
@@ -91,16 +91,16 @@
 | 테이블 | 행 수 | 주요 컬럼 및 역할 |
 |---|---:|---|
 | `pc_parts` | 358 | `category` (8대 부품), `canonical_key`, `danawa_pcode`, `specs_json` (12대 호환성 스펙) |
-| `pc_part_benchmarks` | 293 | `part_id`, `metric`, `protocol_key`, `measured_value` — CPU·GPU 실측 벤치마크 |
-| `pc_part_price_observations` | 231 | `part_id`, `amount_krw`, `observed_at`, `expires_at`, `seller_name` — 다나와 참고가 |
-| `pc_builds` | 1 | `user_id`, `title`, `purpose`, `budget_krw`, `parts_json`, `compatibility_json` — 서버 재검증 저장 견적 |
+| `pc_part_benchmarks` | 293 | `part_id`, `category`, `metric`, `evidence_kind`, `protocol_key`, `measured_value` — CPU·GPU 실측 벤치마크 |
+| `pc_part_price_observations` | 231 | `part_id`, `amount_krw`, `observed_at`, `expires_at`, `seller_name`, `price_source` — 다나와 참고가 |
+| `pc_builds` | 1 | `user_id`, `status`, `input_snapshot`, `parts_snapshot`, `compatibility_report`, `total_reference_krw`, `result_json` — 서버 재검증 저장 견적 |
 | `games` / `game_platforms` / `game_requirements` | 25 / 43 / 65 | 인기 게임 25종의 플랫폼별 최소/권장/고사양 공식 요구 스펙 |
 
 ### 3-5. 커뮤니티 · IT 뉴스 · 관리자 운영 도메인 (13개)
 
 | 도메인 | 테이블 (행 수) | 역할 |
 |---|---|---|
-| **커뮤니티 / 뉴스** | `editorial_posts` (51), `editorial_comments` (57), `editorial_comment_aliases` (53), `editorial_post_devices` (27), `editorial_post_metrics` (8), `editorial_post_views` (10), `editorial_post_recommendations` (2), `community_photos` (12) | 게시글, 익명 댓글 번호(`익명 1..N`/`작성자`), 기기 태그, 30분 조회수 중복 방지, 추천 중복 방지, 첨부 사진 메타데이터 |
+| **커뮤니티 / 뉴스** | `editorial_posts` (51), `editorial_comments` (57), `editorial_comment_aliases` (53), `editorial_post_devices` (27), `editorial_post_metrics` (11), `editorial_post_views` (13), `editorial_post_recommendations` (2), `community_photos` (12) | 게시글, 익명 댓글 번호(`익명 1..N`/`작성자`), 기기 태그, 30분 조회수 중복 방지, 추천 중복 방지, 첨부 사진 메타데이터 |
 | **IT 뉴스 메타/사진** | `editorial_news_metadata` (20), `editorial_news_photos` (21) | 뉴스 원문 발행일·매체·관련 기기 및 저작권 검증 사진 연결 |
 | **관리자 운영** | `admin_announcements` (8), `admin_storage_documents` (1), `admin_candidate_review_history` (0) | 서비스 공지사항, 네비게이션·후보 리포트 JSONB 문서, 후보 검수 상태 전이 이력 |
 
@@ -138,16 +138,16 @@ erDiagram
 ## 5. 제품군별 핵심 사양 필드 및 성능·가격 규격
 
 ### 5-1. 공통 5대 제품군 `specs_json` 핵심 필드 요약
-- **태블릿 (`tablet`)**: `os`, `chipset`, `screen_inches`, `refresh_hz`, `battery_mah`, `stylus_support`, `display_panel`, `water_resistance`
-- **노트북 (`laptop`)**: `os`, `cpu`, `gpu`, `screen_inches`, `refresh_hz`, `battery_wh`, `battery_hours`, `usb_c_pd`, `display_panel`
-- **스마트워치 (`smartwatch`)**: `os`, `compatible_os`, `case_size_mm`, `screen_inches`, `battery_hours`, `gps`, `water_resistance`, `health_sensors`
-- **무선이어폰 (`earbuds`)**: `anc`, `driver_mm`, `codecs`, `bluetooth_version`, `battery_earbuds_hours`, `battery_total_hours`, `multipoint`, `water_resistance`
-- **스피커 (`speaker`)**: `speaker_type`, `output_watts`, `battery_hours`, `bluetooth_version`, `wifi_support`, `water_resistance`, `power_source`
+- **태블릿 (`tablet`)**: `os`, `chipset`, `display`, `screen_inches`, `refresh_hz`, `battery_mah`, `battery_wh`, `ports`, `pen_supported`, `keyboard_supported`, `release_month`
+- **노트북 (`laptop`)**: `os`, `cpu`, `gpu`, `display`, `screen_inches`, `refresh_hz`, `battery_wh`, `ports`, `release_month`
+- **스마트워치 (`smartwatch`)**: `compatible_os`, `display`, `screen_inches`, `battery_hours`, `battery_mah`, `battery_condition`, `gps`, `sensors`, `water_resistance`, `release_month`
+- **무선이어폰 (`earbuds`)**: `anc`, `transparency_mode`, `driver`, `codecs`, `bluetooth_version`, `battery_hours`, `case_battery_hours`, `battery_condition`, `wireless_charging`, `multipoint`, `water_resistance`, `release_month`
+- **스피커 (`speaker`)**: `power_w`, `power_supply`, `audio_formats`, `battery_hours`, `battery_condition`, `bluetooth_version`, `multipairing`, `dimensions_mm`, `water_resistance`, `release_month`
 
-### 5-2. 허용 성능 지표 (`metric`) · 단위 (`unit`) 규격
-- **공통 연산/그래픽**: `cpu_single` (`score`), `cpu_multi` (`score`), `gpu` (`score` 또는 `fps`), `sustained_performance` (`percent` 또는 `score`)
-- **배터리 / 실사용**: `battery_life` (`hours`), `camera` (`score`, 스마트폰), `active_noise_cancellation` (`db`, 이어폰)
-- **측정 범위 (`measurement_scope`)**: 실기기 직접 측정(`device_measured`)과 동일 칩셋 참고치(`chipset_reference`)를 분리 기록해 추천·비교 근거의 투명성을 유지합니다.
+### 5-2. 적재된 성능 지표 (`metric`) · 단위 (`unit`) 규격
+- **스마트폰 (`smartphone_performance_measurements`)**: `cpu` (`score`), `gpu` (`score`), `camera_photo` (`score`), `camera_video` (`score`), `battery_runtime` (`minutes`)
+- **공통 5대 기기 (`catalog_performance_measurements`)**: `cpu_single` (`score`), `cpu_multi` (`score`), `gpu` (`score`), `battery_runtime` (`minutes`)
+- **측정 근거 구분 (`evidence_kind`)**: 실기기 직접 측정(`device_measured`)과 동일 칩셋 참고치(`chipset_reference`)를 분리 기록해 추천·비교 근거의 투명성을 유지합니다.
 
 ---
 
@@ -159,7 +159,7 @@ erDiagram
    - 조건 미충족 데이터(`pending`, `rejected`, `is_test = true`)는 공개 목록·비교·추천에서 자동 배제됩니다.
 2. **성능 측정 프로토콜 격리 (`protocol_key`)**:
    - 서로 다른 벤치마크 버전·측정 환경의 점수를 혼합 비교하지 않기 위해 `protocol_key`(SHA-256)가 동일한 `verification_status = 'verified'` 데이터끼리만 비교·정규화합니다.
-   - `device_measured`(실기기 측정)와 `chipset_reference`(동일 칩셋 참고치)를 `measurement_scope`로 명확히 구분합니다.
+   - `device_measured`(실기기 측정)와 `chipset_reference`(동일 칩셋 참고치)를 `evidence_kind`로 명확히 구분합니다.
 3. **가격 신선도 (`24시간 TTL`) 및 이력 보존 정책**:
    - 관측 시각(`observed_at`)과 유효기간(`expires_at`)을 기록하며, 24시간 이내 정상 관측가(`purchase_verified`)와 24시간 경과 후 유지되는 마지막 정상 관측가(`retained_observation`), 그리고 `price_source`(실측 관측가 / 다나와 참고가 / 공식 출고가)를 구분 표시합니다.
    - 최신 수집 실패 시 기존 유효 가격을 임의 삭제하지 않고 보존하며, 미확인 사양(예: Apple 공식 미공개 RAM)은 추정치를 채우지 않고 `NULL`로 유지합니다.
