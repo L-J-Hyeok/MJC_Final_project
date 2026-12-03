@@ -12,11 +12,12 @@ function load(file,mocks={},inline=true){
   if(name==='../components/product/BookmarkIcon.vue')return load('components/product/BookmarkIcon.vue')
   if(name==='../composables/useCatalogStore.js')return savedCatalog
   if(name==='../api/unifiedCatalog.js')return unifiedCatalog
-  if(name.startsWith('.') && /\.(?:js|json)$/.test(name)){
+  if(name.startsWith('.')){
    const target=path.posix.join(path.posix.dirname(file),name)
-   return name.endsWith('.json')?require(path.resolve(__dirname,'../src',target)):load(target)
+   if(/\.(?:js|json)$/.test(name))return name.endsWith('.json')?require(path.resolve(__dirname,'../src',target)):load(target)
+   if(fs.existsSync(path.resolve(__dirname,'../src',target+'.js')))return load(target+'.js')
   }
-  return name==='../components/common/ReviewMediaShelf.vue'?{default:{render:()=>null}}:name==='../components/DeviceOptions.vue'||name==='../components/DeviceConfigurationCards.vue'?load('components/'+name.split('/').at(-1),{'../utils/deviceDetailOptions':optionHelpers,'../utils/deviceDetail':helpers,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}}):name==='../components/DeviceSpecsModal.vue'?load('components/DeviceSpecsModal.vue'):require(name)
+  return name==='../components/common/ReviewMediaShelf.vue'?{default:{render:()=>null}}:name==='../components/DeviceOptions.vue'?load('components/DeviceOptions.vue',{'../utils/deviceDetailOptions':optionHelpers}):name==='../components/DeviceSpecsModal.vue'?load('components/DeviceSpecsModal.vue'):require(name)
  }
  new Function('require','module','exports',code)(resolve,module,module.exports)
  return module.exports
@@ -53,7 +54,7 @@ function mockHistoryStorage(t,initial={}){
 }
 async function renderCatalog(router,theme){
  const view=load('views/CatalogView.vue',{
-  '../api/unifiedCatalog.js':{fetchUnifiedCatalog:async()=>[],filterUnifiedProducts:()=>[]},
+  '../api/unifiedCatalog.js':{CATEGORY_DEFINITIONS:unifiedCatalog.CATEGORY_DEFINITIONS,fetchUnifiedCatalog:async()=>({products:[]}),filterUnifiedProducts:()=>[]},
   '../composables/useHomeTheme.js':{useHomeTheme:()=>({current:theme})},
   '../composables/useCatalogStore.js':{useSavedStore:()=>({count:0,has:()=>false})},
   '../components/product/ProductCard.vue':stub,
@@ -274,13 +275,14 @@ test('six category detail pages render without comparison placeholders; multiple
  const html=await render({category:'tablet',modelId:'31'},{},apiFor('tablet',[sku,{...sku,sku_id:'2'}]))
  assert(html.includes('옵션을 선택해 주세요'));assert(!html.includes('123,000원'));assert(!html.includes('다른 기기와 비교하기'))
 })
-test('option buttons reuse closest real SKU selection, preserve compatible dimensions and disclose cross changes',()=>{
+test('option buttons keep other chosen values and reject unsupported combinations',()=>{
  const a={...sku,sku_id:'1',storage_gb:256,color:'검정'},b={...a,sku_id:'2',storage_gb:512},c={...a,sku_id:'3',storage_gb:1024,color:'파랑'}
  const options=[a,b,c],groups=optionHelpers.detailOptionGroups('smartphone',options)
  const compatible=optionHelpers.planDetailOption(options,groups,a,{},'storage_gb',512)
  assert.equal(compatible.sku.sku_id,'2');assert.equal(compatible.sku.color,'검정');assert.equal(compatible.notice,'')
- const cross=optionHelpers.planDetailOption(options,groups,a,{},'color','파랑')
- assert.equal(cross.sku.sku_id,'3');assert(cross.notice.includes('저장 용량'))
+ assert.equal(optionHelpers.planDetailOption(options,groups,a,{},'color','파랑'),null)
+ assert.equal(optionHelpers.planDetailOption(options,groups,a,{},'storage_gb',1024),null)
+ assert.equal(optionHelpers.planDetailOption(options,groups,c,{},'storage_gb',512),null)
  assert.equal(optionHelpers.planDetailOption(options,groups,a,{},'storage_gb',999),null)
 })
 test('model-only option selection stays partial until a real unique configuration is chosen',()=>{
@@ -394,7 +396,7 @@ test('option change navigates with exact SKU and refreshed selection updates com
  scope.stop()
 })
 
-test('MacBook configuration cards keep both real choices and the preview URL when switching SKUs',async()=>{
+test('reset opens a disconnected MacBook configuration and keeps legacy preview URLs working',async()=>{
  const params={category:'laptop',modelId:'2'}
  const path='/products/laptop/2'
  const product={...model,category:'laptop',model_id:'2',model_name:'MacBook Air 13 (M5)'}
@@ -403,7 +405,7 @@ test('MacBook configuration cards keep both real choices and the preview URL whe
   {...sku,model_id:'2',sku_id:'4',color:'스타라이트',ram_gb:16,storage_gb:512,options:{gpu:'Apple M5 10코어'}},
  ]
  const api={model:async()=>({data:product}),skus:async()=>options}
- const route=vue.reactive({params,query:{preview:'configuration'},path})
+ const route=vue.reactive({params,query:{preview:'configuration',sku:'3'},path,hash:'#configuration-preview'})
  const moves=[]
  const view=load('views/DeviceDetailView.vue',{'vue-router':{useRoute:()=>route,useRouter:()=>({replace(target){moves.push(target);route.query=target.query}})},'../api/catalog':{createCatalogApi:()=>api},'../api/client':{request(){}},'../utils/priceDisplay':priceHelpers,'../utils/deviceDetail':helpers,'../utils/deviceDetailOptions':optionHelpers,'../utils/catalogComparison':comparison,'../utils/deviceImages':{getColorSwatchHex:()=> '#777'},'../components/common/MallLookupBar.vue':stub,'../components/common/PriceTrendChart.vue':trendStub,'../components/DeviceRelatedNews.vue':stub},false).default
  const scope=vue.effectScope()
@@ -411,68 +413,44 @@ test('MacBook configuration cards keep both real choices and the preview URL whe
  const settle=()=>new Promise(resolve=>setImmediate(resolve))
  try{
   await settle()
+  assert.equal(state.sku.value.sku_id,'3')
+  state.chooseDimension('color','스타라이트')
+  assert.deepEqual(moves,[])
+  state.resetOptions();await settle()
+  assert.deepEqual(moves.at(-1),{path,query:{preview:'configuration'},hash:'#configuration-preview'})
   assert.equal(state.sku.value,null)
-  for(const selected of [null,'3','4','3']){
-   if(selected){
-    state.chooseExact(selected);await settle()
-    assert.deepEqual(moves.at(-1),{path,query:{preview:'configuration',sku:selected},hash:'#configuration-preview'})
-    assert.equal(state.sku.value.sku_id,selected)
-    assert.equal(state.compareRoute.value.query.sku_id,selected)
-   }
-   const html=await render(params,route.query,api)
-   const preview=html.match(/<section id="configuration-preview"[\s\S]*?<\/section>/)?.[0]
-   assert(preview)
-   assert.equal((preview.match(/<dt>메모리<\/dt><dd>16GB<\/dd>/g)||[]).length,1)
-   assert.equal((preview.match(/<dt>저장 용량<\/dt><dd>512GB<\/dd>/g)||[]).length,1)
-   assert(!html.includes('variant-option-value'))
-   const cards=[...preview.matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>([\s\S]*?)<\/button>/g)]
-   assert.equal(cards.length,2)
-   for(const [index,label] of ['실버 · 8코어 GPU','스타라이트 · 10코어 GPU'].entries()){
-    assert(cards[index][2].includes(label))
-    assert.equal(cards[index][1],String(options[index].sku_id===selected))
-    assert.equal(cards[index][2].includes('선택됨'),options[index].sku_id===selected)
-   }
-  }
-  route.query={};await settle()
-  state.chooseExact('4');await settle()
-  assert.deepEqual(moves.at(-1),{path,query:{sku:'4'},hash:'#configuration-preview'})
-  const normal=await render(params,route.query,api)
-  assert(normal.includes('configuration-card'));assert(normal.includes('스타라이트 · 10코어 GPU'));assert(!normal.includes('variant-option-value'))
-  const other=await render({category:'laptop',modelId:'31'},{preview:'configuration'},apiFor('laptop'))
-  assert(!other.includes('configuration-preview'));assert(other.includes('variant-option-value'))
+  assert.equal(state.price.value,null)
+  state.chooseDimension('color','스타라이트');await settle()
+  assert.deepEqual(moves.at(-1),{path,query:{preview:'configuration',sku:'4'},hash:'#configuration-preview'})
+  assert.equal(state.sku.value.sku_id,'4')
+  assert.equal(state.compareRoute.value.query.sku_id,'4')
+  const html=await render(params,route.query,api)
+  assert(html.includes('id="configuration-preview"'));assert(html.includes('variant-option-value'))
+  assert(!html.includes('configuration-card-list'));assert(!html.includes('configuration-picker'))
  }finally{scope.stop()}
 })
 
-test('configuration cards detect forced changes with three SKUs and keep independent options as chips',async()=>{
+test('smartphone chip groups disable unavailable storage and color in both directions',async()=>{
  const a={...sku,sku_id:'1',color:'파랑',storage_gb:256}
  const b={...a,sku_id:'2',storage_gb:512}
  const c={...a,sku_id:'3',color:'실버'}
  const d={...c,sku_id:'4',storage_gb:512}
  const params={category:'smartphone',modelId:'31'}
- for(const [items,expectsCards] of [[[a],false],[[a,b],false],[[a,b,c,d],false],[[a,b,c],true]]){
-  const groups=optionHelpers.detailOptionGroups('smartphone',items)
-  const data=optionHelpers.detailConfigurationCards(groups,items)
-  assert.equal(Boolean(data),expectsCards)
-  if(data)assert.deepEqual(data.choices.map(choice=>choice.id),['1','2','3'])
-  const html=await render(params,{variant:items.at(-1).sku_id},apiFor('smartphone',items))
-  assert.equal(html.includes('configuration-card-list'),expectsCards)
-  assert.equal(html.includes('variant-option-value'),!expectsCards)
-  assert(!html.includes('configuration-picker'))
+ const buttons=html=>Object.fromEntries([...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].flatMap(([,attrs,body])=>{
+  const text=body.match(/class="variant-option-value">([^<]+)/)?.[1]
+  return text ? [[text,attrs]] : []
+ }))
+ for(const [items,selected,unavailable] of [[[a],a,[]],[[a,b,c,d],d,[]],[[a,b,c],b,['실버']],[[a,b,c],c,['512GB']]]){
+  const html=await render(params,{variant:selected.sku_id},apiFor('smartphone',items))
+  assert.match(html,/variant-group-label">저장 용량<\/span>/)
+  assert.match(html,/variant-group-label">색상<\/span>/)
+  assert(!html.includes('configuration-card-list'));assert(!html.includes('configuration-picker'))
+  const options=buttons(html)
+  assert.deepEqual(Object.entries(options).filter(([,attrs])=>attrs.includes('is-unavailable')).map(([label])=>label),unavailable)
+  assert.deepEqual(Object.entries(options).filter(([,attrs])=>/\sdisabled\b/.test(attrs)).map(([label])=>label),unavailable)
+  assert.match(options[selected.color],/aria-pressed="true"/)
+  assert.equal(html.includes('옵션 다시 선택'),unavailable.length>0)
  }
-})
-
-test('large configuration lists keep the selected SKU visible and can show all choices',()=>{
- const component=load('components/DeviceConfigurationCards.vue',{'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}},false).default
- const choices=Array.from({length:6},(_,index)=>({id:index+1,fields:[{key:'color',label:'색상',text:`색상 ${index+1}`}]}))
- const scope=vue.effectScope()
- try{
-  const state=scope.run(()=>component.setup({choices,shared:[],selectedId:'6'},{expose(){},emit(){}}))
-  assert.deepEqual(state.visibleChoices.value.map(choice=>choice.id),[1,2,3,6])
-  state.expanded.value=true
-  assert.deepEqual(state.visibleChoices.value.map(choice=>choice.id),[1,2,3,4,5,6])
-  state.expanded.value=false
-  assert.deepEqual(state.visibleChoices.value.map(choice=>choice.id),[1,2,3,6])
- }finally{scope.stop()}
 })
 
 test('transparent image bounds fit all visible pixels with padding, including faint edges and opaque originals',()=>{
@@ -888,7 +866,6 @@ test('exact configuration chooser remains available for visually identical SKUs'
 test('a SKU without a selectable value stays reachable through the exact configuration chooser',()=>{
  const options=[{...sku,sku_id:'1',connectivity:null},{...sku,sku_id:'2',connectivity:'wifi'}]
  const groups=optionHelpers.detailOptionGroups('tablet',options)
- assert.equal(optionHelpers.detailConfigurationCards(groups,options),null)
  assert.deepEqual(optionHelpers.detailExactConfigurationChoices(groups,options).map(choice=>choice.id),['1','2'])
 })
 
@@ -914,17 +891,9 @@ test('extracted option controls emit exact typed values and preserve loading dis
  remaining.value=[...options,{...options[1],sku_id:'3'}];await vue.nextTick()
  const exactButton=buttons().filter(el=>String(el.props.class).includes('configuration-btn'))[2];exactButton.props.onClick();assert.deepEqual(exact,['3'])
  busy.value=true;await vue.nextTick();assert(buttons().filter(el=>String(el.props.class).includes('variant-pill-btn')).every(el=>el.props.disabled===true))
+ buttons()[1].props.onClick();assert.deepEqual(choices,[['storage_gb',512]])
+ busy.value=false;remaining.value=[options[0]];await vue.nextTick()
+ assert.equal(buttons()[1].props.disabled,true)
+ buttons()[1].props.onClick();assert.deepEqual(choices,[['storage_gb',512]])
  app.unmount()
-
- const cards=load('components/DeviceConfigurationCards.vue',{'../utils/deviceImages':{getColorSwatchHex:()=> '#777'}}).default
- const cardChoices=options.map(option=>({id:option.sku_id,fields:[{key:'storage_gb',label:'저장 용량',text:`${option.storage_gb}GB`}]}))
- busy.value=false
- const cardApp=renderer.createApp({setup:()=>()=>vue.h(cards,{choices:cardChoices,shared:[],selectedId:'1',selecting:busy.value,onChoose:id=>exact.push(id)})})
- cardApp.mount(root)
- const cardButtons=()=>buttons().filter(el=>el.props.class==='configuration-card')
- assert.deepEqual(cardButtons().map(el=>el.props['aria-pressed']),[true,false])
- cardButtons()[1].props.onClick();assert.deepEqual(exact,['3','2'])
- busy.value=true;await vue.nextTick()
- cardButtons()[0].props.onClick();assert.deepEqual(exact,['3','2'])
- cardApp.unmount()
 })

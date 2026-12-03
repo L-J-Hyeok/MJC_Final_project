@@ -3,6 +3,16 @@ import schema from '../../../shared/device-preferences.json'
 export const DEVICE_PREFERENCE_SCHEMA = schema
 export const PREFERENCE_CATEGORIES = Object.entries(schema).map(([code, config]) => ({ code, ...config }))
 
+// Presentation only: all other schema fields remain available in 추가 설정.
+export const PREFERENCE_BASIC_FIELDS = {
+  smartphone: ['screen_size', 'preferred_brands', 'preferred_os'],
+  tablet: ['screen_size', 'preferred_brands', 'pen'],
+  laptop: ['weight_preference', 'preferred_brands', 'preferred_os'],
+  smartwatch: ['size_preference', 'preferred_brands', 'compatible_os', 'health_sensors'],
+  earbuds: ['wearing_type', 'preferred_brands', 'anc', 'multipoint'],
+  speaker: ['usage_place', 'preferred_brands', 'power_supply', 'connectivity']
+}
+
 export function categoryPreferences(smartphone, preferences, category) {
   return (category === 'smartphone' ? smartphone : preferences?.[category]) || {}
 }

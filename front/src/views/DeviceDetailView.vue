@@ -29,10 +29,10 @@
           <div v-else class="detail-placeholder"><v-icon :icon="{smartphone:'mdi-cellphone',tablet:'mdi-tablet',laptop:'mdi-laptop',smartwatch:'mdi-watch',earbuds:'mdi-headphones',speaker:'mdi-speaker'}[model.category]" size="64" aria-hidden="true"/><span>이미지 준비 중</span></div>
           <span v-if="image && !imageFailed && !sku?.variant_image_url" class="reference-caption-pill">대표 이미지 · 선택한 색상과 다를 수 있음</span>
         </div>
-        <DeviceConfigurationCards v-if="configurationCards" :key="model.category + ':' + model.model_id"
-          :choices="configurationCards.choices" :shared="configurationCards.shared" :selected-id="String(sku?.sku_id ?? '')"
-          :selecting="selecting" @choose="chooseExact"/>
-        <DeviceOptions v-else-if="skus.length" :category="model.category" :model-name="model.model_name" :groups="optionGroups" :sku="sku" :is-active="optionActive" :plan="optionPlan" :selecting="selecting" :notice="optionNotice" :remaining-skus="remainingSkus" :has-pending="!!Object.keys(pendingChoices).length" @choose="chooseDimension" @choose-exact="chooseExact" @reset="pendingChoices={};optionNotice=''"/>
+        <DeviceOptions v-if="skus.length" id="configuration-preview" :key="model.category + ':' + model.model_id"
+          :category="model.category" :model-name="model.model_name" :groups="optionGroups" :sku="sku" :is-active="optionActive"
+          :plan="optionPlan" :selecting="selecting" :notice="optionNotice" :remaining-skus="remainingSkus"
+          :has-pending="!!Object.keys(pendingChoices).length" @choose="chooseDimension" @choose-exact="chooseExact" @reset="resetOptions"/>
         <p v-else class="option-notice">현재 공개된 제품 옵션이 없습니다. 모델 사양만 확인할 수 있습니다.</p>
 
       </section>
@@ -105,13 +105,12 @@ import DeviceRelatedNews from '../components/DeviceRelatedNews.vue'
 import DeviceSpecsModal from '../components/DeviceSpecsModal.vue'
 import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
 import DeviceOptions from '../components/DeviceOptions.vue'
-import DeviceConfigurationCards from '../components/DeviceConfigurationCards.vue'
 import RecentDevices from '../components/product/RecentDevices.vue'
 import BookmarkIcon from '../components/product/BookmarkIcon.vue'
 import { useRecentDevices } from '../composables/useRecentDevices'
 import { useSavedStore } from '../composables/useCatalogStore.js'
 import { skuValue } from '../utils/catalogComparison'
-import { detailConfigurationCards, detailOptionGroups, matchingDetailSkus, planDetailOption } from '../utils/deviceDetailOptions'
+import { detailOptionGroups, matchingDetailSkus, planDetailOption } from '../utils/deviceDetailOptions'
 import { formatPriceCheckedAt } from '../utils/priceDisplay'
 import { deviceCategories, detailSelection, loadDeviceDetail, deviceSpecRows, detailCompareRoute, safeDeviceLink, skuLabel, detailPrice, detailVisualSpecs, detailImageBounds } from '../utils/deviceDetail'
 
@@ -139,13 +138,29 @@ function fitImage(event){
 }
 const specsModal=ref(null), pendingChoices=ref({}), optionNotice=ref(''), selecting=ref(false)
 const optionGroups=computed(()=>model.value ? detailOptionGroups(model.value.category,skus.value) : [])
-const configurationCards = computed(() => detailConfigurationCards(optionGroups.value, skus.value))
 const remainingSkus=computed(()=>matchingDetailSkus(skus.value,pendingChoices.value))
 const visualSpecs=computed(()=>model.value ? detailVisualSpecs(model.value.category,specRows.value) : [])
 function optionActive(key,value){return sku.value ? skuValue(sku.value,key)===value : pendingChoices.value[key]===value}
 function optionPlan(key,value){return planDetailOption(skus.value,optionGroups.value,sku.value,pendingChoices.value,key,value)}
-function chooseDimension(key,value){const plan=optionPlan(key,value);if(!plan)return;pendingChoices.value=plan.pending;optionNotice.value=plan.notice;if(plan.sku)chooseOption(String(plan.sku.sku_id))}
-function chooseExact(value){optionNotice.value='';chooseOption(String(value))}
+function chooseDimension(key,value){
+  if (selecting.value) return
+  const plan = optionPlan(key,value)
+  if (!plan || (plan.sku && plan.sku === sku.value)) return
+  pendingChoices.value = plan.pending
+  optionNotice.value = plan.notice
+  if (plan.sku || sku.value) chooseOption(plan.sku ? String(plan.sku.sku_id) : null)
+}
+function chooseExact(value){
+  if (selecting.value || !remainingSkus.value.some(option => String(option.sku_id) === String(value))) return
+  optionNotice.value = ''
+  chooseOption(String(value))
+}
+function resetOptions(){
+  if (selecting.value) return
+  pendingChoices.value = {}
+  optionNotice.value = ''
+  if (sku.value && skus.value.length > 1) chooseOption(null)
+}
 const price = computed(() => selecting.value ? null : detailPrice(sku.value))
 const savedProduct = computed(() => {
   const device = model.value
@@ -203,10 +218,10 @@ function dateOnly(value) {
 }
 function chooseOption(value) {
   const key = model.value.category === 'smartphone' ? 'variant' : 'sku'
-  const query = value ? {[key]:value} : {}
-  router.replace(configurationCards.value
-    ? {path:route.path,query,hash:'#configuration-preview'}
-    : {path:route.path,query})
+  const query = { ...route.query }
+  if (value) query[key] = value
+  else delete query[key]
+  router.replace({ path:route.path, query, ...(route.hash ? {hash:route.hash} : {}) })
 }
 watch(() => [route.params.category, route.params.modelId, route.query.variant, route.query.sku, retry.value], async (_, previous, onCleanup) => {
   const controller = new AbortController()

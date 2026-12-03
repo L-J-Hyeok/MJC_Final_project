@@ -1,8 +1,9 @@
 <template>
   <section class="device-prefs" aria-label="제품군별 IT기기 선호">
     <header class="dp-heading">
-      <div><span class="dp-eyebrow">MY DEVICE PREFERENCES</span><h3>IT기기 선호</h3></div>
-      <p>평소 취향을 기기별로 저장하세요.<br>이번 구매의 조건은 추천 요청에서 우선 적용됩니다.</p>
+      <h3>{{ summary ? 'IT기기 선호' : `${config.label} 선호` }}</h3>
+      <p v-if="!summary">모든 항목은 선택 사항이에요. 버튼으로 원하는 조건만 가볍게 골라 주세요.</p>
+      <button v-if="!summary" type="button" class="dp-reset" @click="resetCategory">{{ config.label }} 선호 초기화</button>
     </header>
 
     <div v-if="summary" class="dp-summary-grid">
@@ -43,29 +44,16 @@
       </div>
 
       <div :id="`dp-panel-${category}`" role="tabpanel" :aria-labelledby="`dp-tab-${category}`" class="dp-panel">
-        <div :class="['dp-intro', `dp-intro--${category}`]">
-          <div class="dp-device-visual" aria-hidden="true"><v-icon>{{ config.icon }}</v-icon><span>{{ config.label }}</span></div>
-          <div class="dp-intro-copy">
-            <h4>{{ config.caption }}</h4>
-            <p>모든 항목은 선택 사항이에요. 버튼으로 원하는 조건만 가볍게 골라 주세요.</p>
-          </div>
-          <button type="button" class="dp-reset" @click="resetCategory">{{ config.label }} 선호 초기화</button>
-        </div>
-
-        <div class="dp-blocks-grid">
+        <component v-for="group in fieldGroups" :is="group.advanced ? 'details' : 'div'" :key="`${category}-${group.advanced}`" :class="{ 'dp-additional': group.advanced }">
+          <summary v-if="group.advanced">추가 설정 <span>{{ additionalCount ? `${additionalCount}개 설정됨` : '필요할 때만 펼쳐 보세요' }}</span></summary>
+          <div class="dp-blocks-grid">
           <fieldset
-            v-for="field in allFields"
+            v-for="field in group.fields"
             :key="field.key"
             :class="['dp-block', { 'is-wide': isWideField(field) }]"
           >
             <div class="dp-block-head">
               <legend class="dp-legend">{{ field.label }}</legend>
-              <span
-                class="dp-badge"
-                :class="{ 'is-active': isFieldSelected(field) }"
-              >
-                {{ fieldBadgeLabel(field) }}
-              </span>
             </div>
 
             <!-- Multi-select chip buttons (e.g., preferred_brands) -->
@@ -76,21 +64,13 @@
               :aria-label="field.label"
             >
               <button
-                type="button"
-                class="dp-chip-btn"
-                :class="{ 'is-on': !(current[field.key]?.length) }"
-                :aria-pressed="!(current[field.key]?.length)"
-                @click="clearMultiField(field.key)"
-              >
-                상관없음
-              </button>
-              <button
-                v-for="option in field.options"
+                v-for="option in fieldOptions(field)"
                 :key="String(option.value)"
                 type="button"
                 class="dp-chip-btn"
                 :class="{ 'is-on': current[field.key]?.includes(option.value) }"
                 :aria-pressed="Boolean(current[field.key]?.includes(option.value))"
+                :disabled="current[field.key]?.length >= field.max && !current[field.key]?.includes(option.value)"
                 @click="toggleValue(field.key, option.value)"
               >
                 {{ option.label }}
@@ -105,16 +85,7 @@
               :aria-label="field.label"
             >
               <button
-                type="button"
-                class="dp-chip-btn"
-                :class="{ 'is-on': current[field.key] == null }"
-                :aria-pressed="current[field.key] == null"
-                @click="setField(field.key, null)"
-              >
-                상관없음
-              </button>
-              <button
-                v-for="option in field.options"
+                v-for="option in fieldOptions(field)"
                 :key="String(option.value)"
                 type="button"
                 class="dp-chip-btn"
@@ -126,28 +97,15 @@
               </button>
             </div>
 
-            <small v-if="field.referenceOnly" class="dp-field-hint">상담 참고용으로 저장합니다.</small>
           </fieldset>
 
           <!-- Priorities block -->
-          <fieldset class="dp-block is-wide dp-priorities-block">
+          <fieldset v-if="!group.advanced" class="dp-block is-wide dp-priorities-block">
             <div class="dp-block-head">
               <legend class="dp-legend">중요한 항목 <span class="dp-legend-sub">· 순서대로 최대 3개</span></legend>
-              <span class="dp-badge" :class="{ 'is-active': priorities.length > 0 }">
-                {{ priorities.length ? `${priorities.length} / 3 선택` : '선택' }}
-              </span>
             </div>
 
             <div class="dp-chip-group" role="group" aria-label="중요한 항목">
-              <button
-                type="button"
-                class="dp-chip-btn"
-                :class="{ 'is-on': priorities.length === 0 }"
-                :aria-pressed="priorities.length === 0"
-                @click="clearPriorities"
-              >
-                상관없음
-              </button>
               <button
                 v-for="item in config.priorities"
                 :key="item.value"
@@ -160,7 +118,6 @@
               >
                 <span v-if="priorities.includes(item.value)" class="dp-chip-rank">{{ priorities.indexOf(item.value) + 1 }}</span>
                 <span>{{ item.label }}</span>
-                <small v-if="!item.metrics.length" class="dp-chip-ref">참고용</small>
               </button>
             </div>
 
@@ -172,10 +129,9 @@
                 <button type="button" :disabled="index === priorities.length - 1" :aria-label="`${priorityLabel(value)} 우선순위 내리기`" @click="movePriority(index, 1)">↓</button>
               </li>
             </ol>
-            <p v-else class="dp-empty">아직 정한 우선순위가 없어요.</p>
-            <p class="dp-order-help" role="status">{{ priorities.length ? priorities.map(priorityLabel).join(' → ') : '선호 없음' }}</p>
           </fieldset>
-        </div>
+          </div>
+        </component>
 
         <p v-if="config.note" class="dp-note">{{ config.note }}</p>
         <p class="dp-footnote">카테고리를 바꿔도 입력은 유지돼요. 아래 ‘전체 성향 저장’을 눌러 한 번에 저장하세요.</p>
@@ -186,7 +142,7 @@
 
 <script setup>
 import { computed, nextTick, ref } from 'vue'
-import { DEVICE_PREFERENCE_SCHEMA, PREFERENCE_CATEGORIES, categoryPreferences, hasPreferences, preferenceSummary } from '../../constants/devicePreferences'
+import { DEVICE_PREFERENCE_SCHEMA, PREFERENCE_CATEGORIES, PREFERENCE_BASIC_FIELDS, categoryPreferences, hasPreferences, preferenceSummary } from '../../constants/devicePreferences'
 
 const props = defineProps({ smartphone: { type: Object, default: () => ({}) }, preferences: { type: Object, default: () => ({}) }, category: { type: String, default: 'smartphone' }, summary: Boolean })
 const emit = defineEmits(['update:smartphone', 'update:preferences', 'update:category', 'edit'])
@@ -194,28 +150,28 @@ const categories = PREFERENCE_CATEGORIES
 const tabElements = ref([])
 const config = computed(() => DEVICE_PREFERENCE_SCHEMA[props.category] || DEVICE_PREFERENCE_SCHEMA.smartphone)
 const current = computed(() => categoryPreferences(props.smartphone, props.preferences, props.category))
-const featured = computed(() => config.value.fields.find(field => field.featured))
-const remainingFields = computed(() => config.value.fields.filter(field => !field.featured))
-const allFields = computed(() => featured.value ? [featured.value, ...remainingFields.value] : remainingFields.value)
+const basicKeys = computed(() => PREFERENCE_BASIC_FIELDS[props.category] || PREFERENCE_BASIC_FIELDS.smartphone)
+const fieldGroups = computed(() => [
+  { advanced: false, fields: config.value.fields.filter(field => basicKeys.value.includes(field.key)) },
+  { advanced: true, fields: config.value.fields.filter(field => !basicKeys.value.includes(field.key)) }
+])
+const additionalCount = computed(() => fieldGroups.value[1].fields.filter(isFieldSelected).length)
 const priorities = computed(() => current.value.priorities || [])
 
 function configured(category) { return hasPreferences(categoryPreferences(props.smartphone, props.preferences, category)) }
 function entries(category) { return preferenceSummary(category, categoryPreferences(props.smartphone, props.preferences, category)) }
 function isWideField(field) {
-  return Boolean(field.featured || field.type === 'multi' || (field.options?.length || 0) >= 5)
+  return (field.options?.length || 0) > 6
 }
 function isFieldSelected(field) {
   const val = current.value[field.key]
   if (field.type === 'multi') return Array.isArray(val) && val.length > 0
   return val != null
 }
-function fieldBadgeLabel(field) {
-  const val = current.value[field.key]
-  if (field.type === 'multi') {
-    const count = Array.isArray(val) ? val.length : 0
-    return count ? `${count}개 선택` : '선택 · 복수 가능'
-  }
-  return val != null ? '선택됨' : '선택'
+function fieldOptions(field) {
+  const value = current.value[field.key]
+  if (field.type !== 'number' || typeof value !== 'number' || !Number.isFinite(value) || field.options.some(option => option.value === value)) return field.options
+  return [...field.options, { value, label: `${value}${field.unit || ''}` }]
 }
 function replaceCurrent(value) {
   if (props.category === 'smartphone') emit('update:smartphone', value)
@@ -228,12 +184,12 @@ function toggleFieldOption(field, value) {
 function selectField(field, value) {
   setField(field.key, value === '' ? null : field.type === 'number' ? Number(value) : field.type === 'boolean' ? value === 'true' : value)
 }
-function clearMultiField(key) { setField(key, []) }
 function toggleValue(key, value) {
   const list = current.value[key] || []
+  const field = config.value.fields.find(item => item.key === key)
+  if (!list.includes(value) && field?.max && list.length >= field.max) return
   setField(key, list.includes(value) ? list.filter(item => item !== value) : [...list, value])
 }
-function clearPriorities() { setField('priorities', []) }
 function togglePriority(value) {
   if (!priorities.value.includes(value) && priorities.value.length >= 3) return
   toggleValue('priorities', value)
@@ -265,22 +221,16 @@ function tabKeydown(event, index) {
 
 .dp-heading {
   display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: baseline;
   margin-bottom: 22px;
-}
-
-.dp-eyebrow {
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: var(--acc, var(--primary, #0077ff));
-  font-weight: 800;
 }
 
 .dp-heading h3 {
   font-size: 21px;
-  margin: 5px 0 0;
+  margin: 0;
+  flex-shrink: 0;
 }
 
 .dp-heading p {
@@ -288,6 +238,8 @@ function tabKeydown(event, index) {
   color: var(--mute, var(--muted, #61718b));
   line-height: 1.7;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .dp-tabs {
@@ -349,67 +301,6 @@ function tabKeydown(event, index) {
   background: var(--card, var(--surface, #ffffff));
 }
 
-.dp-intro {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 20px 24px;
-  background: color-mix(in srgb, var(--acc, var(--primary, #0077ff)) 5%, var(--card, var(--surface, #ffffff)));
-  border-bottom: 1px solid var(--line, var(--border, #dce3ef));
-}
-
-.dp-device-visual {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 74px;
-  height: 76px;
-  color: var(--acc, var(--primary, #0077ff));
-  border: 1px solid color-mix(in srgb, var(--acc, var(--primary, #0077ff)) 24%, transparent);
-  border-radius: 15px;
-  background: var(--card, var(--surface, #ffffff));
-}
-
-.dp-device-visual .v-icon {
-  font-size: 36px;
-}
-
-.dp-device-visual span {
-  font-size: 9px;
-  letter-spacing: 0.05em;
-}
-
-.dp-intro--laptop .dp-device-visual {
-  min-width: 92px;
-  height: 66px;
-}
-
-.dp-intro--smartwatch .dp-device-visual {
-  border-radius: 28px;
-  min-width: 66px;
-}
-
-.dp-intro--earbuds .dp-device-visual {
-  border-radius: 32px;
-  min-width: 80px;
-}
-
-.dp-intro--speaker .dp-device-visual {
-  background: color-mix(in srgb, var(--acc, var(--primary, #0077ff)) 12%, var(--card, var(--surface, #ffffff)));
-}
-
-.dp-intro-copy {
-  flex: 1;
-}
-
-.dp-intro h4 {
-  font-size: 16px;
-  margin: 0 0 6px;
-}
-
-.dp-intro p,
 .dp-note,
 .dp-footnote {
   font-size: 12px;
@@ -419,6 +310,8 @@ function tabKeydown(event, index) {
 }
 
 .dp-reset {
+  margin-left: auto;
+  flex-shrink: 0;
   border: 1px solid var(--line, var(--border, #dce3ef));
   border-radius: 999px;
   padding: 6px 12px;
@@ -439,23 +332,45 @@ function tabKeydown(event, index) {
   min-width: 0;
 }
 
-/* f203779 RecommendationQuestions-style card blocks + pill chip buttons */
+.dp-additional {
+  margin: 0 24px 16px;
+  border-top: 1px solid var(--line, var(--border, #dce3ef));
+}
+
+.dp-additional summary {
+  padding: 15px 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.dp-additional summary span {
+  margin-left: 8px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--mute, var(--muted, #61718b));
+}
+
+.dp-additional .dp-blocks-grid {
+  padding: 8px 0 0;
+}
+
 .dp-blocks-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding: 20px 24px 16px;
+  gap: 24px 28px;
+  padding: 22px 24px;
 }
 
 .dp-block {
-  border: 1px solid var(--line, var(--border, #e5e5e7));
-  background: var(--fill, #f5f5f7);
-  border-radius: 12px;
-  padding: 14px 16px;
+  border: 0;
+  padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  align-self: start;
 }
 
 .dp-block.is-wide {
@@ -484,21 +399,6 @@ function tabKeydown(event, index) {
   font-size: 11.5px;
   font-weight: 500;
   color: var(--mute, var(--muted, #61718b));
-}
-
-.dp-badge {
-  flex-shrink: 0;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.18);
-  color: var(--mute, var(--muted, #71717a));
-}
-
-.dp-badge.is-active {
-  background: rgba(0, 119, 255, 0.14);
-  color: var(--acc, var(--primary, #0077ff));
 }
 
 .dp-chip-group {
@@ -551,24 +451,12 @@ function tabKeydown(event, index) {
   color: #ffffff;
 }
 
-.dp-chip-ref {
-  font-size: 10px;
-  font-weight: 500;
-  opacity: 0.78;
-}
-
-.dp-field-hint {
-  display: block;
-  font-size: 11px;
-  color: var(--mute, var(--muted, #61718b));
-}
-
 .dp-priority-order {
   list-style: none;
   padding: 0;
   margin: 4px 0 0;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -599,6 +487,11 @@ function tabKeydown(event, index) {
   flex: 1;
 }
 
+.dp-priorities-block {
+  padding-top: 18px;
+  border-top: 1px solid var(--line, var(--border, #dce3ef));
+}
+
 .dp-priority-order button {
   width: 28px;
   height: 26px;
@@ -612,13 +505,6 @@ function tabKeydown(event, index) {
 .dp-priority-order button:disabled {
   opacity: 0.3;
   cursor: default;
-}
-
-.dp-order-help {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--acc, var(--primary, #0077ff));
-  margin: 2px 0 0;
 }
 
 .dp-note {
@@ -703,7 +589,8 @@ function tabKeydown(event, index) {
   cursor: pointer;
 }
 
-.device-prefs button:focus-visible {
+.device-prefs button:focus-visible,
+.dp-additional summary:focus-visible {
   outline: 2px solid var(--acc, var(--primary, #0077ff));
   outline-offset: 2px;
 }
@@ -720,13 +607,6 @@ function tabKeydown(event, index) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .dp-intro {
-    flex-wrap: wrap;
-  }
-
-  .dp-reset {
-    margin-left: auto;
-  }
 }
 
 @media (max-width: 640px) {
@@ -734,10 +614,6 @@ function tabKeydown(event, index) {
     align-items: flex-start;
     flex-direction: column;
     gap: 9px;
-  }
-
-  .dp-heading p br {
-    display: none;
   }
 
   .dp-tabs {
@@ -752,32 +628,28 @@ function tabKeydown(event, index) {
     font-size: 11px;
   }
 
-  .dp-intro {
-    padding: 16px 15px;
-    gap: 12px;
-  }
-
-  .dp-intro h4 {
-    font-size: 14px;
-  }
-
-  .dp-device-visual {
-    min-width: 58px;
-    height: 66px;
-  }
-
-  .dp-intro-copy {
-    min-width: 150px;
-  }
-
   .dp-blocks-grid {
     grid-template-columns: 1fr;
     padding: 14px 14px 12px;
-    gap: 10px;
+    gap: 22px;
   }
 
   .dp-block {
-    padding: 12px 13px;
+    padding: 0;
+  }
+
+  .dp-priorities-block {
+    padding-top: 18px;
+  }
+
+  .dp-additional {
+    margin-left: 15px;
+    margin-right: 15px;
+  }
+
+  .dp-additional summary span {
+    display: block;
+    margin-left: 0;
   }
 
   .dp-chip-btn {

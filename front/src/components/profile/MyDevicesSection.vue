@@ -15,7 +15,7 @@
     <p v-if="error" role="alert" class="auth-error">{{ error }}</p>
     <p v-if="success" role="status" class="auth-success">{{ success }}</p>
 
-    <UpgradeNotice v-if="offer" :offer="offer" :busy="busy || loading" @action="changeState" />
+    <UpgradeNotice v-if="offer" class="profile-upgrade-notice" :offer="offer" :busy="busy || loading" @action="changeState" />
 
     <div v-if="loaded && !devices.length && !error" class="devices-empty">
       <v-icon size="40" aria-hidden="true">mdi-devices</v-icon>
@@ -505,6 +505,11 @@ defineExpose({
 </script>
 
 <style scoped>
+.section-card.my-devices-section {
+  display: block;
+  gap: 0;
+}
+
 .section-card {
   background: var(--card, #ffffff);
   border: 1px solid var(--line, #e5e7eb);
@@ -518,7 +523,7 @@ defineExpose({
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .section-head h2 {
@@ -535,7 +540,7 @@ defineExpose({
 }
 
 .section-sub {
-  margin-top: 4px;
+  margin: 4px 0 0;
   font-size: 13.5px;
   color: var(--mute, #6b7280);
 }
@@ -549,6 +554,30 @@ defineExpose({
 .status-msg {
   color: var(--text2, #52525b);
   margin: 12px 0;
+}
+
+.profile-upgrade-notice {
+  margin: 0 0 16px;
+  padding: 18px !important;
+}
+
+.profile-upgrade-notice :deep(h2) {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+.profile-upgrade-notice :deep(h3) {
+  font-size: 15px;
+  margin: 8px 0;
+}
+
+.profile-upgrade-notice :deep(p) {
+  margin: 4px 0;
+  line-height: 1.6;
+}
+
+.profile-upgrade-notice :deep(.member-footnote) {
+  margin: 12px 0 6px;
 }
 
 .devices-empty {

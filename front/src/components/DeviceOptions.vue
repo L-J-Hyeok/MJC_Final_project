@@ -1,10 +1,14 @@
 <template>
   <div ref="optionsPanel" class="variant-selectors-panel">
     <div class="variant-options-grid" :class="{'variant-options-grid--adaptive':category!=='smartphone','variant-options-grid--compact':category==='speaker' || compactWatchOptions,'variant-options-grid--watch':compactWatchOptions,'variant-options-grid--laptop':category==='laptop'}" :style="{'--option-columns':adaptiveLayout.columns}">
-      <div v-for="group in layoutGroups" :key="group.key" :class="['variant-selector-group',{'variant-selector-group--wide':group.wide}]" :style="{'--option-desktop-span':group.desktopSpan,'--option-mobile-span':group.mobileSpan,'--option-span':group.span}" role="group" :aria-label="modelName+' '+group.label+' 선택'">
+      <div v-for="group in optionGroups" :key="group.key" :class="['variant-selector-group',{'variant-selector-group--wide':group.wide}]" :style="{'--option-desktop-span':group.desktopSpan,'--option-mobile-span':group.mobileSpan,'--option-span':group.span}" role="group" :aria-label="modelName+' '+group.label+' 선택'">
         <span class="variant-group-label">{{ group.label }}</span>
         <div class="variant-chip-list" :class="{'variant-chip-list--colors':group.key==='color' && group.values.length>1}" :style="group.key==='color' ? {'--color-columns':colorLayout.columns} : undefined">
-          <button v-for="(value,index) in group.values" :key="String(value)" type="button" :class="['variant-pill-btn',{active:isActive(group.key,value),'is-cross-option':!!plan(group.key,value)?.notice && !!sku,'color-row-start':group.key==='color' && colorLayout.starts.includes(index)}]" :aria-pressed="isActive(group.key,value)" :disabled="selecting || !plan(group.key,value)" :title="sku ? plan(group.key,value)?.notice || undefined : undefined" @click="$emit('choose',group.key,value)">
+          <button v-for="({value,available},index) in group.options" :key="String(value)" type="button"
+            :class="['variant-pill-btn',{active:isActive(group.key,value),'is-unavailable':!available,'color-row-start':group.key==='color' && colorLayout.starts.includes(index)}]"
+            :aria-pressed="isActive(group.key,value)" :disabled="selecting || !available"
+            :title="!available ? '현재 선택한 옵션과 조합할 수 없어요.' : undefined"
+            @click="available && !selecting && $emit('choose',group.key,value)">
             <span v-if="group.key==='color'" class="color-swatch-dot" :style="{backgroundColor:getColorSwatchHex(String(value))}" aria-hidden="true"/>
             <span class="variant-option-value">{{ optionText(group.key,value) }}</span>
           </button>
@@ -13,8 +17,8 @@
     </div>
     <p v-if="notice && (sku || !configurationChoices.length)" class="option-notice" role="status">{{ notice }}</p>
     <p v-if="selecting" class="option-notice" role="status">선택한 옵션을 확인하고 있습니다.</p>
-    <div v-if="configurationChoices.length || (!sku && hasPending)" class="exact-options">
-      <details v-if="configurationChoices.length" class="configuration-picker" :open="configurationChoices.length<=4">
+    <div v-if="configurationChoices.length" class="exact-options">
+      <details class="configuration-picker" :open="configurationChoices.length<=4">
         <summary><span>구성으로 한 번에 선택</span><span class="configuration-count">{{ configurationChoices.length }}개</span><span class="configuration-chevron" aria-hidden="true">⌄</span></summary>
         <p class="configuration-help">옵션 칩으로 구분하기 어려운 구성은 여기에서 선택하세요.</p>
         <div class="configuration-grid" role="group" aria-label="실제 제품 구성 선택">
@@ -26,8 +30,8 @@
           </button>
         </div>
       </details>
-      <button v-if="!sku && hasPending" type="button" class="reset-options" @click="$emit('reset')">옵션 선택 초기화</button>
     </div>
+    <button v-if="canReset" type="button" class="reset-options" :disabled="selecting" @click="$emit('reset')">옵션 다시 선택</button>
   </div>
 </template>
 
@@ -56,6 +60,13 @@ const adaptiveLayout=computed(()=>responsiveDetailOptionLayout(props.groups,pane
   maxColumns:props.category==='laptop' ? 2 : 4,
 }))
 const layoutGroups=computed(()=>props.category==='smartphone'?detailOptionLayout(props.groups):adaptiveLayout.value.groups)
+const optionGroups=computed(()=>layoutGroups.value.map(group=>({
+  ...group,
+  options:group.values.map(value=>({value,available:Boolean(props.plan(group.key,value))})),
+})))
+const canReset=computed(()=>props.hasPending || (props.sku && optionGroups.value.some(group=>
+  group.options.some(option=>!option.available),
+)))
 const colorLayout=computed(()=>{
   const group = layoutGroups.value.find(option => option.key === 'color')
   if (!group) return { columns:1, starts:[] }
@@ -105,9 +116,12 @@ onBeforeUnmount(()=>{
 .variant-pill-btn{box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;min-height:44px;min-width:0;max-width:100%;padding:var(--option-chip-padding);border:1px solid var(--line2);background:var(--surface-white);color:var(--text2);font-size:14px;font-weight:600;line-height:1.5;border-radius:10px;white-space:normal;text-align:start;cursor:pointer}
 .variant-option-value{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
 .variant-pill-btn.active{background:var(--text);border-color:var(--text);color:var(--bg)}
-.variant-pill-btn:hover{border-color:var(--text-sub)}
-.variant-pill-btn.is-cross-option{border-style:dashed}
+.variant-pill-btn:not(:disabled):hover{border-color:var(--text-sub)}
 .variant-pill-btn:disabled{opacity:.45;cursor:not-allowed}
+.variant-pill-btn.is-unavailable{
+  background:color-mix(in srgb,var(--surface-white) 90%,var(--text-sub));
+  border-color:var(--line);color:var(--text-sub);opacity:1;
+}
 .variant-pill-btn.active{
   --swatch-outer:var(--bg);
   --swatch-inner:var(--text);
@@ -123,7 +137,7 @@ onBeforeUnmount(()=>{
   box-shadow:inset 0 0 0 1px var(--swatch-inner,var(--bg));
 }
 .variant-pill-btn:disabled:has(.color-swatch-dot){opacity:1}
-.variant-pill-btn:disabled:has(.color-swatch-dot) .variant-option-value{
+.variant-pill-btn:disabled:not(.is-unavailable):has(.color-swatch-dot) .variant-option-value{
   color:color-mix(in srgb,currentColor 62%,transparent);
 }
 .configuration-btn:disabled:has(.color-swatch-dot) .configuration-value{
@@ -154,7 +168,7 @@ onBeforeUnmount(()=>{
 .configuration-action{display:flex;justify-content:space-between;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--text-sub)}
 .configuration-picker summary:focus-visible{outline:2px solid var(--text);outline-offset:4px}
 @container(max-width:400px){.configuration-grid{grid-template-columns:minmax(0,1fr)}}
-.reset-options{font-size:13px;min-height:44px;text-decoration:underline;color:var(--text2)}
+.reset-options{justify-self:start;font-size:13px;min-height:44px;text-decoration:underline;color:var(--text2)}
 button:focus-visible{outline:2px solid var(--text);outline-offset:4px}
 @container(min-width:560px){.variant-selector-group{grid-column:span var(--option-desktop-span)}}
 .variant-options-grid--adaptive{grid-template-columns:repeat(var(--option-columns),minmax(0,1fr))}

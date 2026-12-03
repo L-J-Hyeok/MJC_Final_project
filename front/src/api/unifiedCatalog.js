@@ -5,6 +5,7 @@ import { resolveDeviceImage } from '../utils/deviceImages.js'
 import { getDisplayPriceAmountKrw } from '../utils/priceDisplay.js'
 import { resolveBrandInfo } from '../utils/shopping.js'
 import { buildProductSearchMeta, scoreSearchMatch } from '../utils/catalogSearch.js'
+import { formatStorage } from '../utils/storageCapacity.js'
 
 const smartphoneApi = createSmartphoneApi(request)
 const catalogApi = createCatalogApi(request)
@@ -97,29 +98,37 @@ export function mapSmartphoneGroups(rows) {
     const sid = row.smartphone_id ?? row.id
     if (!sid) continue
     const price = extractSmartphonePriceKrw(row)
-    const existing = byPhone.get(sid)
-    if (!existing) {
-      byPhone.set(sid, {
+    const variantId = row.variant_id ?? row.id
+    const capacityGb = Number(row.storage_gb)
+    const storageGb = Number.isSafeInteger(capacityGb) && capacityGb > 0 ? capacityGb : null
+    let entry = byPhone.get(sid)
+    if (!entry) {
+      entry = {
         smartphoneId: sid,
-        defaultVariantId: row.variant_id ?? row.id,
+        defaultVariantId: variantId,
         name: row.model_name || row.name || `스마트폰 #${sid}`,
         brandRaw: row.brand_name || row.brand || 'Samsung',
         series: row.series_name || row.series || null,
         releaseDate: row.released_on_kr || row.released_on || row.release_date || null,
         imageUrl: row.image_url || null,
         lowestPriceKrw: price,
-        storageLabel: row.storage_gb ? `${row.storage_gb}GB` : null,
+        storageGb,
+        storageVariants: new Map(),
         chipset: row.chipset || row.details_json?.chipset || null,
         screenInches: row.screen_inches ?? null,
         domesticModelNumber: row.domestic_model_number || null,
-      })
-    } else {
-      if (price && (!existing.lowestPriceKrw || price < existing.lowestPriceKrw)) {
-        existing.lowestPriceKrw = price
-        existing.defaultVariantId = row.variant_id ?? existing.defaultVariantId
       }
-      if (!existing.imageUrl && row.image_url) {
-        existing.imageUrl = row.image_url
+      byPhone.set(sid, entry)
+    } else if (variantId && price && (!entry.lowestPriceKrw || price < entry.lowestPriceKrw)) {
+      entry.lowestPriceKrw = price
+      entry.defaultVariantId = variantId
+      entry.storageGb = storageGb
+    }
+    if (!entry.imageUrl && row.image_url) entry.imageUrl = row.image_url
+    if (storageGb && variantId) {
+      const option = entry.storageVariants.get(storageGb)
+      if (!option || (price && (!option.price || price < option.price))) {
+        entry.storageVariants.set(storageGb, { variantId, price })
       }
     }
   }
@@ -138,13 +147,11 @@ export function mapSmartphoneGroups(rows) {
         image_url: entry.imageUrl,
       })
     const thumb = typeof resolvedImg === 'string' ? resolvedImg : resolvedImg?.src || null
-    const specFallback = [
+    const specParts = [
       entry.chipset,
       entry.screenInches ? `${entry.screenInches}인치` : null,
-      entry.storageLabel,
-    ]
-      .filter(Boolean)
-      .join(' · ')
+    ].filter(Boolean)
+    const storageLabel = entry.storageGb ? formatStorage(entry.storageGb) : null
 
     return {
       id: `sp-${entry.smartphoneId}`,
@@ -159,12 +166,14 @@ export function mapSmartphoneGroups(rows) {
       series: entry.series,
       releaseDate: entry.releaseDate || '2025-01-01',
       releaseYear: parseReleaseYear(entry.releaseDate),
-      baseModelNumber: entry.domesticModelNumber || (entry.storageLabel ? `기본 ${entry.storageLabel}` : null),
-      keySpecText: specFallback || '공식 사양 비교 가능',
+      baseModelNumber: entry.domesticModelNumber || (storageLabel ? `기본 ${storageLabel}` : null),
+      keySpecText: [...specParts, storageLabel].filter(Boolean).join(' · ') || '공식 사양 비교 가능',
+      smartphoneSpecs: { modelNumber: entry.domesticModelNumber, specParts },
       thumbnailUrl: thumb,
       launchPriceKrw: entry.lowestPriceKrw,
       currentLowestPriceKrw: entry.lowestPriceKrw,
       defaultVariantId: entry.defaultVariantId,
+      storageVariants: Object.fromEntries(entry.storageVariants),
       modelId: entry.smartphoneId,
       compareRoute: {
         path: '/compare',
@@ -237,9 +246,10 @@ export function mapCatalogModel(catDef, item) {
 }
 
 export async function fetchUnifiedCatalog(options = {}) {
+  if (cachedCatalogPromise) return cachedCatalogPromise
   const isFresh = cachedData && Date.now() - cachedAtMs < CATALOG_CACHE_TTL_MS
   if (!options.force && isFresh) return cachedData
-  if (!options.force && cachedCatalogPromise) return cachedCatalogPromise
+  if (options.force) cachedData = null
 
   cachedCatalogPromise = (async () => {
     const nonPhoneDefs = CATEGORY_DEFINITIONS.filter((c) => c.dbCategory !== 'smartphone')
@@ -280,6 +290,10 @@ export async function fetchUnifiedCatalog(options = {}) {
     })
 
     const allProducts = [...phoneItems, ...otherItems]
+    const failedCategories = nonPhoneDefs
+      .filter((_, index) => catResults[index].status === 'rejected')
+      .map(def => def.dbCategory)
+    if (phoneRes.status === 'rejected') failedCategories.unshift('smartphone')
 
     const categoryCounts = {}
     for (const def of CATEGORY_DEFINITIONS) {
@@ -308,9 +322,10 @@ export async function fetchUnifiedCatalog(options = {}) {
         ...def,
         count: categoryCounts[def.dbCategory] || 0,
       })),
+      failedCategories,
     }
 
-    if (allProducts.length > 0) {
+    if (failedCategories.length === 0) {
       cachedData = result
       cachedAtMs = Date.now()
     }
@@ -322,6 +337,20 @@ export async function fetchUnifiedCatalog(options = {}) {
   } finally {
     cachedCatalogPromise = null
   }
+}
+
+function smartphoneStorageQuery(query) {
+  const pattern = /(?<![a-z0-9.])(\d+(?:\.\d+)?)\s*(gb|tb|기가(?:바이트)?|테라(?:바이트)?)(?=$|[\s\-_/()·])/gi
+  const sizes = new Set()
+  const modelQuery = query.replace(pattern, (_, amount, unit) => {
+    const inTb = unit === 'tb' || unit.startsWith('테라')
+    sizes.add(Number(amount) * (inTb ? 1024 : 1))
+    return ' '
+  })
+  if (sizes.size !== 1) return null
+  const [storageGb] = sizes
+  if (!Number.isSafeInteger(storageGb) || storageGb <= 0) return null
+  return { storageGb, modelQuery: modelQuery.trim() }
 }
 
 export function filterUnifiedProducts(products, filters = {}) {
@@ -339,9 +368,11 @@ export function filterUnifiedProducts(products, filters = {}) {
   const normCat = String(category || '').trim().toLowerCase()
   const normBrand = String(brand || '').trim().toLowerCase()
   const normQ = String(q || '').trim().toLowerCase()
+  const storageQuery = smartphoneStorageQuery(normQ)
 
   const matched = []
-  for (const item of Array.isArray(products) ? products : []) {
+  for (const product of Array.isArray(products) ? products : []) {
+    let item = product
     if (normCat) {
       if (normCat === 'audio') {
         if (item.category.dbCategory !== 'earbuds' && item.category.dbCategory !== 'speaker') {
@@ -357,6 +388,26 @@ export function filterUnifiedProducts(products, filters = {}) {
     if (savedOnly && typeof savedChecker === 'function' && !savedChecker(item.slug)) {
       continue
     }
+    let searchQuery = normQ
+    if (storageQuery && item.category.dbCategory === 'smartphone' && item.storageVariants) {
+      const option = item.storageVariants[storageQuery.storageGb]
+      if (!option) continue
+      searchQuery = storageQuery.modelQuery
+      const { modelNumber, specParts } = item.smartphoneSpecs
+      const storageLabel = formatStorage(storageQuery.storageGb)
+      item = {
+        ...product,
+        baseModelNumber: modelNumber || `기본 ${storageLabel}`,
+        keySpecText: [...specParts, storageLabel].join(' · '),
+        defaultVariantId: option.variantId,
+        launchPriceKrw: option.price,
+        currentLowestPriceKrw: option.price,
+        compareRoute: {
+          ...product.compareRoute,
+          query: { ...product.compareRoute.query, variants: String(option.variantId) },
+        },
+      }
+    }
     const price = item.currentLowestPriceKrw ?? item.launchPriceKrw ?? null
     if (minPrice !== null && minPrice !== undefined && price !== null && price < minPrice) {
       continue
@@ -366,8 +417,8 @@ export function filterUnifiedProducts(products, filters = {}) {
     }
 
     let searchScore = 1
-    if (normQ) {
-      searchScore = scoreSearchMatch(item, normQ)
+    if (searchQuery) {
+      searchScore = scoreSearchMatch(product, searchQuery)
       if (searchScore <= 0) continue
     }
     matched.push({ item, searchScore })

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { fetchUnifiedCatalog, filterUnifiedProducts } from '../api/unifiedCatalog.js'
+import { CATEGORY_DEFINITIONS, fetchUnifiedCatalog, filterUnifiedProducts } from '../api/unifiedCatalog.js'
 import { useHomeTheme } from '../composables/useHomeTheme.js'
 import { useSavedStore } from '../composables/useCatalogStore.js'
 import ProductCard from '../components/product/ProductCard.vue'
@@ -27,6 +27,11 @@ const savedOnly = ref(route.query.saved === '1' || route.query.saved === 'true')
 
 const allProducts = ref([])
 const categoryCounts = ref({})
+const failedCategories = ref([])
+const failedCategoryNames = computed(() => CATEGORY_DEFINITIONS
+  .filter(def => failedCategories.value.includes(def.dbCategory))
+  .map(def => def.name)
+  .join(', '))
 const loading = ref(true)
 const errorMsg = ref(null)
 const visibleLimit = ref(PAGE_BATCH_SIZE)
@@ -185,15 +190,19 @@ function resetFilters() {
   router.replace({ name: 'catalog', query: {} })
 }
 
-async function loadCatalog() {
+async function loadCatalog(force = false) {
   loading.value = true
   errorMsg.value = null
   try {
-    const res = await fetchUnifiedCatalog()
+    const res = await fetchUnifiedCatalog({ force })
     allProducts.value = res.products || []
     categoryCounts.value = res.categoryCounts || {}
-  } catch (e) {
-    errorMsg.value = e?.message || '제품 카탈로그를 불러오지 못했습니다.'
+    failedCategories.value = res.failedCategories || []
+    if (failedCategories.value.length === CATEGORY_DEFINITIONS.length) {
+      errorMsg.value = '제품 카탈로그를 불러오지 못했습니다.'
+    }
+  } catch {
+    errorMsg.value = '제품 카탈로그를 불러오지 못했습니다.'
   } finally {
     loading.value = false
   }
@@ -244,9 +253,22 @@ const activeFilterCount = computed(() => {
   return c
 })
 
-const audioCount = computed(
-  () => (categoryCounts.value.earbuds || 0) + (categoryCounts.value.speaker || 0),
-)
+function categoryCountText(code) {
+  if (code === 'audio') {
+    const failures = ['earbuds', 'speaker'].filter(item => failedCategories.value.includes(item)).length
+    if (failures) return failures === 2 ? '조회 실패' : '일부 조회 실패'
+    return (categoryCounts.value.earbuds || 0) + (categoryCounts.value.speaker || 0)
+  }
+  return failedCategories.value.includes(code) ? '조회 실패' : categoryCounts.value[code] || 0
+}
+
+const resultsMayBeIncomplete = computed(() => {
+  if (!category.value) return failedCategories.value.length > 0
+  if (category.value === 'audio') {
+    return ['earbuds', 'speaker'].some(code => failedCategories.value.includes(code))
+  }
+  return failedCategories.value.includes(category.value)
+})
 
 onMounted(() => {
   if (typeof document !== 'undefined') {
@@ -313,7 +335,7 @@ watch(
           >
             <span>관심 기종만 보기 ({{ savedStore.count }})</span>
           </button>
-          <p class="muted num">총 {{ filteredProducts.length }}개 기기</p>
+          <p class="muted num">{{ resultsMayBeIncomplete ? '조회된' : '총' }} {{ filteredProducts.length }}개 기기</p>
         </div>
       </div>
 
@@ -325,7 +347,7 @@ watch(
           :class="{ 'is-active': category === '' }"
           @click="selectCategoryChip('')"
         >
-          전체 ({{ allProducts.length }})
+          전체 ({{ errorMsg ? '조회 실패' : failedCategoryNames ? '일부 조회 실패' : allProducts.length }})
         </button>
         <button
           type="button"
@@ -333,7 +355,7 @@ watch(
           :class="{ 'is-active': category === 'smartphone' }"
           @click="selectCategoryChip('smartphone')"
         >
-          스마트폰 ({{ categoryCounts.smartphone || 0 }})
+          스마트폰 ({{ categoryCountText('smartphone') }})
         </button>
         <button
           type="button"
@@ -341,7 +363,7 @@ watch(
           :class="{ 'is-active': category === 'tablet' }"
           @click="selectCategoryChip('tablet')"
         >
-          태블릿 ({{ categoryCounts.tablet || 0 }})
+          태블릿 ({{ categoryCountText('tablet') }})
         </button>
         <button
           type="button"
@@ -349,7 +371,7 @@ watch(
           :class="{ 'is-active': category === 'laptop' }"
           @click="selectCategoryChip('laptop')"
         >
-          노트북 ({{ categoryCounts.laptop || 0 }})
+          노트북 ({{ categoryCountText('laptop') }})
         </button>
         <button
           type="button"
@@ -357,7 +379,7 @@ watch(
           :class="{ 'is-active': category === 'smartwatch' }"
           @click="selectCategoryChip('smartwatch')"
         >
-          스마트워치 ({{ categoryCounts.smartwatch || 0 }})
+          스마트워치 ({{ categoryCountText('smartwatch') }})
         </button>
         <button
           type="button"
@@ -365,7 +387,7 @@ watch(
           :class="{ 'is-active': category === 'audio' || category === 'earbuds' || category === 'speaker' }"
           @click="selectCategoryChip('audio')"
         >
-          오디오 ({{ audioCount }})
+          오디오 ({{ categoryCountText('audio') }})
         </button>
       </div>
 
@@ -423,13 +445,13 @@ watch(
             <label for="filter-category" class="label">카테고리</label>
             <select id="filter-category" v-model="category" class="select" @change="syncQueryToUrl">
               <option value="">전체 카테고리</option>
-              <option value="smartphone">스마트폰 ({{ categoryCounts.smartphone || 0 }})</option>
-              <option value="tablet">태블릿 ({{ categoryCounts.tablet || 0 }})</option>
-              <option value="laptop">노트북 ({{ categoryCounts.laptop || 0 }})</option>
-              <option value="smartwatch">스마트워치 ({{ categoryCounts.smartwatch || 0 }})</option>
-              <option value="audio">오디오 통합 ({{ audioCount }})</option>
-              <option value="earbuds">이어버드 ({{ categoryCounts.earbuds || 0 }})</option>
-              <option value="speaker">스피커 ({{ categoryCounts.speaker || 0 }})</option>
+              <option value="smartphone">스마트폰 ({{ categoryCountText('smartphone') }})</option>
+              <option value="tablet">태블릿 ({{ categoryCountText('tablet') }})</option>
+              <option value="laptop">노트북 ({{ categoryCountText('laptop') }})</option>
+              <option value="smartwatch">스마트워치 ({{ categoryCountText('smartwatch') }})</option>
+              <option value="audio">오디오 통합 ({{ categoryCountText('audio') }})</option>
+              <option value="earbuds">이어버드 ({{ categoryCountText('earbuds') }})</option>
+              <option value="speaker">스피커 ({{ categoryCountText('speaker') }})</option>
             </select>
           </div>
 
@@ -471,34 +493,45 @@ watch(
       </div>
 
       <!-- 상태 및 결과 그리드 -->
-      <div v-if="loading" class="card state-box">제품 데이터를 불러오는 중입니다…</div>
+      <div v-if="loading && (!failedCategoryNames || !allProducts.length)" class="card state-box" role="status">
+        제품 데이터를 불러오는 중입니다…
+      </div>
 
       <div v-else-if="errorMsg" class="card state-box bad">
-        <p>{{ errorMsg }}</p>
-        <button type="button" class="btn btn--secondary" style="margin-top: 12px" @click="loadCatalog">
+        <p role="alert">{{ errorMsg }}</p>
+        <button type="button" class="btn btn--secondary" style="margin-top: 12px" @click="loadCatalog(true)">
           다시 시도
         </button>
       </div>
 
-      <EmptyState
-        v-else-if="filteredProducts.length === 0"
-        title="조건에 맞는 제품이 없습니다"
-        description="검색어나 브랜드·카테고리·관심 기종 필터를 변경해 보세요."
-      >
-        <div>
-          <button type="button" class="btn btn--secondary" @click="resetFilters">필터 초기화</button>
-        </div>
-      </EmptyState>
-
       <template v-else>
-        <div class="catalog-grid">
-          <ProductCard v-for="item in visibleProducts" :key="item.id" :product="item" />
-        </div>
-        <div v-if="hasMoreProducts" ref="loadMoreSentinel" class="load-more-wrap">
-          <button type="button" class="btn btn--secondary" @click="showMoreProducts">
-            더 보기 ({{ filteredProducts.length - visibleProducts.length }}개 더 있음)
+        <div v-if="failedCategoryNames" class="card catalog-retry">
+          <p role="status">{{ failedCategoryNames }} 제품을 불러오지 못했습니다.</p>
+          <button type="button" class="btn btn--secondary" :disabled="loading" @click="loadCatalog(true)">
+            {{ loading ? '불러오는 중…' : '다시 시도' }}
           </button>
         </div>
+
+        <EmptyState
+          v-if="filteredProducts.length === 0 && !resultsMayBeIncomplete"
+          title="조건에 맞는 제품이 없습니다"
+          description="검색어나 브랜드·카테고리·관심 기종 필터를 변경해 보세요."
+        >
+          <div>
+            <button type="button" class="btn btn--secondary" @click="resetFilters">필터 초기화</button>
+          </div>
+        </EmptyState>
+
+        <template v-else-if="filteredProducts.length">
+          <div class="catalog-grid">
+            <ProductCard v-for="item in visibleProducts" :key="item.id" :product="item" />
+          </div>
+          <div v-if="hasMoreProducts" ref="loadMoreSentinel" class="load-more-wrap">
+            <button type="button" class="btn btn--secondary" @click="showMoreProducts">
+              더 보기 ({{ filteredProducts.length - visibleProducts.length }}개 더 있음)
+            </button>
+          </div>
+        </template>
       </template>
     </section>
     <RecentDevices placement="catalog" />
@@ -527,6 +560,20 @@ watch(
   align-items: flex-end;
   gap: var(--s-4);
   flex-wrap: wrap;
+}
+
+.catalog-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+
+.catalog-retry p {
+  margin: 0;
+  color: var(--text);
 }
 
 .page__head-actions {

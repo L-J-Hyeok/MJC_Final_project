@@ -1,5 +1,5 @@
 import { formatStorage } from './storageCapacity.js'
-import { skuDimensions, skuValue, chooseSku } from './catalogComparison'
+import { skuDimensions, skuValue } from './catalogComparison'
 import { formatChipSpec } from './deviceDetail'
 
 const labels = {storage_gb:'저장 용량',ram_gb:'메모리',color:'색상',connectivity:'연결 방식',cpu:'프로세서',gpu:'그래픽',storage_type:'저장 장치',display:'디스플레이',case_size_mm:'케이스 크기',case_material:'케이스 소재',band:'밴드',audio_configuration:'오디오 구성'}
@@ -12,6 +12,7 @@ export function detailOptionGroups(category, skus) {
   const groups = category === 'smartphone'
     ? ['storage_gb','color'].map(key => ({key,values:[...new Set(skus.map(sku => skuValue(sku,key)))].filter(value => value != null && value !== '')}))
     : skuDimensions(category,skus)
+  if (category === 'smartphone') groups[0].values.sort((a,b)=>Number(a)-Number(b))
   return groups.filter(group => group.values.length).map(group => ({...group,label:labels[group.key] || group.key}))
 }
 export function optionText(key, value) {
@@ -148,33 +149,13 @@ export function detailExactConfigurationChoices(groups, skus) {
   return needsExactChoice ? choices : []
 }
 
-export function detailConfigurationCards(groups, skus) {
-  if (skus.length < 2) return null
-  const coupled = skus.some(current => groups.some(group => group.values.some(value =>
-    value !== skuValue(current, group.key) && chooseSku(skus, groups, current, group.key, value, () => false)?.changed.length > 0,
-  )))
-  if (!coupled) return null
-
-  const sharedGroups = groups.filter(({key}) => {
-    const first = skuValue(skus[0], key)
-    return first != null && first !== '' && skus.every(sku => skuValue(sku, key) === first)
-  })
-  return {
-    shared: sharedGroups.map(group => detailOptionField(group, skus[0])),
-    choices: detailConfigurationChoices(groups, skus),
-  }
-}
-
 export function planDetailOption(skus,groups,current,pending,key,value) {
   if (!groups.some(group => group.key === key && group.values.includes(value))) return null
-  if (current) {
-    if (skuValue(current, key) === value) return {sku:current,pending:{},notice:''}
-    const result=chooseSku(skus,groups,current,key,value,()=>false)
-    if (!result) return null
-    return {sku:result.sku,pending:{},notice:result.changed.length
-      ? `${result.changed.map(changed => labels[changed] || changed).join('·')}도 함께 변경했습니다. 선택한 실제 구성을 확인해 주세요.` : ''}
-  }
-  const next={...pending,[key]:value},matches=matchingDetailSkus(skus,next)
+  if (current && skuValue(current, key) === value) return {sku:current,pending:{},notice:''}
+
+  const activeChoices = current ? Object.fromEntries(groups.map(group => [group.key, skuValue(current, group.key)])) : pending
+  const next = { ...activeChoices, [key]:value }
+  const matches = matchingDetailSkus(skus,next)
   if (!matches.length) return null
   return {sku:matches.length === 1 ? matches[0] : null,pending:next,notice:matches.length>1 ? '나머지 옵션을 선택해 주세요.' : ''}
 }

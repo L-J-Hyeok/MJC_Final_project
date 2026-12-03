@@ -12,7 +12,7 @@
       </div>
 
       <div class="head-actions">
-        <AppButton secondary type="button" @click="myDevicesRef?.openCreate?.()">+ 기기 등록</AppButton>
+        <AppButton v-if="activeTab !== 'devices'" secondary type="button" @click="myDevicesRef?.openCreate?.()">+ 기기 등록</AppButton>
         <AppButton to="/recommend">AI 제품 추천 받기</AppButton>
       </div>
     </header>
@@ -205,7 +205,7 @@
           </div>
 
           <div v-else class="panel-empty">
-            <p>아직 찜한 기기가 없어요. 카탈로그에서 하트를 눌러 관심 기기를 모아보세요.</p>
+            <p>아직 찜한 기기가 없어요. 카탈로그에서 찜 버튼을 눌러 관심 기기를 모아보세요.</p>
             <router-link to="/products" class="mini-btn">기기 둘러보기</router-link>
           </div>
 
@@ -241,11 +241,13 @@
       <section class="section-card">
         <div class="section-head">
           <h2>저장된 성향 · IT기기 선호</h2>
+          <div class="prefs-head-actions">
+          <p role="status" aria-live="polite" aria-atomic="true" class="profile-save-status">{{ success }}</p>
           <button
             v-if="form && confirmed && !editingProfile"
             type="button"
             class="link-btn"
-            @click="editingProfile = true"
+            @click="success = ''; editingProfile = true"
           >
             수정하기
           </button>
@@ -257,11 +259,11 @@
           >
             요약으로 돌아가기
           </button>
+          </div>
         </div>
 
         <p v-if="loading" role="status">프로필을 불러오는 중입니다.</p>
         <p v-if="error" role="alert" class="auth-error">{{ error }}</p>
-        <p v-if="success" role="status" class="auth-success">{{ success }}</p>
         <AppButton v-if="error" secondary :disabled="busy || loading" @click="reload">최신 정보 다시 불러오기</AppButton>
 
         <div v-if="form && confirmed && !editingProfile">
@@ -407,6 +409,7 @@ const conflict = ref(false)
 const editingProfile = ref(false)
 const devicePrefsCategory = ref('smartphone')
 function editDevicePreferences(category) {
+  success.value = ''
   devicePrefsCategory.value = category
   editingProfile.value = true
 }
@@ -457,6 +460,7 @@ function syncTabFromHash(hash) {
 }
 
 function openPrefsEditor() {
+  success.value = ''
   if (confirmed.value) editingProfile.value = true
   switchTab('prefs')
 }
@@ -821,6 +825,35 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.section-head {
+  flex-wrap: wrap;
+}
+
+.prefs-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.profile-save-status {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--text2, var(--text, #374151));
+  overflow-wrap: anywhere;
+}
+
+.profile-save-status:not(:empty) {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--fill, #f5f6f8);
 }
 
 .panel-head h2,

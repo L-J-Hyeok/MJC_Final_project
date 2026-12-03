@@ -37,6 +37,46 @@ const unifiedCatalog = loadModule('api/unifiedCatalog.js')
 const catalogStore = loadModule('composables/useCatalogStore.js')
 const catalogSearch = loadModule('utils/catalogSearch.js')
 
+test('a failed product family is reported and retried, while a successful empty family stays empty', async () => {
+  const calls = []
+  let unavailable = true
+  const catalog = loadModule('api/unifiedCatalog.js', {
+    [path.join('api', 'client.js')]: {
+      request: async (url) => {
+        calls.push(url)
+        if (url.startsWith('/api/smartphones?')) {
+          return { data: [{ smartphone_id: '31', variant_id: '91', model_name: 'Phone fixture' }], next_cursor: null }
+        }
+        if (url.startsWith('/api/catalog/speaker/models')) {
+          if (unavailable) throw new Error('unavailable')
+          return { data: [{ model_id: '9', model_name: 'Speaker fixture' }], next_cursor: null }
+        }
+        return { data: [], next_cursor: null }
+      },
+    },
+  })
+
+  const partial = await catalog.fetchUnifiedCatalog()
+  assert.deepEqual(partial.failedCategories, ['speaker'])
+  assert.equal(partial.categoryCounts.smartphone, 1)
+  assert.equal(partial.categoryCounts.earbuds, 0)
+
+  unavailable = false
+  const recovered = await catalog.fetchUnifiedCatalog()
+  assert.deepEqual(recovered.failedCategories, [])
+  assert.equal(recovered.categoryCounts.speaker, 1)
+  assert.equal(recovered.categoryCounts.earbuds, 0)
+  assert.equal(calls.filter(url => url.startsWith('/api/catalog/speaker/models')).length, 2)
+  assert.equal(await catalog.fetchUnifiedCatalog(), recovered)
+  assert.equal(calls.filter(url => url.startsWith('/api/catalog/speaker/models')).length, 2)
+
+  unavailable = true
+  const refreshed = await catalog.fetchUnifiedCatalog({ force: true })
+  assert.deepEqual(refreshed.failedCategories, ['speaker'])
+  unavailable = false
+  assert.equal((await catalog.fetchUnifiedCatalog()).categoryCounts.speaker, 1)
+})
+
 test('mapSmartphoneGroups extracts price from row.price object and launch_price_krw fallback', () => {
   const rows = [
     {
@@ -105,6 +145,30 @@ test('mapSmartphoneGroups extracts price from row.price object and launch_price_
 
   assert.equal(mapped[1].name, 'Galaxy S25 Ultra')
   assert.equal(mapped[1].currentLowestPriceKrw, 1698400)
+})
+
+test('explicit smartphone capacity selects the matching variant, card price and compare target', () => {
+  const base = { smartphone_id: '1', model_name: 'Galaxy S25 Ultra', brand: 'samsung', verified: true }
+  const [product] = unifiedCatalog.mapSmartphoneGroups([
+    { ...base, variant_id: '11', storage_gb: 1024, launch_price_krw: 1800000 },
+    { ...base, variant_id: '12', storage_gb: 256, launch_price_krw: 1300000 },
+    { ...base, variant_id: '13', storage_gb: 1024, launch_price_krw: 1700000 },
+    { ...base, variant_id: '14', storage_gb: 512 },
+  ])
+  const search = q => unifiedCatalog.filterUnifiedProducts([product], { q })
+  assert.match(product.keySpecText, /256GB$/)
+  assert.equal(search('Galaxy S25 Ultra')[0].defaultVariantId, '12')
+  for (const q of ['Galaxy S25 Ultra 1 TB', '갤럭시 S25 울트라 1024GB', '갤럭시 S25 울트라 1테라', '1TB']) {
+    const [matched] = search(q)
+    assert.equal(matched.defaultVariantId, '13', q)
+    assert.equal(matched.currentLowestPriceKrw, 1700000)
+    assert.equal(matched.compareRoute.query.variants, '13')
+    assert.match(matched.keySpecText, /1TB$/)
+    assert.equal(matched.slug, product.slug)
+  }
+  assert.equal(search('Galaxy S25 Ultra 512GB')[0].currentLowestPriceKrw, null)
+  assert.deepEqual(search('Galaxy S25 Ultra 128GB'), [])
+  assert.equal(product.defaultVariantId, '12')
 })
 
 test('mapCatalogModel builds keySpecText from backend specifications when model price is null', () => {

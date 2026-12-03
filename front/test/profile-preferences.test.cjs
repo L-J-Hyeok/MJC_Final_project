@@ -42,7 +42,14 @@ test('all new purposes pass frontend request building for every supported catego
 })
 
 test('profile editor saves new purposes and fresh summary renders Korean labels with smartphone scope', async () => {
-  let persisted = { version: 1, common: { usages: ['work'], spending_style: 'balanced', mobility: 'high' }, smartphone: {}, confirmed_at: '2026-12-03T00:00:00Z' }
+  const savedDetails = {
+    tablet: { min_ram_gb: 16, keyboard: true },
+    laptop: { cpu_family: 'amd_ryzen', max_weight_g: 1500, min_ram_gb: 32 },
+    smartwatch: { case_size_mm: 42, gps: false },
+    earbuds: { codec: 'ldac', min_battery_hours: 8 },
+    speaker: { max_dimension_cm: 30, min_power_w: 20, water_resistance: false }
+  }
+  let persisted = { version: 1, common: { usages: ['work'], spending_style: 'balanced', mobility: 'high', device_preferences: structuredClone(savedDetails) }, smartphone: { max_weight_g: 180, min_storage_gb: 256 }, confirmed_at: '2026-12-03T00:00:00Z' }
   const calls = []
   const api = async (url, opts = {}) => {
     calls.push([url, opts])
@@ -60,15 +67,16 @@ test('profile editor saves new purposes and fresh summary renders Korean labels 
     '../api/recommendations': { createRecommendationApi: () => ({ history: async () => ({ data: [] }) }) },
     '../composables/useCatalogStore': { useCompareStore: () => ({ count: 0, items: [], toCompareRoute: () => '/compare' }), useSavedStore: () => ({ count: 0, items: [] }) }
   }
-  async function render(editing) {
+  async function render(editing, success = '') {
     let state
-    const component = load('views/ProfileView.vue', mocks, 'form, load, save, editingProfile, switchTab, error').default
+    const component = load('views/ProfileView.vue', mocks, 'form, load, save, editingProfile, switchTab, error, success, editDevicePreferences').default
     const setup = component.setup
     component.setup = (props, ctx) => {
       const output = setup(props, { ...ctx, expose: value => { state = value } })
       vue.onServerPrefetch(async () => {
         await state.load()
         state.editingProfile.value = editing
+        state.success.value = success
         state.switchTab('prefs')
       })
       return output
@@ -82,18 +90,30 @@ test('profile editor saves new purposes and fresh summary renders Korean labels 
   const { USAGES, USAGE_LABELS } = load('constants/usages.js')
   for (const label of Object.values(USAGE_LABELS)) assert.ok(editor.html.includes(label), label)
   assert.ok(editor.html.includes('IT기기 선호'))
-  assert.ok(editor.html.includes('평소 취향을 기기별로 저장하세요.'))
+  assert.ok(editor.html.includes('<h3>스마트폰 선호</h3>'))
+  assert.ok(!editor.html.includes('MY DEVICE PREFERENCES'))
+  assert.ok(!editor.html.includes('평소 취향을 기기별로 저장하세요.'))
+  assert.ok(!editor.html.includes('이번 구매의 조건은 추천 요청에서 우선 적용됩니다.'))
   assert.ok(editor.html.includes('이용 빈도'))
   assert.ok(!editor.html.includes('이동 빈도'))
   editor.state.form.value.common.usages = [...USAGES]
   await editor.state.save()
   assert.equal(editor.state.error.value, '')
   assert.equal(calls.filter(([, opts]) => opts.method === 'PUT').length, 1)
-  const summary = await render(false)
+  assert.equal(editor.state.editingProfile.value, false)
+  assert.equal(editor.state.success.value, '프로필을 저장했어요.')
+  const summary = await render(false, editor.state.success.value)
+  assert.match(summary.html, /class="prefs-head-actions"><p[^>]*role="status"[^>]*class="profile-save-status"[^>]*>프로필을 저장했어요\.<\/p>/)
+  summary.state.editDevicePreferences('tablet')
+  assert.equal(summary.state.success.value, '')
   for (const label of Object.values(USAGE_LABELS)) assert.ok(summary.html.includes(label), label)
   assert.equal(summary.state.form.value.expected_version, 2)
   assert.equal(summary.state.form.value.common.mobility, 'high')
-  assert.ok(summary.html.includes('스마트폰 선호 설정'))
+  assert.deepEqual(persisted.common.device_preferences, savedDetails)
+  assert.deepEqual(summary.state.form.value.common.device_preferences, savedDetails)
+  assert.equal(summary.state.form.value.smartphone.max_weight_g, 180)
+  assert.equal(summary.state.form.value.smartphone.min_storage_gb, 256)
+  assert.ok(summary.html.includes('스마트폰 선호 수정'))
 })
 
 test('signup length errors use plain Korean while Unicode length and whitespace policy remain', async () => {
@@ -134,7 +154,7 @@ test('category tabs retain drafts, show distinct fields, reorder priorities and 
     preferences: { tablet: { pen: true }, speaker: { connectivity: 'wifi' } }
   })
   let state
-  const component = load('components/profile/DevicePreferences.vue', {}, 'setField, selectCategory, movePriority, resetCategory, togglePriority, tabKeydown, selectField').default
+  const component = load('components/profile/DevicePreferences.vue', {}, 'setField, selectCategory, movePriority, resetCategory, togglePriority, toggleValue, tabKeydown, selectField').default
   const setup = component.setup
   component.setup = (props, ctx) => setup(props, { ...ctx, expose: value => { state = value } })
   const renderer = vue.createRenderer({
@@ -166,7 +186,38 @@ test('category tabs retain drafts, show distinct fields, reorder priorities and 
   const text = () => flatten(tree).map(node => node.text || '').join(' ')
   const select = async category => { state.selectCategory(category); await vue.nextTick() }
   assert.equal(flatten(tree).filter(node => node.props?.role === 'tab').length, 6)
+  const { PREFERENCE_CATEGORIES, PREFERENCE_BASIC_FIELDS } = load('constants/devicePreferences.js')
+  for (const item of PREFERENCE_CATEGORIES) {
+    await select(item.code)
+    const heading = flatten(tree).find(node => node.tag === 'header' && node.props?.class === 'dp-heading')
+    assert.ok(heading.children.some(node => node.tag === 'h3' && node.text === `${item.label} 선호`))
+    assert.ok(heading.children.some(node => node.tag === 'p' && node.text.includes('모든 항목은 선택 사항이에요.')))
+    assert.ok(!text().includes(item.caption))
+    const details = flatten(tree).find(node => node.tag === 'details')
+    assert.ok(details, `${item.code}: additional settings available`)
+    assert.ok(!details.props.open, 'additional settings initially collapsed')
+    const coreQuestions = flatten(tree).filter(node => node.tag === 'fieldset' && !flatten(details).includes(node))
+    assert.equal(coreQuestions.length, PREFERENCE_BASIC_FIELDS[item.code].length + 1)
+    assert.ok(coreQuestions.length >= 3 && coreQuestions.length <= 5)
+    assert.equal(flatten(details).filter(node => node.tag === 'fieldset').length, item.fields.length - PREFERENCE_BASIC_FIELDS[item.code].length)
+  }
+  await select('smartphone')
+  state.toggleValue('preferred_brands', 'samsung')
+  await vue.nextTick()
+  state.toggleValue('preferred_brands', 'other')
+  await vue.nextTick()
+  assert.deepEqual([...model.smartphone.preferred_brands], ['apple', 'samsung'])
   assert.ok(text().includes('카메라'))
+  // Legacy numeric values may be valid without matching a preset chip.
+  state.setField('max_weight_g', 175)
+  await vue.nextTick()
+  const customWeight = flatten(tree).find(node => node.tag === 'button' && node.text === '175g 이하')
+  assert.ok(customWeight)
+  assert.equal(customWeight.props['aria-pressed'], true)
+  customWeight.props.onClick()
+  await vue.nextTick()
+  assert.equal(model.smartphone.max_weight_g, null)
+  assert.equal(model.smartphone.min_storage_gb, 256)
   await select('laptop')
   assert.ok(text().includes('선호 CPU 계열'))
   assert.ok(text().includes('선호 화면 크기'))
@@ -237,14 +288,14 @@ test('all six category summaries render saved values, reference-only notes and e
   assert.ok(html.includes('노트북 선호 수정'))
 })
 
-test('device preference editor uses chip buttons with 상관없음 and no select dropdowns', async () => {
+test('device preference editor clears selected chips without repeated neutral choices and preserves detailed values', async () => {
   const model = vue.reactive({
     category: 'smartphone',
-    smartphone: { preferred_brands: ['samsung'], preferred_os: 'android', priorities: ['camera'], min_storage_gb: 256 },
+    smartphone: { preferred_brands: ['samsung'], preferred_os: 'android', priorities: ['camera'], min_storage_gb: 256, max_weight_g: 180 },
     preferences: {}
   })
   let state
-  const component = load('components/profile/DevicePreferences.vue', {}, 'clearMultiField, toggleFieldOption, clearPriorities, selectCategory').default
+  const component = load('components/profile/DevicePreferences.vue', {}, 'toggleValue, toggleFieldOption, togglePriority, selectCategory').default
   const setup = component.setup
   component.setup = (props, ctx) => setup(props, { ...ctx, expose: value => { state = value } })
   const app = vue.createSSRApp({
@@ -259,16 +310,22 @@ test('device preference editor uses chip buttons with 상관없음 and no select
   const html = await renderToString(app)
   assert.ok(!html.includes('<select'), 'editor should not render <select> dropdowns')
   assert.ok(html.includes('dp-chip-btn'))
-  assert.ok(html.includes('상관없음'))
+  assert.ok(!html.includes('상관없음'))
+  assert.ok(html.includes('추가 설정'))
+  assert.ok(html.includes('2개 설정됨'))
+  assert.ok(!html.includes('dp-clear'))
+  assert.ok(html.includes('스마트폰 선호 초기화'))
   assert.ok(html.includes('삼성'))
   assert.ok(html.includes('애플'))
 
-  state.clearMultiField('preferred_brands')
+  state.toggleValue('preferred_brands', 'samsung')
   assert.deepEqual([...model.smartphone.preferred_brands], [])
   state.toggleFieldOption({ key: 'preferred_os' }, 'android')
   assert.equal(model.smartphone.preferred_os, null)
   state.toggleFieldOption({ key: 'preferred_os' }, 'ios')
   assert.equal(model.smartphone.preferred_os, 'ios')
-  state.clearPriorities()
+  state.togglePriority('camera')
   assert.deepEqual([...model.smartphone.priorities], [])
+  assert.equal(model.smartphone.min_storage_gb, 256)
+  assert.equal(model.smartphone.max_weight_g, 180)
 })
