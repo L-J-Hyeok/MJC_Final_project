@@ -908,7 +908,8 @@ onBeforeUnmount(() => {
                 최적의 기기를 찾습니다.
               </h3>
               <p>
-                원하는 조건을 한 문장으로 물으면 AI가 공식 DB와 호환성을 확인해 최적의 후보를 추천합니다. (현재 실제 추천 지원: 스마트폰 · 조립 PC-FIT)
+                원하는 조건을 한 문장으로 물으면 AI가 공식 DB와 호환성을 확인해 최적의 후보를 추천합니다.
+                <small class="ai-support-note">(현재 실제 추천 지원: 스마트폰 · 조립 PC-FIT)</small>
               </p>
               <div class="ctas" style="margin-top: 22px">
                 <router-link
@@ -1567,11 +1568,24 @@ em {
   max-width: 440px;
 }
 
+.zcopy .ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 .zpanel {
   padding: clamp(20px, 2.2vw, 28px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+}
+
+.ai-support-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85em;
+  line-height: 1.5;
 }
 
 .ai-tabs {

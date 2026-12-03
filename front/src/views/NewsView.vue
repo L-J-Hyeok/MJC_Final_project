@@ -57,7 +57,7 @@
             </router-link>
           </article>
         </div>
-        <button v-if="limit < feedRows.length" type="button" class="more-news" @click="limit += pageSize">기사 더 보기 ({{ Math.min(limit, feedRows.length) }}/{{ feedRows.length }})</button>
+        <button v-if="limit < feedRows.length" type="button" class="more-news" @click="limit += pageSize">기사 더 보기</button>
       </section>
     </template>
 
@@ -130,7 +130,7 @@ const retry = ref(0)
 const search = ref('')
 const category = ref('all')
 const relatedOnly = ref(false)
-const pageSize = 10
+const pageSize = 6
 const limit = ref(pageSize)
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium' })
 
@@ -140,7 +140,9 @@ const date = value => {
   const timestamp = Date.parse(value)
   return Number.isFinite(timestamp) ? dateFormat.format(timestamp) : '날짜 정보 없음'
 }
-const intro = item => (item.excerpt || item.body || '').split(/\n\s*\n/)[0].replace(/^##\s+/, '')
+const intro = item => (item.body || '').replace(/\r\n/g, '\n').split(/\n\s*\n/)
+  .map(paragraph => paragraph.trim()).filter(paragraph => paragraph && !paragraph.startsWith('## '))
+  .slice(0, 2).join(' ') || item.excerpt || ''
 const hero = computed(() => selectHeadlineStories(rows.value.filter(item =>
   item.editorial_photo && !unavailableHeadlinePhotos.value.has(item.editorial_photo.url)), 6))
 
@@ -236,19 +238,20 @@ watch([search, category, relatedOnly], () => { limit.value = pageSize })
 .news-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
 .news-page button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 9px; background: var(--surface-white); color: var(--text); cursor: pointer; }
 .news-filters [aria-pressed='true'] { border-color: var(--acc2); color: var(--acc2); font-weight: 700; }
-.news-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 14px; }
-.news-card { display: flex; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-white); }
+.news-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 20px; }
+.news-card { display: flex; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-white); }
 .news-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.news-card-link { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 14px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.news-card-link { display: flex; flex: 1; min-width: 0; min-height: 260px; align-items: flex-start; gap: 18px; padding: 22px; color: inherit; text-decoration: none; }
 .news-card-link:focus-visible { outline-offset: -4px; }
 .news-card-link:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
-.news-card-copy { display: flex; flex: 1; flex-direction: column; align-self: stretch; min-width: 0; gap: 7px; }
-.news-card-link .feed-photo { flex: none; width: clamp(90px, 17vw, 168px); aspect-ratio: 4 / 3; border-radius: 9px; background: transparent; }
+.news-card-copy { display: flex; flex: 1; flex-direction: column; align-self: stretch; min-width: 0; gap: 10px; }
+.news-card-link .feed-photo { flex: none; width: clamp(120px, 14vw, 176px); aspect-ratio: 3 / 2; border-radius: 10px; background: transparent; }
 .news-card-link .feed-photo :deep(img) { height: 100%; object-fit: contain; }
-.source-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--text-sub); font-size: 11px; }
-.news-card h3 { margin: 0; font-size: 16px; line-height: 1.5; }
-.news-card p { margin: 0; color: var(--text-sub); font-size: 13px; line-height: 1.65; }
-.device-badge { margin-top: auto; color: var(--acc2); font-size: 11px; }
+.source-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; color: var(--text-sub); font-size: 12px; }
+.news-card h3, .news-card p { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.news-card h3 { margin: 0; font-size: 18px; line-height: 1.5; -webkit-line-clamp: 3; }
+.news-card p { margin: 0; color: var(--text-sub); font-size: 14px; line-height: 1.75; -webkit-line-clamp: 5; }
+.device-badge { margin-top: auto; color: var(--acc2); font-size: 12px; }
 .news-state, .feed-notice { color: var(--text-sub); font-size: 14px; }
 .news-state { padding: 36px 0; text-align: center; }
 .feed-notice { margin: 10px 0 16px; }
@@ -278,7 +281,10 @@ watch([search, category, relatedOnly], () => { limit.value = pageSize })
 .registration-date { display: block; margin-top: 14px; }
 .news-page { overflow-wrap: anywhere; }
 .news-page :focus-visible { outline: 2px solid var(--acc2); outline-offset: 3px; }
-@media (max-width: 760px) { .news-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .news-grid { grid-template-columns: minmax(0, 1fr); }
+  .news-card-link .feed-photo { width: clamp(160px, 28vw, 240px); }
+}
 @media (max-width: 580px) {
   .news-page { padding: 20px 16px 54px; }
   .related-devices { grid-template-columns: minmax(0, 1fr); }
@@ -287,6 +293,9 @@ watch([search, category, relatedOnly], () => { limit.value = pageSize })
   .three-across :deep(img) { margin: 8px 0; max-height: 84px; }
   .three-across :deep(.device-card h2) { margin: 6px 0 8px; font-size: 13px; }
   .three-across :deep(.device-card a) { display: grid; place-items: center; min-height: 44px; padding: 6px 3px; font-size: 11px; word-break: keep-all; }
-  .news-card-link { gap: 10px; padding: 12px; }
+  .news-grid { gap: 16px; }
+  .news-card-link { flex-direction: column; min-height: 0; gap: 16px; padding: 18px; }
+  .news-card-link .feed-photo { order: -1; width: 100%; max-height: 180px; aspect-ratio: 16 / 9; }
+  .news-card h3 { font-size: 17px; }
 }
 </style>

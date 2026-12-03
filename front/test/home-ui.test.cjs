@@ -55,11 +55,7 @@ const homeNoticeTickerComponent = load('components/home/HomeNoticeTicker.vue').d
 const homeDriftWallComponent = load('components/home/HomeDriftWall.vue', {
   '../../utils/communityPresentation.js': communityPresentationMod
 }).default
-const homeLiveAiPanelComponent = load('components/home/HomeLiveAiPanel.vue', {
-  '../../api/client.js': {
-    request: async () => ({ data: null })
-  }
-}).default
+const homeLiveAiPanelComponent = load('components/home/HomeLiveAiPanel.vue').default
 
 const homeViewComponent = load('views/HomeView.vue', {
   ...imageMocks,

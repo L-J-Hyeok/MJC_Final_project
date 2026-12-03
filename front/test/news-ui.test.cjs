@@ -63,6 +63,90 @@ const verifiedPhoto=item=>({
  source_url:'https://example.com/gallery',
  rights_url:'https://example.com/photo-terms',
 })
+
+async function mountFeed(t,data){
+ const editorial=loadExtra('utils/newsEditorial.js',{'../data/news-edition.json':[]})
+ const view=loadExtra('views/NewsView.vue',{
+  'vue':{...vue,vModelText:{},vModelCheckbox:{}},
+  'vue-router':{useRoute:()=>({params:{}})},
+  '../api/admin':{fetchEditorial:async()=>({data}),fetchNewsPhotos:async()=>({data:[]})},
+  '../utils/deviceDetail':deviceDetail,
+  '../utils/newsEditorial':editorial,
+  '../utils/headlineRotation':rotation,
+  '../utils/newsPhotography':photography,
+  '../data/news-photos.json':[],
+  '../components/NewsHeadlines.vue':{default:{render:()=>null},__esModule:true},
+  '../components/NewsArticleImage.vue':articleImage,
+  '../components/CommunityDeviceCard.vue':{default:{render:()=>null},__esModule:true},
+ }).default
+ const node=type=>({type,children:[],props:{}})
+ function detach(el){
+  if(!el.parent)return
+  el.parent.children.splice(el.parent.children.indexOf(el),1)
+  el.parent=null
+ }
+ const renderer=vue.createRenderer({
+  createElement:node,createText:text=>({...node('#text'),text}),createComment:node,
+  setText:(el,text)=>{el.text=text},setElementText:(el,text)=>{el.text=text;el.children=[]},
+  patchProp:(el,key,previous,next)=>{el.props[key]=next},
+  insert(el,parent,anchor){detach(el);const at=anchor?parent.children.indexOf(anchor):-1;parent.children.splice(at<0?parent.children.length:at,0,el);el.parent=parent},
+  remove:detach,parentNode:el=>el.parent,nextSibling:el=>el.parent?.children[el.parent.children.indexOf(el)+1],
+ })
+ const root=node('root'),app=renderer.createApp(view)
+ app.component('router-link',{props:['to'],setup:(props,{slots})=>()=>vue.h('a',{href:props.to},slots.default?.())})
+ t.after(()=>app.unmount())
+ app.mount(root)
+ const all=(el=root)=>[el,...el.children.flatMap(child=>all(child))]
+ const text=el=>el ? el.text??el.children.map(text).join('') : ''
+ const hasClass=(el,name)=>String(el.props.class||'').split(' ').includes(name)
+ const find=name=>all().find(el=>hasClass(el,name))
+ async function flush(){for(let i=0;i<3;i++){await Promise.resolve();await vue.nextTick()}}
+ await flush()
+ return {
+  all,text,find,flush,
+  cards:()=>all().filter(el=>hasClass(el,'news-card')),
+  async more(){const button=find('more-news');assert(button);assert.equal(text(button),'기사 더 보기');button.props.onClick();await flush()},
+  async search(value){all().find(el=>el.props.type==='search').props['onUpdate:modelValue'](value);await flush()},
+  async category(label){all().find(el=>el.type==='button'&&text(el)===label).props.onClick();await flush()},
+  async related(value){all().find(el=>el.props.type==='checkbox').props['onUpdate:modelValue'](value);await flush()},
+ }
+}
+
+test('feed displays six at a time, hides more at the end and resets after search/category/related filters',async t=>{
+ const rows=Array.from({length:19},(_,index)=>({...article,
+  id:'paging-'+index,title:(index<13?'폰':'태블릿')+' 기사 '+index,
+  source_url:'https://example.com/paging/'+index,
+  source_published_on:'2026-11-'+String(20-index).padStart(2,'0'),
+  product_category:index<13?'smartphone':'tablet',related_devices:index<13?[{model_id:'11'}]:[],
+ }))
+ const feed=await mountFeed(t,rows)
+ assert.equal(feed.cards().length,6)
+ assert.equal(feed.text(feed.find('more-news')),'기사 더 보기')
+ await feed.more();assert.equal(feed.cards().length,12)
+ await feed.more();assert.equal(feed.cards().length,18)
+ await feed.more();assert.equal(feed.cards().length,19)
+ assert.equal(feed.find('more-news'),undefined)
+ const links=feed.all().filter(el=>el.type==='a'&&el.props.href?.startsWith('/news/paging-'))
+ assert.equal(new Set(links.map(el=>el.props.href)).size,19)
+
+ await feed.search('폰 기사');assert.equal(feed.cards().length,6)
+ await feed.more();assert.equal(feed.cards().length,12)
+ await feed.more();assert.equal(feed.cards().length,13)
+ assert.equal(feed.find('more-news'),undefined)
+ await feed.search('없는 검색어');assert.equal(feed.cards().length,0)
+ assert.equal(feed.find('more-news'),undefined)
+ await feed.search('');assert.equal(feed.cards().length,6)
+ await feed.more();assert.equal(feed.cards().length,12)
+
+ await feed.category('태블릿');assert.equal(feed.cards().length,6)
+ assert.equal(feed.find('more-news'),undefined)
+ await feed.category('전체');assert.equal(feed.cards().length,6)
+ await feed.more();assert.equal(feed.cards().length,12)
+ await feed.related(true);assert.equal(feed.cards().length,6)
+ await feed.more();assert.equal(feed.cards().length,12)
+ await feed.related(false);assert.equal(feed.cards().length,6)
+})
+
 test('news list renders real API data, device filter, featured layout and escapes titles',async()=>{const html=await render([article],'',null,[],[verifiedPhoto(article)]);assert(html.includes('자체 요약'));assert(html.includes('관련 기기 있는 기사'));assert(html.includes('주요 소식'));assert(!html.includes('wall-track'));assert(html.includes('&lt;script&gt;'));assert(!html.includes('<script>'));assert(html.includes('헤드라인 카드'))})
 test('detail separates source date from registration and renders related devices',async()=>{const html=await render(article,'one');assert(html.includes('원문 발행'));assert(html.includes('서비스 공개일'));assert(html.includes('기기 정보 보기'));assert(html.includes('원문에서 확인하기'))})
 test('the S26 article places its three related devices in one row',async()=>{
@@ -112,26 +196,28 @@ test('the first unfiltered page mixes verified photos into the feed without losi
  const photos=[...headline,...illustrated].map(verifiedPhoto)
  const html=await render([...headline,...text,...illustrated],'',null,[],photos)
  const cards=Array.from(html.matchAll(/<article[^>]*class="news-card"[^>]*>[\s\S]*?<\/article>/g), match=>match[0])
- assert.equal(cards.length,10)
+ assert.equal(cards.length,6)
  assert.deepEqual(cards.map(card=>card.match(/to="\/news\/([^"]+)"/)[1]),
-  ['text-1','illustrated-1','text-2','text-3','illustrated-2','text-4','text-5','illustrated-3','text-6','text-7'])
+  ['text-1','illustrated-1','text-2','text-3','illustrated-2','text-4'])
  const pictureCards=cards.filter(card=>card.includes('feed-photo'))
- assert.equal(pictureCards.length,3)
+ assert.equal(pictureCards.length,2)
  assert.match(pictureCards[0],/datetime="2025-02-28"[\s\S]*illustrated-1\.jpg/)
- assert.match(html,/기사 더 보기 \(10\/14\)/)
+ assert.match(html,/>기사 더 보기<\/button>/)
+ assert(!/기사 더 보기\s*\(/.test(html))
  const catalog=loadExtra('utils/newsEditorial.js',{'../data/news-edition.json':[]})
  const indexedPhotos=photography.indexEditorialPhotos(photos)
  const rows=[...text,...illustrated].map(item=>photography.withEditorialPhoto(item,indexedPhotos))
- const mixed=catalog.mixNewsFeedPhotos(rows,10)
- assert.deepEqual(mixed.slice(10).map(item=>item.id),['text-8','text-9','text-10','illustrated-4'])
+ const mixed=catalog.mixNewsFeedPhotos(rows,6)
+ assert.deepEqual(mixed.slice(6).map(item=>item.id),['text-5','text-6','text-7','text-8','text-9','text-10','illustrated-3','illustrated-4'])
  assert.equal(new Set(mixed.map(item=>item.id)).size,rows.length)
- assert.equal(catalog.mixNewsFeedPhotos(text,10),text)
+ assert.equal(catalog.mixNewsFeedPhotos(text,6),text)
 })
-test('truncated legacy summaries are rendered as whole sentences without markdown headings',async()=>{
- const body='첫 소식입니다. 두 번째 문장입니다. 세 번째 문장입니다.\n\n## 상세\n\n본문입니다.'
+test('feed previews use the first two stored body paragraphs without section headings or truncated summaries',async()=>{
+ const body='첫 소식입니다. 두 번째 문장입니다. 세 번째 문장입니다.\r\n\r\n## 상세\r\n\r\n두 번째 문단입니다.\r\n\r\n세 번째 문단은 상세에서 확인합니다.'
  const html=await render([{...article,body,excerpt:'첫 소식입니다. ## 잘리던 섹션…'}])
- assert(html.includes('첫 소식입니다. 두 번째 문장입니다.'))
- assert(!html.includes('세 번째 문장입니다.'))
+ assert(html.includes('첫 소식입니다. 두 번째 문장입니다. 세 번째 문장입니다. 두 번째 문단입니다.'))
+ assert(!html.includes('세 번째 문단은 상세에서 확인합니다.'))
+ assert(!html.includes('## 상세'))
  assert(!html.includes('잘리던 섹션'))
 })
 test('one headline stays static with matching copy and card destinations',async()=>{

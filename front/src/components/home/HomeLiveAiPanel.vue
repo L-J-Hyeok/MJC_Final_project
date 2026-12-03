@@ -1,6 +1,5 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { request } from '../../api/client.js'
 
 const props = defineProps({
   user: {
@@ -107,39 +106,36 @@ const panelRef = ref(null)
 const inputRef = ref(null)
 const btnRef = ref(null)
 
-const isAutoDemo = ref(true)
 const activeScenarioIdx = ref(0)
 const promptText = ref(DEMO_SCENARIOS[0].prompt)
-const phase = ref('answer') // 'typing' | 'thinking' | 'answer'
+const phase = ref('answer') // 'thinking' | 'answer'
 const btnPrimed = ref(false)
 const btnPressed = ref(false)
 const cursorVisible = ref(false)
 const cursorClicking = ref(false)
 const cursorPos = ref({ x: 80, y: 80 })
 
-const liveLoading = ref(false)
-const liveError = ref('')
-const livePcBuilds = ref([])
-
-let timerIds = []
+const timers = new Map()
 let loopToken = 0
+let mounted = false
+let motionQuery = null
 
 function clearTimers() {
-  for (const id of timerIds) clearTimeout(id)
-  timerIds = []
+  for (const [id, resolve] of timers) {
+    clearTimeout(id)
+    resolve()
+  }
+  timers.clear()
 }
 
 function sleep(ms) {
   return new Promise((resolve) => {
-    const id = setTimeout(resolve, ms)
-    timerIds.push(id)
+    const id = setTimeout(() => {
+      timers.delete(id)
+      resolve()
+    }, ms)
+    timers.set(id, resolve)
   })
-}
-
-function formatKrw(n) {
-  const num = Number(n)
-  if (!Number.isFinite(num) || num <= 0) return '가격 확인 중'
-  return `₩${Math.round(num).toLocaleString('ko-KR')}`
 }
 
 function moveCursorTo(el, xRatio = 0.5, yRatio = 0.5) {
@@ -155,25 +151,12 @@ function moveCursorTo(el, xRatio = 0.5, yRatio = 0.5) {
 
 async function runAutoDemo(startIdx = 0) {
   if (typeof window === 'undefined') return
-  const reduceMotion =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduceMotion) {
-    isAutoDemo.value = false
-    phase.value = 'answer'
-    return
-  }
-
-  clearTimers()
-  const myToken = ++loopToken
-  isAutoDemo.value = true
+  const myToken = loopToken
   let idx = startIdx
 
-  while (isAutoDemo.value && !props.paused && myToken === loopToken) {
+  while (myToken === loopToken) {
     const sc = DEMO_SCENARIOS[idx]
     activeScenarioIdx.value = idx
-    livePcBuilds.value = []
-    liveError.value = ''
 
     // 1. Auto type natural language query
     promptText.value = ''
@@ -182,28 +165,29 @@ async function runAutoDemo(startIdx = 0) {
     cursorVisible.value = true
 
     await sleep(280)
-    if (!isAutoDemo.value || props.paused || myToken !== loopToken) break
+    if (myToken !== loopToken) break
 
     for (let i = 1; i <= sc.prompt.length; i++) {
-      if (!isAutoDemo.value || props.paused || myToken !== loopToken) break
+      if (myToken !== loopToken) break
       promptText.value = sc.prompt.slice(0, i)
       await sleep(34)
     }
-    if (!isAutoDemo.value || props.paused || myToken !== loopToken) break
+    if (myToken !== loopToken) break
 
     // 2. Move cursor to submit button, grow button, click
     moveCursorTo(btnRef.value, 0.52, 0.56)
     await sleep(380)
-    if (!isAutoDemo.value || props.paused || myToken !== loopToken) break
+    if (myToken !== loopToken) break
 
     btnPrimed.value = true
     await sleep(300)
-    if (!isAutoDemo.value || props.paused || myToken !== loopToken) break
+    if (myToken !== loopToken) break
 
     cursorClicking.value = true
     btnPrimed.value = false
     btnPressed.value = true
     await sleep(160)
+    if (myToken !== loopToken) break
     cursorClicking.value = false
     btnPressed.value = false
     cursorVisible.value = false
@@ -211,7 +195,7 @@ async function runAutoDemo(startIdx = 0) {
     // 3. Brief AI thinking -> reveal answer with real product images
     phase.value = 'thinking'
     await sleep(520)
-    if (!isAutoDemo.value || props.paused || myToken !== loopToken) break
+    if (myToken !== loopToken) break
 
     phase.value = 'answer'
     await sleep(3600)
@@ -220,29 +204,31 @@ async function runAutoDemo(startIdx = 0) {
 }
 
 function stopAutoDemo() {
-  isAutoDemo.value = false
   loopToken += 1
   clearTimers()
   btnPrimed.value = false
   btnPressed.value = false
   cursorVisible.value = false
   cursorClicking.value = false
+  promptText.value = DEMO_SCENARIOS[activeScenarioIdx.value].prompt
+  phase.value = 'answer'
+}
+
+function refreshPlayback() {
+  stopAutoDemo()
+  if (!mounted || props.paused || motionQuery?.matches ||
+      (typeof document !== 'undefined' && document.hidden)) return
+  runAutoDemo(activeScenarioIdx.value)
+}
+
+function selectScenario(idx) {
+  activeScenarioIdx.value = idx
+  refreshPlayback()
 }
 
 const currentScenario = computed(() => DEMO_SCENARIOS[activeScenarioIdx.value] ?? DEMO_SCENARIOS[0])
 
 const displayCards = computed(() => {
-  if (livePcBuilds.value.length) {
-    return livePcBuilds.value.slice(0, 2).map((b, idx) => ({
-      rank: b.label || b.title || `실시간 견적 ${idx + 1}안`,
-      name: `${b.parts?.cpu?.name || 'CPU'} · ${b.parts?.gpu?.name || 'GPU'}`,
-      price: formatKrw(b.total_reference_krw ?? b.total_price_krw),
-      spec: '12대 호환성 검증 통과 · 다나와 참고가',
-      img: idx === 0 ? PC_SVG_1 : PC_SVG_2,
-      to: '/pc',
-    }))
-  }
-
   // Resolve matching live catalog thumbnails for smartphone/laptop/earbuds if loaded
   return currentScenario.value.cards.map((c) => {
     const matched = props.catalogProducts.find(
@@ -257,71 +243,21 @@ const displayCards = computed(() => {
   })
 })
 
-async function handleManualSubmit() {
-  stopAutoDemo()
-  const q = promptText.value.trim()
-  if (!q || liveLoading.value) return
-  liveError.value = ''
-  livePcBuilds.value = []
-
-  const isPcQuery = q.includes('PC') || q.includes('pc') || q.includes('배그') || q.includes('조립') || q.includes('그래픽')
-  if (isPcQuery) {
-    activeScenarioIdx.value = 0
-    liveLoading.value = true
-    phase.value = 'thinking'
-    try {
-      const res = await request('/api/pc/builds/recommend', {
-        method: 'POST',
-        body: { prompt: q, defer_ai_report: true },
-      })
-      if (Array.isArray(res?.data?.builds) && res.data.builds.length) {
-        livePcBuilds.value = res.data.builds.slice(0, 2)
-      }
-    } catch (err) {
-      liveError.value = err?.message || '잠시 후 다시 시도해 주세요.'
-    } finally {
-      liveLoading.value = false
-      phase.value = 'answer'
-    }
-    return
-  }
-
-  activeScenarioIdx.value = q.includes('노트북') || q.includes('이어폰') ? 2 : 1
-  phase.value = 'thinking'
-  await sleep(320)
-  phase.value = 'answer'
-}
-
-function selectChip(idx) {
-  stopAutoDemo()
-  activeScenarioIdx.value = idx
-  promptText.value = DEMO_SCENARIOS[idx].prompt
-  livePcBuilds.value = []
-  liveError.value = ''
-  phase.value = 'answer'
-}
-
-watch(
-  () => props.paused,
-  (isPaused) => {
-    if (isPaused) {
-      clearTimers()
-      cursorVisible.value = false
-    } else if (isAutoDemo.value) {
-      runAutoDemo(activeScenarioIdx.value)
-    }
-  },
-)
+watch(() => props.paused, refreshPlayback)
 
 onMounted(() => {
-  if (!props.paused) {
-    runAutoDemo(0)
-  }
+  mounted = true
+  motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)') || null
+  motionQuery?.addEventListener?.('change', refreshPlayback)
+  document.addEventListener('visibilitychange', refreshPlayback)
+  refreshPlayback()
 })
 
 onBeforeUnmount(() => {
-  loopToken += 1
-  clearTimers()
+  mounted = false
+  stopAutoDemo()
+  motionQuery?.removeEventListener?.('change', refreshPlayback)
+  document.removeEventListener('visibilitychange', refreshPlayback)
 })
 </script>
 
@@ -347,41 +283,34 @@ onBeforeUnmount(() => {
     </svg>
 
     <div class="lai-head">
-      <span class="lai-status" :class="{ paused: !isAutoDemo }">
+      <span class="lai-status">
         <i class="lai-dot" />
-        {{ isAutoDemo ? 'AUTO DEMO · AI 작동 예시' : '실시간 조건 입력 모드' }}
+        AUTO DEMO · AI 작동 예시
       </span>
-      <button
-        v-if="!isAutoDemo"
-        type="button"
-        class="lai-replay-btn"
-        @click="runAutoDemo(0)"
-      >
-        ↻ 데모 다시 재생
-      </button>
     </div>
 
-    <form class="lai-form" @submit.prevent="handleManualSubmit">
+    <div class="lai-form">
       <input
         ref="inputRef"
-        v-model="promptText"
+        :value="promptText"
         type="text"
+        readonly
+        tabindex="-1"
         class="lai-input"
-        :class="{ 'is-typing': isAutoDemo && phase === 'thinking' }"
+        :class="{ 'is-typing': phase === 'thinking' }"
         placeholder="예: 150만원 이하 배그 QHD PC / 사진 잘 나오는 폰"
-        aria-label="AI 자연어 조건 입력"
-        @focus="stopAutoDemo"
+        aria-label="AI 자연어 조건 예시 (자동 재생, 읽기 전용)"
       />
       <button
         ref="btnRef"
-        type="submit"
+        type="button"
         class="lai-submit"
         :class="{ 'is-primed': btnPrimed, 'is-pressed': btnPressed }"
-        :disabled="liveLoading"
+        disabled
       >
-        {{ liveLoading ? '분석 중…' : 'AI 답변' }}
+        AI 답변
       </button>
-    </form>
+    </div>
 
     <div class="lai-chips">
       <button
@@ -390,13 +319,12 @@ onBeforeUnmount(() => {
         type="button"
         class="lai-chip"
         :class="{ on: activeScenarioIdx === idx }"
-        @click="selectChip(idx)"
+        :aria-pressed="activeScenarioIdx === idx"
+        @click="selectScenario(idx)"
       >
         {{ sc.chip }}
       </button>
     </div>
-
-    <p v-if="liveError" class="lai-error" role="alert">{{ liveError }}</p>
 
     <div class="lai-reply">
       <div v-if="phase === 'thinking'" class="lai-thinking">
@@ -406,7 +334,7 @@ onBeforeUnmount(() => {
 
       <div v-else class="lai-answer">
         <span class="lai-pill">
-          {{ livePcBuilds.length ? '실시간 PC-FIT AI · 12대 호환성 통과' : currentScenario.pill }}
+          {{ currentScenario.pill }}
         </span>
         <p class="lai-summary">{{ currentScenario.summary }}</p>
 
@@ -475,26 +403,11 @@ onBeforeUnmount(() => {
   color: var(--sem-ok-ink, #34d399);
 }
 
-.lai-status.paused {
-  background: var(--fill, rgba(255, 255, 255, 0.06));
-  color: var(--mute, #94a3b8);
-}
-
 .lai-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-}
-
-.lai-replay-btn {
-  border: 1px solid var(--line2, rgba(148, 163, 184, 0.24));
-  background: var(--fill, rgba(255, 255, 255, 0.05));
-  color: var(--text2, #cbd5e1);
-  font: 700 11.5px var(--font-sans);
-  padding: 4px 10px;
-  border-radius: 999px;
-  cursor: pointer;
 }
 
 .lai-form {
@@ -530,7 +443,8 @@ onBeforeUnmount(() => {
   background: var(--acc, #0096ff);
   color: #ffffff;
   font: 700 13.5px var(--font-sans);
-  cursor: pointer;
+  cursor: default;
+  opacity: 1;
   white-space: nowrap;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s;
 }
@@ -561,19 +475,16 @@ onBeforeUnmount(() => {
   transition: border-color 0.16s, background 0.16s, color 0.16s;
 }
 
+.lai-chip:focus-visible {
+  outline: 2px solid var(--acc2, #38bdf8);
+  outline-offset: 2px;
+}
+
 .lai-chip:hover,
 .lai-chip.on {
   border-color: var(--acc2, #38bdf8);
   background: var(--a15, rgba(0, 150, 255, 0.14));
   color: var(--acc2, #38bdf8);
-}
-
-.lai-error {
-  font: 600 12.5px var(--font-sans);
-  color: var(--sem-err-ink, #f87171);
-  background: var(--sem-err-bg, rgba(239, 68, 68, 0.12));
-  padding: 8px 12px;
-  border-radius: 10px;
 }
 
 .lai-reply {
