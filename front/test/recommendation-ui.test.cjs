@@ -214,3 +214,37 @@ test('PRIO-UI-01: PriorityRankerBar hides for <2 priorities, renders ranked/equa
   assert.ok(pcRankerHtml.includes('가성비 · 예산 절약'))
   assert.ok(pcRankerHtml.includes('트레이드오프'))
 })
+
+test('RecommendationResult renders collapsed profile-preference alternatives dropdown by default', async () => {
+  const out = await html({
+    result: {
+      status: 'recommend',
+      items: [{
+        rank: 1,
+        variant_id: '101',
+        product: { brand: 'samsung', model_name: 'Galaxy S25', storage_gb: 256, ram_gb: 12, screen_inches: 6.2, refresh_hz: 120, battery_mah: 4000, weight_g: 162, color: '블랙' },
+        price: { price_source: 'verified_sale', purchase_verified: true, total_krw: 1150000, source_name: '공식몰', observed_at: '2026-12-01T00:00:00Z' },
+        reasons: ['요청 브랜드 일치']
+      }],
+      profile_preference_alternatives: {
+        preferred_brands: ['apple'],
+        preferred_label: 'Apple(iOS)',
+        requested_label: '삼성',
+        prompt_text: '저장된 성향은 Apple(iOS) 선호예요. 같은 예산·조건의 Apple(iOS) 제품도 함께 볼까요?',
+        items: [{
+          variant_id: '201',
+          brand: 'apple',
+          model_name: 'iPhone 16 Pro',
+          effective_price_krw: 1450000,
+          spec_summary: '256GB · RAM 8GB · 6.2형'
+        }]
+      }
+    }
+  })
+  assert.ok(out.includes('Galaxy S25'))
+  assert.ok(out.includes('profile-alt-trigger'))
+  assert.ok(out.includes('aria-expanded="false"'))
+  assert.ok(out.includes('저장된 성향은 Apple(iOS) 선호예요.'))
+  assert.ok(out.includes('열어보기'))
+  assert.equal(out.includes('profile-alt-panel'), false)
+})

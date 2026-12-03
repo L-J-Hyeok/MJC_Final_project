@@ -228,19 +228,79 @@
         <p v-if="result.status === 'recommend' && !result.items?.length" class="empty-items-note">
           표시할 제품 정보가 없습니다. 잠시 후 다시 확인해 주세요.
         </p>
+
+        <section
+          v-if="result.status === 'recommend' && result.profile_preference_alternatives?.items?.length"
+          class="profile-alt-box"
+          aria-labelledby="profile-alt-toggle"
+        >
+          <button
+            id="profile-alt-toggle"
+            type="button"
+            class="profile-alt-trigger"
+            :aria-expanded="profileAltOpen ? 'true' : 'false'"
+            @click="profileAltOpen = !profileAltOpen"
+          >
+            <span class="profile-alt-badge">내 성향 참고</span>
+            <span class="profile-alt-prompt">{{ result.profile_preference_alternatives.prompt_text }}</span>
+            <span class="profile-alt-chevron" aria-hidden="true">{{ profileAltOpen ? '접기 ▴' : '열어보기 ▾' }}</span>
+          </button>
+          <div v-if="profileAltOpen" class="profile-alt-panel">
+            <ul class="profile-alt-list">
+              <li
+                v-for="alt in result.profile_preference_alternatives.items"
+                :key="'alt-' + (alt.variant_id || alt.sku_id)"
+                class="profile-alt-item"
+              >
+                <div class="profile-alt-thumb">
+                  <img
+                    v-if="altImage(alt)"
+                    :src="altImage(alt)"
+                    :alt="`${alt.brand || ''} ${alt.model_name || ''}`.trim()"
+                    class="profile-alt-img"
+                    loading="lazy"
+                  >
+                  <span v-else class="profile-alt-thumb-fallback" aria-hidden="true">
+                    {{ (alt.brand || 'IT').slice(0, 2).toUpperCase() }}
+                  </span>
+                </div>
+                <div class="profile-alt-info">
+                  <div class="profile-alt-title-row">
+                    <span class="profile-alt-brand">{{ alt.brand }}</span>
+                    <strong class="profile-alt-name">{{ alt.model_name }}</strong>
+                    <span v-if="alt.domestic_model_number || alt.model_number" class="profile-alt-model-no">
+                      {{ alt.domestic_model_number || alt.model_number }}
+                    </span>
+                  </div>
+                  <p v-if="alt.spec_summary" class="profile-alt-spec">{{ alt.spec_summary }}</p>
+                  <div class="profile-alt-footer">
+                    <span class="profile-alt-price">
+                      {{ money(alt.effective_price_krw ?? priceAmount(alt.price)) }}
+                    </span>
+                    <router-link :to="compareUrl(alt)" class="profile-alt-compare">
+                      추천 제품과 비교 →
+                    </router-link>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </section>
       </div>
     </Transition>
   </section>
 </template>
 
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { resolveDeviceImage } from '../utils/deviceImages.js'
 
 const props = defineProps({ result: Object, loading: Boolean, error: String, ownedVariantId: [String, Number] })
 
 const selectedColors = reactive({})
+const profileAltOpen = ref(false)
 watch(() => props.result, () => {
+  profileAltOpen.value = false
   for (const key of Object.keys(selectedColors)) delete selectedColors[key]
 })
 
@@ -259,6 +319,20 @@ function chooseColor(item, variantId) {
 
 function selectedImage(item) {
   return resolveDeviceImage({ ...item.product, ...selectedVariant(item) })
+}
+
+function altImage(alt) {
+  if (!alt) return null
+  return resolveDeviceImage({
+    brand: alt.brand,
+    model_name: alt.model_name,
+    domestic_model_number: alt.domestic_model_number || alt.model_number,
+    model_number: alt.model_number || alt.domestic_model_number,
+    color: alt.color,
+    category: alt.category || props.result?.category || 'smartphone',
+    thumbnail_url: alt.thumbnail_url,
+    image_url: alt.image_url
+  })
 }
 
 function resolveOwnedVariantId() {
@@ -751,6 +825,188 @@ function priceLabel(p) {
   margin-top: 16px;
 }
 
+.profile-alt-box {
+  margin-top: 24px;
+  border: 1px solid var(--line, rgba(148, 163, 184, 0.32));
+  border-radius: 16px;
+  background: var(--fill, rgba(148, 163, 184, 0.06));
+  overflow: hidden;
+}
+
+.profile-alt-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: transparent;
+  border: 0;
+  color: var(--text, #0f172a);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease;
+}
+
+.profile-alt-trigger:hover {
+  background: var(--a08, rgba(37, 99, 235, 0.07));
+}
+
+.profile-alt-badge {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--a15, rgba(37, 99, 235, 0.14));
+  color: var(--acc2, #2563eb);
+}
+
+.profile-alt-prompt {
+  flex: 1 1 auto;
+  line-height: 1.5;
+  color: var(--text, #0f172a);
+}
+
+.profile-alt-chevron {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line2, rgba(37, 99, 235, 0.28));
+  background: var(--chip, rgba(255, 255, 255, 0.7));
+  color: var(--acc2, #2563eb);
+  white-space: nowrap;
+}
+
+.profile-alt-panel {
+  border-top: 1px solid var(--line, rgba(148, 163, 184, 0.24));
+  padding: 18px 20px;
+}
+
+.profile-alt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.profile-alt-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--chip, rgba(255, 255, 255, 0.78));
+  border: 1px solid var(--line, rgba(148, 163, 184, 0.24));
+}
+
+.profile-alt-thumb {
+  flex: 0 0 92px;
+  width: 92px;
+  height: 92px;
+  border-radius: 12px;
+  background: var(--fill, rgba(148, 163, 184, 0.08));
+  border: 1px solid var(--line, rgba(148, 163, 184, 0.18));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.profile-alt-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.profile-alt-thumb-fallback {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text2, #64748b);
+  letter-spacing: 0.04em;
+}
+
+.profile-alt-info {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.profile-alt-title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-alt-brand {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text2, #64748b);
+}
+
+.profile-alt-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text, #0f172a);
+  line-height: 1.3;
+}
+
+.profile-alt-model-no {
+  font-size: 12px;
+  color: var(--text2, #64748b);
+}
+
+.profile-alt-spec {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text2, #475569);
+}
+
+.profile-alt-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.profile-alt-price {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--acc2, #2563eb);
+}
+
+.profile-alt-compare {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line2, rgba(37, 99, 235, 0.3));
+  background: var(--a08, rgba(37, 99, 235, 0.06));
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--acc2, #2563eb);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.profile-alt-compare:hover {
+  background: var(--a15, rgba(37, 99, 235, 0.14));
+}
+
 @media (max-width: 650px) {
   .price-amount {
     font-size: 20px;
@@ -758,6 +1014,11 @@ function priceLabel(p) {
 
   .spec-stat-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .profile-alt-trigger,
+  .profile-alt-item {
+    flex-wrap: wrap;
   }
 }
 </style>

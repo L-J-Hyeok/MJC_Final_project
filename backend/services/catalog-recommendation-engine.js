@@ -1234,11 +1234,16 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
   metricScores.budget_fit = computeBudgetFitScore(priceKrw, hard, spendingStyle, stats.maxPrice, soft?.value_focus || null);
 
   const prefSignals = [];
+  const hasExplicitBrandOrOs =
+    (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) ||
+    (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length > 0) ||
+    (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) ||
+    Boolean(hard.required_os || soft.preferred_os);
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) {
     prefSignals.push(soft.preferred_brands.includes(cand.brand_lower) ? 1.0 : 0.20);
-  } else if (!giftRequest && common.ecosystem === 'apple') {
+  } else if (!giftRequest && !hasExplicitBrandOrOs && common.ecosystem === 'apple') {
     prefSignals.push(cand.brand_lower === 'apple' ? 0.95 : 0.45);
-  } else if (!giftRequest && common.ecosystem === 'android') {
+  } else if (!giftRequest && !hasExplicitBrandOrOs && common.ecosystem === 'android') {
     prefSignals.push(cand.brand_lower === 'samsung' ? 0.95 : 0.50);
   }
   if (soft.preferred_os && (cand.category === 'laptop' || cand.category === 'tablet')) {
@@ -1673,8 +1678,15 @@ function rankCatalogCandidates({
     seenModels.add(modelKey);
     dedupedModels.push(entry);
   }
-  const singleBrandLocked = Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1;
-  const top = selectDiverseTopCandidates(dedupedModels, MAX_RECOMMENDED_ITEMS, { singleBrandLocked });
+  const preferredBrands = Array.isArray(soft.preferred_brands) ? soft.preferred_brands.map(b => String(b).toLowerCase()) : [];
+  const preferredPool = preferredBrands.length > 0
+    ? dedupedModels.filter(entry => preferredBrands.includes(String(entry.candidate.brand_lower || entry.candidate.brand || '').toLowerCase()))
+    : [];
+  const selectionPool = preferredPool.length > 0 ? preferredPool : dedupedModels;
+  const singleBrandLocked = (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1) ||
+    (preferredBrands.length === 1 && preferredPool.length > 0);
+  const top = selectDiverseTopCandidates(selectionPool, MAX_RECOMMENDED_ITEMS, { singleBrandLocked });
+  top.forEach((entry, idx) => { entry.rank = idx + 1; });
 
   const publicRanking = top.map(entry => ({
     variant_id: String(entry.candidate.sku_id),

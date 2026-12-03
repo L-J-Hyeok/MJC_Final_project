@@ -19,12 +19,9 @@ function db() {
   return connection.getDatabase();
 }
 
-router.use(['/recommendation-candidates'], wrap(async (req, res, next) => {
-  if (!req.session || !req.session.user_id) throw catalog.fail('AUTH_REQUIRED', 401);
-  const user = await db().models.users.findByPk(req.session.user_id, { attributes: ['id'] });
-  if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-  next();
-}));
+const { requireUser } = require('../auth/require-user');
+
+router.use(['/recommendation-candidates'], requireUser);
 
 const VARIANT_JOIN_SQL = `
   SELECT

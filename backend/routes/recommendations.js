@@ -13,6 +13,7 @@ const validator = require('../services/recommendation-validator');
 const performance = require('../services/smartphone-performance');
 const externalPerformance = require('../services/external-performance');
 const budgetAlternatives = require('../services/budget-alternatives');
+const profilePrefAlternatives = require('../services/profile-preference-alternatives');
 const ranker = require('../services/recommendation-ranker');
 const aiModule = require('../services/ai-adapter');
 const smartphonesRouter = require('./smartphones');
@@ -315,12 +316,9 @@ async function cleanupStaleProcessing() {
   );
 }
 
-router.use(['/analysis', '/recommendations', '/catalog'], wrap(async (req, res, next) => {
-  if (!req.session || !req.session.user_id) throw catalog.fail('AUTH_REQUIRED', 401);
-  const user = await db().models.users.findByPk(req.session.user_id, { attributes: ['id'] });
-  if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-  next();
-}));
+const { requireUser } = require('../auth/require-user');
+
+router.use(['/analysis', '/recommendations', '/catalog'], requireUser);
 
 // POST /api/analysis — 자연어 입력 분석 초안 반환 (DB 저장 없음, 원문 로그 금지)
 router.post('/analysis', wrap(async (req, res) => {
@@ -789,11 +787,25 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
       };
     });
 
+    const profileAlternatives = check.result.status === 'recommend'
+      ? profilePrefAlternatives.buildProfilePreferenceAlternatives({
+          category: 'smartphone',
+          profile: searchResult.ai_context.profile_snapshot,
+          hard: searchResult.input.hard,
+          soft: searchResult.input.soft,
+          purchaseReason: searchResult.input.purchase_reason,
+          rankedCandidates: rankingResult.ranked_candidates,
+          shownIds: items.map(item => item.variant_id),
+          limit: 2
+        })
+      : null;
+
     const finalPayload = {
       items,
       questions: check.result.questions,
       keep_reasons: check.result.keep_reasons || [],
       keep_cautions: check.result.keep_cautions || [],
+      ...(profileAlternatives ? { profile_preference_alternatives: profileAlternatives } : {}),
       ranking_policy_version: rankingResult.policy_version,
       explanation_source: explanationSource,
       ...(aiFallbackReason ? { ai_fallback_reason: aiFallbackReason } : {}),
@@ -837,7 +849,8 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
         items: responseItems,
         questions: check.result.questions,
         keep_reasons: check.result.keep_reasons || [],
-        keep_cautions: check.result.keep_cautions || []
+        keep_cautions: check.result.keep_cautions || [],
+        ...(profileAlternatives ? { profile_preference_alternatives: profileAlternatives } : {})
       }
     }, items);
   } catch (err) {
@@ -1289,6 +1302,19 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
     const verifiedImprovements = items[0]?.verified_improvements || [];
     const topLimitations = items[0]?.limitations || [];
 
+    const profileAlternatives = check.result.status === 'recommend'
+      ? profilePrefAlternatives.buildProfilePreferenceAlternatives({
+          category: searchResult.category,
+          profile: searchResult.profile,
+          hard: searchResult.input.hard,
+          soft: searchResult.input.soft,
+          purchaseReason: searchResult.input.purchase_reason,
+          rankedCandidates: rankingResult.ranked_candidates,
+          shownIds: items.map(item => item.variant_id || item.sku_id),
+          limit: 2
+        })
+      : null;
+
     const finalPayload = {
       category: searchResult.category,
       ...(upgradeDecisionCode ? {
@@ -1302,6 +1328,7 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
       questions: check.result.questions,
       keep_reasons: [],
       keep_cautions: upgradeCautions,
+      ...(profileAlternatives ? { profile_preference_alternatives: profileAlternatives } : {}),
       ranking_policy_version: rankingResult.policy_version,
       price_availability: searchResult.price_availability,
       explanation_source: explanationSource,
@@ -1343,7 +1370,8 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
         items,
         questions: check.result.questions,
         keep_reasons: [],
-        keep_cautions: upgradeCautions
+        keep_cautions: upgradeCautions,
+        ...(profileAlternatives ? { profile_preference_alternatives: profileAlternatives } : {})
       }
     }, items);
   } catch (err) {

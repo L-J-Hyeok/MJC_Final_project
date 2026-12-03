@@ -16,12 +16,9 @@ function db() {
   return connection.getDatabase();
 }
 
-router.use(['/upgrade-offer'], wrap(async (req, res, next) => {
-  if (!req.session || !req.session.user_id) throw catalog.fail('AUTH_REQUIRED', 401);
-  const user = await db().models.users.findByPk(req.session.user_id, { attributes: ['id'] });
-  if (!user) throw catalog.fail('AUTH_REQUIRED', 401);
-  next();
-}));
+const { requireUser } = require('../auth/require-user');
+
+router.use(['/upgrade-offer'], requireUser);
 
 async function buildUpgradeOfferStatus(uid, nowInput = new Date(), t = undefined) {
   const p = await db().models.profiles.findByPk(uid, { transaction: t });

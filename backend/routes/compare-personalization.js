@@ -6,6 +6,8 @@ const connection = require('../db/connection');
 const limiterFactory = require('../auth/limiter');
 const service = require('../services/compare-personalization');
 
+const createRequireUser = require('../auth/require-user');
+
 function fail(code, status, message) {
   return Object.assign(new Error(message || code), { code, status });
 }
@@ -14,18 +16,9 @@ function createComparePersonalizationRouter(deps = {}) {
   const router = express.Router();
   const limiter = limiterFactory();
 
-  const requireUser = wrap(async (req, _res, next) => {
-    const uid = req.session?.user_id;
-    if (!uid) throw fail('AUTH_REQUIRED', 401, '맞춤 비교를 이용하려면 로그인이 필요합니다.');
-    const db = deps.db || connection.getDatabase();
-    if (typeof db?.models?.users?.findByPk === 'function') {
-      const found = await db.models.users.findByPk(uid, { attributes: ['id'] });
-      if (!found) {
-        if (typeof req.session?.destroy === 'function') req.session.destroy(() => {});
-        throw fail('AUTH_REQUIRED', 401, '맞춤 비교를 이용하려면 로그인이 필요합니다.');
-      }
-    }
-    next();
+  const requireUser = createRequireUser({
+    getDb: () => deps.db || connection.getDatabase(),
+    message: '맞춤 비교를 이용하려면 로그인이 필요합니다.'
   });
 
   router.post('/personalized-insights', requireUser, wrap(async (req, res) => {

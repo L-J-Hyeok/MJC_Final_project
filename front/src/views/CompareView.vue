@@ -820,15 +820,24 @@ async function loadSmartphoneCatalog() {
 }
 
 watch(
+  activeCategory,
+  (cat) => {
+    if (cat === 'smartphone' && !smartphoneCatalog.value.length && !loading.value) {
+      loadSmartphoneCatalog()
+    }
+  }
+)
+
+watch(
   () => route.query,
   (newQ) => {
     if (newQ?.category && newQ.category !== activeCategory.value) {
       activeCategory.value = newQ.category
     }
-    if (!smartphoneCatalog.value.length) return
     if (!newQ?.category && parseQueryVariantIds().length && activeCategory.value !== 'smartphone') {
       activeCategory.value = 'smartphone'
     }
+    if (!smartphoneCatalog.value.length) return
     if (activeCategory.value === 'smartphone') {
       applySmartphoneSelection()
     }
@@ -838,7 +847,9 @@ watch(
 
 onMounted(() => {
   loadCategories()
-  loadSmartphoneCatalog()
+  if (activeCategory.value === 'smartphone' || (!route.query?.category && parseQueryVariantIds().length)) {
+    loadSmartphoneCatalog()
+  }
 })
 
 onBeforeUnmount(() => {

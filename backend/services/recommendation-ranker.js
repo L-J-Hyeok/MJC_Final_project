@@ -153,11 +153,16 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
     }
   });
 
-  // 5. Feature/brand/OS preferences (타인 선물용 요청 시 본인 개인 생태계 간섭 차단)
+  // 5. Feature/brand/OS preferences (자연어 명시 브랜드/OS가 1순위, 미언급 시에만 프로필 생태계 폴백; 타인 선물용 요청 시 생태계 간섭 차단)
   const giftRequest = isGiftQuery(purchaseConditions?.purchase_reason);
   const hasBrandPref = Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0;
   const hasOsPref = Boolean(soft.preferred_os);
-  const hasEcoPref = !giftRequest && (common.ecosystem === 'apple' || common.ecosystem === 'android');
+  const hasStrictAllowedBrands = Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1;
+  const hasExplicitBrandOrOs = hasBrandPref || hasOsPref ||
+    hasStrictAllowedBrands ||
+    (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) ||
+    Boolean(hard.required_os);
+  const hasEcoPref = !giftRequest && !hasExplicitBrandOrOs && (common.ecosystem === 'apple' || common.ecosystem === 'android');
   if (!hasBrandPref && !hasOsPref && !hasEcoPref) {
     weights.feature_preference = 0;
   } else {
@@ -383,18 +388,25 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     insufficientInfoNotes.push('칩셋 벤치마크 실측 점수가 없어 RAM·주사율 등 확인된 사양 위주로 비교했습니다.');
   }
 
-  // 7. Feature / brand / OS / ecosystem preferences (타인 선물용 요청 시 본인 개인 생태계 간섭 차단)
+  // 7. Feature / brand / OS / ecosystem preferences (자연어 1순위, 미언급 시에만 프로필 생태계 폴백)
   const giftRequest = isGiftQuery(purchaseConditions?.purchase_reason);
   const prefChecks = [];
-  if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) {
+  const hasBrandPref = Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0;
+  const hasOsPref = Boolean(soft.preferred_os);
+  const hasStrictAllowedBrands = Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1;
+  const hasExplicitBrandOrOs = hasBrandPref || hasOsPref ||
+    hasStrictAllowedBrands ||
+    (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) ||
+    Boolean(hard.required_os);
+  if (hasBrandPref) {
     prefChecks.push(soft.preferred_brands.includes(cand.brand) ? 1 : 0);
   }
-  if (soft.preferred_os) {
+  if (hasOsPref) {
     prefChecks.push(cand.os === soft.preferred_os ? 1 : 0);
   }
-  if (!giftRequest && common.ecosystem === 'apple') {
+  if (!giftRequest && !hasExplicitBrandOrOs && common.ecosystem === 'apple') {
     prefChecks.push(cand.os === 'ios' ? 1 : 0);
-  } else if (!giftRequest && common.ecosystem === 'android') {
+  } else if (!giftRequest && !hasExplicitBrandOrOs && common.ecosystem === 'android') {
     prefChecks.push(cand.os === 'android' ? 1 : 0);
   }
   const feature_preference = prefChecks.length > 0
@@ -667,8 +679,15 @@ function rankSmartphoneCandidates({
     seenModels.add(modelKey);
     dedupedModels.push(entry);
   }
-  const singleBrandLocked = Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1;
-  const top = selectDiverseTopCandidates(dedupedModels, MAX_RECOMMENDED_ITEMS, { singleBrandLocked });
+  const preferredBrands = Array.isArray(soft.preferred_brands) ? soft.preferred_brands.map(b => String(b).toLowerCase()) : [];
+  const preferredPool = preferredBrands.length > 0
+    ? dedupedModels.filter(entry => preferredBrands.includes(String(entry.candidate.brand || '').toLowerCase()))
+    : [];
+  const selectionPool = preferredPool.length > 0 ? preferredPool : dedupedModels;
+  const singleBrandLocked = (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length === 1) ||
+    (preferredBrands.length === 1 && preferredPool.length > 0);
+  const top = selectDiverseTopCandidates(selectionPool, MAX_RECOMMENDED_ITEMS, { singleBrandLocked });
+  top.forEach((entry, idx) => { entry.rank = idx + 1; });
 
   return {
     policy_version: RANKING_POLICY_VERSION,

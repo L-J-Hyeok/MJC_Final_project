@@ -42,34 +42,49 @@ function createStorage(getDb = () => connection.getDatabase()) {
     return menuPaths.filter((p) => value.includes(p));
   }
   async function audit(state, t) {
-    for (const [candidateId, review] of Object.entries(state.reviews || {}))
+    const entries = [];
+    const candidateIds = new Set();
+    for (const [candidateId, review] of Object.entries(state.reviews || {})) {
       for (const entry of review.history || []) {
         if (!entry.history_id) throw Error("REVIEW_HISTORY_INVALID");
-        const [rows] = await getDb().query(
-          "SELECT entry FROM public.admin_candidate_review_history WHERE candidate_id=:candidateId AND history_id=:id",
+        candidateIds.add(candidateId);
+        entries.push([candidateId, entry]);
+      }
+    }
+    if (!entries.length) return;
+    const [existingRows] = await getDb().query(
+      "SELECT candidate_id,history_id,entry FROM public.admin_candidate_review_history WHERE candidate_id IN (:candidateIds)",
+      { replacements: { candidateIds: [...candidateIds] }, transaction: t }
+    );
+    const existingMap = new Map(
+      (existingRows || []).map((row) => [
+        `${row.candidate_id}\0${row.history_id}`,
+        row.entry,
+      ])
+    );
+    for (const [candidateId, entry] of entries) {
+      const key = `${candidateId}\0${entry.history_id}`;
+      if (existingMap.has(key)) {
+        if (
+          JSON.stringify(sort(existingMap.get(key))) !==
+          JSON.stringify(sort(entry))
+        )
+          throw Error("REVIEW_HISTORY_CONFLICT");
+      } else {
+        await getDb().query(
+          "INSERT INTO public.admin_candidate_review_history(candidate_id,history_id,entry) VALUES(:candidateId,:id,CAST(:entry AS jsonb))",
           {
-            replacements: { candidateId, id: entry.history_id },
+            replacements: {
+              candidateId,
+              id: entry.history_id,
+              entry: JSON.stringify(entry),
+            },
             transaction: t,
           }
         );
-        if (rows.length) {
-          if (
-            JSON.stringify(sort(rows[0].entry)) !== JSON.stringify(sort(entry))
-          )
-            throw Error("REVIEW_HISTORY_CONFLICT");
-        } else
-          await getDb().query(
-            "INSERT INTO public.admin_candidate_review_history(candidate_id,history_id,entry) VALUES(:candidateId,:id,CAST(:entry AS jsonb))",
-            {
-              replacements: {
-                candidateId,
-                id: entry.history_id,
-                entry: JSON.stringify(entry),
-              },
-              transaction: t,
-            }
-          );
+        existingMap.set(key, entry);
       }
+    }
   }
   async function runReview(method, args) {
     return getDb().transaction(async (t) => {

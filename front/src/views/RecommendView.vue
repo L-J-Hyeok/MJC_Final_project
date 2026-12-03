@@ -1307,23 +1307,7 @@ const usageSummaryText = computed(() => {
 
 const brandSummaryText = computed(() => {
   if (!form.brands.length) return '전체 (상관없음)'
-  const brandMap = {
-    samsung: '삼성',
-    apple: '애플',
-    lg: 'LG',
-    asus: 'ASUS',
-    lenovo: '레노버',
-    hp: 'HP',
-    dell: 'Dell',
-    acer: 'Acer',
-    msi: 'MSI',
-    sony: '소니',
-    bose: '보스',
-    sennheiser: '젠하이저',
-    jbl: 'JBL',
-    'harman kardon': 'Harman Kardon'
-  }
-  return form.brands.map(b => brandMap[b] || b).join(', ')
+  return form.brands.map(b => BRAND_DISPLAY_KR[b] || b).join(', ')
 })
 
 function capacityText(d) {
@@ -1619,9 +1603,19 @@ async function startConversation() {
       ...(Array.isArray(draft.hard?.unsupported_requirements) && draft.hard.unsupported_requirements.length ? { unsupported_requirements: draft.hard.unsupported_requirements } : {})
     }
 
+    const hasNlBrandOrOs =
+      (Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length > 0) ||
+      (Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length > 0) ||
+      (Array.isArray(draft.soft?.preferred_brands) && draft.soft.preferred_brands.length > 0) ||
+      Boolean(draft.hard?.required_os || draft.soft?.preferred_os)
+
     const soft = {
-      preferred_brands: Array.isArray(draft.soft?.preferred_brands) ? draft.soft.preferred_brands : (form.brands || []),
-      priorities: Array.isArray(draft.soft?.priorities) ? draft.soft.priorities : (form.priorities || []),
+      preferred_brands: Array.isArray(draft.soft?.preferred_brands)
+        ? draft.soft.preferred_brands
+        : (hasNlBrandOrOs ? [] : (form.brands || [])),
+      priorities: Array.isArray(draft.soft?.priorities) && draft.soft.priorities.length
+        ? draft.soft.priorities
+        : (form.priorities || []),
       preferred_os: draft.soft?.preferred_os || null,
       ...(draft.soft?.spending_intent ? { spending_intent: draft.soft.spending_intent } : {}),
       ...(draft.soft?.value_focus ? { value_focus: draft.soft.value_focus } : {}),

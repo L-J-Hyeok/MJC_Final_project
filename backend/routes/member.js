@@ -3,14 +3,10 @@ const publication = require('../services/product-publication');
 const wrap = require('../http/async-handler');
 const express=require('express'),{Op,QueryTypes}=require('sequelize');
 const connection=require('../db/connection'),v=require('../services/member-validation');
+const { requireUser } = require('../auth/require-user');
 const router=express.Router();
 // This router handles only member resources, leaving auth endpoints unchanged.
-router.use(['/profile','/owned-devices','/owned-device-options'],wrap(async(req,res,next)=>{
- if(!req.session||!req.session.user_id)throw v.fail('AUTH_REQUIRED',401);
- const user=await connection.getDatabase().models.users.findByPk(req.session.user_id,{attributes:['id']});
- if(!user)throw v.fail('AUTH_REQUIRED',401);
- next();
-}));
+router.use(['/profile','/owned-devices','/owned-device-options'],requireUser);
 function db(){return connection.getDatabase();}
 function stripInternalSmartphoneKeys(s){
  if(!s||typeof s!=='object')return {};

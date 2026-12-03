@@ -59,6 +59,16 @@ function fixture() {
         });
         return [[], {}];
       }
+      if (sql.startsWith("SELECT candidate_id,history_id,entry")) {
+        const ids = new Set(v.candidateIds || []);
+        const rows = [];
+        for (const [k, entry] of history) {
+          const sep = k.indexOf(":");
+          const cid = k.slice(0, sep), hid = k.slice(sep + 1);
+          if (ids.has(cid)) rows.push({ candidate_id: cid, history_id: hid, entry: structuredClone(entry) });
+        }
+        return [rows, {}];
+      }
       const key = v.candidateId + ":" + v.id;
       if (sql.startsWith("SELECT entry"))
         return [

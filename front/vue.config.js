@@ -7,15 +7,7 @@ module.exports = defineConfig({
     optimization: {
       runtimeChunk: 'single',
       splitChunks: {
-        chunks: 'all',
-        cacheGroups: {
-          three: {
-            test: /[\\/]node_modules[\\/]three[\\/]/,
-            name: 'chunk-three',
-            chunks: 'all',
-            priority: 25
-          }
-        }
+        chunks: 'all'
       }
     }
   },
