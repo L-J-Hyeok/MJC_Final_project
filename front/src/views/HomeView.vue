@@ -229,7 +229,7 @@ const BUDGET_REC = [
   {
     name: '스마트폰 · 태블릿 주력',
     pair: 'iPhone 17 Pro ↔ Galaxy S25',
-    sub: '주력형',
+    sub: '',
     route: { path: '/compare', query: { category: 'smartphone' } },
   },
   {
@@ -244,7 +244,7 @@ const currentRec = computed(() => BUDGET_REC[activePlanIdx.value] ?? BUDGET_REC[
 const PLANS = [
   {
     name: '이어폰 · 워치',
-    price: '₩20~60만',
+    price: '20~60만 원',
     cap: '실속 · 웨어러블',
     features: [
       'AirPods Pro 2 ↔ Galaxy Buds3 Pro',
@@ -256,7 +256,7 @@ const PLANS = [
   },
   {
     name: '스마트폰 · 태블릿',
-    price: '₩70~180만',
+    price: '70~180만 원',
     cap: '주력 플래그십 · AI 추천',
     features: [
       'iPhone 17 시리즈 ↔ Galaxy S25 시리즈',
@@ -268,7 +268,7 @@ const PLANS = [
   },
   {
     name: '프로 노트북',
-    price: '₩190~350만',
+    price: '190~350만 원',
     cap: '고사양 · 크리에이터',
     features: [
       'MacBook Pro ↔ Galaxy Book4 ↔ LG gram',
@@ -592,7 +592,6 @@ onBeforeUnmount(() => {
               <span class="tag"><i></i>예산별 기기 탐색</span>
               <h2 class="h2">예산에 맞춰 고르세요.</h2>
             </div>
-            <p class="lead">예산 구간별 대표 비교 조합과 카탈로그 기기를 바로 확인합니다 (선택 가능 {{ matchingBudgetCount }}종).</p>
           </div>
 
           <div class="glass calc">
@@ -610,9 +609,12 @@ onBeforeUnmount(() => {
                 :style="{ '--p': budgetPct }"
               />
               <div class="ticks">
-                <span>₩20만</span>
-                <b>₩{{ budget }}만 이하 ({{ matchingBudgetCount }}종)</b>
-                <span>₩350만</span>
+                <span>20만 원</span>
+                <b class="budget-selection">
+                  <span>{{ budget }}만 원 이하</span>
+                  <small>({{ matchingBudgetCount }}종)</small>
+                </b>
+                <span>350만 원</span>
               </div>
             </div>
 
@@ -621,7 +623,7 @@ onBeforeUnmount(() => {
               <div class="pl">{{ currentRec.name }}</div>
               <div class="pr">
                 <span>{{ currentRec.pair }}</span>
-                <small>{{ currentRec.sub }}</small>
+                <small v-if="currentRec.sub">{{ currentRec.sub }}</small>
               </div>
               <router-link
                 :to="currentRec.route"
@@ -1267,16 +1269,54 @@ em {
 }
 
 .ticks {
-  display: flex;
-  justify-content: space-between;
-  font: 600 13.5px var(--font-mono);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  font: 500 12px/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--dim);
-  margin-top: 10px;
+  margin-top: 14px;
 }
 
-.ticks b {
+.ticks > span {
+  white-space: nowrap;
+}
+
+.ticks .budget-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 6px;
+  text-align: center;
   color: var(--text);
+  font-size: 15px;
   font-weight: 700;
+}
+
+.budget-selection small {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@media (max-width: 560px) {
+  .ticks {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ticks > span:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .ticks .budget-selection {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 16px;
+  }
 }
 
 .rec-box .cap {
