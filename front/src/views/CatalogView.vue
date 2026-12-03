@@ -688,10 +688,10 @@ watch(
 
 @media (max-width: 639px) {
   .filter-bar__controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .catalog-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

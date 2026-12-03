@@ -1148,8 +1148,8 @@ onBeforeUnmount(() => {
 .quick-select[data-brand="acer"] { border-left: 4px solid #65a30d; }
 .quick-select[data-brand="msi"] { border-left: 4px solid #dc2626; }
 .quick-vs { font-size: 13px; font-weight: 800; color: var(--mute, #71717a); }
-.toolbar-right { display: flex; align-items: center; gap: 18px; }
-.diff-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text, #111111); cursor: pointer; user-select: none; white-space: nowrap; }
+.toolbar-right { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; max-width: 100%; }
+.diff-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text, #111111); cursor: pointer; user-select: none; white-space: nowrap; flex-shrink: 0; }
 .diff-toggle input { width: 16px; height: 16px; accent-color: var(--acc3, var(--acc, #111111)); cursor: pointer; }
 .count-buttons { display: flex; gap: 6px; }
 small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400; }
@@ -1693,6 +1693,9 @@ td a, th small { display: block; }
 .tag-acer { background: #65a30d; color: #ffffff; }
 .tag-msi { background: #dc2626; color: #ffffff; }
 @media (max-width: 600px) {
+  .toolbar-right { width: 100%; justify-content: space-between; }
+  .quick-field { width: 100%; min-width: 0; }
+  .quick-select { min-width: 0; flex: 1; max-width: 100%; }
   .device-select { padding-inline: 8px; font-size: .8rem; }
   th, td { padding: 8px; }
   .option-chips button { padding-inline: 6px; }

@@ -1068,7 +1068,9 @@ onBeforeUnmount(() => {
 .toolbar-right {
   display: flex;
   align-items: center;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  max-width: 100%;
 }
 .diff-toggle {
   display: inline-flex;
@@ -1079,6 +1081,8 @@ onBeforeUnmount(() => {
   color: var(--text, #111111);
   cursor: pointer;
   user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .diff-toggle input[type=checkbox] {
   width: 16px;
@@ -1491,6 +1495,19 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 @media (max-width: 600px) {
+  .toolbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .quick-field {
+    width: 100%;
+    min-width: 0;
+  }
+  .quick-select {
+    min-width: 0;
+    flex: 1;
+    max-width: 100%;
+  }
   .spec-guide-grid {
     grid-template-columns: 1fr;
   }

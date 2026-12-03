@@ -1557,6 +1557,7 @@ em {
 
 .fr input {
   flex: 1;
+  min-width: 0;
   background: transparent;
   border: 0;
   outline: 0;
@@ -1657,13 +1658,23 @@ em {
     padding: 86px 0 42px;
   }
 
+  .hero.slide {
+    padding-top: 112px;
+  }
+
   .hero .wrap,
   .trophy-db-grid,
   .zrow,
+  .zrow.rev,
   .plans,
   .calc,
   .foot-cards {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zrow > *,
+  .foot-cards > * {
+    min-width: 0;
   }
 
   .hero .wrap > div:first-child {
@@ -1694,6 +1705,23 @@ em {
   .sec-head {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  .fr form {
+    flex-direction: column;
+    padding: 8px;
+  }
+
+  .fr input {
+    height: 40px;
+    padding: 0 10px;
+  }
+
+  .fr form .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

@@ -2108,6 +2108,7 @@ function formatGameEvidence(g) {
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--card-border, rgba(148, 163, 184, 0.24));
+  white-space: nowrap;
 }
 .pc-tabs {
   display: flex;
@@ -2588,9 +2589,12 @@ function formatGameEvidence(g) {
   margin-top: 20px;
   padding-top: 16px;
   border-top: 1px solid var(--card-border, rgba(148, 163, 184, 0.18));
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .pc-wizard__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .pc-btn {
@@ -2600,6 +2604,7 @@ function formatGameEvidence(g) {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   border: 1px solid transparent;
 }
 .pc-btn--sm {

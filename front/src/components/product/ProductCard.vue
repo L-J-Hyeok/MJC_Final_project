@@ -270,6 +270,9 @@ function toggleBookmark(e) {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   content-visibility: auto;
   contain-intrinsic-size: auto 390px;
   transition:
