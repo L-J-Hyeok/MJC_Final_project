@@ -93,7 +93,7 @@ test('GROUNDING-01: validator strips hallucinated hard constraints absent from u
   assert.equal(validated.draft.hard.min_refresh_hz, undefined, '미언급 주사율 환각 차단');
   assert.equal(validated.draft.hard.require_cellular, undefined, '미언급 셀룰러 환각 차단');
   assert.equal(validated.draft.hard.require_pen, undefined, '미언급 펜 환각 차단');
-  assert.deepEqual(validated.draft.hard.usages.sort(), ['video', 'work']);
+  assert.deepEqual(validated.draft.hard.usages.sort(), ['study', 'video', 'work']);
 });
 
 test('GROUNDING-02: deterministic budget parse overrides misread Gemini numeric budget', () => {

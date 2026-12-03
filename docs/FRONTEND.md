@@ -32,14 +32,14 @@ front/
 │   ├── router/index.js            # 전체 라우트 정의 및 로그인/세션 복원 가드
 │   ├── store/index.js             # Vuex 인증 상태(user, authError, restore/login/logout)
 │   ├── api/                       # 도메인별 Express API 클라이언트 (10개)
-│   ├── composables/               # 재사용 상태 훅 4개 (useCatalogStore, useHomeTheme, useMemberApi, useRecentDevices)
-│   ├── views/                     # 라우트 단위 페이지 뷰 (14개)
-│   ├── components/                # 도메인·공통 UI 컴포넌트 (44개)
-│   ├── utils/                     # 검색·비교·상세 옵션·가격 표시·색상 스와치·이미지 매핑 유틸 (15개)
-│   ├── data/                      # 정적 렌더 매핑·게시판 정의·보조 메타데이터 (8개)
+│   ├── composables/               # 재사용 상태 훅 4개 (useMemberApi, useRecentDevices, useSavedStore 등)
+│   ├── views/                     # 라우트 단위 페이지 뷰 (15개)
+│   ├── components/                # 도메인·공통 UI 컴포넌트 (46개)
+│   ├── utils/                     # 검색·비교·상세 옵션·가격 표시·이미지 매핑 유틸 (13개)
+│   ├── data/                      # 정적 렌더 매핑·게시판 정의·보조 메타데이터 (9개)
 │   ├── design/tokens.js           # 듀얼 테마 디자인 토큰 정의
 │   └── styles/                    # home-theme.css, global.css
-└── test/                          # Node 기반 UI/유틸 회귀 테스트 (22개 *.test.cjs)
+└── test/                          # Node 기반 UI/유틸 회귀 테스트 (21개 *.test.cjs)
 ```
 
 ### 2-1. API 클라이언트 (`front/src/api/`)
@@ -77,6 +77,19 @@ front/
 | `/login`, `/register` | `AuthView.vue` | 비로그인 전용 | 회원가입 및 로그인 (세션 복원 및 `?next=` 원복) |
 | `/admin` (`/admin/test2` 리다이렉트) | `AdminCandidatesView.vue` | **관리자** | 운영 현황·헬스(`AdminWorkspaceSignals`), 가격 수집 상태(`AdminPriceHealth`), 후보 기기 검수·승인(`AdminReviewDesk`), 뉴스·공지 관리(`AdminEditorial`), 커뮤니티 모더레이션(`CommunityModeration`), 네비게이션 메뉴(`AdminMenuSettings`), 회원 관리(`AdminManagementSettings`) |
 | `/error`, `/*` | `ErrorView.vue` | 공개 | 404 및 시스템 오류 안내 (`StatusPanel`) |
+
+---
+
+### 마이페이지 성향 설정과 사용 목적
+
+- `/profile`의 성향 영역은 **저장된 성향 · IT기기 선호**로 표시하며 `components/profile/DevicePreferences.vue`에서 6개 제품군을 독립적으로 편집합니다. 데스크톱은 6열, 모바일은 3열 카테고리 탭과 1열 입력 폼을 사용합니다.
+- `shared/device-preferences.json`이 UI 항목·단위·옵션·우선순위와 서버 검증의 공통 계약입니다. 스마트폰은 화면·무게, 태블릿은 펜·키보드, 노트북은 인치·CPU·그래픽, 워치는 케이스 mm·센서, 이어폰은 ANC·코덱, 스피커는 전원·연결·크기·출력 등 각기 다른 항목을 제공합니다.
+- 모든 기기별 항목은 선택 사항입니다. 편집 중 카테고리를 바꿔도 입력을 유지하며, 기기마다 최대 3개 우선순위를 위·아래 버튼으로 정렬할 수 있습니다. 현재 기기 초기화와 전체 성향 저장·재불러오기를 구분합니다. 요약 카드의 설정 버튼은 해당 기기 편집 화면으로 이동합니다.
+- 착용 형태·음악 감상·통화·착용감·사용 장소 등 정형 평가 데이터가 부족한 항목은 상담 참고용으로 표시합니다. 코덱 지원·출력·센서 지원을 음질이나 의료 정확도로 표현하지 않습니다.
+- 추천 화면에서 스마트폰 브랜드·OS·우선순위를 다른 제품군에 자동으로 채우지 않습니다. 저장된 선호는 서버의 보조 기준으로만 반영하며, 이번 구매 입력은 별도로 유지합니다.
+- 공통 사용 목적은 기존 6개에 **음악 감상(`music`) · 학습·필기(`study`) · 운동·건강 관리(`fitness`) · 디자인·콘텐츠 제작(`creative`)**를 더한 10개입니다. 프론트엔드 라벨과 허용 키는 `front/src/constants/usages.js`에서 관리하며, 프로필·추천 입력·이력·홈 요약이 함께 사용합니다.
+- 화면의 **이용 빈도**는 기존 `common.mobility` 값을 사용합니다. 이번 변경은 표시 문구에 한정하며, 서버에서는 기존과 같이 이동성·휴대성 판단에 활용합니다.
+- 회원가입 비밀번호 길이 오류는 “비밀번호는 8~128자로 입력해 주세요.”로 안내합니다. 문자 수와 최대 512바이트 검증은 유지합니다.
 
 ---
 

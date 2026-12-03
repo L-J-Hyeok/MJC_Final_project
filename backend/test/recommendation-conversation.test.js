@@ -188,8 +188,11 @@ test('HTTP conversation preserves conditions across edits and uses the existing 
     assert.equal(direct.data?.status, 'recommend', JSON.stringify(direct));
     profile.smartphone_json.min_storage_gb = 256;
     const savedSize = await start(d, requestText);
-    assert.equal(savedSize.data?.status, 'recommend', JSON.stringify(savedSize));
-    assert.equal(savedSize.data.conversation.confirmed.min_storage_gb, 256);
+    assert.equal(savedSize.data?.status, 'clarify', JSON.stringify(savedSize));
+    assert.equal(savedSize.data.conversation.confirmed.min_storage_gb, undefined);
+    const savedAuto = await answer(d, savedSize.data.conversation, 'storage', 'auto');
+    assert.equal(savedAuto.data.status, 'recommend');
+    assert.equal(savedAuto.data.conversation.confirmed.min_storage_gb, undefined);
     assert.equal((await start(b, '현재 기기에 만족합니다.', '999')).status, 404);
 
     const upgrade = await start(a, '현재 기기를 평가해 주세요.', '88');
@@ -214,7 +217,7 @@ test('HTTP conversation preserves conditions across edits and uses the existing 
     const revised = await answer(e, paused.data.conversation, requirement.id, 'remove');
     assert.equal(revised.data?.status, 'recommend', JSON.stringify(revised));
     assert.equal(revised.data.conversation.confirmed.budget_max_krw, 1000000);
-    assert.equal(revised.data.conversation.confirmed.min_storage_gb, 256);
+    assert.equal(revised.data.conversation.confirmed.min_storage_gb, undefined);
     assert.equal((await request(a, '/auth/logout', {})).status, 204);
     assert.equal((await request(a, path)).status, 401);
   } finally {

@@ -1,4 +1,5 @@
 'use strict';
+const { withDeviceDefaults, applySavedPriorityWeights, preferenceMatchDelta } = require('./device-preferences');
 
 const { QueryTypes } = require('sequelize');
 const catalog = require('./smartphone-catalog');
@@ -32,7 +33,7 @@ const {
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
 const ALL_CATEGORIES = ['smartphone', ...COMMON_CATEGORIES];
 const COMMON_BRANDS = ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'];
-const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
+const { USAGES, rankingUsages } = require('./usage-options');
 const PRIORITIES = ['battery', 'camera', 'performance', 'portability', 'display'];
 const MAX_RECOMMENDED_ITEMS = 3;
 
@@ -210,7 +211,7 @@ function validateCatalogRecommendationInput(body, defaultCategory = null) {
   if (h.usages === undefined || h.usages === null || (Array.isArray(h.usages) && h.usages.length === 0)) {
     clarify_questions.push('이번 구매의 주요 사용 목적을 1개 이상 선택해 주세요.');
   } else {
-    if (!Array.isArray(h.usages) || h.usages.length < 1 || h.usages.length > 6 || new Set(h.usages).size !== h.usages.length || h.usages.some(u => !USAGES.includes(u))) {
+    if (!Array.isArray(h.usages) || h.usages.length < 1 || h.usages.length > USAGES.length || new Set(h.usages).size !== h.usages.length || h.usages.some(u => !USAGES.includes(u))) {
       throw catalog.fail('INVALID_INPUT', 422);
     }
     usages = [...h.usages];
@@ -1222,7 +1223,7 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
   const common = profile?.common || {};
   const giftRequest = precomputed ? precomputed.giftRequest : isGiftQuery(purchaseReason);
   const spendingStyle = soft?.spending_intent || common.spending_style || 'balanced';
-  const usages = Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (common.usages || []);
+  const usages = rankingUsages(Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (common.usages || []));
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
   const specs = cand.specifications || {};
   const opts = cand.options || {};
@@ -1284,8 +1285,9 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
 }
 
 function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}, purchaseReason = null) {
+  soft = withDeviceDefaults(profile, category, { hard, soft, purchase_reason: purchaseReason }).soft;
   const common = profile?.common || {};
-  const usages = Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (common.usages || []);
+  const usages = rankingUsages(Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (common.usages || []));
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
   const giftRequest = isGiftQuery(purchaseReason);
 
@@ -1454,7 +1456,7 @@ function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}, pu
     weights.budget_fit = Math.min(weights.budget_fit, 0.03);
   }
 
-  return normalizeWeights(weights);
+  return normalizeWeights(applySavedPriorityWeights(weights, profile, category, { hard, soft, purchase_reason: purchaseReason }));
 }
 
 function resolveCatalogCriticalMetrics(category, priorities = []) {
@@ -1491,7 +1493,8 @@ function rankCatalogCandidates({
   gameRequirements = []
 }) {
   const hard = directHard || purchaseConditions?.hard || {};
-  const soft = directSoft || purchaseConditions?.soft || {};
+  const preferenceConditions = withDeviceDefaults(profile, category, { ...purchaseConditions, hard, soft: directSoft || purchaseConditions?.soft || {} });
+  const soft = preferenceConditions.soft;
   const activeGameReqs = Array.isArray(gameRequirements) ? gameRequirements : [];
   const desiredGameTier = soft.game_tier || 'recommended';
   const weights = computeCategoryWeights(category, profile, hard, soft, purchaseConditions?.purchase_reason || null);
@@ -1643,7 +1646,7 @@ function rankCatalogCandidates({
     const rawDelta = (partialPerfAdj.get(skuKey) ?? 0) * perfWeight * 0.5 +
       (partialBatteryAdj.get(skuKey) ?? 0) * batWeight * 0.5;
     const correction = Math.max(-0.025, Math.min(0.025, rawDelta));
-    const internalScore = clamp01(computeWeightedScore(ev.metric_scores, weights, criticalMetrics, soft.priority_mode || 'auto') + correction);
+    const internalScore = clamp01(computeWeightedScore(ev.metric_scores, weights, criticalMetrics, soft.priority_mode || 'auto') + correction + preferenceMatchDelta(profile, category, cand, hard, soft, purchaseConditions.purchase_reason));
     return {
       candidate: cand,
       effective_price_krw: priceKrw,
@@ -1678,7 +1681,7 @@ function rankCatalogCandidates({
     seenModels.add(modelKey);
     dedupedModels.push(entry);
   }
-  const preferredBrands = Array.isArray(soft.preferred_brands) ? soft.preferred_brands.map(b => String(b).toLowerCase()) : [];
+  const preferredBrands = !preferenceConditions._devicePreferenceDefaults?.brands && Array.isArray(soft.preferred_brands) ? soft.preferred_brands.map(b => String(b).toLowerCase()) : [];
   const preferredPool = preferredBrands.length > 0
     ? dedupedModels.filter(entry => preferredBrands.includes(String(entry.candidate.brand_lower || entry.candidate.brand || '').toLowerCase()))
     : [];

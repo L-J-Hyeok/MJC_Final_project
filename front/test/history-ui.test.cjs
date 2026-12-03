@@ -20,7 +20,7 @@ function load(file, mocks = {}) {
     plugins: ['@babel/plugin-transform-modules-commonjs']
   }).code
   const module = { exports: {} }
-  new Function('require', 'module', 'exports', code)(name => mocks[name] || require(name), module, module.exports)
+  new Function('require', 'module', 'exports', code)(name => mocks[name] || (name.endsWith('/constants/usages') ? load('constants/usages.js') : require(name)), module, module.exports)
   return module.exports
 }
 

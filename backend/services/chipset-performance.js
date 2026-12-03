@@ -1,4 +1,5 @@
 'use strict';
+const { rankingUsages } = require('./usage-options');
 
 // Include only names with known equivalent CPU and GPU configurations.
 const aliases = new Map([
@@ -58,7 +59,7 @@ function chipsetKey(label, { model_name: modelName, domestic_model_number: model
 
 function performanceDimensions(conditions, profile) {
   const common = profile?.common;
-  const usages = conditions?.hard?.usages?.length ? conditions.hard.usages : common?.usages || [];
+  const usages = rankingUsages(conditions?.hard?.usages?.length ? conditions.hard.usages : common?.usages || []);
   const priorities = conditions?.soft?.priorities || [];
   const painPoints = conditions?.upgrade_context?.pain_points || [];
   const base = ['cpu_single', 'cpu_multi', 'gpu'];

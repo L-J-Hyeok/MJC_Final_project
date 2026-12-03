@@ -1,4 +1,5 @@
 <script setup>
+import { USAGE_LABELS as USAGE_LABEL_MAP } from '../../constants/usages'
 import { computed, ref, watch } from 'vue'
 import { resolveDeviceImage } from '../../utils/deviceImages.js'
 
@@ -29,14 +30,7 @@ const props = defineProps({
   },
 })
 
-const USAGE_LABELS = {
-  communication: '연락·소통',
-  video: '영상 시청',
-  coding: '코딩',
-  gaming: '게임',
-  camera: '사진·촬영',
-  work: '업무',
-}
+const USAGE_LABELS = USAGE_LABEL_MAP
 const PRIORITY_LABELS = {
   battery: '배터리',
   camera: '카메라',

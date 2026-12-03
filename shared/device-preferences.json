@@ -1,0 +1,1425 @@
+{
+  "smartphone": {
+    "label": "스마트폰",
+    "icon": "mdi-cellphone",
+    "caption": "손에 맞는 크기와 매일 쓰는 기능부터",
+    "fields": [
+      {
+        "key": "screen_size",
+        "label": "선호 화면 크기",
+        "type": "select",
+        "featured": true,
+        "options": [
+          {
+            "value": "compact",
+            "label": "작고 휴대하기 좋은 화면"
+          },
+          {
+            "value": "balanced",
+            "label": "균형 잡힌 크기"
+          },
+          {
+            "value": "large",
+            "label": "큰 화면"
+          }
+        ]
+      },
+      {
+        "key": "preferred_brands",
+        "label": "선호 브랜드",
+        "type": "multi",
+        "max": 2,
+        "options": [
+          {
+            "value": "samsung",
+            "label": "삼성"
+          },
+          {
+            "value": "apple",
+            "label": "애플"
+          }
+        ]
+      },
+      {
+        "key": "preferred_os",
+        "label": "선호 운영체제",
+        "type": "select",
+        "options": [
+          {
+            "value": "android",
+            "label": "Android"
+          },
+          {
+            "value": "ios",
+            "label": "iOS"
+          }
+        ]
+      },
+      {
+        "key": "min_storage_gb",
+        "label": "평소 필요한 저장 용량",
+        "type": "number",
+        "min": 1,
+        "max": 4096,
+        "unit": "GB 이상",
+        "options": [
+          {
+            "value": 128,
+            "label": "128GB 이상"
+          },
+          {
+            "value": 256,
+            "label": "256GB 이상"
+          },
+          {
+            "value": 512,
+            "label": "512GB 이상"
+          },
+          {
+            "value": 1024,
+            "label": "1024GB 이상"
+          }
+        ]
+      },
+      {
+        "key": "max_weight_g",
+        "label": "평소 선호하는 최대 무게",
+        "type": "number",
+        "min": 1,
+        "max": 2000,
+        "unit": "g 이하",
+        "options": [
+          {
+            "value": 160,
+            "label": "160g 이하"
+          },
+          {
+            "value": 180,
+            "label": "180g 이하"
+          },
+          {
+            "value": 200,
+            "label": "200g 이하"
+          },
+          {
+            "value": 220,
+            "label": "220g 이하"
+          },
+          {
+            "value": 250,
+            "label": "250g 이하"
+          }
+        ]
+      }
+    ],
+    "priorities": [
+      {
+        "value": "battery",
+        "label": "배터리",
+        "metrics": [
+          "battery"
+        ]
+      },
+      {
+        "value": "camera",
+        "label": "카메라",
+        "metrics": [
+          "storage",
+          "display"
+        ]
+      },
+      {
+        "value": "performance",
+        "label": "성능",
+        "metrics": [
+          "memory_spec"
+        ]
+      },
+      {
+        "value": "portability",
+        "label": "휴대성",
+        "metrics": [
+          "portability"
+        ]
+      },
+      {
+        "value": "display",
+        "label": "화면",
+        "metrics": [
+          "display"
+        ]
+      }
+    ]
+  },
+  "tablet": {
+    "label": "태블릿",
+    "icon": "mdi-tablet",
+    "caption": "필기할 때도, 영상을 볼 때도 편안하게",
+    "fields": [
+      {
+        "key": "screen_size",
+        "label": "선호 화면 크기",
+        "type": "select",
+        "featured": true,
+        "options": [
+          {
+            "value": "compact",
+            "label": "작고 휴대하기 좋은 화면"
+          },
+          {
+            "value": "balanced",
+            "label": "균형 잡힌 크기"
+          },
+          {
+            "value": "large",
+            "label": "큰 화면"
+          }
+        ]
+      },
+      {
+        "key": "preferred_brands",
+        "label": "선호 브랜드",
+        "type": "multi",
+        "max": 3,
+        "options": [
+          {
+            "value": "samsung",
+            "label": "삼성"
+          },
+          {
+            "value": "apple",
+            "label": "애플"
+          },
+          {
+            "value": "lenovo",
+            "label": "레노버"
+          }
+        ]
+      },
+      {
+        "key": "preferred_os",
+        "label": "선호 운영체제",
+        "type": "select",
+        "options": [
+          {
+            "value": "android",
+            "label": "Android"
+          },
+          {
+            "value": "ios",
+            "label": "iPadOS"
+          }
+        ]
+      },
+      {
+        "key": "min_storage_gb",
+        "label": "평소 필요한 저장 용량",
+        "type": "number",
+        "min": 1,
+        "max": 8192,
+        "unit": "GB 이상",
+        "options": [
+          {
+            "value": 128,
+            "label": "128GB 이상"
+          },
+          {
+            "value": 256,
+            "label": "256GB 이상"
+          },
+          {
+            "value": 512,
+            "label": "512GB 이상"
+          },
+          {
+            "value": 1024,
+            "label": "1024GB 이상"
+          },
+          {
+            "value": 2048,
+            "label": "2048GB 이상"
+          }
+        ]
+      },
+      {
+        "key": "min_ram_gb",
+        "label": "평소 필요한 메모리",
+        "type": "number",
+        "min": 1,
+        "max": 128,
+        "unit": "GB 이상",
+        "options": [
+          {
+            "value": 4,
+            "label": "4GB 이상"
+          },
+          {
+            "value": 8,
+            "label": "8GB 이상"
+          },
+          {
+            "value": 12,
+            "label": "12GB 이상"
+          },
+          {
+            "value": 16,
+            "label": "16GB 이상"
+          },
+          {
+            "value": 24,
+            "label": "24GB 이상"
+          },
+          {
+            "value": 32,
+            "label": "32GB 이상"
+          },
+          {
+            "value": 64,
+            "label": "64GB 이상"
+          }
+        ]
+      },
+      {
+        "key": "max_weight_g",
+        "label": "평소 선호하는 최대 무게",
+        "type": "number",
+        "min": 1,
+        "max": 10000,
+        "unit": "g 이하",
+        "options": [
+          {
+            "value": 400,
+            "label": "400g 이하"
+          },
+          {
+            "value": 500,
+            "label": "500g 이하"
+          },
+          {
+            "value": 600,
+            "label": "600g 이하"
+          },
+          {
+            "value": 800,
+            "label": "800g 이하"
+          },
+          {
+            "value": 1000,
+            "label": "1000g 이하"
+          }
+        ]
+      },
+      {
+        "key": "pen",
+        "label": "펜 활용",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      },
+      {
+        "key": "keyboard",
+        "label": "키보드 활용",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      }
+    ],
+    "priorities": [
+      {
+        "value": "writing",
+        "label": "학습·필기",
+        "metrics": [
+          "pen_productivity"
+        ]
+      },
+      {
+        "value": "drawing",
+        "label": "드로잉",
+        "metrics": [
+          "pen_productivity",
+          "display"
+        ]
+      },
+      {
+        "value": "media",
+        "label": "영상 시청",
+        "metrics": [
+          "display"
+        ]
+      },
+      {
+        "value": "performance",
+        "label": "작업 성능",
+        "metrics": [
+          "memory_storage"
+        ]
+      },
+      {
+        "value": "battery",
+        "label": "배터리",
+        "metrics": [
+          "battery_portability"
+        ]
+      },
+      {
+        "value": "portability",
+        "label": "휴대성",
+        "metrics": [
+          "battery_portability"
+        ]
+      }
+    ]
+  },
+  "laptop": {
+    "label": "노트북",
+    "icon": "mdi-laptop",
+    "caption": "가방 속 무게부터 작업에 맞는 성능까지",
+    "fields": [
+      {
+        "key": "weight_preference",
+        "label": "어떤 노트북이 편한가요?",
+        "type": "select",
+        "featured": true,
+        "options": [
+          {
+            "value": "light",
+            "label": "가벼운 노트북"
+          },
+          {
+            "value": "balanced",
+            "label": "휴대성과 성능의 균형"
+          },
+          {
+            "value": "performance",
+            "label": "무게보다 작업 성능"
+          }
+        ]
+      },
+      {
+        "key": "preferred_brands",
+        "label": "선호 브랜드",
+        "type": "multi",
+        "max": 9,
+        "options": [
+          {
+            "value": "apple",
+            "label": "애플"
+          },
+          {
+            "value": "samsung",
+            "label": "삼성"
+          },
+          {
+            "value": "lg",
+            "label": "LG"
+          },
+          {
+            "value": "asus",
+            "label": "ASUS"
+          },
+          {
+            "value": "lenovo",
+            "label": "레노버"
+          },
+          {
+            "value": "hp",
+            "label": "HP"
+          },
+          {
+            "value": "dell",
+            "label": "Dell"
+          },
+          {
+            "value": "acer",
+            "label": "Acer"
+          },
+          {
+            "value": "msi",
+            "label": "MSI"
+          }
+        ]
+      },
+      {
+        "key": "preferred_os",
+        "label": "선호 운영체제",
+        "type": "select",
+        "options": [
+          {
+            "value": "windows",
+            "label": "Windows"
+          },
+          {
+            "value": "macos",
+            "label": "macOS"
+          }
+        ]
+      },
+      {
+        "key": "screen_inches",
+        "label": "선호 화면 크기",
+        "type": "number",
+        "min": 1,
+        "max": 20,
+        "unit": "인치",
+        "options": [
+          {
+            "value": 13,
+            "label": "13인치"
+          },
+          {
+            "value": 14,
+            "label": "14인치"
+          },
+          {
+            "value": 15,
+            "label": "15인치"
+          },
+          {
+            "value": 16,
+            "label": "16인치"
+          },
+          {
+            "value": 17,
+            "label": "17인치"
+          },
+          {
+            "value": 18,
+            "label": "18인치"
+          }
+        ]
+      },
+      {
+        "key": "min_storage_gb",
+        "label": "평소 필요한 저장 용량",
+        "type": "number",
+        "min": 1,
+        "max": 8192,
+        "unit": "GB 이상",
+        "options": [
+          {
+            "value": 128,
+            "label": "128GB 이상"
+          },
+          {
+            "value": 256,
+            "label": "256GB 이상"
+          },
+          {
+            "value": 512,
+            "label": "512GB 이상"
+          },
+          {
+            "value": 1024,
+            "label": "1024GB 이상"
+          },
+          {
+            "value": 2048,
+            "label": "2048GB 이상"
+          }
+        ]
+      },
+      {
+        "key": "min_ram_gb",
+        "label": "평소 필요한 메모리",
+        "type": "number",
+        "min": 1,
+        "max": 128,
+        "unit": "GB 이상",
+        "options": [
+          {
+            "value": 4,
+            "label": "4GB 이상"
+          },
+          {
+            "value": 8,
+            "label": "8GB 이상"
+          },
+          {
+            "value": 12,
+            "label": "12GB 이상"
+          },
+          {
+            "value": 16,
+            "label": "16GB 이상"
+          },
+          {
+            "value": 24,
+            "label": "24GB 이상"
+          },
+          {
+            "value": 32,
+            "label": "32GB 이상"
+          },
+          {
+            "value": 64,
+            "label": "64GB 이상"
+          }
+        ]
+      },
+      {
+        "key": "max_weight_g",
+        "label": "평소 선호하는 최대 무게",
+        "type": "number",
+        "min": 1,
+        "max": 10000,
+        "unit": "g 이하",
+        "options": [
+          {
+            "value": 1000,
+            "label": "1000g 이하"
+          },
+          {
+            "value": 1200,
+            "label": "1200g 이하"
+          },
+          {
+            "value": 1500,
+            "label": "1500g 이하"
+          },
+          {
+            "value": 1800,
+            "label": "1800g 이하"
+          },
+          {
+            "value": 2200,
+            "label": "2200g 이하"
+          },
+          {
+            "value": 3000,
+            "label": "3000g 이하"
+          }
+        ]
+      },
+      {
+        "key": "cpu_family",
+        "label": "선호 CPU 계열",
+        "type": "select",
+        "options": [
+          {
+            "value": "apple_m",
+            "label": "Apple M 시리즈"
+          },
+          {
+            "value": "intel_core",
+            "label": "Intel Core / Core Ultra"
+          },
+          {
+            "value": "amd_ryzen",
+            "label": "AMD Ryzen"
+          },
+          {
+            "value": "snapdragon",
+            "label": "Qualcomm Snapdragon"
+          }
+        ]
+      },
+      {
+        "key": "gpu",
+        "label": "그래픽 구성",
+        "type": "select",
+        "options": [
+          {
+            "value": "integrated",
+            "label": "내장 그래픽"
+          },
+          {
+            "value": "dedicated",
+            "label": "외장 그래픽"
+          }
+        ]
+      }
+    ],
+    "priorities": [
+      {
+        "value": "portability",
+        "label": "휴대성",
+        "metrics": [
+          "battery_portability"
+        ]
+      },
+      {
+        "value": "battery",
+        "label": "배터리",
+        "metrics": [
+          "battery_portability"
+        ]
+      },
+      {
+        "value": "performance",
+        "label": "작업 성능",
+        "metrics": [
+          "cpu_gpu",
+          "memory_storage"
+        ]
+      },
+      {
+        "value": "display",
+        "label": "화면",
+        "metrics": [
+          "display"
+        ]
+      },
+      {
+        "value": "graphics",
+        "label": "그래픽 성능",
+        "metrics": [
+          "cpu_gpu"
+        ]
+      }
+    ]
+  },
+  "smartwatch": {
+    "label": "스마트워치",
+    "icon": "mdi-watch",
+    "caption": "손목에 맞는 크기와 필요한 운동 기능",
+    "note": "건강 센서는 지원 여부만 비교하며 의료 정확도를 평가하지 않아요. 알림·통화 우선순위는 상담 참고용이에요.",
+    "fields": [
+      {
+        "key": "size_preference",
+        "label": "손목에 맞는 스타일",
+        "type": "select",
+        "featured": true,
+        "options": [
+          {
+            "value": "compact",
+            "label": "작고 가벼운 착용"
+          },
+          {
+            "value": "balanced",
+            "label": "균형 잡힌 크기"
+          },
+          {
+            "value": "large",
+            "label": "큰 화면"
+          }
+        ]
+      },
+      {
+        "key": "preferred_brands",
+        "label": "선호 브랜드",
+        "type": "multi",
+        "max": 2,
+        "options": [
+          {
+            "value": "apple",
+            "label": "애플"
+          },
+          {
+            "value": "samsung",
+            "label": "삼성"
+          }
+        ]
+      },
+      {
+        "key": "compatible_os",
+        "label": "사용 중인 스마트폰 OS",
+        "type": "select",
+        "options": [
+          {
+            "value": "android",
+            "label": "Android"
+          },
+          {
+            "value": "ios",
+            "label": "iOS"
+          }
+        ]
+      },
+      {
+        "key": "case_size_mm",
+        "label": "선호 케이스 크기",
+        "type": "number",
+        "min": 1,
+        "max": 60,
+        "unit": "mm",
+        "options": [
+          {
+            "value": 40,
+            "label": "40mm"
+          },
+          {
+            "value": 41,
+            "label": "41mm"
+          },
+          {
+            "value": 42,
+            "label": "42mm"
+          },
+          {
+            "value": 43,
+            "label": "43mm"
+          },
+          {
+            "value": 44,
+            "label": "44mm"
+          },
+          {
+            "value": 45,
+            "label": "45mm"
+          },
+          {
+            "value": 46,
+            "label": "46mm"
+          },
+          {
+            "value": 47,
+            "label": "47mm"
+          },
+          {
+            "value": 49,
+            "label": "49mm"
+          }
+        ]
+      },
+      {
+        "key": "max_weight_g",
+        "label": "평소 선호하는 최대 무게",
+        "type": "number",
+        "min": 1,
+        "max": 300,
+        "unit": "g 이하",
+        "options": [
+          {
+            "value": 30,
+            "label": "30g 이하"
+          },
+          {
+            "value": 40,
+            "label": "40g 이하"
+          },
+          {
+            "value": 50,
+            "label": "50g 이하"
+          },
+          {
+            "value": 60,
+            "label": "60g 이하"
+          },
+          {
+            "value": 80,
+            "label": "80g 이하"
+          }
+        ]
+      },
+      {
+        "key": "min_battery_hours",
+        "label": "선호 배터리 지속 시간",
+        "type": "number",
+        "min": 1,
+        "max": 1000,
+        "unit": "시간 이상",
+        "options": [
+          {
+            "value": 12,
+            "label": "12시간 이상"
+          },
+          {
+            "value": 24,
+            "label": "24시간 이상"
+          },
+          {
+            "value": 48,
+            "label": "48시간 이상"
+          },
+          {
+            "value": 72,
+            "label": "72시간 이상"
+          },
+          {
+            "value": 120,
+            "label": "120시간 이상"
+          },
+          {
+            "value": 168,
+            "label": "168시간 이상"
+          }
+        ]
+      },
+      {
+        "key": "gps",
+        "label": "GPS 활용",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      },
+      {
+        "key": "health_sensors",
+        "label": "운동·건강 센서",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      },
+      {
+        "key": "water_resistance",
+        "label": "방수 선호",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      }
+    ],
+    "priorities": [
+      {
+        "value": "fitness",
+        "label": "운동 기록",
+        "metrics": [
+          "gps_sensors"
+        ]
+      },
+      {
+        "value": "health",
+        "label": "건강 센서 지원",
+        "metrics": [
+          "gps_sensors"
+        ]
+      },
+      {
+        "value": "battery",
+        "label": "배터리",
+        "metrics": [
+          "battery"
+        ]
+      },
+      {
+        "value": "portability",
+        "label": "가벼운 무게",
+        "metrics": [
+          "size_portability"
+        ]
+      },
+      {
+        "value": "display",
+        "label": "크기·화면",
+        "metrics": [
+          "size_portability"
+        ]
+      },
+      {
+        "value": "notifications",
+        "label": "알림·통화",
+        "metrics": []
+      }
+    ]
+  },
+  "earbuds": {
+    "label": "무선이어폰",
+    "icon": "mdi-headphones",
+    "caption": "집중하는 순간과 움직이는 순간에 맞춰",
+    "note": "착용 형태·음악 감상·통화·착용감 우선순위는 상담 참고용이에요. 코덱 지원을 음질 점수로 해석하지 않아요.",
+    "fields": [
+      {
+        "key": "wearing_type",
+        "label": "선호 착용 형태",
+        "type": "select",
+        "featured": true,
+        "referenceOnly": true,
+        "options": [
+          {
+            "value": "open_ear",
+            "label": "오픈형"
+          },
+          {
+            "value": "in_ear",
+            "label": "커널형"
+          }
+        ]
+      },
+      {
+        "key": "preferred_brands",
+        "label": "선호 브랜드",
+        "type": "multi",
+        "max": 6,
+        "options": [
+          {
+            "value": "apple",
+            "label": "애플"
+          },
+          {
+            "value": "samsung",
+            "label": "삼성"
+          },
+          {
+            "value": "sony",
+            "label": "소니"
+          },
+          {
+            "value": "bose",
+            "label": "보스"
+          },
+          {
+            "value": "sennheiser",
+            "label": "젠하이저"
+          },
+          {
+            "value": "jbl",
+            "label": "JBL"
+          }
+        ]
+      },
+      {
+        "key": "anc",
+        "label": "노이즈 캔슬링",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      },
+      {
+        "key": "min_battery_hours",
+        "label": "이어폰 단독 배터리",
+        "type": "number",
+        "min": 1,
+        "max": 1000,
+        "unit": "시간 이상",
+        "options": [
+          {
+            "value": 4,
+            "label": "4시간 이상"
+          },
+          {
+            "value": 6,
+            "label": "6시간 이상"
+          },
+          {
+            "value": 8,
+            "label": "8시간 이상"
+          },
+          {
+            "value": 10,
+            "label": "10시간 이상"
+          },
+          {
+            "value": 12,
+            "label": "12시간 이상"
+          }
+        ]
+      },
+      {
+        "key": "multipoint",
+        "label": "멀티포인트 연결",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      },
+      {
+        "key": "codec",
+        "label": "선호 코덱 지원",
+        "type": "select",
+        "options": [
+          {
+            "value": "aac",
+            "label": "AAC"
+          },
+          {
+            "value": "ldac",
+            "label": "LDAC"
+          },
+          {
+            "value": "aptx",
+            "label": "aptX 계열"
+          },
+          {
+            "value": "ssc",
+            "label": "Samsung SSC"
+          },
+          {
+            "value": "lc3",
+            "label": "LC3"
+          }
+        ]
+      },
+      {
+        "key": "water_resistance",
+        "label": "운동·야외용 방수",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      }
+    ],
+    "priorities": [
+      {
+        "value": "music",
+        "label": "음악 감상",
+        "metrics": []
+      },
+      {
+        "value": "call",
+        "label": "통화",
+        "metrics": []
+      },
+      {
+        "value": "anc",
+        "label": "소음 차단",
+        "metrics": [
+          "anc"
+        ]
+      },
+      {
+        "value": "comfort",
+        "label": "착용감",
+        "metrics": []
+      },
+      {
+        "value": "latency",
+        "label": "게임 지연",
+        "metrics": [
+          "connectivity_codecs"
+        ]
+      },
+      {
+        "value": "battery",
+        "label": "배터리",
+        "metrics": [
+          "battery_durability"
+        ]
+      },
+      {
+        "value": "connection",
+        "label": "연결 편의",
+        "metrics": [
+          "connectivity_codecs"
+        ]
+      }
+    ]
+  },
+  "speaker": {
+    "label": "스피커",
+    "icon": "mdi-speaker",
+    "caption": "방 안의 음악부터 야외의 여유까지",
+    "note": "사용 장소·음악 감상·공간 활용 우선순위는 상담 참고용이에요. 출력은 음질과 다른 사양이에요.",
+    "fields": [
+      {
+        "key": "usage_place",
+        "label": "주로 어디서 사용하나요?",
+        "type": "select",
+        "featured": true,
+        "referenceOnly": true,
+        "options": [
+          {
+            "value": "indoor",
+            "label": "실내에서"
+          },
+          {
+            "value": "outdoor",
+            "label": "휴대·야외에서"
+          },
+          {
+            "value": "mixed",
+            "label": "실내와 야외 함께"
+          }
+        ]
+      },
+      {
+        "key": "preferred_brands",
+        "label": "선호 브랜드",
+        "type": "multi",
+        "max": 6,
+        "options": [
+          {
+            "value": "apple",
+            "label": "애플"
+          },
+          {
+            "value": "sony",
+            "label": "소니"
+          },
+          {
+            "value": "bose",
+            "label": "보스"
+          },
+          {
+            "value": "jbl",
+            "label": "JBL"
+          },
+          {
+            "value": "harman kardon",
+            "label": "하만카돈"
+          },
+          {
+            "value": "samsung",
+            "label": "삼성"
+          }
+        ]
+      },
+      {
+        "key": "max_weight_g",
+        "label": "평소 선호하는 최대 무게",
+        "type": "number",
+        "min": 1,
+        "max": 50000,
+        "unit": "g 이하",
+        "options": [
+          {
+            "value": 500,
+            "label": "500g 이하"
+          },
+          {
+            "value": 1000,
+            "label": "1000g 이하"
+          },
+          {
+            "value": 1500,
+            "label": "1500g 이하"
+          },
+          {
+            "value": 3000,
+            "label": "3000g 이하"
+          },
+          {
+            "value": 5000,
+            "label": "5000g 이하"
+          },
+          {
+            "value": 10000,
+            "label": "10000g 이하"
+          }
+        ]
+      },
+      {
+        "key": "max_dimension_cm",
+        "label": "선호하는 가장 긴 변",
+        "type": "number",
+        "min": 1,
+        "max": 200,
+        "unit": "cm 이하",
+        "options": [
+          {
+            "value": 15,
+            "label": "15cm 이하"
+          },
+          {
+            "value": 20,
+            "label": "20cm 이하"
+          },
+          {
+            "value": 30,
+            "label": "30cm 이하"
+          },
+          {
+            "value": 40,
+            "label": "40cm 이하"
+          },
+          {
+            "value": 60,
+            "label": "60cm 이하"
+          }
+        ]
+      },
+      {
+        "key": "power_supply",
+        "label": "전원 방식",
+        "type": "select",
+        "options": [
+          {
+            "value": "battery",
+            "label": "배터리형"
+          },
+          {
+            "value": "ac",
+            "label": "전원 연결형"
+          }
+        ]
+      },
+      {
+        "key": "connectivity",
+        "label": "선호 연결 방식",
+        "type": "select",
+        "options": [
+          {
+            "value": "bluetooth",
+            "label": "Bluetooth"
+          },
+          {
+            "value": "wifi",
+            "label": "Wi-Fi"
+          },
+          {
+            "value": "wired",
+            "label": "유선"
+          }
+        ]
+      },
+      {
+        "key": "min_battery_hours",
+        "label": "선호 배터리 지속 시간",
+        "type": "number",
+        "min": 1,
+        "max": 1000,
+        "unit": "시간 이상",
+        "options": [
+          {
+            "value": 6,
+            "label": "6시간 이상"
+          },
+          {
+            "value": 10,
+            "label": "10시간 이상"
+          },
+          {
+            "value": 12,
+            "label": "12시간 이상"
+          },
+          {
+            "value": 20,
+            "label": "20시간 이상"
+          },
+          {
+            "value": 24,
+            "label": "24시간 이상"
+          }
+        ]
+      },
+      {
+        "key": "water_resistance",
+        "label": "야외용 방수",
+        "type": "boolean",
+        "options": [
+          {
+            "value": true,
+            "label": "선호해요"
+          },
+          {
+            "value": false,
+            "label": "선호하지 않아요"
+          }
+        ]
+      },
+      {
+        "key": "min_power_w",
+        "label": "선호 출력",
+        "type": "number",
+        "min": 1,
+        "max": 10000,
+        "unit": "W 이상",
+        "options": [
+          {
+            "value": 5,
+            "label": "5W 이상"
+          },
+          {
+            "value": 10,
+            "label": "10W 이상"
+          },
+          {
+            "value": 20,
+            "label": "20W 이상"
+          },
+          {
+            "value": 30,
+            "label": "30W 이상"
+          },
+          {
+            "value": 50,
+            "label": "50W 이상"
+          },
+          {
+            "value": 100,
+            "label": "100W 이상"
+          }
+        ]
+      }
+    ],
+    "priorities": [
+      {
+        "value": "music",
+        "label": "음악 감상",
+        "metrics": []
+      },
+      {
+        "value": "space",
+        "label": "공간 활용",
+        "metrics": []
+      },
+      {
+        "value": "portability",
+        "label": "휴대성",
+        "metrics": [
+          "portability"
+        ]
+      },
+      {
+        "value": "battery",
+        "label": "배터리",
+        "metrics": [
+          "battery_durability"
+        ]
+      },
+      {
+        "value": "connection",
+        "label": "연결 편의",
+        "metrics": [
+          "connectivity"
+        ]
+      },
+      {
+        "value": "output",
+        "label": "출력",
+        "metrics": [
+          "power_output"
+        ]
+      }
+    ]
+  }
+}

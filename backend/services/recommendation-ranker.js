@@ -1,4 +1,6 @@
 'use strict';
+const { withDeviceDefaults, applySavedPriorityWeights, preferenceMatchDelta } = require('./device-preferences');
+const { rankingUsages } = require('./usage-options');
 
 const catalog = require('./smartphone-catalog');
 const { isGiftQuery, isFoldableModel, extractCanonicalConstraints, detectConcededAxes } = require('./nl-parser');
@@ -64,6 +66,7 @@ function isPriceExpired(price, now = new Date()) {
 }
 
 function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
+  purchaseConditions = withDeviceDefaults(profile, 'smartphone', purchaseConditions);
   const common = profile?.common || {};
   const soft = purchaseConditions?.soft || {};
   const hard = purchaseConditions?.hard || {};
@@ -115,9 +118,7 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
   }
 
   // 3. Usage adjustments (explicit hard.usages overrides profile.common.usages)
-  const usages = Array.isArray(hard.usages) && hard.usages.length
-    ? hard.usages
-    : (Array.isArray(common.usages) ? common.usages : []);
+  const usages = rankingUsages(Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (Array.isArray(common.usages) ? common.usages : []));
 
   for (const usage of usages) {
     if (usage === 'video') {
@@ -181,7 +182,7 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
   if (conceded.has('price') && effectiveStyle !== 'budget_saver') weights.budget_fit = Math.min(weights.budget_fit, 0.03);
 
   // Clamp and normalize to sum = 1.0
-  return normalizeWeights(weights);
+  return normalizeWeights(applySavedPriorityWeights(weights, profile, 'smartphone', purchaseConditions));
 }
 
 function validateCandidateEligibility(cand, hard = {}, upgradeDecision = null, now = new Date(), options = {}) {
@@ -242,9 +243,7 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   const hard = purchaseConditions?.hard || {};
   const soft = purchaseConditions?.soft || {};
   const priorities = Array.isArray(soft.priorities) ? soft.priorities : [];
-  const usages = Array.isArray(hard.usages) && hard.usages.length
-    ? hard.usages
-    : (Array.isArray(common.usages) ? common.usages : []);
+  const usages = rankingUsages(Array.isArray(hard.usages) && hard.usages.length ? hard.usages : (Array.isArray(common.usages) ? common.usages : []));
 
   const missingMetrics = [];
   const insufficientInfoNotes = [];
@@ -502,6 +501,7 @@ function rankSmartphoneCandidates({
   skipPriceExpiryCheck = false,
   trustPreFilteredCandidates = false
 }) {
+  purchaseConditions = withDeviceDefaults(profile, 'smartphone', purchaseConditions);
   const hard = purchaseConditions?.hard || {};
   const softForGame = purchaseConditions?.soft || {};
   const activeGameReqs = Array.isArray(gameRequirements) ? gameRequirements : [];
@@ -647,7 +647,7 @@ function rankSmartphoneCandidates({
     const measuredDelta = partialAdjustments.reduce((sum, [adjustments, weight]) =>
       sum + (adjustments.get(String(cand.variant_id)) ?? 0) * weight * 0.5, 0);
     const correction = Math.max(-0.025, Math.min(0.025, measuredDelta));
-    const internalScore = clamp01(computeWeightedScore(evalResult.metric_scores, weights, criticalMetrics, soft.priority_mode || 'auto') + correction);
+    const internalScore = clamp01(computeWeightedScore(evalResult.metric_scores, weights, criticalMetrics, soft.priority_mode || 'auto') + correction + preferenceMatchDelta(profile, 'smartphone', cand, hard, soft, purchaseConditions.purchase_reason));
     return {
       candidate: gameEval?.results?.length ? { ...cand, game_compatibility: gameEval.results } : cand,
       effective_price_krw: priceKrw,
@@ -679,7 +679,7 @@ function rankSmartphoneCandidates({
     seenModels.add(modelKey);
     dedupedModels.push(entry);
   }
-  const preferredBrands = Array.isArray(soft.preferred_brands) ? soft.preferred_brands.map(b => String(b).toLowerCase()) : [];
+  const preferredBrands = !purchaseConditions._devicePreferenceDefaults?.brands && Array.isArray(soft.preferred_brands) ? soft.preferred_brands.map(b => String(b).toLowerCase()) : [];
   const preferredPool = preferredBrands.length > 0
     ? dedupedModels.filter(entry => preferredBrands.includes(String(entry.candidate.brand || '').toLowerCase()))
     : [];

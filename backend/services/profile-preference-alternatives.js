@@ -1,5 +1,6 @@
 'use strict';
 
+const { getPreferences } = require('./device-preferences');
 const { isGiftQuery } = require('./nl-parser');
 
 const BRAND_LABELS = Object.freeze({
@@ -28,7 +29,10 @@ function formatBrandLabel(brand, ecosystemHint = null) {
 
 function resolveProfilePreferredBrands(category, profile = {}) {
   const common = profile?.common || {};
-  const smartphone = profile?.smartphone || {};
+  const smartphone = getPreferences(profile, category);
+  if (category !== 'smartphone' && smartphone.preferred_brands?.length) {
+    return { brands: [...smartphone.preferred_brands], ecosystemHint: null };
+  }
   const brands = [];
   let ecosystemHint = null;
 

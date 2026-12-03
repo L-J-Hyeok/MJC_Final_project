@@ -240,7 +240,7 @@
     <div v-show="activeTab === 'prefs'" role="tabpanel">
       <section class="section-card">
         <div class="section-head">
-          <h2>저장된 성향 · 스마트폰 선호</h2>
+          <h2>저장된 성향 · IT기기 선호</h2>
           <button
             v-if="form && confirmed && !editingProfile"
             type="button"
@@ -264,37 +264,14 @@
         <p v-if="success" role="status" class="auth-success">{{ success }}</p>
         <AppButton v-if="error" secondary :disabled="busy || loading" @click="reload">최신 정보 다시 불러오기</AppButton>
 
-        <div v-if="form && confirmed && !editingProfile" class="pref-grid">
-          <div class="pref-cell">
-            <small>주요 사용 목적</small>
-            <strong>{{ formatUsagesSummary }}</strong>
+        <div v-if="form && confirmed && !editingProfile">
+          <div class="pref-grid">
+            <div class="pref-cell"><small>주요 사용 목적</small><strong>{{ formatUsagesSummary }}</strong></div>
+            <div class="pref-cell"><small>구매 성향 · 이용 빈도</small><strong>{{ spendingLabels[form.common.spending_style] || '미지정' }} · {{ mobilityLabels[form.common.mobility] || '선택 안 함' }}</strong></div>
+            <div class="pref-cell"><small>사용 중인 모바일 생태계</small><strong>{{ ecosystemLabels[form.common.ecosystem] || '선택 안 함' }}</strong></div>
+            <div v-if="form.common.lifestyle_note" class="pref-cell full"><small>추가 메모</small><strong class="pref-note">{{ form.common.lifestyle_note }}</strong></div>
           </div>
-          <div class="pref-cell">
-            <small>구매 성향 · 이동 빈도</small>
-            <strong>{{ spendingLabels[form.common.spending_style] || '미지정' }} · {{ mobilityLabels[form.common.mobility] || '선택 안 함' }}</strong>
-          </div>
-          <div class="pref-cell">
-            <small>선호 브랜드 · 운영체제</small>
-            <strong>{{ formatBrandsSummary }} · {{ osLabels[form.smartphone.preferred_os] || '선호 없음' }}</strong>
-          </div>
-          <div class="pref-cell">
-            <small>최소 저장 용량 · 생태계</small>
-            <strong>{{ form.smartphone.min_storage_gb ? (form.smartphone.min_storage_gb >= 1024 ? '1TB 이상' : `${form.smartphone.min_storage_gb}GB 이상`) : '정하지 않음' }} · {{ ecosystemLabels[form.common.ecosystem] || '선택 안 함' }}</strong>
-          </div>
-          <div class="pref-cell full">
-            <small>중요한 항목 우선순위</small>
-            <strong v-if="form.smartphone.priorities.length">
-              <span class="prio-accent">1. {{ priorities[form.smartphone.priorities[0]] }}</span>
-              <template v-for="(key, idx) in form.smartphone.priorities.slice(1)" :key="key">
-                → {{ idx + 2 }}. {{ priorities[key] }}
-              </template>
-            </strong>
-            <strong v-else>선호 없음</strong>
-          </div>
-          <div v-if="form.common.lifestyle_note" class="pref-cell full">
-            <small>추가 메모</small>
-            <strong class="pref-note">{{ form.common.lifestyle_note }}</strong>
-          </div>
+          <DevicePreferences summary :smartphone="form.smartphone" :preferences="form.common.device_preferences" @edit="editDevicePreferences" />
         </div>
 
         <form v-else-if="form" class="member-form" @submit.prevent="save">
@@ -315,7 +292,7 @@
               </select>
               <div class="member-grid">
                 <div>
-                  <label for="mobility">이동 빈도</label>
+                  <label for="mobility">이용 빈도</label>
                   <select id="mobility" v-model="form.common.mobility">
                     <option :value="null">선택 안 함</option>
                     <option value="low">낮음</option>
@@ -339,46 +316,11 @@
               <small id="note-help">최대 300자. 입력한 내용을 그대로 저장하며 AI로 분석하지 않습니다.</small>
             </div>
 
-            <div class="form-subblock">
-              <h3>스마트폰 선호</h3>
-              <fieldset class="choice-group">
-                <legend>선호 브랜드 · 선택</legend>
-                <label><input v-model="form.smartphone.preferred_brands" type="checkbox" value="samsung">삼성</label>
-                <label><input v-model="form.smartphone.preferred_brands" type="checkbox" value="apple">애플</label>
-              </fieldset>
-              <div class="member-grid">
-                <div>
-                  <label for="profile-min-storage">평소 필요한 최소 저장 용량</label>
-                  <select id="profile-min-storage" v-model="form.smartphone.min_storage_gb">
-                    <option :value="null">정하지 않음</option>
-                    <option :value="128">128GB 이상</option>
-                    <option :value="256">256GB 이상</option>
-                    <option :value="512">512GB 이상</option>
-                    <option :value="1024">1TB 이상</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="os">선호 운영체제</label>
-                  <select id="os" v-model="form.smartphone.preferred_os">
-                    <option :value="null">선호 없음</option>
-                    <option value="android">Android</option>
-                    <option value="ios">iOS</option>
-                  </select>
-                </div>
-              </div>
-              <fieldset class="choice-group">
-                <legend>중요한 항목 · 선택 순서대로 최대 3개</legend>
-                <label v-for="(label,key) in priorities" :key="key">
-                  <input v-model="form.smartphone.priorities" type="checkbox" :value="key" :disabled="form.smartphone.priorities.length>=3 && !form.smartphone.priorities.includes(key)">{{ label }}
-                </label>
-              </fieldset>
-              <p class="prio-preview">우선순위: {{ form.smartphone.priorities.map(k=>priorities[k]).join(' → ') || '선호 없음' }}</p>
-              <small>순서를 바꾸려면 선택을 해제한 뒤 원하는 순서로 다시 선택하세요.</small>
-            </div>
+            <DevicePreferences v-model:smartphone="form.smartphone" v-model:preferences="form.common.device_preferences" v-model:category="devicePrefsCategory" />
 
             <p class="form-foot-note">이번 구매의 예산과 필수 조건은 추천 요청 단계에서 별도로 입력합니다.</p>
             <div class="member-actions">
-              <AppButton type="submit" :loading="busy" :disabled="busy || conflict">확인하고 저장</AppButton>
+              <AppButton type="submit" :loading="busy" :disabled="busy || conflict">전체 성향 저장</AppButton>
               <AppButton secondary type="button" @click="reload">저장된 정보 다시 불러오기</AppButton>
             </div>
           </fieldset>
@@ -434,10 +376,12 @@ import { useStore } from 'vuex'
 import AppButton from '../components/AppButton.vue'
 import MyDevicesSection from '../components/profile/MyDevicesSection.vue'
 import SavedDevicesSection from '../components/profile/SavedDevicesSection.vue'
+import DevicePreferences from '../components/profile/DevicePreferences.vue'
 import { useCompareStore, useSavedStore } from '../composables/useCatalogStore'
 import { useMemberApi, memberMessage } from '../composables/useMemberApi'
 import { createRecommendationApi } from '../api/recommendations'
 import { CATEGORY_LABEL_MAP } from '../constants/categories'
+import { USAGE_LABELS } from '../constants/usages'
 
 const api = useMemberApi()
 const recApi = createRecommendationApi(api)
@@ -461,11 +405,16 @@ const success = ref('')
 const confirmed = ref(false)
 const conflict = ref(false)
 const editingProfile = ref(false)
+const devicePrefsCategory = ref('smartphone')
+function editDevicePreferences(category) {
+  devicePrefsCategory.value = category
+  editingProfile.value = true
+}
 
 const historyItems = ref([])
 const historyLoading = ref(false)
 
-const usages = { communication:'연락·소통',video:'영상 시청',coding:'코딩',gaming:'게임',camera:'사진·영상 촬영',work:'업무' }
+const usages = USAGE_LABELS
 const priorities = { battery:'배터리',camera:'카메라',performance:'성능',portability:'휴대성',display:'화면' }
 const spendingLabels = { value:'가성비 중심', balanced:'균형 중심', premium:'프리미엄 중심' }
 const mobilityLabels = { low:'낮음', medium:'보통', high:'높음' }
@@ -596,7 +545,7 @@ function formatKrw(value) {
 function apply(p) {
   form.value = {
     expected_version: p.version,
-    common: { usages:[], spending_style:'', mobility:null, ecosystem:null, lifestyle_note:null, ...p.common },
+    common: { usages:[], spending_style:'', mobility:null, ecosystem:null, lifestyle_note:null, device_preferences:{}, ...p.common },
     smartphone: { preferred_brands:[], priorities:[], preferred_os:null, min_storage_gb:null, ...p.smartphone }
   }
   confirmed.value = !!p.confirmed_at

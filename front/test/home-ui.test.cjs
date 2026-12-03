@@ -20,10 +20,18 @@ function load(file, mocks = {}) {
     plugins: ['@babel/plugin-transform-modules-commonjs']
   }).code
   const module = { exports: {} }
-  new Function('require', 'module', 'exports', code)(name => mocks[name] || require(name), module, module.exports)
+  new Function('require', 'module', 'exports', code)(name => mocks[name] || (name.endsWith('/constants/usages') ? load('constants/usages.js') : require(name)), module, module.exports)
   return module.exports
 }
 
+const imageMocks = {
+  '../assets/home/hero-platform.jpg': '/mock/hero-platform.jpg',
+  '../assets/home/hero-smartphones.jpg': '/mock/hero-smartphones.jpg',
+  '../assets/home/hero-compare.jpg': '/mock/hero-compare.jpg',
+  '../assets/home/hero-pc-fit.jpg': '/mock/hero-pc-fit.jpg'
+}
+
+const heroSlideshowComponent = load('components/HeroSlideshow.vue', imageMocks).default
 const useHomeThemeMod = load('composables/useHomeTheme.js')
 const useCatalogStoreMod = load('composables/useCatalogStore.js')
 const heroMemberCardComponent = load('components/home/HeroMemberCard.vue', {
@@ -50,6 +58,8 @@ const homeDriftWallComponent = load('components/home/HomeDriftWall.vue', {
 const homeLiveAiPanelComponent = load('components/home/HomeLiveAiPanel.vue').default
 
 const homeViewComponent = load('views/HomeView.vue', {
+  ...imageMocks,
+  '../components/HeroSlideshow.vue': { __esModule: true, default: heroSlideshowComponent },
   '../components/home/AuraRibbonBg.vue': { __esModule: true, default: stubCanvasComponent },
   '../components/home/HeroNeonGlobe.vue': { __esModule: true, default: stubCanvasComponent },
   '../components/home/HeroMemberCard.vue': { __esModule: true, default: heroMemberCardComponent },
@@ -88,6 +98,7 @@ function serializeToHref(to) {
 
 async function renderComponent(comp, props = {}) {
   const app = vue.createSSRApp(comp, props)
+  app.component('HeroSlideshow', heroSlideshowComponent)
   app.component('router-link', {
     props: ['to'],
     setup: (p, ctx) => () => vue.h('a', { href: serializeToHref(p.to), ...ctx.attrs }, ctx.slots.default?.())
@@ -98,6 +109,64 @@ async function renderComponent(comp, props = {}) {
   })
   return await renderToString(app)
 }
+
+test('HeroSlideshow renders Slide 1 (통합 IT 플랫폼) and carousel accessibility controls', async () => {
+  const html = await renderComponent(heroSlideshowComponent, { initialIndex: 0 })
+  assert.ok(html.includes('aria-roledescription="carousel"'))
+  assert.ok(html.includes('내 생활과 예산에 맞는 IT기기'))
+  assert.ok(html.includes('href="/recommend"'))
+  assert.ok(html.includes('href="/compare"'))
+  assert.ok(html.includes('이전 슬라이드'))
+  assert.ok(html.includes('다음 슬라이드'))
+  assert.ok(html.includes('일시정지'))
+})
+
+test('HeroSlideshow renders Slide 2 (AI 스마트폰 추천) with explicit smartphone-only scope', async () => {
+  const html = await renderComponent(heroSlideshowComponent, { initialIndex: 1 })
+  assert.ok(html.includes('AI 맞춤형 스마트폰 추천'))
+  assert.ok(html.includes('현재 실제 AI 추천 지원 범위는 스마트폰입니다'))
+  assert.ok(html.includes('AI 추천 시작'))
+  assert.ok(html.includes('href="/recommend"'))
+})
+
+test('HeroSlideshow renders Slide 3 (상세 스펙 비교) with direct compare CTA', async () => {
+  const html = await renderComponent(heroSlideshowComponent, { initialIndex: 2 })
+  assert.ok(html.includes('제품별 주요 사양과 차이를'))
+  assert.ok(html.includes('기기 비교 시작'))
+  assert.ok(html.includes('href="/compare"'))
+})
+
+test('HeroSlideshow renders Slide 4 (PC-FIT) as live service with /pc link', async () => {
+  const html = await renderComponent(heroSlideshowComponent, { initialIndex: 3 })
+  assert.ok(html.includes('PC-FIT'))
+  assert.ok(html.includes('12대 호환성 자동 검증 · 바로 이용 가능'))
+  assert.ok(html.includes('AI 조립 PC 8부품 맞춤 추천을 바로 이용할 수 있습니다'))
+  assert.ok(html.includes('href="/pc"'))
+  assert.ok(html.includes('theme-dark'))
+})
+
+test('HeroSlideshow renders clean fallback frame when an image source is missing/failed', async () => {
+  const brokenSlides = [
+    {
+      id: 'broken-slide',
+      shortLabel: '테스트 슬라이드',
+      theme: 'light',
+      upcoming: false,
+      eyebrow: 'TEST',
+      statusBadge: '테스트',
+      headline: '이미지 폴백 확인',
+      description: '설명 텍스트',
+      categoryTag: '테스트 기기',
+      image: '',
+      imageAlt: '대체 텍스트',
+      ctas: [{ label: '이동', to: '/compare', variant: 'primary' }]
+    }
+  ]
+  const html = await renderComponent(heroSlideshowComponent, { slides: brokenSlides })
+  assert.ok(html.includes('slide-image-fallback'))
+  assert.ok(html.includes('제품 비주얼을 불러오지 못했습니다'))
+  assert.ok(!html.includes('<img'))
+})
 
 test('HomeView includes Section A (AI 추천), Section B (스펙 비교), Section C (PC-FIT), Section D (CTA) without legacy filler', async () => {
   const html = await renderComponent(homeViewComponent)

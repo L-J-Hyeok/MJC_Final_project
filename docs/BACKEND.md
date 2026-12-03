@@ -8,7 +8,7 @@
 
 ## 1. 백엔드 아키텍처 개요
 
-기기로움 백엔드는 **Node.js + Express (`^4.21.2`)** 기반의 단일 REST API 서버이며, 공용 **Supabase PostgreSQL 17**과 TLS 암호화(`backend/certs/prod-ca-2021.crt`)로 직접 연결됩니다.
+기기로움 백엔드는 **Node.js + Express (`~4.16.1`)** 기반의 단일 REST API 서버이며, 공용 **Supabase PostgreSQL 17**과 TLS 암호화(`backend/certs/prod-ca-2021.crt`)로 직접 연결됩니다.
 
 ```mermaid
 flowchart LR
@@ -92,6 +92,21 @@ flowchart LR
 5. **AI 설명 생성 및 변조 차단 검증**: Gemini(`gemini-3.5-flash-lite` 기본, `gemini-3.6-flash` 허용)는 자연어 파싱과 한국어 설명문 작성만 담당합니다. `recommendation-validator.js`가 `variant_id`/`sku_id`, `rank`, 허용 사유 코드, 수치 근거의 100% 일치를 검증하며, 위반 시 즉시 차단하고 서버 안전 폴백으로 전환합니다.
 6. **내부 점수 비노출**: 응답 직전 `stripInternalRankingFields()`로 내부 점수와 가중치를 제거합니다.
 
+### 공통 사용 목적 계약
+
+`services/usage-options.js`의 `USAGES`를 프로필 검증, 스마트폰·공통 카탈로그 추천 검증, AI 응답 스키마·검증에 사용합니다. 기존 `communication`, `video`, `coding`, `gaming`, `camera`, `work`에 `music`, `study`, `fitness`, `creative`를 추가했으며 최대 10개를 중복 없이 허용합니다. 프로필은 1개 이상, 선택 항목인 보유 기기 메타데이터는 0개 이상을 허용합니다.
+
+새 키는 `profiles.common_json.usages`와 추천 입력·스냅샷에 그대로 보존하므로 DB 마이그레이션 없이 기존 프로필과 호환됩니다. 학습·제작 목적은 점수 계산 시 기존 업무용 생산성 기준을 재사용하며, 동일 업무 신호를 중복 가산하지 않습니다. 음악·운동 목적은 상담 문맥으로 전달하되 새로운 음질·건강 정확도 점수를 추정하지 않습니다. `common.mobility`의 기존 휴대성 판단은 유지합니다.
+
+### 제품군별 선호 저장·추천 계약
+
+- 공통 계약은 저장소 루트의 `shared/device-preferences.json`입니다. 프론트엔드 빌드와 백엔드 배포 모두 이 파일을 포함해야 합니다. 서버 구현은 `services/device-preferences.js`에서 검증·제품군 분리·선호 적용을 담당합니다.
+- 스마트폰 선호는 기존 `profiles.smartphone_json`에 유지합니다. 다른 5개 제품군은 `profiles.common_json.device_preferences.{tablet,laptop,smartwatch,earbuds,speaker}`에 저장합니다. 신규 컬럼·DB 마이그레이션은 필요 없습니다. 과거 프로필은 새 영역이 없으면 미설정으로 처리합니다.
+- `/api/profile`의 기존 `{expected_version, common, smartphone}` 요청 구조를 유지합니다. 서버는 제품군별 필드·enum·양수 범위·단위·최대 3개 중복 없는 우선순위를 검증합니다. 구형 클라이언트가 `common.device_preferences`를 생략하면 이미 저장된 다른 기기 설정을 보존합니다. 명시적 빈 카테고리 `{}`는 해당 기기만 초기화합니다. 기존 버전 충돌 및 스마트폰 내부 `_upgrade_state` 보존 정책도 유지합니다.
+- 저장된 브랜드·OS는 해당 제품군 순위 산정의 선택적 기본값입니다. 저장된 선호 브랜드로 후보 선택 풀을 제한하지 않습니다. 확인 가능한 용량·RAM·화면·무게·CPU 계열·GPU 구성·케이스 mm·배터리 시간·센서·GPS·방수·ANC·코덱·전원·연결·치수·출력만 작은 스펙 일치 보조값으로 반영하며, 미확인 사양은 일치로 처리하지 않습니다.
+- 저장된 우선순위는 기존 제품군 평가 지표의 비중을 조절합니다. 참고용 항목은 스펙 점수에 반영하지 않습니다. 사용자의 이번 필수 조건·선호·자연어·양보한 항목이 우선이며 선물용 요청에는 개인 기기 선호를 적용하지 않습니다. 저장된 스마트폰 용량을 대화형 상담의 필수 용량으로 자동 승격하던 동작은 제거했습니다.
+- AI 분석·설명에는 활성 제품군의 프로필만 전달합니다. 비스마트폰 요청에는 스마트폰 선호를 전달하지 않습니다. 프롬프트 버전은 `kikirowum-nl-v5`로 갱신했으며 전체 프로필이 캐시 키에 포함돼 저장 변경 시 기존 응답을 재사용하지 않습니다.
+
 ### 3-2. 조립 PC (`PC-FIT`) 8부품 추천 & 12대 호환성 검증
 - **2-Stage Beam Search**: Stage 1에서 `CPU × GPU × RAM × SSD` 상위 조합과 게임 공식 사양(`games` / `game_requirements`)을 선별하고, Stage 2에서 `메인보드 × 쿨러 × 파워 × 케이스`를 결합해 Top-3 견적을 산출합니다.
 - **7차원 동적 가중치**: `예산 적합`, `게이밍`, `작업/AI`, `병목 균형`, `발열/소음`, `업그레이드성`, `저장/메모리`에 소비 성향 및 우선순위 배율을 적용합니다.
@@ -135,7 +150,7 @@ flowchart LR
 | `npm run start` | Express API 서버 실행 (`http://127.0.0.1:3000`) |
 | `npm run db:check` | 공용 Supabase PostgreSQL 연결·버전·TLS 인증서 상태 확인 |
 | `npm run check:syntax` | `backend/` 전체 JS 파일 문법 검사 (`node --check`) |
-| `npm test` | 오프라인 백엔드 전체 단위·통합 테스트 실행 (`74`개 테스트 파일, `AI_PROVIDER=mock`) |
+| `npm test` | 오프라인 백엔드 전체 단위·통합 테스트 실행 (`70`개 테스트 파일, `AI_PROVIDER=mock`) |
 | `npm run test:pc` | PC-FIT 전용 테스트 필터 실행 |
 | `npm run db:migrate` | 신규 빈 PostgreSQL DB 스키마 적용 CLI (`--apply` 필수, 공용 DB 재실행 금지) |
 | `npm run pc:sync` / `pc:sync:full` | 조립 PC 부품 다나와 참고가 보강 동기화 + Supabase 멱등 업서트 |

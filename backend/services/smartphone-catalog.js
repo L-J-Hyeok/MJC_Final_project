@@ -48,7 +48,7 @@ function list(x, values, min, max) {
   return x;
 }
 
-const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
+const { USAGES } = require('./usage-options');
 const BRANDS = ['samsung', 'apple'];
 const OS_VALUES = ['android', 'ios'];
 const PRIORITIES = ['battery', 'camera', 'performance', 'portability', 'display'];
@@ -327,7 +327,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
   if (h.usages === undefined || h.usages === null || (Array.isArray(h.usages) && h.usages.length === 0)) {
     questions.push('이번 구매의 주요 사용 목적을 1개 이상 선택해 주세요.');
   } else {
-    usages = list(h.usages, USAGES, 1, 6);
+    usages = list(h.usages, USAGES, 1, USAGES.length);
   }
 
   const allowed_brands = h.allowed_brands === undefined || h.allowed_brands === null

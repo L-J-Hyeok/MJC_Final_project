@@ -35,7 +35,7 @@ router.get('/profile',wrap(async(req,res)=>{
 }));
 router.put('/profile',wrap(async(req,res)=>{
  const input=v.profile(req.body),uid=req.session.user_id;
- const p=await db().transaction(async t=>{const p=await lockedProfile(uid,t);if(p.version!==input.expected_version)throw v.fail('PROFILE_CHANGED',409);return increment(p,t,{common_json:input.common_json,smartphone_json:mergeInternalSmartphoneKeys(p.smartphone_json,input.smartphone_json),confirmed_at:new Date()});});
+ const p=await db().transaction(async t=>{const p=await lockedProfile(uid,t);if(p.version!==input.expected_version)throw v.fail('PROFILE_CHANGED',409);return increment(p,t,{common_json:{...input.common_json,...(!Object.hasOwn(input.common_json,'device_preferences')&&p.common_json?.device_preferences?{device_preferences:p.common_json.device_preferences}:{})},smartphone_json:mergeInternalSmartphoneKeys(p.smartphone_json,input.smartphone_json),confirmed_at:new Date()});});
  res.json({data:{version:p.version,common:p.common_json,smartphone:stripInternalSmartphoneKeys(p.smartphone_json),confirmed_at:p.confirmed_at}});
 }));
 router.delete('/profile',wrap(async(req,res)=>{

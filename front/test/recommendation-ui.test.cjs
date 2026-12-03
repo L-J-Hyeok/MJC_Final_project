@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 const {parse,compileScript}=require('@vue/compiler-sfc'),{transformSync}=require('@babel/core'),vue=require('vue'),{renderToString}=require('@vue/server-renderer')
 const root=path.resolve(__dirname,'../src')
-function load(file,mocks={}){const source=fs.readFileSync(path.join(root,file),'utf8');const js=file.endsWith('.vue')?compileScript(parse(source).descriptor,{id:'test-recommendation',inlineTemplate:true}).content:source;const code=transformSync(js,{configFile:false,babelrc:false,plugins:['@babel/plugin-transform-modules-commonjs']}).code;const module={exports:{}};new Function('require','module','exports',code)(name=>mocks[name]||require(name),module,module.exports);return module.exports}
+function load(file,mocks={}){const source=fs.readFileSync(path.join(root,file),'utf8');const js=file.endsWith('.vue')?compileScript(parse(source).descriptor,{id:'test-recommendation',inlineTemplate:true}).content:source;const code=transformSync(js,{configFile:false,babelrc:false,plugins:['@babel/plugin-transform-modules-commonjs']}).code;const module={exports:{}};new Function('require','module','exports',code)(name => mocks[name] || (name.endsWith('/constants/usages') ? load('constants/usages.js') : require(name)),module,module.exports);return module.exports}
 const api=load('api/recommendations.js',{'./client':{request:()=>{throw Error('Unexpected real request')}}})
 const component=load('components/RecommendationResult.vue', { '../utils/deviceImages.js': { resolveDeviceImage: () => null } }).default
 async function html(props){const app=vue.createSSRApp(component,props);for(const name of ['v-card','v-alert','router-link'])app.component(name,{setup:(_,ctx)=>()=>vue.h('div',ctx.attrs,ctx.slots.default?.())});return renderToString(app)}
@@ -35,7 +35,6 @@ test('RecommendView renders 3-step guided wizard with budget presets, usage card
     '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
     'vue-router':{useRoute:()=>({query:{}})},
     '../api/recommendations':api,
-    '../utils/recommendCategoryDetect':load('utils/recommendCategoryDetect.js'),
     '../constants/categories':load('constants/categories.js')
   }).default
   const app=vue.createSSRApp(view)
@@ -78,7 +77,6 @@ test('RecommendView adapts heading on /upgrade route',async()=>{
   '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
   'vue-router':{useRoute:()=>({path:'/upgrade',query:{}})},
   '../api/recommendations':api,
-  '../utils/recommendCategoryDetect':load('utils/recommendCategoryDetect.js'),
   '../constants/categories':load('constants/categories.js')
  }).default;
  const app=vue.createSSRApp(view);

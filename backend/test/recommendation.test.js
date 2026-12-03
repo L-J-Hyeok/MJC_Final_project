@@ -727,7 +727,7 @@ test('Step C: Implicit Persona & Real-Life Scenario Mapping (효도폰, 콘서�
       category: 'laptop',
       check: v => {
         assert.equal(v.draft.category, 'laptop');
-        assert.deepEqual(v.draft.hard.usages.sort(), ['video', 'work']);
+        assert.deepEqual(v.draft.hard.usages.sort(), ['study', 'video', 'work']);
         assert.ok(v.draft.soft.priorities.includes('portability'));
         assert.ok(v.draft.soft.priorities.includes('battery'));
       }

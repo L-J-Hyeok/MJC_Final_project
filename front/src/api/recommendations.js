@@ -1,5 +1,5 @@
 import { request } from './client'
-const usages = ['communication', 'video', 'coding', 'gaming', 'camera', 'work']
+import { USAGES as usages } from '../constants/usages'
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker']
 const COMMON_BRANDS = ['samsung', 'apple', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon']
 

@@ -467,6 +467,7 @@
 </template>
 
 <script setup>
+import { USAGE_LABELS } from '../constants/usages'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import AppButton from '../components/AppButton.vue'
@@ -475,7 +476,6 @@ import RecommendationQuestions from '../components/RecommendationQuestions.vue'
 import RecommendationResult from '../components/RecommendationResult.vue'
 import { useMemberApi } from '../composables/useMemberApi'
 import { createRecommendationApi, buildRecommendationRequest, recommendationMessage } from '../api/recommendations'
-import { detectCategoryFromText, parseLocalBudgetFallback } from '../utils/recommendCategoryDetect'
 import { DEVICE_CATEGORIES } from '../constants/categories'
 
 const callApi = useMemberApi()
@@ -797,7 +797,7 @@ const recognizedConditionChips = computed(() => {
 
   if (Number(h.min_case_size_mm) > 0 || Number(h.max_case_size_mm) > 0) {
     const label = h.min_case_size_mm && h.max_case_size_mm
-      ? (Number(h.min_case_size_mm) === Number(h.max_case_size_mm) ? `${h.min_case_size_mm}mm` : `${h.min_case_size_mm}~${h.max_case_size_mm}mm`)
+      ? `${h.min_case_size_mm}~${h.max_case_size_mm}mm`
       : h.min_case_size_mm ? `${h.min_case_size_mm}mm 이상` : `${h.max_case_size_mm}mm 이하`
     chips.push({
       id: 'case_size_mm',
@@ -1222,14 +1222,7 @@ const budgetPresets = [
   { label: '150만 원 이상', value: 1500000 }
 ]
 
-const purposes = {
-  communication: '연락·소통',
-  video: '영상 시청',
-  coding: '코딩',
-  gaming: '게임',
-  camera: '사진·영상 촬영',
-  work: '업무'
-}
+const purposes = USAGE_LABELS
 
 const purposeItems = [
   { key: 'communication', label: '연락·소통', desc: '통화·메신저·일상 검색', icon: 'mdi-message-text-outline' },
@@ -1237,7 +1230,11 @@ const purposeItems = [
   { key: 'coding', label: '코딩', desc: '개발·문서·멀티태스킹', icon: 'mdi-code-tags' },
   { key: 'gaming', label: '게임', desc: '고사양 3D·고주사율', icon: 'mdi-gamepad-variant-outline' },
   { key: 'camera', label: '사진·영상 촬영', desc: '야간·인물·여행 기록', icon: 'mdi-camera-outline' },
-  { key: 'work', label: '업무', desc: '메일·화상회의·보안', icon: 'mdi-briefcase-outline' }
+  { key: 'work', label: '업무', desc: '메일·화상회의·보안', icon: 'mdi-briefcase-outline' },
+  { key: 'music', label: USAGE_LABELS.music, desc: '음악·팟캐스트 감상', icon: 'mdi-music-note' },
+  { key: 'study', label: USAGE_LABELS.study, desc: '강의·필기·학습 자료', icon: 'mdi-book-open-variant' },
+  { key: 'fitness', label: USAGE_LABELS.fitness, desc: '운동 기록·건강 관리', icon: 'mdi-heart-pulse' },
+  { key: 'creative', label: USAGE_LABELS.creative, desc: '디자인·드로잉·영상 편집', icon: 'mdi-palette-outline' }
 ]
 
 const brandsByCategory = {
@@ -1324,7 +1321,6 @@ function switchCategory(code) {
   appliedRecommendationBody.value = null
   error.value = ''
   dialog.value = null
-  form.budget = ''
   const match = filteredDevices.value[0]
   form.deviceId = match ? String(match.id) : ''
   form.min_storage_gb = null
@@ -1342,13 +1338,9 @@ function switchCategory(code) {
   form.unsupported_requirements = []
   form.allowed_brands = []
   form.no_pain_confirmed = false
-  if (code === 'smartphone') {
-    form.brands = [...(profile.value?.smartphone?.preferred_brands || [])]
-    form.os = profile.value?.smartphone?.preferred_os || ''
-  } else {
-    form.brands = []
-    form.os = ''
-  }
+  form.brands = []
+  form.os = ''
+  form.priorities = []
 }
 
 const controller = new AbortController()
@@ -1401,9 +1393,6 @@ async function loadProfile() {
   try {
     profile.value = (await api.profile(controller.signal)).data
     if (!form.usages.length) form.usages = [...(profile.value.common?.usages || [])]
-    if (!form.brands.length) form.brands = [...(profile.value.smartphone?.preferred_brands || [])]
-    if (!form.os) form.os = profile.value.smartphone?.preferred_os || ''
-    if (!form.priorities.length) form.priorities = [...(profile.value.smartphone?.priorities || [])]
     try {
       devices.value = (await api.devices(controller.signal)).data || []
       if (route.query.device && devices.value.some(d => String(d.id) === String(route.query.device))) {
@@ -1490,12 +1479,6 @@ async function sendTurn(body) {
 
 async function startConversation() {
   if (!conversationText.value.trim() || (isUpgradeRoute.value && !form.deviceId)) return
-  if (!isUpgradeRoute.value) {
-    const detectedCat = detectCategoryFromText(conversationText.value)
-    if (detectedCat && detectedCat !== activeCategory.value) {
-      switchCategory(detectedCat)
-    }
-  }
   if (activeCategory.value === 'smartphone') {
     return sendTurn({
       action: 'start',
@@ -1553,10 +1536,22 @@ async function startConversation() {
       form.priorities = [...draft.soft.priorities]
     }
 
-    const localBudget = parseLocalBudgetFallback(conversationText.value)
-    const explicitBudget = draft.hard?.budget_max_krw || localBudget.budget_max_krw || null
-    const isBudgetUnlimited = draft.hard?.budget_unlimited === true || localBudget.budget_unlimited === true || (!explicitBudget && !(isUpgradeRoute.value && form.deviceId))
-    const resolvedBudget = isBudgetUnlimited ? null : explicitBudget
+    const isBudgetUnlimited = draft.hard?.budget_unlimited === true
+    const resolvedBudget = isBudgetUnlimited
+      ? null
+      : (draft.hard?.budget_max_krw || (Number(form.budget) > 0 ? Number(form.budget) : null))
+
+    // 예산 미입력(무제한 아님) 또는 분석 단계에서 충돌·확인 질문이 발생한 경우 임의 예산(200만원)으로 강행하지 않고 clarify로 안내
+    if (!isBudgetUnlimited && !resolvedBudget && !(isUpgradeRoute.value && form.deviceId)) {
+      result.value = {
+        status: 'clarify',
+        category: activeCategory.value,
+        items: [],
+        questions: analysisQuestions.length ? analysisQuestions : ['이번 구매의 최대 예산(원)을 알려주세요.'],
+        uncertainties: analysisUncertainties
+      }
+      return
+    }
 
     const hard = {
       ...(draft.hard?.budget_min_krw ? { budget_min_krw: draft.hard.budget_min_krw } : {}),
@@ -1602,7 +1597,7 @@ async function startConversation() {
       (Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length > 0) ||
       (Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length > 0) ||
       (Array.isArray(draft.soft?.preferred_brands) && draft.soft.preferred_brands.length > 0) ||
-      Boolean(draft.hard?.required_os || draft.hard?.compatible_os || draft.soft?.preferred_os)
+      Boolean(draft.hard?.required_os || draft.soft?.preferred_os)
 
     const soft = {
       preferred_brands: Array.isArray(draft.soft?.preferred_brands)

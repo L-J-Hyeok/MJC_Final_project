@@ -35,7 +35,7 @@ function hasGroundingEvidence(sourceText, kind) {
   return rx.test(norm.normalizedText || '');
 }
 
-const USAGES = ['communication', 'video', 'coding', 'gaming', 'camera', 'work'];
+const { USAGES, ADDITIONAL_USAGE_PATTERNS } = require('./usage-options');
 const SPENDING_STYLES = ['value', 'balanced', 'premium'];
 const MOBILITIES = ['low', 'medium', 'high'];
 const ECOSYSTEMS = ['none', 'android', 'apple', 'mixed'];
@@ -180,13 +180,18 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
       : { hard: {}, soft: {} };
 
     const common = {};
-    const usages = (cleanEnumArray(rawCommon.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
+    const usages = (cleanEnumArray(rawCommon.usages, USAGES, USAGES.length) || []).filter(u => !neg.negatedUsages.has(u));
     if (!usages.length && Array.isArray(profileCanonical.hard?.usages)) {
       for (const u of profileCanonical.hard.usages) {
         if (USAGES.includes(u) && !neg.negatedUsages.has(u) && !usages.includes(u)) usages.push(u);
       }
     }
-    if (usages.length) common.usages = usages.slice(0, 6);
+    // Preserve explicitly stated new purposes even if an older AI mapping
+    // returns only the previous six usage keys.
+    for (const u of (profileCanonical.hard?.usages || [])) {
+      if (Object.hasOwn(ADDITIONAL_USAGE_PATTERNS, u) && !neg.negatedUsages.has(u) && !usages.includes(u)) usages.push(u);
+    }
+    if (usages.length) common.usages = usages.slice(0, USAGES.length);
 
     const spending = cleanOptionalEnum(rawCommon.spending_style, SPENDING_STYLES)
       || (profileCanonical.soft?.spending_intent && SPENDING_STYLES.includes(profileCanonical.soft.spending_intent)
@@ -286,7 +291,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
     ? nlParser.extractCanonicalConstraints(sourceText, activeCategory, 'purchase')
     : { hard: {}, soft: {} };
 
-  const usages = (cleanEnumArray(rawHard.usages, USAGES, 6) || []).filter(u => !neg.negatedUsages.has(u));
+  const usages = (cleanEnumArray(rawHard.usages, USAGES, USAGES.length) || []).filter(u => !neg.negatedUsages.has(u));
   for (const u of (canonical.hard.usages || [])) {
     if (!usages.includes(u)) usages.push(u);
   }
@@ -298,7 +303,7 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
       if (!usages.includes(fu)) usages.push(fu);
     }
   }
-  if (usages.length) hard.usages = usages.slice(0, 6);
+  if (usages.length) hard.usages = usages.slice(0, USAGES.length);
 
   const normBrandArr = arr => Array.isArray(arr) ? arr.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b) : arr;
   let allowedBrands = (cleanEnumArray(normBrandArr(rawHard.allowed_brands), allowedBrandsList, allowedBrandsList.length) || [])
@@ -797,77 +802,6 @@ function validateRecommendationOutput(aiOutput, aiContext, { trustedExplanation 
       continue;
     }
 
-    // 요청 우선순위·용도에 맞는 확인된 DB 사양 근거를 우선 반영
-    const reqPriorities = Array.isArray(aiContext?.purchase_conditions?.soft?.priorities)
-      ? aiContext.purchase_conditions.soft.priorities
-      : [];
-    const reqUsages = Array.isArray(aiContext?.purchase_conditions?.hard?.usages)
-      ? aiContext.purchase_conditions.hard.usages
-      : [];
-    const reqHard = aiContext?.purchase_conditions?.hard || {};
-    const focusReasons = [];
-    const wantsBattery = reqPriorities.includes('battery') || reqHard.min_battery_mah != null;
-    const wantsCamera = reqPriorities.includes('camera') || reqUsages.includes('camera');
-    const wantsDisplay = reqPriorities.includes('display') || reqHard.min_refresh_hz != null || reqHard.min_screen_inches != null;
-    const wantsPerf = reqPriorities.includes('performance') || reqUsages.includes('gaming') || reqUsages.includes('coding');
-    const wantsPortability = reqPriorities.includes('portability') || reqHard.max_weight_g != null;
-
-    if (wantsBattery && Number.isFinite(Number(candidate.battery_mah)) && Number(candidate.battery_mah) > 0) {
-      focusReasons.push({
-        code: 'priority_battery_spec',
-        field: 'battery_mah',
-        value: Number(candidate.battery_mah),
-        description: `배터리 용량 ${Number(candidate.battery_mah).toLocaleString('ko-KR')}mAh 사양이 확인되었습니다.`
-      });
-    }
-    if (wantsCamera && candidate.camera_specs && typeof candidate.camera_specs === 'object') {
-      const camParts = [];
-      if (candidate.camera_specs.main_camera_mp) camParts.push(`메인 ${candidate.camera_specs.main_camera_mp}MP`);
-      if (candidate.camera_specs.ultrawide_camera_mp) camParts.push(`초광각 ${candidate.camera_specs.ultrawide_camera_mp}MP`);
-      if (candidate.camera_specs.front_camera_mp) camParts.push(`전면 ${candidate.camera_specs.front_camera_mp}MP`);
-      if (camParts.length) {
-        focusReasons.push({
-          code: 'priority_camera_spec',
-          field: 'camera_specs',
-          value: camParts.join(' · '),
-          description: `카메라 사양(${camParts.join(' · ')})이 확인되었습니다.`
-        });
-      }
-    }
-    if (wantsDisplay && (candidate.screen_inches != null || candidate.refresh_hz != null)) {
-      const dispParts = [];
-      if (candidate.screen_inches != null) dispParts.push(`${candidate.screen_inches}형`);
-      if (candidate.refresh_hz != null) dispParts.push(`최대 ${candidate.refresh_hz}Hz 주사율`);
-      focusReasons.push({
-        code: 'priority_display_spec',
-        field: 'display',
-        value: dispParts.join(' · '),
-        description: `디스플레이 사양(${dispParts.join(' · ')})이 확인되었습니다.`
-      });
-    }
-    if (wantsPerf && (candidate.chipset || candidate.ram_gb != null)) {
-      const perfParts = [];
-      if (candidate.chipset) perfParts.push(candidate.chipset);
-      if (candidate.ram_gb != null) perfParts.push(`RAM ${candidate.ram_gb}GB`);
-      focusReasons.push({
-        code: 'priority_performance_spec',
-        field: 'chipset',
-        value: perfParts.join(' · '),
-        description: `성능 사양(${perfParts.join(' · ')})이 확인되었습니다.`
-      });
-    }
-    if (wantsPortability && Number.isFinite(Number(candidate.weight_g)) && Number(candidate.weight_g) > 0) {
-      focusReasons.push({
-        code: 'priority_portability_spec',
-        field: 'weight_g',
-        value: Number(candidate.weight_g),
-        description: `무게 ${candidate.weight_g}g으로 휴대성을 고려한 사양입니다.`
-      });
-    }
-    if (focusReasons.length) {
-      verifiedReasons.unshift(...focusReasons);
-    }
-
     // evidence 검증: 후보 스냅샷의 실제 필드·수치·가격과 엄격 비교 (수동 기기나 허위 수치 차단)
     if (!Array.isArray(item.evidence) || item.evidence.length === 0) {
       errors.push(`EMPTY_EVIDENCE:${variantId}`);
@@ -944,8 +878,6 @@ function validateRecommendationOutput(aiOutput, aiContext, { trustedExplanation 
         domestic_model_number: candidate.domestic_model_number,
         released_on_kr: candidate.released_on_kr,
         os: candidate.os,
-        chipset: candidate.chipset ?? null,
-        camera_specs: candidate.camera_specs && Object.keys(candidate.camera_specs).length ? candidate.camera_specs : null,
         storage_gb: candidate.storage_gb,
         ram_gb: candidate.ram_gb,
         color: candidate.color,

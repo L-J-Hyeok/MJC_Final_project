@@ -1,4 +1,6 @@
 'use strict';
+const { scopeProfile } = require('./device-preferences');
+const { USAGES } = require('./usage-options');
 
 const ranker = require('./recommendation-ranker');
 const catalogEngine = require('./catalog-recommendation-engine');
@@ -24,7 +26,7 @@ const {
 } = require('./nl-parser');
 
 // AI 어댑터 계층: Mock AI(자동 테스트·오프라인 개발용)와 Gemini AI(실제 자연어 분석 및 추천 이유 설명용) 분리
-const PROMPT_VERSION = 'kikirowum-nl-v3';
+const PROMPT_VERSION = 'kikirowum-nl-v5';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const ALLOWED_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
 const DEFAULT_BAZE_BASE_URL = 'https://factchat-cloud.mindlogic.ai/v1/gateway';
@@ -432,7 +434,7 @@ const ANALYSIS_PROFILE_SCHEMA = {
         common: {
           type: 'OBJECT',
           properties: {
-            usages: { type: 'ARRAY', items: { type: 'STRING', enum: ['communication', 'video', 'coding', 'gaming', 'camera', 'work'] } },
+            usages: { type: 'ARRAY', items: { type: 'STRING', enum: USAGES } },
             spending_style: { type: 'STRING', enum: ['value', 'balanced', 'premium'], nullable: true },
             mobility: { type: 'STRING', enum: ['low', 'medium', 'high'], nullable: true },
             ecosystem: { type: 'STRING', enum: ['none', 'android', 'apple', 'mixed'], nullable: true }
@@ -469,7 +471,7 @@ const ANALYSIS_PURCHASE_SCHEMA = {
             budget_min_krw: { type: 'INTEGER', nullable: true },
             budget_max_krw: { type: 'INTEGER', nullable: true },
             budget_unlimited: { type: 'BOOLEAN', nullable: true },
-            usages: { type: 'ARRAY', items: { type: 'STRING', enum: ['communication', 'video', 'coding', 'gaming', 'camera', 'work'] } },
+            usages: { type: 'ARRAY', items: { type: 'STRING', enum: USAGES } },
             allowed_brands: { type: 'ARRAY', items: { type: 'STRING', enum: ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'] } },
             excluded_brands: { type: 'ARRAY', items: { type: 'STRING', enum: ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'] } },
             exclude_foldable: { type: 'BOOLEAN', nullable: true },
@@ -615,6 +617,7 @@ function createAiAdapter(options = {}) {
   return {
     promptVersion: PROMPT_VERSION,
     async analyze({ purpose, text, category = null, existingProfile, upgrade = false, signal }, env = process.env) {
+      existingProfile = scopeProfile(existingProfile, purpose === 'profile' ? 'smartphone' : (category || catalogEngine.detectCategoryFromText(text) || 'smartphone'));
       if (typeof options.mockAnalyzeFn === 'function') {
         return options.mockAnalyzeFn({ purpose, text, category, existingProfile, upgrade, signal });
       }
@@ -685,6 +688,7 @@ function createAiAdapter(options = {}) {
       });
     },
     async recommend({ aiContext, validationErrorCodes = null, signal }, env = process.env) {
+      aiContext = { ...aiContext, profile_snapshot: scopeProfile(aiContext?.profile_snapshot, aiContext?.category || 'smartphone') };
       if (typeof options.mockRecommendFn === 'function') {
         return options.mockRecommendFn({ aiContext, validationErrorCodes });
       }

@@ -8,7 +8,7 @@ const TTL = 20 * 60 * 1000;
 const MAX_DRAFTS = 500;
 const sessions = new Map();
 const active = new Set();
-const usages = { communication: '연락·소통', video: '영상 시청', coding: '코딩', gaming: '게임', camera: '사진·영상 촬영', work: '업무' };
+const { USAGE_LABELS: usages } = require('./usage-options');
 const aspects = { battery: '배터리', camera: '카메라', performance: '성능', portability: '휴대성', display: '화면', storage: '저장 공간', price: '비용', os_ecosystem: 'OS·생태계' };
 const intents = { low_or_keep_if_okay: '만족하며 가능하면 유지', moderate: '유지와 교체를 비교', high: '불편해서 교체를 고려' };
 const choice = (id, label, values, type = 'choice') => ({
@@ -42,9 +42,6 @@ async function exclusive(req, run) {
 function create(input, draft, profile, capacities, ownedCapacity = null) {
   const hard = { ...draft.hard };
   if (!hard.usages?.length) hard.usages = profile.common?.usages;
-  if (hard.min_storage_gb == null && Number.isInteger(profile.smartphone?.min_storage_gb)) {
-    hard.min_storage_gb = profile.smartphone.min_storage_gb;
-  }
   const upgrade = Boolean(input.replacement_device_id);
   const context = draft.upgrade || {};
   const reason = context.reason || null;

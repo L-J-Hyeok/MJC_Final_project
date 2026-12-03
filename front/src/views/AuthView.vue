@@ -15,7 +15,7 @@ async function submit(){
  const isEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
  const isAccountId=!register.value&&/^[a-z0-9][a-z0-9._-]{1,63}$/.test(value)
  if((!isEmail&&!isAccountId)||value.length>254){message.value=register.value?'올바른 이메일 주소를 입력해 주세요.':'올바른 이메일 또는 아이디를 입력해 주세요.';return}
- if([...password.value].length<8||[...password.value].length>128||new TextEncoder().encode(password.value).length>512){message.value='비밀번호는 8~128자, UTF-8 512바이트 이하여야 합니다.';return}
+ if([...password.value].length<8||[...password.value].length>128||new TextEncoder().encode(password.value).length>512){message.value='비밀번호는 8~128자로 입력해 주세요.';return}
  if(register.value&&password.value!==confirm.value){message.value='비밀번호 확인이 일치하지 않습니다.';return}
  busy.value=true
  try{const body={email:value,password:password.value};if(register.value){await request('/api/auth/register',{method:'POST',body});await router.replace('/login?registered=1')}else{await store.dispatch('login',body);const next=route.query.next;await router.replace(typeof next==='string'&&/^\/(?!\/)/.test(next)&&!next.includes('\\')?next:'/')}}catch(e){message.value=authMessage(e)}finally{busy.value=false;password.value='';confirm.value=''}

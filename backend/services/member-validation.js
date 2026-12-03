@@ -1,4 +1,6 @@
 'use strict';
+const { USAGES } = require('./usage-options');
+const { validatePreferences, validateDeviceMap } = require('./device-preferences');
 function fail(code='INVALID_INPUT',status=422){return Object.assign(new Error(code),{code,status});}
 function object(x,keys){if(!x||typeof x!=='object'||Array.isArray(x)||Object.keys(x).some(k=>!keys.includes(k)))throw fail();}
 function str(x,max,nullable=false){if(nullable&&(x===undefined||x===null))return null;if(typeof x!=='string'||!x.trim()||[...x.trim()].length>max)throw fail();return x.trim();}
@@ -9,11 +11,11 @@ function id(x){if(typeof x!=='string'||! /^(?:[1-9][0-9]{0,19})$/.test(x)||BigIn
 function version(x){return integer(x,2147483647);}
 function profile(x){
  object(x,['expected_version','common','smartphone']);version(x.expected_version);
- object(x.common,['usages','spending_style','mobility','ecosystem','lifestyle_note']);
- object(x.smartphone,['preferred_brands','priorities','preferred_os','min_storage_gb']);
- const c=x.common,s=x.smartphone;
+ object(x.common,['usages','spending_style','mobility','ecosystem','lifestyle_note','device_preferences']);
+ const smartphone=validatePreferences('smartphone',x.smartphone);
+ const c=x.common;
  if(!['value','balanced','premium'].includes(c.spending_style))throw fail();
- return {expected_version:x.expected_version,common_json:{usages:list(c.usages,['communication','video','coding','gaming','camera','work'],1,6),spending_style:c.spending_style,mobility:option(c.mobility,['low','medium','high']),ecosystem:option(c.ecosystem,['none','android','apple','mixed']),lifestyle_note:str(c.lifestyle_note,300,true)},smartphone_json:{preferred_brands:list(s.preferred_brands===undefined?[]:s.preferred_brands,['samsung','apple'],0,2),priorities:list(s.priorities===undefined?[]:s.priorities,['battery','camera','performance','portability','display'],0,3),preferred_os:option(s.preferred_os,['android','ios']),...(Object.hasOwn(s,'min_storage_gb')?{min_storage_gb:s.min_storage_gb==null?null:integer(s.min_storage_gb,4096)}:{})}};
+ return {expected_version:x.expected_version,common_json:{usages:list(c.usages,USAGES,1,USAGES.length),spending_style:c.spending_style,mobility:option(c.mobility,['low','medium','high']),ecosystem:option(c.ecosystem,['none','android','apple','mixed']),lifestyle_note:str(c.lifestyle_note,300,true),...(Object.hasOwn(c,'device_preferences')?{device_preferences:validateDeviceMap(c.device_preferences)}:{})},smartphone_json:smartphone};
 }
 const specKeys={
  smartphone:['ram_gb','processor_model','gpu_model','os_name'],
@@ -40,7 +42,7 @@ const floatKeys=['screen_inches','battery_wh','battery_hours','case_battery_hour
 const boolKeys=['pen_supported','keyboard_supported','discrete_gpu','gps','anc','transparency_mode','multipoint'];
 const boolOrStringKeys=['multipairing'];
 const allowedPainPoints=['battery','camera','performance','portability','display','storage','price','os_ecosystem','pen','keyboard','ram','gpu','anc','codec','multipoint','water_resistance','gps','cellular','power','multipairing'];
-const allowedUsages=['communication','video','coding','gaming','camera','work'];
+const allowedUsages=USAGES;
 const catalogDeviceCategories=['tablet','laptop','smartwatch','earbuds','speaker','watch'];
 const manualKeys=['category','manual_brand','manual_model_name','manual_model_number','manual_storage_gb','manual_specs_json','catalog_sku_id','catalog_model_id','purchase_price_krw','purchase_date','pain_points','usages','satisfied_aspects','replacement_intent'];
 
@@ -62,7 +64,7 @@ function parseMetaFields(x){
   meta.pain_points=list(x.pain_points,allowedPainPoints,0,8);
  }
  if(x.usages!==undefined&&x.usages!==null){
-  meta.usages=list(x.usages,allowedUsages,0,6);
+  meta.usages=list(x.usages,allowedUsages,0,allowedUsages.length);
  }
  if(x.satisfied_aspects!==undefined&&x.satisfied_aspects!==null){
   meta.satisfied_aspects=list(x.satisfied_aspects,allowedPainPoints,0,8);

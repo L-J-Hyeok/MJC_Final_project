@@ -17,6 +17,7 @@ const SPENDING_STYLE_LABELS = Object.freeze({
 });
 
 const USAGE_LABELS = Object.freeze({
+  ...require('./usage-options').USAGE_LABELS,
   communication: '통화·메신저',
   video: '영상·콘텐츠',
   gaming: '게임',

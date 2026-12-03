@@ -50,7 +50,6 @@
 | `009` | `009-news-metadata.sql` | `editorial_news_metadata` |
 | `010` | `010-community-photos.sql` | `community_photos` |
 | `011` | `011-news-photos.sql` | `editorial_news_photos` |
-| `012` | `012-rls-and-indexes.sql` | `001`~`004` 20개 테이블 RLS·`REVOKE ALL` 보강 + 미인덱스 FK 19개 및 핫쿼리 복합 인덱스 |
 
 ---
 
@@ -65,6 +64,8 @@
 | `profiles` | 18 | `user_id` (PK/FK), `common_json`, `smartphone_json`, `version` (낙관적 잠금), `confirmed_at` | 사용자 구매 성향·예산·우선순위 프로필 |
 | `owned_devices` | 8 | `id`, `user_id`, `variant_id` (스마트폰 연결), `category`, `manual_*`, `manual_specs_json` | 보유 기기 관리 (`ck_owned_mode`로 카탈로그 연결 vs 수동 입력 배타 제약) |
 | `recommendations` | 36 *(실시간 변동)* | `id`, `user_id`, `status`, `input_snapshot`, `candidates_snapshot`, `result_json`, `prompt_version` | 추천 요청·후보·AI 검증 결과의 불변 스냅샷 (90일 이력 조회) |
+
+`profiles`의 제품군별 선호는 기존 JSON 컬럼으로 확장합니다. 스마트폰은 `smartphone_json`, 다른 기기는 `common_json.device_preferences` 아래에 제품군 코드별 객체로 보관합니다. 기존 `common_json.usages`와 내부 스마트폰 상태는 유지합니다. 신규 테이블·컬럼·마이그레이션 없이 적용하며 누락된 카테고리 또는 빈 객체는 미설정입니다. 필드·단위·범위는 `shared/device-preferences.json`과 서버 검증 계약을 따릅니다.
 
 ### 3-2. 스마트폰 전용 도메인 (4개)
 
@@ -131,7 +132,7 @@ erDiagram
     pc_parts ||--o{ pc_part_benchmarks : "part_id"
     pc_parts ||--o{ pc_part_price_observations : "part_id"
     games ||--o{ game_platforms : "game_id"
-    game_platforms ||--o{ game_requirements : "platform_id"
+    game_platforms ||--o{ game_requirements : "game_platform_id"
 ```
 
 ---

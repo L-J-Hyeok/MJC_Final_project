@@ -74,6 +74,9 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
 
   const priorities = extractOrderedPriorities(t, category, neg).slice(0, 5);
 
+  for (const u of (extractCanonicalConstraints(t, category, 'purchase').hard.usages || [])) {
+    if (!usages.includes(u) && ['music', 'study', 'fitness', 'creative'].includes(u)) usages.push(u);
+  }
   const implicit = detectImplicitPersonaScenarios(t, category, neg);
   for (const u of implicit.inferredUsages) {
     if (!usages.includes(u)) usages.push(u);
@@ -244,6 +247,9 @@ function mockAnalyze({ purpose, text, category = null, existingProfile, upgrade 
 
   const priorities = extractOrderedPriorities(t, 'smartphone', neg).slice(0, 3);
 
+  for (const u of (extractCanonicalConstraints(t, 'smartphone', purpose).hard.usages || [])) {
+    if (!usages.includes(u) && ['music', 'study', 'fitness', 'creative'].includes(u)) usages.push(u);
+  }
   const implicit = detectImplicitPersonaScenarios(t, 'smartphone', neg);
   for (const u of implicit.inferredUsages) {
     if (!usages.includes(u)) usages.push(u);

@@ -129,6 +129,7 @@
 </template>
 
 <script setup>
+import { USAGE_LABELS } from '../constants/usages'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import AppButton from '../components/AppButton.vue'
 import { useMemberApi } from '../composables/useMemberApi'
@@ -149,14 +150,7 @@ const deletingId = ref(null)
 
 const controller = new AbortController()
 
-const purposes = {
-  communication: '연락·소통',
-  video: '영상 시청',
-  coding: '코딩',
-  gaming: '게임',
-  camera: '사진·영상 촬영',
-  work: '업무'
-}
+const purposes = USAGE_LABELS
 
 const brands = {
   samsung: '삼성',
