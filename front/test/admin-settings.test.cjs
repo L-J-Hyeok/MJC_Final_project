@@ -41,10 +41,10 @@ test('management area change protects drafts and clears dirty state before navig
  view.state.editorialDirty.value=true;await vue.nextTick();view.state.open('editorial');assert.deepEqual(view.events.slice(-2),[['dirty-change',false],['open','editorial']])
  view.stop();delete global.window
 })
-test('news removes timing copy while retaining 4500 ms rotation and pause announcements',()=>{
+test('news removes timing copy while retaining 4500 ms rotation and focus pause handling',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../src/components/NewsHeadlines.vue'),'utf8')
  assert(!source.includes('4.5초마다 다음 기사를 자동으로 보여드려요'))
- assert(source.includes('delay:4500'));assert(source.includes('role="status"'));assert(source.includes('state.paused'))
+ assert(/delay:\s*4500/.test(source));assert(source.includes('aria-live="off"'));assert(source.includes("rotation.setFlag('focused'"))
 })
 test('editorial selection establishes a baseline; cancel protects edits and successful save clears dirty state',async()=>{
  const stub={__esModule:true,default:{}}

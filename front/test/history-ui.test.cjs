@@ -130,7 +130,7 @@ test('recommendationMessage handles NOT_FOUND and 90-day retention policies', ()
 test('HistoryView renders empty state when no recommendation records exist', async () => {
   const html = await renderComponent(historyView, { initialItems: [] })
   assert.ok(html.includes('저장된 추천 이력이 없어요'))
-  assert.ok(html.includes('스마트폰 추천 받기'))
+  assert.ok(html.includes('AI 제품 추천 받기'))
 })
 
 test('HistoryView renders history record items and conditions summary', async () => {

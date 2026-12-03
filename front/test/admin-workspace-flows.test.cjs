@@ -16,7 +16,7 @@ function fixture(overrides={},tab='overview',test2=true){
   fetchAdminCandidates:async filters=>({data:{items:[],overall_summary:{},filtered_total:0}}),fetchAdminAnnouncements:async()=>({data:[]}),fetchAdminUsers:async()=>({data:[]}),fetchSnapshotTargets:async()=>[],
   ...overrides}
  for(const [name,fn] of Object.entries(api))if(typeof fn==='function')api[name]=(...args)=>{calls.push({name,args});return fn(...args)}
- const mocks={'vue':{...vue,onMounted:fn=>mounted.push(fn),onBeforeUnmount(){}},'vue-router':{useRoute:()=>route,useRouter:()=>router,onBeforeRouteLeave:fn=>guards.leave=fn,onBeforeRouteUpdate:fn=>guards.update=fn},'vuex':{useStore:()=>({dispatch:async()=>{}})},'../api/admin':api,'../api/messages':{authMessage:()=> '로그아웃 실패'},'../composables/useHomeTheme':{useHomeTheme:()=>theme}}
+ const mocks={'vue':{...vue,onMounted:fn=>mounted.push(fn),onBeforeUnmount(){}},'vue-router':{useRoute:()=>route,useRouter:()=>router,onBeforeRouteLeave:fn=>guards.leave=fn,onBeforeRouteUpdate:fn=>guards.update=fn},'vuex':{useStore:()=>({dispatch:async()=>{}})},'../api/admin':api,'../api/messages':{authMessage:()=> '로그아웃 실패'},'../composables/useHomeTheme':{useHomeTheme:()=>theme},'../utils/deviceDetail':{safeDeviceLink:v=>v||''}}
  const module={exports:{}}
  new Function('require','module','exports',code)(name=>mocks[name]||(name.endsWith('.vue')?{__esModule:true,default:{}}:require(name)),module,module.exports)
  const scope=vue.effectScope(),state=scope.run(()=>module.exports.default.setup({test2,initialData:null,initialAccessDenied:false,initialSession:null,initialSelected:null},{expose(){}}))

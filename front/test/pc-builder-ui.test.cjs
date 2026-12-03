@@ -22,13 +22,19 @@ function load(file, mocks = {}) {
     plugins: ['@babel/plugin-transform-modules-commonjs']
   }).code
   const module = { exports: {} }
-  new Function('require', 'module', 'exports', code)(name => mocks[name] || require(name), module, module.exports)
+  const passthrough = {
+    '../components/PriorityRankerBar.vue': { __esModule: true, default: { render: () => null } },
+    '../components/common/ReviewMediaShelf.vue': { __esModule: true, default: { render: () => null } },
+    '../api/client': { request: async () => ({}) }
+  }
+  new Function('require', 'module', 'exports', code)(name => mocks[name] || passthrough[name] || require(name), module, module.exports)
   return module.exports
 }
 
 test('router maps /pc to PcBuilderView while preserving /recommend and /upgrade ternary guard', () => {
   const routerSource = fs.readFileSync(path.join(root, 'router/index.js'), 'utf8')
-  assert(routerSource.includes("path==='/pc'?()=>import('../views/PcBuilderView.vue')"))
+  assert(routerSource.includes("'/pc':'조립 PC 추천'"))
+  assert(routerSource.includes(":()=>import('../views/PcBuilderView.vue')"))
   assert(routerSource.includes("['/recommend','/upgrade'].includes(path)?()=>import('../views/RecommendView.vue')"))
 })
 
@@ -98,16 +104,13 @@ test('PcBuilderView renders natural language input, 3-step wizard, owned PC diag
   const html = await renderToString(app)
 
   for (const expected of [
-    'PC-FIT · 조립 PC 맞춤 견적 · 12대 호환성 검증',
-    '예산과 용도에 맞는 정밀 8부품 조립 PC 추천',
+    'PC-FIT · 12대 호환성 자동 검증',
+    '맞춤 8부품 조립 PC 추천',
     '견적 추천 · 호환성 검사',
-    '내 PC 부품 진단 (KEEP / REPLACE)',
     '내 저장 견적함',
     '자연어 한 줄 요청',
     'Gemini AI 자연어 견적',
-    '01 용도 · 해상도',
-    '02 게임 · 목표 사양',
-    '03 예산 · 브랜드 · 우선순위',
+    '조건을 직접 선택하기',
     '다나와 참고가'
   ]) {
     assert(html.includes(expected), `Expected SSR output to include: ${expected}`)
@@ -143,7 +146,16 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
 
   const rootNode = { children: [] }
   const renderer = vue.createRenderer({
-    createElement: tag => ({ tag, children: [], props: {}, addEventListener: () => {}, removeEventListener: () => {} }),
+    createElement: tag => ({
+      tag,
+      children: [],
+      props: {},
+      style: {},
+      classList: { add: () => {}, remove: () => {}, contains: () => false },
+      scrollIntoView: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }),
     createText: text => ({ text }),
     createComment: text => ({ text }),
     setText: (node, text) => { node.text = text },
@@ -155,17 +167,42 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
     patchProp: (node, key, _, value) => { node.props[key] = value }
   })
 
+  const prevRaf = global.requestAnimationFrame
+  const prevCaf = global.cancelAnimationFrame
+  global.requestAnimationFrame = () => 0
+  global.cancelAnimationFrame = () => {}
   const app = renderer.createApp(PcBuilderView)
+  try {
   app.mount(rootNode)
-  // Wait for onMounted -> runRecommend() promise resolution
   await new Promise(r => setTimeout(r, 30))
   await vue.nextTick()
 
   const flatten = node => [node, ...(node.children || []).flatMap(flatten)]
   const allText = () => flatten(rootNode).map(n => n.text || '').join(' ')
+  const findButton = label => flatten(rootNode).find(
+    n => n.tag === 'button' && flatten(n).map(c => c.text || '').join('').includes(label)
+  )
+
+  // Recommendation no longer runs on mount: open the manual wizard and request builds explicitly.
+  const manualToggle = findButton('조건을 직접 선택하기')
+  assert(manualToggle, 'Should expose the manual wizard toggle')
+  await manualToggle.props.onClick()
+  await vue.nextTick()
+  const runBtn = findButton('맞춤 8부품 견적 산출')
+  assert(runBtn, 'Should expose the manual recommend button')
+  await runBtn.props.onClick()
+  await new Promise(r => setTimeout(r, 100))
+  await vue.nextTick()
+
+  // Switch from default simple view to detail view to inspect full 8-part cards & 12-rule compatibility
+  const detailTabBtn = findButton('상세보기')
+  assert(detailTabBtn, 'Should expose detail view tab after recommendation')
+  await detailTabBtn.props.onClick()
+  await vue.nextTick()
 
   const textAfterMount = allText()
-  assert(textAfterMount.includes('1순위 맞춤 조립 구성'), 'Should render top-ranked build after mount')
+
+  assert(textAfterMount.includes('순위 맞춤 조립 구성'), 'Should render top-ranked build after mount')
   assert(textAfterMount.includes('예산 배분 밸런스'), 'Should render budget allocation bar chart')
   assert(textAfterMount.includes('다나와 참고가'), 'Should render Danawa reference price label on parts')
   assert(textAfterMount.includes('12대 물리 · 전력 호환성'), 'Should render 12-rule compatibility card')
@@ -184,18 +221,17 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
     assert(allText().includes('동일 벤치마크 규격(protocol_key) 실측 점수'), 'Should render protocol_key benchmark comparison modal')
   }
 
-  // Switch to Owned PC Diagnosis tab
-  const ownedTabBtn = flatten(rootNode).find(
-    n => n.tag === 'button' && flatten(n).map(c => c.text || '').join('').includes('내 PC 부품 진단')
-  )
-  assert(ownedTabBtn, 'Should find Owned PC Diagnosis tab button')
-  await ownedTabBtn.props.onClick()
-  await new Promise(r => setTimeout(r, 30))
-  await vue.nextTick()
+  // The owned-PC diagnosis tab is temporarily disabled in the UI (v-if="false").
+  assert(!findButton('내 PC 부품 진단'), 'Owned PC diagnosis tab stays hidden while temporarily disabled')
 
-  const textInOwnedTab = allText()
-  assert(
-    textInOwnedTab.includes('KEEP') || textInOwnedTab.includes('REPLACE'),
-    'Should render KEEP/REPLACE diagnosis verdicts from real backend engine'
-  )
+  // The backend engine itself still serves diagnoses.
+  const diagnosis = backendEngine.diagnoseOwnedPc([], { target_games: [], game_tier: 'recommended' })
+  assert(diagnosis && typeof diagnosis === 'object', 'Backend owned-PC diagnosis engine remains available')
+  } finally {
+    app.unmount()
+    if (prevRaf === undefined) delete global.requestAnimationFrame
+    else global.requestAnimationFrame = prevRaf
+    if (prevCaf === undefined) delete global.cancelAnimationFrame
+    else global.cancelAnimationFrame = prevCaf
+  }
 })

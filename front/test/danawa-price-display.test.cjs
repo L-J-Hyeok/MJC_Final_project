@@ -29,7 +29,11 @@ function loadSfcOrModule(relPath, cache = {}) {
   const module = { exports: {} }
   const customRequire = (reqPath) => {
     if (reqPath.startsWith('.')) {
-      const resolvedRel = path.relative(root, path.resolve(path.dirname(absPath), reqPath))
+      let resolvedAbs = path.resolve(path.dirname(absPath), reqPath)
+      if (!fs.existsSync(resolvedAbs) && fs.existsSync(`${resolvedAbs}.js`)) {
+        resolvedAbs = `${resolvedAbs}.js`
+      }
+      const resolvedRel = path.relative(root, resolvedAbs)
       return loadSfcOrModule(resolvedRel, cache)
     }
     return require(reqPath)

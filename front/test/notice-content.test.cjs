@@ -10,7 +10,7 @@ function load(file,mocks={},inline=true){
  new Function('require','module','exports',code)(name=>mocks[name]|| (name.endsWith('.vue')?{__esModule:true,default:{render:()=>null}}:require(name)),output,output.exports)
  return output.exports
 }
-function mocks(api,watchedVue){return {'vue':watchedVue,'vue-router':{useRoute:()=>({params:{}})},'../api/admin':api,'../data/editorial':load('data/editorial.js'),'../utils/communityPresentation':load('utils/communityPresentation.js')}}
+function mocks(api,watchedVue){return {'vue':watchedVue,'vue-router':{useRoute:()=>({params:{}})},'../api/admin':api,'../data/editorial':load('data/editorial.js'),'../utils/communityPresentation':load('utils/communityPresentation.js'),'../utils/deviceDetail':{safeDeviceLink:v=>v||''}}}
 test('eight public notices render as expandable entries with safe text and all headings',async()=>{
  const watchedVue={...vue,watch(source,fn){const pending=fn(source(),undefined,()=>{});vue.onServerPrefetch(()=>pending);return ()=>{}}}
  const component=load('views/EditorialView.vue',mocks({fetchPublicAnnouncements:async()=>({data:rows})},watchedVue)).default
