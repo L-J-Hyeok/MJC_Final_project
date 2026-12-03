@@ -41,7 +41,7 @@ flowchart LR
 | `config/loadEnv.js` | `backend/.env` 파싱 및 미설정 환경변수 주입 (비밀값 로그 출력 금지) |
 | `config/database.js` | PostgreSQL 연결 설정 + `backend/certs/prod-ca-2021.crt` 지문/유효기간 검증 (`DB_SSL=false`는 `NODE_ENV=test` 루프백 전용) |
 | `auth/config.js`, `password.js`, `store.js`, `middleware.js`, `require-user.js`, `limiter.js`, `admin.js` | `scrypt(N=131072)` 해시, SHA-256 `sid_hash` DB 세션, CSRF/Origin 검증, 공통 로그인 사용자 검증(`requireUser`), LRU 레이트 리밋, `ADMIN_USER_IDS` 관리자 판별 |
-| `http/async-handler.js`, `error-handler.js`, `request-abort.js` | 비동기 예외 전달, 표준 API 에러 코드/메시지 일원화, 클라이언트 연결 해제 시 `AbortSignal` 전파 |
+| `http/async-handler.js`, `app-error.js`, `error-handler.js`, `request-abort.js` | 비동기 예외 전달, 공통 에러 생성(`appError`), 표준 API 에러 코드/메시지 일원화, 클라이언트 연결 해제 시 `AbortSignal` 전파 |
 
 ### 2-2. 13개 API 라우터 (`backend/routes/`)
 
@@ -74,7 +74,7 @@ flowchart LR
   - `compatibility.js` (12대 물리·전력 호환성 규칙 및 스왑 진단)
   - `engine.js` (7차원 동적 가중치 + 2-Stage Beam Search 8부품 조합 + 예산/게임 적합도 평가)
 - **AI · 자연어 · 운영 관측**:
-  - `ai-adapter.js`, `ai-prompts.js`, `ai-response-cache.js` (SHA-256 정규화 LRU/TTL + Singleflight), `recommendation-validator.js`, `nl-normalizer.js`, `nl-parser.js`, `ops-metrics.js`
+  - `ai-adapter.js` (BAZE 게이트웨이 1차 호출 → Gemini 무료 모델 자동 폴백 + 서킷 브레이커), `ai-mock-adapter.js` (테스트·오프라인용 Mock 어댑터), `ai-prompts.js`, `ai-response-cache.js` (SHA-256 정규화 LRU/TTL + Singleflight), `recommendation-validator.js`, `nl-normalizer.js`, `nl-parser.js`, `ops-metrics.js`
 - **콘텐츠 · 커뮤니티 · 관리자 · 가격 동기화**:
   - `editorial-postgres.js`, `editorial-store.js`, `editorial-policy.js`, `community-details.js`, `comment-aliases.js`, `community-photos.js`, `community-photo-image.js`, `community-photo-storage.js`, `news-metadata.js`, `news-photos.js`, `review-media.js`, `product-image-resolver.js`
   - `admin-dashboard.js`, `admin-storage-postgres.js`, `smartphone-candidate-*.js`

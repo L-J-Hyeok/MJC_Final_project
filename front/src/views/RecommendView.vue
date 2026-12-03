@@ -475,6 +475,7 @@ import RecommendationQuestions from '../components/RecommendationQuestions.vue'
 import RecommendationResult from '../components/RecommendationResult.vue'
 import { useMemberApi } from '../composables/useMemberApi'
 import { createRecommendationApi, buildRecommendationRequest, recommendationMessage } from '../api/recommendations'
+import { DEVICE_CATEGORIES } from '../constants/categories'
 
 const callApi = useMemberApi()
 const api = createRecommendationApi(callApi)
@@ -1165,14 +1166,7 @@ const aspects = {
   os_ecosystem: 'OS·생태계'
 }
 
-const categories = [
-  { code: 'smartphone', label: '스마트폰' },
-  { code: 'tablet', label: '태블릿' },
-  { code: 'laptop', label: '노트북' },
-  { code: 'smartwatch', label: '스마트워치' },
-  { code: 'earbuds', label: '무선이어폰' },
-  { code: 'speaker', label: '스피커' }
-]
+const categories = DEVICE_CATEGORIES
 const activeCategory = ref('smartphone')
 const currentCategoryLabel = computed(() => categories.find(c => c.code === activeCategory.value)?.label || '기기')
 

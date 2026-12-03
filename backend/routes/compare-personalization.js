@@ -7,10 +7,7 @@ const limiterFactory = require('../auth/limiter');
 const service = require('../services/compare-personalization');
 
 const createRequireUser = require('../auth/require-user');
-
-function fail(code, status, message) {
-  return Object.assign(new Error(message || code), { code, status });
-}
+const fail = require('../http/app-error');
 
 function createComparePersonalizationRouter(deps = {}) {
   const router = express.Router();

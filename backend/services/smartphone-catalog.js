@@ -2,8 +2,9 @@
 
 const { isFoldableModel } = require('./nl-parser');
 
+const appError = require('../http/app-error');
 function fail(code = 'INVALID_INPUT', status = 422) {
-  return Object.assign(new Error(code), { code, status });
+  return appError(code, status);
 }
 
 function isPlainObject(x) {

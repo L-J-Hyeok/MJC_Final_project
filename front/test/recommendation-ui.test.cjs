@@ -34,7 +34,8 @@ test('RecommendView renders 3-step guided wizard with budget presets, usage card
     '../components/RecommendationResult.vue':{__esModule:true,default:component},
     '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
     'vue-router':{useRoute:()=>({query:{}})},
-    '../api/recommendations':api
+    '../api/recommendations':api,
+    '../constants/categories':load('constants/categories.js')
   }).default
   const app=vue.createSSRApp(view)
   for(const name of ['v-card','v-alert','v-btn','v-icon','router-link','AppButton'])app.component(name,{setup:(_,ctx)=>()=>vue.h('div',ctx.attrs,ctx.slots.default?.())})
@@ -75,7 +76,8 @@ test('RecommendView adapts heading on /upgrade route',async()=>{
     '../components/RecommendationResult.vue':{__esModule:true,default:component},
   '../composables/useMemberApi':{useMemberApi:()=>async()=>({data:null})},
   'vue-router':{useRoute:()=>({path:'/upgrade',query:{}})},
-  '../api/recommendations':api
+  '../api/recommendations':api,
+  '../constants/categories':load('constants/categories.js')
  }).default;
  const app=vue.createSSRApp(view);
  for(const name of ['v-card','v-alert','v-btn','v-icon','router-link','AppButton'])app.component(name,{setup:(_,ctx)=>()=>vue.h('div',ctx.attrs,ctx.slots.default?.())});

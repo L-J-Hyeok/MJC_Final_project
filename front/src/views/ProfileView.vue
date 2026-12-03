@@ -437,6 +437,7 @@ import SavedDevicesSection from '../components/profile/SavedDevicesSection.vue'
 import { useCompareStore, useSavedStore } from '../composables/useCatalogStore'
 import { useMemberApi, memberMessage } from '../composables/useMemberApi'
 import { createRecommendationApi } from '../api/recommendations'
+import { CATEGORY_LABEL_MAP } from '../constants/categories'
 
 const api = useMemberApi()
 const recApi = createRecommendationApi(api)
@@ -471,7 +472,7 @@ const mobilityLabels = { low:'낮음', medium:'보통', high:'높음' }
 const ecosystemLabels = { none:'없음', android:'Android', apple:'Apple', mixed:'함께 사용' }
 const osLabels = { android:'Android', ios:'iOS' }
 const brandLabels = { samsung:'삼성', apple:'Apple' }
-const categoryLabels = { smartphone:'스마트폰', laptop:'노트북', tablet:'태블릿', smartwatch:'스마트워치', watch:'스마트워치', earbuds:'무선이어폰', speaker:'스피커' }
+const categoryLabels = CATEGORY_LABEL_MAP
 let baseline = ''
 
 const ownedDevicesList = computed(() => myDevicesRef.value?.devices || [])
