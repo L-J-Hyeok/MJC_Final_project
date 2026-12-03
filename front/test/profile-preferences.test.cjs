@@ -236,3 +236,39 @@ test('all six category summaries render saved values, reference-only notes and e
   assert.ok(html.includes('태블릿 선호 설정'))
   assert.ok(html.includes('노트북 선호 수정'))
 })
+
+test('device preference editor uses chip buttons with 상관없음 and no select dropdowns', async () => {
+  const model = vue.reactive({
+    category: 'smartphone',
+    smartphone: { preferred_brands: ['samsung'], preferred_os: 'android', priorities: ['camera'], min_storage_gb: 256 },
+    preferences: {}
+  })
+  let state
+  const component = load('components/profile/DevicePreferences.vue', {}, 'clearMultiField, toggleFieldOption, clearPriorities, selectCategory').default
+  const setup = component.setup
+  component.setup = (props, ctx) => setup(props, { ...ctx, expose: value => { state = value } })
+  const app = vue.createSSRApp({
+    setup: () => () => vue.h(component, {
+      ...model,
+      'onUpdate:smartphone': value => { model.smartphone = value },
+      'onUpdate:preferences': value => { model.preferences = value },
+      'onUpdate:category': value => { model.category = value }
+    })
+  })
+  app.component('v-icon', stub)
+  const html = await renderToString(app)
+  assert.ok(!html.includes('<select'), 'editor should not render <select> dropdowns')
+  assert.ok(html.includes('dp-chip-btn'))
+  assert.ok(html.includes('상관없음'))
+  assert.ok(html.includes('삼성'))
+  assert.ok(html.includes('애플'))
+
+  state.clearMultiField('preferred_brands')
+  assert.deepEqual([...model.smartphone.preferred_brands], [])
+  state.toggleFieldOption({ key: 'preferred_os' }, 'android')
+  assert.equal(model.smartphone.preferred_os, null)
+  state.toggleFieldOption({ key: 'preferred_os' }, 'ios')
+  assert.equal(model.smartphone.preferred_os, 'ios')
+  state.clearPriorities()
+  assert.deepEqual([...model.smartphone.priorities], [])
+})
