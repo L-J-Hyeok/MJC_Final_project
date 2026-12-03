@@ -158,6 +158,54 @@
         </div>
       </div>
 
+      <!-- Compact Personalized Comparison Report Card (Top position for immediate visibility) -->
+      <section
+        v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
+        class="personal-report-card personal-report-compact"
+        role="region"
+        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
+      >
+        <div class="personal-report-head">
+          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
+          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
+          <h3 v-else>내 성향·보유 기기 맞춤 요약을 분석하는 중이에요...</h3>
+        </div>
+        <template v-if="personalizedReport">
+          <div class="personal-report-grid">
+            <div class="personal-report-col">
+              <strong>핵심 근거</strong>
+              <ul>
+                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || []).slice(0, 3)" :key="'pr-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+            </div>
+            <div class="personal-report-col">
+              <strong>보유 기기 대비 요약</strong>
+              <p>{{ personalizedReport.owned_device_comparison }}</p>
+            </div>
+          </div>
+          <details
+            v-if="(personalizedReport.profile_reasons?.length || 0) > 3 || personalizedReport.tradeoffs?.length"
+            class="personal-report-more"
+          >
+            <summary>아쉬운 점 · 추가 근거 보기</summary>
+            <div class="personal-report-more-body">
+              <ul v-if="(personalizedReport.profile_reasons?.length || 0) > 3">
+                <li v-for="(reason, rIdx) in personalizedReport.profile_reasons.slice(3)" :key="'pr-more-' + rIdx">
+                  {{ reason }}
+                </li>
+              </ul>
+              <ul v-if="personalizedReport.tradeoffs?.length">
+                <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
+                  {{ tr }}
+                </li>
+              </ul>
+            </div>
+          </details>
+        </template>
+      </section>
+
       <!-- Skeleton Loading Indicator (Zero Layout Shift) -->
       <div v-if="loading" class="compare-skeleton-wrap" role="status" aria-label="기기 사양 데이터를 불러오는 중">
         <span class="sr-only">기기 사양 데이터를 불러오고 있어요...</span>
@@ -188,54 +236,6 @@
         @remove="removeSlot"
         @select-variant="onSelectVariant"
       />
-
-      <!-- Compact Personalized Comparison Report Card (Restored below comparison table) -->
-      <section
-        v-if="!loading && personalizedActive && (personalizedLoading || personalizedReport)"
-        class="personal-report-card personal-report-compact"
-        role="region"
-        aria-label="내 성향·보유 기기 맞춤 비교 리포트"
-      >
-        <div class="personal-report-head">
-          <span class="personal-report-eyebrow">PERSONALIZED VERDICT</span>
-          <h3 v-if="personalizedReport">{{ personalizedReport.headline }}</h3>
-          <h3 v-else>내 성향·보유 기기 맞춤 요약을 분석하는 중이에요...</h3>
-        </div>
-        <template v-if="personalizedReport">
-          <div class="personal-report-grid">
-            <div class="personal-report-col">
-              <strong>핵심 근거</strong>
-              <ul>
-                <li v-for="(reason, rIdx) in (personalizedReport.profile_reasons || []).slice(0, 2)" :key="'pr-' + rIdx">
-                  {{ reason }}
-                </li>
-              </ul>
-            </div>
-            <div class="personal-report-col">
-              <strong>보유 기기 대비 요약</strong>
-              <p>{{ personalizedReport.owned_device_comparison }}</p>
-            </div>
-          </div>
-          <details
-            v-if="(personalizedReport.profile_reasons?.length || 0) > 2 || personalizedReport.tradeoffs?.length"
-            class="personal-report-more"
-          >
-            <summary>아쉬운 점 · 추가 근거 보기</summary>
-            <div class="personal-report-more-body">
-              <ul v-if="(personalizedReport.profile_reasons?.length || 0) > 2">
-                <li v-for="(reason, rIdx) in personalizedReport.profile_reasons.slice(2)" :key="'pr-more-' + rIdx">
-                  {{ reason }}
-                </li>
-              </ul>
-              <ul v-if="personalizedReport.tradeoffs?.length">
-                <li v-for="(tr, tIdx) in personalizedReport.tradeoffs" :key="'tr-' + tIdx">
-                  {{ tr }}
-                </li>
-              </ul>
-            </div>
-          </details>
-        </template>
-      </section>
 
       <!-- 비교 기기 유튜브 · 블로그 실사용 리뷰 -->
       <section v-if="!loading && activeReviewDevice" class="compare-review-section" aria-label="비교 기기 실사용 리뷰">

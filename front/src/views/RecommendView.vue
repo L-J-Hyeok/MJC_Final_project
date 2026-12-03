@@ -72,6 +72,7 @@
       :can-resume="retryConversation"
       :needs-revision="result?.status === 'clarify' && !dialog.questions?.length && !retryConversation"
       @answer="sendAnswer"
+      @answer-batch="sendAnswerBatch"
       @resume="resumeConversation"
     />
 
@@ -377,9 +378,9 @@
     </details>
 
     <div ref="resultRegion" tabindex="-1" class="recommendation-output">
-      <!-- AI Recognized Conditions Chip Bar (One-Click Filter Removal) -->
+      <!-- AI Recognized Conditions Chip Bar (Hidden while clarifying missing answers in Step 2) -->
       <div
-        v-if="recognizedConditionChips.length && result"
+        v-if="recognizedConditionChips.length && result && !(dialog?.questions?.length && result?.status === 'clarify')"
         class="recognized-conditions-bar"
         role="region"
         aria-label="AI가 인식한 추천 조건"
@@ -457,7 +458,7 @@
       </div>
 
       <RecommendationResult
-        :result="result"
+        :result="dialog?.questions?.length && result?.status === 'clarify' ? null : result"
         :loading="busy"
         :error="error"
         :owned-variant-id="selectedOwnedVariantId"
@@ -1699,21 +1700,75 @@ async function startConversation() {
 }
 
 function sendAnswer(questionId, answer) {
+  return sendAnswerBatch([{ id: questionId, value: answer }])
+}
+
+async function sendAnswerBatch(entries) {
+  if (!Array.isArray(entries) || !entries.length) return
   if (activeCategory.value === 'smartphone') {
-    const { id, revision } = dialog.value
-    return sendTurn({ action: 'answer', id, revision, question_id: questionId, answer })
+    if (busy.value || !ready.value) return
+    error.value = ''
+    retryConversation.value = false
+    busy.value = true
+    let curId = dialog.value?.id
+    let curRevision = dialog.value?.revision
+    let lastData = null
+    try {
+      for (const entry of entries) {
+        const response = await api.sendConversation(
+          { action: 'answer', id: curId, revision: curRevision, question_id: entry.id, answer: entry.value },
+          controller.signal
+        )
+        const data = response?.data
+        if (!data?.conversation || !['recommend', 'no_match', 'clarify', 'keep', 'defer'].includes(data.status)) {
+          throw { code: 'INVALID_RESPONSE' }
+        }
+        lastData = data
+        curId = data.conversation.id
+        curRevision = data.conversation.revision
+        if (data.status !== 'clarify' || !data.conversation?.questions?.length) {
+          break
+        }
+      }
+      if (lastData) {
+        restoreConversation(lastData)
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') return
+      error.value = e.code === 'INVALID_INPUT' ? '답변 형식이나 선택한 항목을 확인해 주세요.' : recommendationMessage(e)
+      if (!['INVALID_INPUT', 'PROFILE_CHANGED', 'AUTH_REQUIRED', 'CSRF_INVALID', 'CONVERSATION_EXPIRED'].includes(e.code)) {
+        try {
+          const { data } = await api.conversation(controller.signal)
+          restoreConversation(data)
+          retryConversation.value = data?.can_resume === true
+        } catch (_) { /* preserve */ }
+      }
+    } finally {
+      busy.value = false
+      await nextTick()
+      if (dialog.value?.questions?.length && !error.value) {
+        document.querySelector('.conversation-questions input, .conversation-questions select, .conversation-questions textarea')?.focus()
+      } else {
+        resultRegion.value?.focus()
+      }
+    }
+    return
   }
-  // For other categories, append answer to conversationText and re-run
-  conversationText.value += ` (추가 답변: ${answer})`
-  const numMatch = String(answer).replace(/,/g, '').match(/\d+/)
-  if (numMatch) {
-    const val = Number(numMatch[0])
-    if (/예산|가격|원/.test(String(answer)) || val > 10000) {
-      form.budget = val > 10000 ? val : val * 10000
-    } else if (/ram|램/i.test(String(answer))) {
-      form.min_ram_gb = val
-    } else if (/용량|저장|gb/i.test(String(answer))) {
-      form.min_storage_gb = val
+
+  // For other categories, apply all answers and re-run once
+  for (const entry of entries) {
+    const answer = entry.value
+    conversationText.value += ` (추가 답변: ${answer})`
+    const numMatch = String(answer).replace(/,/g, '').match(/\d+/)
+    if (numMatch) {
+      const val = Number(numMatch[0])
+      if (/예산|가격|원/.test(String(answer)) || val > 10000) {
+        form.budget = val > 10000 ? val : val * 10000
+      } else if (/ram|램/i.test(String(answer))) {
+        form.min_ram_gb = val
+      } else if (/용량|저장|gb/i.test(String(answer))) {
+        form.min_storage_gb = val
+      }
     }
   }
   dialog.value = null

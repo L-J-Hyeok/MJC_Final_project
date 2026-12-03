@@ -122,6 +122,10 @@ function collectKoreanAndEnglishTerms(sourceTokens) {
   return Array.from(expanded)
 }
 
+const SORTED_ALIAS_KEYS = Array.from(TOKEN_SYNONYM_MAP.keys())
+  .filter((k) => k.length >= 2)
+  .sort((a, b) => b.length - a.length)
+
 export function buildProductSearchMeta(item) {
   const rawName = String(item?.name || '')
   const rawBrand = String(item?.brand?.name || '')
@@ -130,20 +134,24 @@ export function buildProductSearchMeta(item) {
   const rawModelNo = String(item?.baseModelNumber || '')
   const rawSpecs = String(item?.keySpecText || '')
 
-  const primaryText = `${rawName} ${rawBrand} ${rawSeries} ${rawCat} ${rawModelNo}`.trim()
-  const primaryTokens = tokenize(primaryText)
-  const specTokens = tokenize(rawSpecs)
-  const expandedAliases = collectKoreanAndEnglishTerms(primaryTokens)
-
-  const primarySearchTokens = Array.from(new Set([...primaryTokens, ...expandedAliases]))
-  const allTokens = Array.from(new Set([...primarySearchTokens, ...specTokens]))
   const nameTokens = tokenize(rawName)
-  const nameExpanded = collectKoreanAndEnglishTerms(nameTokens)
+  const seriesTokens = tokenize(rawSeries)
+  const identityTokens = Array.from(new Set([...nameTokens, ...seriesTokens]))
+  const nameExpanded = collectKoreanAndEnglishTerms(identityTokens)
 
-  const hay = `${primaryText} ${expandedAliases.join(' ')} ${rawSpecs}`.toLowerCase()
-  const hayCompact = normalizeCompact(hay)
+  const brandCatText = `${rawBrand} ${rawCat}`.trim()
+  const primaryText = `${rawName} ${brandCatText} ${rawSeries}`.trim()
+  const primaryTokens = tokenize(primaryText)
+  const expandedAliases = collectKoreanAndEnglishTerms(primaryTokens)
+  const primarySearchTokens = Array.from(new Set([...primaryTokens, ...expandedAliases]))
+
+  const modelNoTokens = tokenize(rawModelNo)
+  const specTokens = tokenize(rawSpecs)
+  const allTokens = Array.from(new Set([...primarySearchTokens, ...modelNoTokens, ...specTokens]))
+
   const nameCompact = normalizeCompact(rawName)
   const brandCompact = normalizeCompact(`${rawBrand} ${expandedAliases.join(' ')}`)
+  const primaryCompact = normalizeCompact(`${primaryText} ${expandedAliases.join(' ')}`)
 
   const choseongTokens = primarySearchTokens
     .map((t) => extractChoseong(t))
@@ -154,12 +162,15 @@ export function buildProductSearchMeta(item) {
     nameLower: rawName.toLowerCase(),
     nameCompact,
     brandCompact,
+    primaryCompact,
     nameTokens,
+    identityTokens,
     nameExpanded,
     primarySearchTokens,
+    modelNoTokens,
+    specTokens,
     allTokens,
-    hay,
-    hayCompact,
+    releaseYear: item?.releaseYear ? String(item.releaseYear) : '',
     choseongTokens,
     choseongJoined,
   }
@@ -184,6 +195,75 @@ function getQueryVariants(token) {
   return Array.from(variants)
 }
 
+function hasExactNumberInWord(word, num) {
+  const re = new RegExp(`(^|[^0-9])${num}([^0-9]|$)`)
+  return re.test(word)
+}
+
+function includesWithDigitBoundary(haystack, needle) {
+  if (!needle) return false
+  let idx = haystack.indexOf(needle)
+  const startsWithDigit = /^\d/.test(needle)
+  const endsWithDigit = /\d$/.test(needle)
+  while (idx !== -1) {
+    const prevChar = idx > 0 ? haystack[idx - 1] : ''
+    const nextChar = idx + needle.length < haystack.length ? haystack[idx + needle.length] : ''
+    const prevOk = !startsWithDigit || !/\d/.test(prevChar)
+    const nextOk = !endsWithDigit || !/\d/.test(nextChar)
+    if (prevOk && nextOk) return true
+    idx = haystack.indexOf(needle, idx + 1)
+  }
+  return false
+}
+
+function splitCompoundToken(rawTok) {
+  const tok = String(rawTok || '').trim().toLowerCase()
+  if (!tok) return []
+  if (/^[ㄱ-ㅎ]+$/.test(tok) || TOKEN_SYNONYM_MAP.has(tok) || /^\d+$/.test(tok)) {
+    return [tok]
+  }
+
+  // "갤s25", "갤탭s11" 등 1글자 별칭("갤") + 영숫자 결합 분리
+  if (tok.startsWith('갤') && tok.length >= 2 && /[a-z0-9]/.test(tok[1])) {
+    return ['갤', ...splitCompoundToken(tok.slice(1))]
+  }
+
+  // 알려진 별칭 접두사 분리 ("아이폰17프로" -> ["아이폰", "17", "프로"], "iphone17" -> ["iphone", "17"])
+  for (const key of SORTED_ALIAS_KEYS) {
+    if (tok.length > key.length && tok.startsWith(key)) {
+      const rest = tok.slice(key.length)
+      // 영문 단어 중간 오분리 방지 (예: "tablet"이 "tab"+"let"으로 쪼개지지 않도록)
+      const isBothAsciiLetters = /^[a-z]+$/.test(key) && /^[a-z]/.test(rest) && !TOKEN_SYNONYM_MAP.has(rest)
+      if (!isBothAsciiLetters) {
+        return [key, ...splitCompoundToken(rest)]
+      }
+    }
+  }
+
+  // 한글-영숫자 / 숫자-한글 경계 분리 ("17프로" -> ["17", "프로"], "에어팟4" -> ["에어팟", "4"])
+  const boundaryParts = tok
+    .replace(/([가-힣])([a-z0-9])/g, '$1 $2')
+    .replace(/([a-z0-9])([가-힣])/g, '$1 $2')
+    .split(/\s+/)
+    .filter(Boolean)
+
+  if (boundaryParts.length > 1) {
+    return boundaryParts.flatMap((p) => splitCompoundToken(p))
+  }
+
+  // 알려진 별칭 접미사 분리 ("s25ultra" -> ["s25", "ultra"], "17pro" -> ["17", "pro"])
+  for (const key of SORTED_ALIAS_KEYS) {
+    if (tok.length > key.length && tok.endsWith(key)) {
+      const head = tok.slice(0, tok.length - key.length)
+      if (/\d$/.test(head) || TOKEN_SYNONYM_MAP.has(head)) {
+        return [...splitCompoundToken(head), key]
+      }
+    }
+  }
+
+  return [tok]
+}
+
 function scoreSingleToken(meta, token) {
   if (!token) return 1
   const isPureChoseong = /^[ㄱ-ㅎ]+$/.test(token)
@@ -194,6 +274,19 @@ function scoreSingleToken(meta, token) {
   }
 
   const compactTok = normalizeCompact(token)
+
+  // 순수 숫자 토큰 ("17", "25", "4", "14", "2025"):
+  // 스펙 텍스트(무게 170g, 배터리 4170mAh, A17 등)나 모델번호 오매칭을 차단하고
+  // 모델명·시리즈 토큰의 독립 숫자 경계에서만 매칭
+  if (/^\d+$/.test(compactTok)) {
+    if (meta.identityTokens.some((w) => w === compactTok)) return 115
+    if (meta.identityTokens.some((w) => hasExactNumberInWord(w, compactTok))) return 100
+    if (compactTok.length === 4 && meta.releaseYear === compactTok) return 70
+    // 1자리 숫자 입력 중("아이폰 1" -> "아이폰 17" 타이핑 과정)만 모델명 숫자 prefix 허용
+    if (compactTok.length === 1 && meta.identityTokens.some((w) => w.startsWith(compactTok))) return 45
+    return 0
+  }
+
   const variants = getQueryVariants(token)
 
   // 1글자 영숫자("i", "s", "g") 또는 1글자 한글("아", "갤", "맥"):
@@ -210,17 +303,35 @@ function scoreSingleToken(meta, token) {
   for (const v of variants) {
     const vc = normalizeCompact(v)
     if (!vc) continue
+    const endsWithDigit = /\d$/.test(v)
 
-    if (meta.nameLower.startsWith(v) || meta.nameCompact.startsWith(vc)) {
+    if (
+      meta.nameLower.startsWith(v) ||
+      (meta.nameCompact.startsWith(vc) && (!endsWithDigit || !/^\d/.test(meta.nameCompact.slice(vc.length))))
+    ) {
       best = Math.max(best, 120)
-    } else if (meta.nameTokens.some((w) => w.startsWith(v)) || meta.nameExpanded.some((w) => w.startsWith(v))) {
+    } else if (
+      meta.identityTokens.some((w) => w === v) ||
+      meta.nameExpanded.some((w) => w === v)
+    ) {
+      best = Math.max(best, 110)
+    } else if (
+      meta.identityTokens.some((w) => w.startsWith(v) && (!endsWithDigit || !/^\d/.test(w.slice(v.length)))) ||
+      meta.nameExpanded.some((w) => w.startsWith(v) && (!endsWithDigit || !/^\d/.test(w.slice(v.length))))
+    ) {
       best = Math.max(best, 95)
-    } else if (meta.allTokens.some((w) => w.startsWith(v))) {
-      best = Math.max(best, 75)
-    } else if (meta.nameCompact.includes(vc)) {
-      best = Math.max(best, 55)
-    } else if (meta.hay.includes(v) || meta.hayCompact.includes(vc)) {
-      best = Math.max(best, 30)
+    } else if (
+      meta.primarySearchTokens.some((w) => w.startsWith(v) && (!endsWithDigit || !/^\d/.test(w.slice(v.length))))
+    ) {
+      best = Math.max(best, 80)
+    } else if (vc.length >= 2 && includesWithDigitBoundary(meta.nameCompact, vc)) {
+      best = Math.max(best, 60)
+    } else if (
+      meta.specTokens.some((w) => w === v || (v.length >= 2 && w.startsWith(v) && (!endsWithDigit || !/^\d/.test(w.slice(v.length)))))
+    ) {
+      best = Math.max(best, 45)
+    } else if (v.length >= 3 && meta.modelNoTokens.some((w) => w.includes(v))) {
+      best = Math.max(best, 40)
     }
   }
   return best
@@ -233,27 +344,13 @@ export function scoreSearchMatch(item, rawQuery) {
   const meta = item._searchMeta || buildProductSearchMeta(item)
   if (!item._searchMeta) item._searchMeta = meta
 
-  const tokens = q.split(/\s+/).filter(Boolean)
+  const rawTokens = q.split(/[\s\-_./()·]+/).filter(Boolean)
+  if (rawTokens.length === 0) return 1
+
+  // 공백 없는 연속 입력("아이폰17", "iphone17", "아이폰17프로", "갤럭시s25울트라", "버즈3")을
+  // 의미 단위 토큰으로 분리해 공백 입력과 동일하게 엄격 매칭
+  const tokens = rawTokens.flatMap((t) => splitCompoundToken(t))
   if (tokens.length === 0) return 1
-
-  // 공백 없는 연속 입력 ("아이폰17", "갤S25")도 한 번에 매칭되도록 처리
-  if (tokens.length === 1) {
-    const score = scoreSingleToken(meta, tokens[0])
-    if (score > 0) return score
-
-    // 예: "아이폰17" -> prefix alias "아이폰"->"iphone" + 나머지 "17"
-    const t = tokens[0]
-    for (const [key, groupSet] of TOKEN_SYNONYM_MAP.entries()) {
-      if (key.length >= 2 && t.length > key.length && t.startsWith(key)) {
-        const rest = normalizeCompact(t.slice(key.length))
-        const hasAliasMatch = Array.from(groupSet).some((g) => meta.hayCompact.includes(normalizeCompact(g)))
-        if (hasAliasMatch && rest && meta.hayCompact.includes(rest)) {
-          return 95
-        }
-      }
-    }
-    return 0
-  }
 
   let total = 0
   for (const tok of tokens) {

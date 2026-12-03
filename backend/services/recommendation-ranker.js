@@ -73,20 +73,23 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
 
   const weights = { ...BASE_METRIC_WEIGHTS };
 
+  const reasonIntent = purchaseConditions?.purchase_reason
+    ? extractCanonicalConstraints(purchaseConditions.purchase_reason, 'smartphone', 'purchase').soft?.spending_intent
+    : null;
+  const effectiveStyle = soft.spending_intent || reasonIntent || common.spending_style || 'balanced';
+
   // 1. Spending style & Value focus adjustments
   if (soft.value_focus === 'performance') {
-    weights.budget_fit += 0.15;
-    weights.memory_spec += 0.12;
-    weights.display += 0.05;
+    if (effectiveStyle === 'value') weights.budget_fit += 0.15;
+    weights.memory_spec += 0.14;
+    weights.display += 0.06;
   } else if (soft.value_focus === 'camera') {
-    weights.budget_fit += 0.15;
-    weights.storage += 0.06;
-    weights.display += 0.05;
-    weights.battery += 0.04;
+    if (effectiveStyle === 'value') weights.budget_fit += 0.15;
+    weights.storage += 0.08;
+    weights.display += 0.06;
+    weights.battery += 0.05;
     weights.feature_preference += 0.05;
   }
-
-  const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
   if (effectiveStyle === 'budget_saver') {
     weights.budget_fit += 1.50;
     weights.display -= 0.08;
@@ -105,6 +108,13 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
     weights.battery += 0.08;
     // 프리미엄 최상위 라인업(Ultra/Pro Max 등)이 휴대성 미요청 상태에서 무게 때문에 불리해지지 않도록 기본 휴대성 가중치 완화
     weights.portability = Math.max(0.04, weights.portability - 0.10);
+  } else if (hard.budget_unlimited === true && !soft.value_focus) {
+    // 예산 제한 없음 선택 시 가격 역차별(저가 보급기 우대) 방지
+    weights.budget_fit = 0.04;
+    weights.storage += 0.06;
+    weights.display += 0.06;
+    weights.memory_spec += 0.05;
+    weights.battery += 0.04;
   }
 
   // 2. Mobility adjustments
@@ -249,12 +259,17 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   const insufficientInfoNotes = [];
   let priceCaution = null;
 
+  const reasonIntentForEval = purchaseConditions?.purchase_reason
+    ? extractCanonicalConstraints(purchaseConditions.purchase_reason, 'smartphone', 'purchase').soft?.spending_intent
+    : null;
+  const effectiveStyleEval = soft.spending_intent || reasonIntentForEval || common.spending_style || 'balanced';
+
   // 1. Budget fit & price source reliability (가격 누락·만료 시 0점 치환 없이 null 유지 및 정보 부족 표시)
   const priceSource = priceKrw !== null ? (cand.price?.price_source || 'verified_sale') : null;
   let budget_fit = null;
   if (priceKrw !== null) {
     const reliability = PRICE_SOURCE_RELIABILITY[priceSource] ?? 0.90;
-    const effectiveStyle = soft.spending_intent || common.spending_style || 'balanced';
+    const effectiveStyle = effectiveStyleEval;
     const headroomRatio = computeBudgetHeadroomRatio(priceKrw, hard, maxObservedPrice, {
       spendingStyle: effectiveStyle,
       valueFocus: soft.value_focus || null,
@@ -284,8 +299,7 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
   }
 
   // 2. Storage (objective GB)
-  const effectiveStyleForSpecs = soft.spending_intent || common.spending_style || 'balanced';
-  const isPremiumSpecs = effectiveStyleForSpecs === 'premium' && !soft.value_focus;
+  const isPremiumSpecs = effectiveStyleEval === 'premium' && !soft.value_focus;
   const storageGb = toFiniteNumber(cand.storage_gb);
   let storage = null;
   if (storageGb !== null && storageGb > 0) {
@@ -342,9 +356,11 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     const largeMediaUsage = (usages.includes('video') || usages.includes('gaming') || priorities.includes('display') || Boolean(featureSignals?.wants_large_screen)) && !priorities.includes('portability') && !featureSignals?.wants_compact_screen;
     const screenDisplayScore = Number.isFinite(featureSignals?.target_screen_inches) && featureSignals.target_screen_inches <= 7.2
       ? 1 - clamp01(Math.abs(screenInches - featureSignals.target_screen_inches) / 0.8)
-      : largeMediaUsage
-        ? clamp01((screenInches - 5.8) / 1.0)
-        : 1 - Math.min(1, Math.max(0, Math.abs(screenInches - 6.4) - 0.3) / 0.7);
+      : featureSignals?.wants_large_screen
+        ? clamp01((screenInches - 5.8) / 2.2)
+        : largeMediaUsage
+          ? clamp01((screenInches - 5.8) / 1.0)
+          : 1 - Math.min(1, Math.max(0, Math.abs(screenInches - 6.4) - 0.3) / 0.7);
     displayParts.push(screenDisplayScore);
   }
   if (displayParts.length > 0) {

@@ -10,32 +10,113 @@
       <li v-if="conversation.confirmed?.min_storage_gb" class="rq-chip">최소 저장 용량 {{ conversation.confirmed.min_storage_gb }}GB</li>
       <li v-for="condition in conversation.confirmed?.unsupported_requirements || []" :key="condition" class="rq-chip rq-chip--warn">확인 불가한 필수 조건: {{ condition }}</li>
     </ul>
-    <form v-for="question in questions" :key="question.id" class="rq-form" @submit.prevent="submit(question)">
+    <form v-if="questions.length" class="rq-unified-form" @submit.prevent="submitAll">
       <fieldset class="rq-fieldset" :disabled="busy">
-        <legend class="rq-legend">{{ question.label }}</legend>
-        <div class="rq-body">
-          <div v-if="question.type === 'multiple'" class="rq-checkbox-group">
-            <label v-for="option in question.options" :key="option.value" class="rq-checkbox-item">
-              <input type="checkbox" :value="option.value" v-model="drafts[question.id]">
-              <span>{{ option.label }}</span>
-            </label>
+        <div v-for="question in questions" :key="question.id" class="rq-block">
+          <div class="rq-block-head">
+            <legend class="rq-legend">{{ question.label }}</legend>
+            <span class="rq-q-badge" :class="{ 'is-opt': question.optional }">
+              {{ question.optional ? '선택' : '필수' }}
+            </span>
           </div>
-          <select v-else-if="question.type === 'choice'" v-model="drafts[question.id]" class="rq-control" :aria-label="question.label" required>
-            <option value="" disabled>선택해 주세요</option>
-            <option v-for="option in question.options" :key="option.value" :value="option.value">{{ option.label }}</option>
-          </select>
-          <input v-else-if="question.type === 'number'" v-model.number="drafts[question.id]" class="rq-control" type="number"
-            :aria-label="question.label" :min="question.min" :max="question.max" step="1" :required="!question.optional">
-          <textarea v-else v-model.trim="drafts[question.id]" class="rq-control rq-textarea" rows="3" :aria-label="question.label" maxlength="300" required />
-          <p v-if="question.answer === 'unlimited' || question.answer === 'remove'" class="rq-answer-note">
-            선택한 답변: {{ question.answer === 'unlimited' ? '예산 제한 없음' : '이 조건 제외' }}
-          </p>
-          <div class="rq-actions">
-            <AppButton type="submit">{{ Object.hasOwn(question, 'answer') ? '이 답변 수정' : '답변 제출' }}</AppButton>
-            <button v-if="question.id === 'budget'" type="button" class="rq-secondary-btn" @click="$emit('answer', question.id, 'unlimited')">예산 제한 없음</button>
-            <button v-if="question.removeRequirement" type="button" class="rq-secondary-btn" @click="$emit('answer', question.id, 'remove')">이 조건 제외하고 계속</button>
-            <button v-if="question.optional" type="button" class="rq-secondary-btn" @click="$emit('answer', question.id, 'unknown')">잘 모르겠어요</button>
+
+          <div class="rq-body">
+            <div v-if="question.type === 'multiple'" class="rq-checkbox-group">
+              <label
+                v-for="option in question.options"
+                :key="option.value"
+                class="rq-checkbox-item"
+                :class="{ 'is-checked': Array.isArray(drafts[question.id]) && drafts[question.id].includes(option.value) }"
+              >
+                <input type="checkbox" :value="option.value" v-model="drafts[question.id]">
+                <span>{{ option.label }}</span>
+              </label>
+            </div>
+
+            <select
+              v-else-if="question.type === 'choice'"
+              v-model="drafts[question.id]"
+              class="rq-control"
+              :aria-label="question.label"
+              :required="!question.optional"
+            >
+              <option value="" disabled>선택해 주세요</option>
+              <option v-for="option in question.options" :key="option.value" :value="option.value">{{ option.label }}</option>
+            </select>
+
+            <template v-else-if="question.type === 'number'">
+              <div v-if="question.id === 'budget'" class="rq-quick-chips" role="group" aria-label="빠른 예산 선택">
+                <button
+                  type="button"
+                  class="rq-chip-btn"
+                  :class="{ 'is-on': specialSelections[question.id] === 'unlimited' }"
+                  @click="pickBudgetQuick('unlimited', question.id)"
+                >
+                  예산 제한 없음
+                </button>
+                <button
+                  v-for="preset in BUDGET_PRESETS"
+                  :key="preset.value"
+                  type="button"
+                  class="rq-chip-btn"
+                  :class="{ 'is-on': specialSelections[question.id] !== 'unlimited' && Number(drafts[question.id]) === preset.value }"
+                  @click="pickBudgetQuick(preset.value, question.id)"
+                >
+                  {{ preset.label }}
+                </button>
+              </div>
+              <input
+                v-model.number="drafts[question.id]"
+                class="rq-control"
+                type="number"
+                :aria-label="question.label"
+                :min="question.min"
+                :max="question.max"
+                step="1"
+                :placeholder="specialSelections[question.id] === 'unlimited' ? '예산 제한 없음 선택됨' : (question.id === 'budget' ? '직접 입력 (원)' : '')"
+                :required="!question.optional && !specialSelections[question.id]"
+                @input="clearSpecial(question.id)"
+              />
+            </template>
+
+            <textarea
+              v-else
+              v-model.trim="drafts[question.id]"
+              class="rq-control rq-textarea"
+              rows="2"
+              :aria-label="question.label"
+              maxlength="300"
+              :required="!question.optional && !specialSelections[question.id]"
+              @input="clearSpecial(question.id)"
+            />
+
+            <div v-if="question.removeRequirement || question.optional" class="rq-quick-chips">
+              <button
+                v-if="question.removeRequirement"
+                type="button"
+                class="rq-chip-btn"
+                :class="{ 'is-on': specialSelections[question.id] === 'remove' }"
+                @click="toggleSpecial(question.id, 'remove')"
+              >
+                이 조건 제외하고 계속
+              </button>
+              <button
+                v-if="question.optional"
+                type="button"
+                class="rq-chip-btn"
+                :class="{ 'is-on': specialSelections[question.id] === 'unknown' }"
+                @click="toggleSpecial(question.id, 'unknown')"
+              >
+                잘 모르겠어요
+              </button>
+            </div>
           </div>
+        </div>
+
+        <div class="rq-final-submit">
+          <AppButton type="submit" block :loading="busy">
+            {{ hasAnsweredAny ? '수정된 조건으로 다시 분석하기 ✓' : '입력한 조건으로 최종 분석하기 ✓' }}
+          </AppButton>
         </div>
       </fieldset>
     </form>
@@ -52,8 +133,15 @@ import { computed, reactive, watch } from 'vue'
 import AppButton from './AppButton.vue'
 
 const props = defineProps({ conversation: Object, busy: Boolean, canResume: Boolean, needsRevision: Boolean })
-const emit = defineEmits(['answer', 'resume'])
+const emit = defineEmits(['answer', 'answer-batch', 'resume'])
 const drafts = reactive({})
+const specialSelections = reactive({})
+const BUDGET_PRESETS = [
+  { label: '120만 원 이하', value: 1200000 },
+  { label: '150만 원 이하', value: 1500000 },
+  { label: '180만 원 이하', value: 1800000 },
+  { label: '220만 원 이하', value: 2200000 }
+]
 const hasConfirmed = computed(() => {
   const c = props.conversation?.confirmed
   if (!c) return false
@@ -69,20 +157,91 @@ const hasConfirmed = computed(() => {
 const questions = computed(() => props.conversation?.limit_reached ? [] : [
   ...(props.conversation?.questions || []), ...(props.conversation?.answered || [])
 ])
+const hasAnsweredAny = computed(() => questions.value.some(q => Object.hasOwn(q, 'answer')))
+
 watch(questions, value => {
   for (const key of Object.keys(drafts)) {
-    if (!value.some(question => question.id === key)) delete drafts[key]
+    if (!value.some(question => question.id === key)) {
+      delete drafts[key]
+      delete specialSelections[key]
+    }
   }
   for (const question of value) {
     if (Object.hasOwn(question, 'answer') || !Object.hasOwn(drafts, question.id)) {
-      drafts[question.id] = ['unknown', 'unlimited', 'remove'].includes(question.answer) ? '' :
-        (question.answer ?? (question.type === 'multiple' ? [] : ''))
+      if (['unknown', 'unlimited', 'remove'].includes(question.answer)) {
+        specialSelections[question.id] = question.answer
+        drafts[question.id] = ''
+      } else {
+        delete specialSelections[question.id]
+        drafts[question.id] = question.answer ?? (question.type === 'multiple' ? [] : '')
+      }
     }
   }
 }, { immediate: true })
-function submit(question) {
-  const value = drafts[question.id]
-  emit('answer', question.id, question.optional && value === '' ? 'unknown' : value)
+
+function pickBudgetQuick(val, qId) {
+  if (val === 'unlimited') {
+    if (specialSelections[qId] === 'unlimited') {
+      delete specialSelections[qId]
+    } else {
+      specialSelections[qId] = 'unlimited'
+      drafts[qId] = ''
+    }
+  } else {
+    delete specialSelections[qId]
+    drafts[qId] = val
+  }
+}
+
+function toggleSpecial(qId, mode) {
+  if (specialSelections[qId] === mode) {
+    delete specialSelections[qId]
+  } else {
+    specialSelections[qId] = mode
+    if (mode === 'unknown' || mode === 'remove') {
+      drafts[qId] = ''
+    }
+  }
+}
+
+function clearSpecial(qId) {
+  if (specialSelections[qId]) {
+    delete specialSelections[qId]
+  }
+}
+
+function resolveQuestionValue(question) {
+  const sp = specialSelections[question.id]
+  if (sp) return sp
+  const val = drafts[question.id]
+  if (question.optional && (val === '' || val === null || val === undefined || (Array.isArray(val) && val.length === 0))) {
+    return 'unknown'
+  }
+  return val
+}
+
+function submitAll() {
+  const entries = []
+  for (const question of questions.value) {
+    const val = resolveQuestionValue(question)
+    const isEmpty = val === '' || val === null || val === undefined || (Array.isArray(val) && val.length === 0)
+    if (isEmpty) continue
+    if (Object.hasOwn(question, 'answer') && JSON.stringify(question.answer) === JSON.stringify(val)) {
+      continue
+    }
+    entries.push({ id: question.id, value: val })
+  }
+  if (!entries.length) {
+    // 모든 질문이 이미 동일한 답변이면 resume 또는 첫 질문 재전송
+    if (props.canResume) {
+      emit('resume')
+    } else if (questions.value.length) {
+      const first = questions.value[0]
+      emit('answer-batch', [{ id: first.id, value: resolveQuestionValue(first) }])
+    }
+    return
+  }
+  emit('answer-batch', entries)
 }
 </script>
 
@@ -144,11 +303,84 @@ function submit(question) {
   border-top: 1px solid var(--line, #e5e5e7);
 }
 
+.rq-unified-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rq-block {
+  border: 1px solid var(--line, #e5e5e7);
+  background: var(--fill, #f5f5f7);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rq-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.rq-block-head .rq-legend {
+  margin-bottom: 0;
+}
+
+.rq-q-badge {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(0, 119, 255, 0.14);
+  color: var(--acc, #0077ff);
+}
+
+.rq-q-badge.is-opt {
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--mute, #71717a);
+}
+
+.rq-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rq-chip-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #e5e5e7);
+  background: var(--card, #ffffff);
+  color: var(--text, #111111);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.rq-chip-btn.is-on {
+  background: var(--acc, #0077ff);
+  border-color: var(--acc, #0077ff);
+  color: #ffffff;
+}
+
+.rq-final-submit {
+  margin-top: 4px;
+}
+
 .rq-fieldset {
   border: 0;
   padding: 0;
   margin: 0;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .rq-legend {

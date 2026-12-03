@@ -55,7 +55,6 @@ let lockUntil = 0
 let wheelAcc = 0
 
 const allProducts = ref([])
-const searchQuery = ref('')
 
 // Logged-in member summary (strictly in-memory; never stored in localStorage/sessionStorage)
 const memberProfile = ref(null)
@@ -350,15 +349,6 @@ function onKeyDown(e) {
 function onResize() {
   if (typeof window === 'undefined') return
   isSnapMode.value = window.innerWidth > 900 && window.innerHeight >= 640
-}
-
-function submitQuickSearch() {
-  const q = searchQuery.value.trim()
-  if (!q) {
-    router.push({ path: '/compare', query: { category: 'smartphone' } })
-    return
-  }
-  router.push({ path: '/products', query: { q } })
 }
 
 watch(
@@ -699,24 +689,19 @@ onBeforeUnmount(() => {
 
             <div class="fr">
               <div>
-                <span class="cap">빠른 모델 검색 · 1:1 스펙 비교</span>
+                <span class="cap">1:1 스펙 비교</span>
                 <h5>
                   두 모델을 나란히<br />
                   바로 비교하세요.
                 </h5>
               </div>
-              <div>
-                <form @submit.prevent="submitQuickSearch">
-                  <input
-                    v-model="searchQuery"
-                    name="q"
-                    placeholder="모델명·키워드 검색 (예: Galaxy S26 Ultra, iPhone 18, MacBook)"
-                    aria-label="모델명 검색"
-                  />
-                  <button type="submit" class="btn">
-                    {{ searchQuery.trim() ? '카탈로그 검색 →' : '스펙 비교 보기 →' }}
-                  </button>
-                </form>
+              <div class="fr-cta-wrap">
+                <router-link
+                  :to="{ path: '/compare', query: { category: 'smartphone' } }"
+                  class="btn fr-compare-btn"
+                >
+                  스펙 비교 보기 →
+                </router-link>
               </div>
             </div>
           </div>
@@ -1541,37 +1526,31 @@ em {
   color: #ffffff;
 }
 
-.fr form {
-  display: flex;
-  gap: 8px;
-  background: #fff;
-  border: 0;
-  border-radius: 12px;
-  padding: 5px;
-  margin-top: 20px;
+.fr-cta-wrap {
+  margin-top: 24px;
 }
 
-.fr input {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: 0;
-  outline: 0;
+.fr-compare-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 58px;
+  padding: 0 24px;
+  border-radius: 14px;
+  background: #ffffff;
   color: #0f172a;
-  font: 500 14.5px var(--font-sans);
-  padding: 0 14px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.2);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
-.fr input::placeholder {
-  color: #64748b;
-}
-
-.fr form .btn {
-  border-radius: 9px;
-  background: var(--badge-dark);
-  color: #fff;
-  height: 42px;
-  font-size: 14px;
+.fr-compare-btn:hover {
+  background: #f8fafc;
+  transform: translateY(-2px);
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.26);
 }
 
 .tele {
@@ -1705,19 +1684,9 @@ em {
 }
 
 @media (max-width: 560px) {
-  .fr form {
-    flex-direction: column;
-    padding: 8px;
-  }
-
-  .fr input {
-    height: 40px;
-    padding: 0 10px;
-  }
-
-  .fr form .btn {
-    width: 100%;
-    justify-content: center;
+  .fr-compare-btn {
+    min-height: 52px;
+    font-size: 16px;
   }
 }
 </style>

@@ -373,21 +373,291 @@
 
         <!-- 추천 결과 Top 1~3 -->
         <div v-if="activeBuild" ref="pcResultEl" class="pc-result">
-          <div v-if="builds.length > 1" class="pc-rank-tabs" role="tablist" aria-label="추천 순위별 견적">
-            <button
-              v-for="(b, idx) in builds"
-              :key="b.rank"
-              type="button"
-              class="pc-rank-tab"
-              :class="{ 'is-on': selectedBuildIdx === idx }"
-              @click="selectBuild(idx)"
-            >
-              <strong>{{ b.rank }}순위 견적 (등급 {{ b.grade }})</strong>
-              <span class="num">{{ formatWon(b.total_reference_krw) }}</span>
-            </button>
+          <!-- 입력한 자연어 · 성향 요약 배너 -->
+          <div class="pc-result-context" role="region" aria-label="적용된 조건 및 성향 요약">
+            <div v-if="result?.interpreted_input?.raw_text" class="pc-result-context__nl">
+              <span class="pc-nl-pill">자연어 입력</span>
+              <strong class="pc-nl-quote">“{{ result.interpreted_input.raw_text }}”</strong>
+            </div>
+            <div v-if="pcRecognizedChips.length" class="pc-nl-chip-row">
+              <span v-for="c in pcRecognizedChips" :key="'res-chip-' + c.id" class="pc-nl-cond-chip">
+                <small>{{ c.group }}</small>
+                <strong>{{ c.label }}</strong>
+              </span>
+            </div>
           </div>
 
-          <div class="pc-grid">
+          <!-- 뷰 전환 탭 (간략하게 보기 | 상세보기 | 1·2·3순위 비교) + 순위 선택 -->
+          <div class="pc-view-controls">
+            <div class="pc-view-tabs" role="tablist" aria-label="견적 보기 방식">
+              <button
+                type="button"
+                role="tab"
+                class="pc-view-tab"
+                :class="{ 'is-on': pcResultViewMode === 'simple' }"
+                :aria-selected="pcResultViewMode === 'simple'"
+                @click="pcResultViewMode = 'simple'"
+              >
+                간략하게 보기
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="pc-view-tab"
+                :class="{ 'is-on': pcResultViewMode === 'detail' }"
+                :aria-selected="pcResultViewMode === 'detail'"
+                @click="pcResultViewMode = 'detail'"
+              >
+                상세보기
+              </button>
+              <button
+                v-if="builds.length > 1"
+                type="button"
+                role="tab"
+                class="pc-view-tab"
+                :class="{ 'is-on': pcResultViewMode === 'compare' }"
+                :aria-selected="pcResultViewMode === 'compare'"
+                @click="pcResultViewMode = 'compare'"
+              >
+                {{ builds.length === 2 ? '1·2순위 서로 비교하기' : '1·2·3순위 서로 비교하기' }}
+              </button>
+            </div>
+
+            <div v-if="builds.length > 1 && pcResultViewMode !== 'compare'" class="pc-next-rec-wrap">
+              <span class="pc-current-rank-pill">
+                현재 <strong>{{ activeBuild.rank }}순위</strong> · 등급 {{ activeBuild.grade }}
+              </span>
+              <button
+                type="button"
+                class="pc-next-rec-btn"
+                @click="cycleNextBuild"
+              >
+                다른 추천 받기 (다음 {{ ((selectedBuildIdx + 1) % builds.length) + 1 }}순위 →)
+              </button>
+            </div>
+          </div>
+
+          <!-- 1) 간략하게 보기 (기본 화면: 가독성 중심 큰 부품명 + 핵심 요약) -->
+          <div v-if="pcResultViewMode === 'simple'" class="pc-grid">
+            <div class="pc-card">
+              <div class="pc-row-between" style="margin-bottom: 14px">
+                <div class="pc-title-wrap">
+                  <div class="pc-grade-badge" style="width: 40px; height: 40px; font-size: 18px">{{ activeBuild.grade }}</div>
+                  <div>
+                    <h2 class="pc-build-title" style="margin: 0">{{ activeBuild.rank }}순위 맞춤 8부품 요약</h2>
+                    <p class="pc-muted" style="margin: 2px 0 0; font-size: 13px">{{ activeBuild.headline || buildShortSummary }}</p>
+                  </div>
+                </div>
+                <div class="pc-head-actions">
+                  <button
+                    type="button"
+                    class="pc-mini-btn pc-mini-btn--acc"
+                    :disabled="saveLoading"
+                    @click="handleSaveBuild"
+                  >
+                    {{ saveLoading ? '저장 중...' : '내 견적함에 저장' }}
+                  </button>
+                </div>
+              </div>
+              <p v-if="saveNotice" class="pc-save-notice" :class="{ 'is-err': saveNoticeError }">
+                {{ saveNotice }}
+                <a v-if="saveNeedsLogin" href="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</a>
+              </p>
+
+              <div class="pc-simple-grid">
+                <article
+                  v-for="cat in categoryOrder"
+                  :key="'simple-' + cat.key"
+                  class="pc-simple-card"
+                  :class="{ 'is-owned': activeBuild.parts[cat.key]?.is_owned }"
+                >
+                  <div class="pc-simple-card__row">
+                    <div class="pc-part-thumb" :class="{ 'is-photo': Boolean(activeBuild.parts[cat.key]?.image_url) }">
+                      <img
+                        :src="getPartImageSrc(cat.key, activeBuild.parts[cat.key])"
+                        :alt="activeBuild.parts[cat.key]?.model_name || cat.label"
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        @error="e => onPartImgError(e, cat.key, activeBuild.parts[cat.key])"
+                      />
+                    </div>
+                    <div class="pc-simple-card__body">
+                      <div class="pc-simple-card__head">
+                        <span class="pc-part-cat">{{ cat.label }}</span>
+                        <span v-if="activeBuild.parts[cat.key]?.is_owned" class="pc-tag pc-tag--ok">보유 부품 유지</span>
+                      </div>
+                      <h3 class="pc-simple-card__name" :title="activeBuild.parts[cat.key]?.model_name">
+                        {{ activeBuild.parts[cat.key]?.model_name || '미선택' }}
+                      </h3>
+                      <div class="pc-simple-card__price num">
+                        <template v-if="activeBuild.parts[cat.key]?.is_owned">0원 (재사용)</template>
+                        <template v-else-if="activeBuild.parts[cat.key]?.reference_price?.amount_krw > 0">
+                          {{ formatWon(activeBuild.parts[cat.key].reference_price.amount_krw) }}
+                        </template>
+                        <template v-else>추가 비용 없음</template>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <aside class="pc-side">
+              <div class="pc-card">
+                <h3 class="pc-side-title">{{ activeBuild.rank }}순위 총 견적 합계</h3>
+                <strong class="pc-total-num num">{{ formatWon(activeBuild.total_reference_krw) }}</strong>
+                <small class="pc-ref-label">{{ buildPriceMetaLabel(activeBuild) }}</small>
+
+                <div class="pc-meter" :class="{ 'is-over': activeBuild.total_reference_krw > form.budgetKrw }">
+                  <div :style="{ width: Math.min(100, Math.round((activeBuild.total_reference_krw / form.budgetKrw) * 100)) + '%' }"></div>
+                </div>
+                <p class="pc-muted">
+                  목표 예산({{ formatManWon(form.budgetKrw) }}) 대비
+                  <strong class="num">{{ Math.round((activeBuild.total_reference_krw / form.budgetKrw) * 100) }}%</strong> 사용
+                </p>
+
+                <div style="margin-top: 12px">
+                  <span
+                    class="pc-tag"
+                    :class="activeBuild.compatibility?.is_compatible ? 'pc-tag--ok' : 'pc-tag--err'"
+                  >
+                    {{ activeBuild.compatibility?.is_compatible ? '✓ 12대 호환성 이상 없음' : `오류 ${activeBuild.compatibility?.error_count}건` }}
+                  </span>
+                </div>
+
+                <div v-if="activeBuild.game_evaluations?.length" class="pc-simple-game-note">
+                  <strong>게임 체감:</strong>
+                  {{ activeBuild.game_evaluations[0].title }} · {{ formatGameVerdict(activeBuild.game_evaluations[0]) }}
+                </div>
+
+                <div class="pc-simple-side-actions">
+                  <button
+                    v-if="builds.length > 1"
+                    type="button"
+                    class="pc-btn pc-btn--primary"
+                    @click="pcResultViewMode = 'compare'"
+                  >
+                    1·2·3순위 서로 비교하기
+                  </button>
+                  <button
+                    type="button"
+                    class="pc-btn pc-btn--ghost"
+                    @click="pcResultViewMode = 'detail'"
+                  >
+                    스펙 · 호환성 상세보기 ▾
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <!-- 2) 1·2·3순위 서로 비교하기 (/compare 스타일 매트릭스 + 초록색 성향 추천 배지) -->
+          <div v-else-if="pcResultViewMode === 'compare'" class="pc-card pc-rank-compare">
+            <div class="pc-row-between" style="margin-bottom: 12px">
+              <div>
+                <h2 class="pc-build-title" style="margin: 0">추천 견적 나란히 비교</h2>
+                <p class="pc-muted" style="margin: 4px 0 0">
+                  입력하신 자연어·성향 기준으로 왜 각 순위와 부품이 선택되었는지 한눈에 비교합니다.
+                </p>
+              </div>
+              <label class="pc-compare-diff-toggle">
+                <input v-model="pcCompareOnlyDiff" type="checkbox" />
+                <span>서로 다른 부품만 보기</span>
+              </label>
+            </div>
+
+            <div class="pc-cmp-verdict-banner" role="status">
+              <span class="pc-cmp-verdict-eyebrow">PERSONALIZED PC VERDICT</span>
+              <strong>{{ pcCompareVerdictHeadline }}</strong>
+              <p>{{ pcCompareVerdictSub }}</p>
+            </div>
+
+            <div class="pc-cmp-matrix">
+              <div class="pc-cmp-matrix-row" :style="{ '--cmp-cols': builds.length }">
+                <div class="pc-cmp-row-label">견적 요약</div>
+                <div
+                  v-for="(b, idx) in builds"
+                  :key="'cmp-head-' + b.rank"
+                  class="pc-cmp-head-cell"
+                  :class="{ 'is-selected': selectedBuildIdx === idx, 'is-pref-win': idx === 0 }"
+                >
+                  <div class="pc-cmp-head-top">
+                    <span class="pc-cmp-rank-tag">{{ b.rank }}순위 · 등급 {{ b.grade }}</span>
+                    <span v-if="idx === 0" class="pc-cmp-green-pill">★ 성향·자연어 1순위</span>
+                  </div>
+                  <strong class="pc-cmp-head-price num">{{ formatWon(b.total_reference_krw) }}</strong>
+                  <span class="pc-muted" style="font-size: 12px">
+                    <template v-if="idx === 0">기준 추천 견적</template>
+                    <template v-else>
+                      1순위 대비 {{ b.total_reference_krw - builds[0].total_reference_krw >= 0 ? '+' : '-' }}{{ formatWon(Math.abs(b.total_reference_krw - builds[0].total_reference_krw)) }}
+                    </template>
+                  </span>
+                  <span class="pc-cmp-reason-chip" :class="idx === 0 ? 'is-green' : ''">{{ getBuildCompareReason(b, idx) }}</span>
+                  <button
+                    type="button"
+                    class="pc-btn pc-btn--sm"
+                    :class="selectedBuildIdx === idx ? 'pc-btn--primary' : 'pc-btn--ghost'"
+                    style="margin-top: 6px"
+                    @click="selectBuildFromCompare(idx)"
+                  >
+                    {{ selectedBuildIdx === idx ? '현재 선택됨 ✓' : '이 견적으로 선택' }}
+                  </button>
+                </div>
+              </div>
+
+              <template v-for="cat in categoryOrder" :key="'cmp-cat-' + cat.key">
+                <div
+                  v-if="!pcCompareOnlyDiff || isPartDifferentAcrossBuilds(cat.key)"
+                  class="pc-cmp-matrix-row"
+                  :style="{ '--cmp-cols': builds.length }"
+                >
+                  <div class="pc-cmp-row-label">
+                    <div>
+                      <div>{{ cat.label }}</div>
+                      <span v-if="isPartDifferentAcrossBuilds(cat.key)" class="pc-cmp-diff-pill">순위별 차이</span>
+                    </div>
+                  </div>
+                  <div
+                    v-for="(b, bIdx) in builds"
+                    :key="'cmp-cell-' + b.rank + '-' + cat.key"
+                    class="pc-cmp-part-cell"
+                    :class="{
+                      'is-pref-win': getComparePartHighlight(cat.key, b, bIdx).isWinner,
+                      'is-diff': isPartDifferentAcrossBuilds(cat.key) && !getComparePartHighlight(cat.key, b, bIdx).isWinner
+                    }"
+                  >
+                    <span v-if="getComparePartHighlight(cat.key, b, bIdx).badge" class="pc-cmp-green-pill pc-cmp-green-pill--sm">
+                      {{ getComparePartHighlight(cat.key, b, bIdx).badge }}
+                    </span>
+                    <div class="pc-cmp-part-row">
+                      <div class="pc-part-thumb pc-part-thumb--xs" :class="{ 'is-photo': Boolean(b.parts?.[cat.key]?.image_url) }">
+                        <img
+                          :src="getPartImageSrc(cat.key, b.parts?.[cat.key])"
+                          :alt="b.parts?.[cat.key]?.model_name || cat.label"
+                          loading="lazy"
+                          referrerpolicy="no-referrer"
+                          @error="e => onPartImgError(e, cat.key, b.parts?.[cat.key])"
+                        />
+                      </div>
+                      <div class="pc-cmp-part-info">
+                        <strong class="pc-cmp-part-name">{{ b.parts?.[cat.key]?.model_name || '미선택' }}</strong>
+                        <span class="pc-muted num" style="font-size: 13px">
+                          <template v-if="b.parts?.[cat.key]?.is_owned">0원 (보유 부품)</template>
+                          <template v-else-if="b.parts?.[cat.key]?.reference_price?.amount_krw > 0">
+                            {{ formatWon(b.parts[cat.key].reference_price.amount_krw) }}
+                          </template>
+                          <template v-else>추가 비용 없음</template>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- 3) 상세보기 (기존 전체 8부품 상세 + 호환성 + 병목 + 게임 사양) -->
+          <div v-else class="pc-grid">
             <!-- 좌측: 8대 부품 상세 & 교체 -->
             <div class="pc-card">
               <div class="pc-grade-head">
@@ -956,8 +1226,15 @@
         </p>
         <div class="pc-guide-grid">
           <div v-for="item in partRoleGuide" :key="item.name" class="pc-guide-item">
-            <strong>{{ item.name }}</strong>
-            <p>{{ item.desc }}</p>
+            <div class="pc-guide-item__row">
+              <div class="pc-guide-thumb-wrap">
+                <img :src="getPcPartFallbackSvg(item.key)" :alt="item.name" class="pc-guide-thumb" />
+              </div>
+              <div class="pc-guide-item__body">
+                <strong>{{ item.name }}</strong>
+                <p>{{ item.desc }}</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1043,9 +1320,11 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useStore } from 'vuex'
 import PriorityRankerBar from '../components/PriorityRankerBar.vue'
 import { useHomeTheme } from '../composables/useHomeTheme'
+import { request } from '../api/client'
 import { buildShoppingMallLinks } from '../utils/shopping'
 import { getPcPartFallbackSvg, getPcPartInsight, getPcPartSpecChips } from '../utils/pcPartVisuals'
 import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
@@ -1062,6 +1341,7 @@ import {
 } from '../api/pc'
 
 const themeStore = useHomeTheme()
+const vuexStore = useStore()
 
 const activeTab = ref('build')
 const showManualWizard = ref(false)
@@ -1098,6 +1378,8 @@ const recommendPopup = ref(null)
 let recommendPopupTimer = null
 const builds = ref([])
 const selectedBuildIdx = ref(0)
+const pcResultViewMode = ref('simple')
+const pcCompareOnlyDiff = ref(false)
 const compareModal = ref(null)
 const showBuildDetails = ref(false)
 const showAllCompat = ref(false)
@@ -1382,14 +1664,14 @@ const visibleCompatPasses = computed(() => {
 })
 
 const partRoleGuide = [
-  { name: 'CPU (컴퓨터의 두뇌)', desc: '프로그램 실행, 계산, 게임 처리 속도를 담당합니다. 성능이 좋을수록 작업과 게임이 빨라집니다.' },
-  { name: '그래픽카드 (화면·화질)', desc: '게임 화면과 3D 그래픽을 그려줍니다. 고사양 게임이나 영상 작업에서는 가장 중요한 부품입니다.' },
-  { name: '메인보드 (연결 기판)', desc: 'CPU, 메모리, 그래픽카드가 모두 꽂히는 중심 판입니다. CPU와 메모리 규격이 꼭 일치해야 합니다.' },
-  { name: '메모리 RAM (책상 넓이)', desc: '동시에 여러 창이나 게임을 띄울 때 쓰이는 작업 공간입니다. 요즘 게임은 보통 16GB 이상이 필요합니다.' },
-  { name: 'SSD (저장 공간)', desc: '윈도우, 게임, 사진·영상이 저장되는 고속 창고입니다. 용량이 클수록 많은 게임을 설치할 수 있습니다.' },
-  { name: '파워 (전기 공급)', desc: '모든 부품에 안정적으로 전기를 보내줍니다. 부품 전력 합계보다 여유 있게 큰 용량을 써야 안전합니다.' },
-  { name: 'CPU 쿨러 (열 식히는 장치)', desc: '열이 많이 나는 CPU를 식혀 성능 저하(버벅임)와 소음을 막아줍니다.' },
-  { name: '케이스 (본체 외함)', desc: '모든 부품을 안전하게 담는 함입니다. 그래픽카드 길이와 쿨러 높이가 케이스 안에 들어가야 합니다.' }
+  { key: 'cpu', name: 'CPU (컴퓨터의 두뇌)', desc: '프로그램 실행, 계산, 게임 처리 속도를 담당합니다. 성능이 좋을수록 작업과 게임이 빨라집니다.' },
+  { key: 'gpu', name: '그래픽카드 (화면·화질)', desc: '게임 화면과 3D 그래픽을 그려줍니다. 고사양 게임이나 영상 작업에서는 가장 중요한 부품입니다.' },
+  { key: 'motherboard', name: '메인보드 (연결 기판)', desc: 'CPU, 메모리, 그래픽카드가 모두 꽂히는 중심 판입니다. CPU와 메모리 규격이 꼭 일치해야 합니다.' },
+  { key: 'ram', name: '메모리 RAM (책상 넓이)', desc: '동시에 여러 창이나 게임을 띄울 때 쓰이는 작업 공간입니다. 요즘 게임은 보통 16GB 이상이 필요합니다.' },
+  { key: 'storage', name: 'SSD (저장 공간)', desc: '윈도우, 게임, 사진·영상이 저장되는 고속 창고입니다. 용량이 클수록 많은 게임을 설치할 수 있습니다.' },
+  { key: 'psu', name: '파워 (전기 공급)', desc: '모든 부품에 안정적으로 전기를 보내줍니다. 부품 전력 합계보다 여유 있게 큰 용량을 써야 안전합니다.' },
+  { key: 'cooler', name: 'CPU 쿨러 (열 식히는 장치)', desc: '열이 많이 나는 CPU를 식혀 성능 저하(버벅임)와 소음을 막아줍니다.' },
+  { key: 'case', name: '케이스 (본체 외함)', desc: '모든 부품을 안전하게 담는 함입니다. 그래픽카드 길이와 쿨러 높이가 케이스 안에 들어가야 합니다.' }
 ]
 
 function formatWon(n) {
@@ -1481,6 +1763,115 @@ function selectBuild(idx) {
   selectedBuildIdx.value = idx
   saveNotice.value = ''
   saveNeedsLogin.value = false
+}
+
+function cycleNextBuild() {
+  if (builds.value.length <= 1) return
+  const nextIdx = (selectedBuildIdx.value + 1) % builds.value.length
+  selectBuild(nextIdx)
+}
+
+function selectBuildFromCompare(idx) {
+  selectBuild(idx)
+  pcResultViewMode.value = 'simple'
+}
+
+function isPartDifferentAcrossBuilds(catKey) {
+  if (builds.value.length <= 1) return false
+  const names = builds.value.map(b => b.parts?.[catKey]?.model_name || '')
+  return new Set(names).size > 1
+}
+
+function getBuildCompareReason(b, idx) {
+  const app = result.value?.applied_constraints || {}
+  const intent = app.soft?.spending_intent || form.spendingIntent || 'balanced'
+  const intentLabel = intentOptions.find(i => i.id === intent)?.label || '균형형'
+  if (idx === 0) return `${intentLabel} · 종합 1순위`
+
+  const base = builds.value[0]
+  const diffCats = categoryOrder
+    .filter(c => (b.parts?.[c.key]?.model_name || '') !== (base?.parts?.[c.key]?.model_name || ''))
+    .map(c => c.label)
+
+  const diffWon = b.total_reference_krw - (base?.total_reference_krw || 0)
+  const changedTxt = diffCats.length ? `${diffCats.slice(0, 2).join('·')} 변경` : '세부 구성 대안'
+  if (diffWon < 0) return `${changedTxt} · 예산 절약형`
+  if (diffWon > 0) return `${changedTxt} · 상위 스펙 대안`
+  return changedTxt
+}
+
+const pcCompareVerdictHeadline = computed(() => {
+  const b0 = builds.value[0]
+  if (!b0) return ''
+  const app = result.value?.applied_constraints || {}
+  const usageLabel = usageOptions.find(u => u.id === (app.hard?.usage || form.usage))?.label || '맞춤 PC'
+  const intentLabel = intentOptions.find(i => i.id === (app.soft?.spending_intent || form.spendingIntent))?.label || '균형형'
+  const cpu = b0.parts?.cpu?.model_name || 'CPU'
+  const gpu = b0.parts?.gpu?.specs_json?.is_igpu ? '내장그래픽' : (b0.parts?.gpu?.model_name || 'GPU')
+  return `${usageLabel} · ${intentLabel} 성향 기준 '${cpu} + ${gpu}' 1순위 추천`
+})
+
+const pcCompareVerdictSub = computed(() => {
+  const chips = pcRecognizedChips.value.map(c => `${c.group}: ${c.label}`).slice(0, 4)
+  if (!chips.length) return '선택하신 조건과 12대 호환성 점수를 기준으로 1~3순위를 산출했습니다.'
+  return `적용 조건 (${chips.join(' · ')})을 가장 잘 충족하는 조합이 초록색 강조 카드로 표시됩니다.`
+})
+
+function getComparePartHighlight(catKey, b, bIdx) {
+  if (!isPartDifferentAcrossBuilds(catKey)) return { isWinner: false, badge: '' }
+  const app = result.value?.applied_constraints || {}
+  const priorities = Array.isArray(app.soft?.priorities) && app.soft.priorities.length
+    ? app.soft.priorities
+    : form.priorities
+  const intent = app.soft?.spending_intent || form.spendingIntent || 'balanced'
+  const wantsValue = intent === 'value' || intent === 'budget_saver' || priorities[0] === 'budget_efficiency'
+
+  const getAmt = (build) => Number(build?.parts?.[catKey]?.reference_price?.amount_krw) || 0
+  const myAmt = getAmt(b)
+  const amounts = builds.value.map(getAmt).filter(v => v > 0)
+
+  if (wantsValue && amounts.length >= 2) {
+    const minAmt = Math.min(...amounts)
+    if (myAmt === minAmt) {
+      return { isWinner: true, badge: '★ 가성비·예산 우세' }
+    }
+    return { isWinner: false, badge: '' }
+  }
+
+  // 실제 부품 스펙 지표(relative_perf_index, seq_read_mb_s, capacity_gb, rated_power_w, tdp_w)를 비교해 근거 있는 항목만 강조
+  const metricOf = (build) => {
+    const p = build?.parts?.[catKey]
+    const s = p?.specs_json || {}
+    if (catKey === 'cpu' || catKey === 'gpu') return Number(s.relative_perf_index) || 0
+    if (catKey === 'storage') return (Number(s.capacity_gb) || 0) * 10000 + (Number(s.seq_read_mb_s) || 0)
+    if (catKey === 'ram') return (Number(s.capacity_gb) || 0) * 10000 + (Number(s.speed_mt_s) || 0)
+    if (catKey === 'psu') return Number(s.rated_power_w) || 0
+    if (catKey === 'cooler') return Number(s.tdp_w) || 0
+    return 0
+  }
+
+  const metrics = builds.value.map(metricOf)
+  const maxMetric = Math.max(...metrics)
+  const minMetric = Math.min(...metrics)
+  const myMetric = metrics[bIdx] || 0
+
+  if (maxMetric > 0 && maxMetric !== minMetric) {
+    if (myMetric === maxMetric) {
+      const label = catKey === 'storage' ? '★ 속도·용량 우세'
+        : (catKey === 'psu' ? '★ 전력 여유 우세'
+        : (catKey === 'cooler' ? '★ 쿨링 여유 우세' : '★ 성능 스펙 우세'))
+      return { isWinner: true, badge: label }
+    }
+    if (amounts.length >= 2 && myAmt === Math.min(...amounts)) {
+      return { isWinner: false, badge: '실속 가격' }
+    }
+    return { isWinner: false, badge: '' }
+  }
+
+  if (bIdx === 0) {
+    return { isWinner: true, badge: '★ 1순위 균형 채택' }
+  }
+  return { isWinner: false, badge: '' }
 }
 
 function applyNlExample(ex) {
@@ -1803,6 +2194,7 @@ async function runRecommend(useNaturalLanguage = false) {
     result.value = res.data
     builds.value = res.data.builds || []
     selectedBuildIdx.value = 0
+    pcResultViewMode.value = 'simple'
 
     // Stage 2: Fetch Gemini AI feedback report asynchronously without blocking 8-part render
     if (res.data?.ai_report_meta?.status === 'pending' && builds.value.length > 0) {
@@ -2075,6 +2467,17 @@ function formatGameEvidence(g) {
 }
 
 // 초기 진입 시 자동 산출하지 않고, 사용자가 직접 버튼을 눌러 산출하도록 유지합니다.
+// 단, 로그인 사용자의 마이페이지 소비 성향(spending_style)이 있으면 초기 폼 기본값에 반영합니다.
+onMounted(async () => {
+  if (!vuexStore?.state?.user) return
+  try {
+    const res = await request('/api/profile')
+    const style = res?.data?.common?.spending_style
+    if (style && ['value', 'balanced', 'premium'].includes(style)) {
+      form.spendingIntent = style
+    }
+  } catch (_) {}
+})
 </script>
 
 <style scoped>
@@ -3433,5 +3836,444 @@ function formatGameEvidence(g) {
     bottom: 16px;
     max-width: none;
   }
+}
+
+/* 3-Mode Result UX: Context Banner, Simple Grid, 1·2·3 Rank Compare Matrix */
+.pc-result-context {
+  background: var(--pc-card-bg, rgba(15, 23, 42, 0.72));
+  border: 1px solid var(--pc-line, rgba(148, 163, 184, 0.22));
+  border-radius: 16px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pc-page[data-home-theme='white'] .pc-result-context {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+.pc-result-context__nl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pc-nl-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  color: #60a5fa;
+}
+.pc-page[data-home-theme='white'] .pc-nl-pill {
+  background: rgba(0, 119, 255, 0.1);
+  color: #0077ff;
+}
+.pc-nl-quote {
+  font-size: 15px;
+  font-weight: 650;
+}
+.pc-view-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.pc-view-tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pc-page[data-home-theme='white'] .pc-view-tabs {
+  background: #1e293b;
+  border-color: rgba(15, 23, 42, 0.2);
+}
+.pc-view-tab {
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  padding: 9px 15px;
+  border-radius: 9px;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.pc-page[data-home-theme='white'] .pc-view-tab {
+  color: #ffffff;
+}
+.pc-view-tab.is-on,
+.pc-page[data-home-theme='white'] .pc-view-tab.is-on {
+  background: #0077ff;
+  color: #ffffff;
+}
+.pc-rank-tabs--inline {
+  margin-bottom: 0;
+}
+.pc-simple-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 680px) {
+  .pc-simple-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.pc-simple-card {
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.pc-simple-card:hover {
+  border-color: #3b82f6;
+  transform: translateY(-1px);
+}
+.pc-page[data-home-theme='white'] .pc-simple-card {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+.pc-simple-card__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pc-simple-card__body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pc-simple-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.pc-simple-card__name {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+}
+.pc-simple-card__price {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: rgba(226, 232, 240, 0.84);
+}
+.pc-page[data-home-theme='white'] .pc-simple-card__price {
+  color: #475569;
+}
+.pc-part-thumb--xs {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.pc-cmp-verdict-banner {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-verdict-banner {
+  background: rgba(5, 150, 105, 0.08);
+  border-color: rgba(5, 150, 105, 0.28);
+}
+.pc-cmp-verdict-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #34d399;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-verdict-eyebrow {
+  color: #059669;
+}
+.pc-cmp-verdict-banner strong {
+  font-size: 16px;
+  font-weight: 750;
+}
+.pc-cmp-verdict-banner p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(226, 232, 240, 0.85);
+}
+.pc-page[data-home-theme='white'] .pc-cmp-verdict-banner p {
+  color: #475569;
+}
+.pc-cmp-head-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pc-cmp-green-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  width: fit-content;
+}
+.pc-cmp-green-pill--sm {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-green-pill {
+  background: rgba(5, 150, 105, 0.12);
+  color: #047857;
+}
+.pc-cmp-reason-chip {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.14);
+  width: fit-content;
+}
+.pc-cmp-reason-chip.is-green {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-reason-chip.is-green {
+  background: rgba(5, 150, 105, 0.1);
+  color: #047857;
+}
+.pc-cmp-head-cell.is-pref-win,
+.pc-cmp-part-cell.is-pref-win {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.52);
+}
+.pc-page[data-home-theme='white'] .pc-cmp-head-cell.is-pref-win,
+.pc-page[data-home-theme='white'] .pc-cmp-part-cell.is-pref-win {
+  background: rgba(5, 150, 105, 0.06);
+  border-color: rgba(5, 150, 105, 0.42);
+}
+.pc-cmp-part-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pc-cmp-part-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pc-simple-game-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.1);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pc-simple-side-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.pc-simple-side-actions .pc-btn {
+  width: 100%;
+  justify-content: center;
+}
+.pc-compare-diff-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pc-cmp-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pc-cmp-matrix-row {
+  display: grid;
+  grid-template-columns: 120px repeat(var(--cmp-cols, 3), minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+@media (max-width: 860px) {
+  .pc-cmp-matrix-row {
+    grid-template-columns: 1fr;
+  }
+}
+.pc-cmp-row-label {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-row-label {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+.pc-cmp-diff-pill {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #60a5fa;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-diff-pill {
+  color: #0077ff;
+}
+.pc-cmp-head-cell,
+.pc-cmp-part-cell {
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-head-cell,
+.pc-page[data-home-theme='white'] .pc-cmp-part-cell {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+.pc-cmp-head-cell.is-selected {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px #3b82f6;
+}
+.pc-cmp-part-cell.is-diff {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.45);
+}
+.pc-page[data-home-theme='white'] .pc-cmp-part-cell.is-diff {
+  background: rgba(0, 119, 255, 0.06);
+  border-color: rgba(0, 119, 255, 0.35);
+}
+.pc-cmp-rank-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #60a5fa;
+}
+.pc-page[data-home-theme='white'] .pc-cmp-rank-tag {
+  color: #0077ff;
+}
+.pc-cmp-head-price {
+  font-size: 20px;
+  font-weight: 800;
+}
+.pc-cmp-part-name {
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.pc-guide-item__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pc-guide-thumb-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 6px;
+}
+.pc-page[data-home-theme='white'] .pc-guide-thumb-wrap {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+.pc-guide-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pc-guide-item__body {
+  min-width: 0;
+  flex: 1;
+}
+.pc-guide-item__body strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.pc-guide-item__body p {
+  margin: 0;
+}
+.pc-next-rec-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pc-current-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+}
+.pc-page[data-home-theme='white'] .pc-current-rank-pill {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+.pc-next-rec-btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 750;
+  color: #ffffff;
+  background: linear-gradient(135deg, #059669, #10b981);
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+.pc-next-rec-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 22px rgba(16, 185, 129, 0.36);
+}
+.pc-next-rec-btn:active {
+  transform: translateY(0);
 }
 </style>

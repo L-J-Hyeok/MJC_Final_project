@@ -251,18 +251,42 @@ async function loadCatalogCompareTargets(db, category, items) {
   return resolved;
 }
 
+const PRIORITY_LABELS = Object.freeze({
+  battery: '배터리 우선',
+  camera: '카메라 우선',
+  performance: '성능 우선',
+  portability: '휴대성 우선',
+  display: '화면 우선'
+});
+
+const BRAND_LABELS_KR = Object.freeze({
+  samsung: '삼성 선호',
+  apple: 'Apple 선호'
+});
+
 function summarizeProfileLabels(profile, category) {
   const common = profile?.common || {};
+  const smartphone = profile?.smartphone || {};
   const labels = [];
   if (SPENDING_STYLE_LABELS[common.spending_style]) {
     labels.push(SPENDING_STYLE_LABELS[common.spending_style]);
   }
   if (Array.isArray(common.usages)) {
-    for (const u of common.usages.slice(0, 2)) {
+    for (const u of common.usages.slice(0, 3)) {
       if (USAGE_LABELS[u]) labels.push(USAGE_LABELS[u]);
     }
   }
+  if (Array.isArray(smartphone.priorities)) {
+    for (const p of smartphone.priorities.slice(0, 3)) {
+      if (PRIORITY_LABELS[p]) labels.push(PRIORITY_LABELS[p]);
+    }
+  }
   if (common.mobility === 'high') labels.push('휴대성 중시');
+  if (category === 'smartphone' && Array.isArray(smartphone.preferred_brands)) {
+    for (const b of smartphone.preferred_brands) {
+      if (BRAND_LABELS_KR[b]) labels.push(BRAND_LABELS_KR[b]);
+    }
+  }
   if (common.ecosystem === 'apple' && category !== 'speaker') labels.push('Apple 생태계');
   if (common.ecosystem === 'android' && category !== 'speaker') labels.push('Android 생태계');
   return labels.length ? labels : ['기본 균형 기준'];
@@ -278,30 +302,54 @@ const FIELD_LABEL_KR = {
   battery_hours: '배터리 사용 시간',
   case_battery_hours: '케이스 포함 재생 시간',
   refresh_hz: '화면 주사율',
+  screen_inches: '화면 크기',
   storage_gb: '저장 용량',
   ram_gb: '메모리(RAM)',
-  power_w: '출력(W)'
+  power_w: '출력(W)',
+  pen_supported: '스타일러스 펜 지원',
+  anc: '액티브 노이즈 캔슬링(ANC)',
+  multipoint: '멀티포인트 연결',
+  gps: '단독 GPS',
+  discrete_gpu: '외장 GPU 탑재'
 };
 
-function buildFieldRecommendations(category, targets, weights) {
+function buildFieldRecommendations(category, targets, weights, profile = {}) {
   const idOf = (c) => String(category === 'smartphone' ? c.variant_id : c.sku_id);
+  const toNumOrBool = (v) => {
+    if (v === true) return 1;
+    if (v === false) return 0;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
   const specsOf = (c) => ({
     ...c,
     ...(c.specs_json && typeof c.specs_json === 'object' ? c.specs_json : {}),
     price_krw: c.price?.total_krw ?? c.price?.amount_krw ?? null
   });
 
+  const priorities = Array.isArray(profile?.smartphone?.priorities) ? profile.smartphone.priorities : [];
+  const prefersCompact = profile?.common?.mobility === 'high' || priorities.includes('portability');
+  const isPremiumStyle = profile?.common?.spending_style === 'premium';
+
   const fieldDefs = [
-    { key: 'price_krw', metric: 'budget_fit', better: 'low', label: '예산 적합도' },
+    ...(isPremiumStyle ? [] : [{ key: 'price_krw', metric: 'budget_fit', better: 'low', label: '예산 적합도' }]),
     { key: 'weight_g', metric: category === 'smartphone' ? 'portability' : 'battery_portability', better: 'low', label: '휴대성(무게)' },
     { key: 'battery_mah', metric: 'battery', better: 'high', label: '배터리 용량' },
     { key: 'battery_wh', metric: 'battery_portability', better: 'high', label: '배터리 에너지' },
     { key: 'battery_hours', metric: 'battery', better: 'high', label: '배터리 사용 시간' },
     { key: 'case_battery_hours', metric: 'battery_durability', better: 'high', label: '케이스 포함 재생 시간' },
     { key: 'refresh_hz', metric: 'display', better: 'high', label: '화면 주사율' },
+    { key: 'screen_inches', metric: 'display', better: prefersCompact ? 'low' : 'high', label: '화면 크기' },
     { key: 'storage_gb', metric: category === 'smartphone' ? 'storage' : 'memory_storage', better: 'high', label: '저장 용량' },
     { key: 'ram_gb', metric: category === 'smartphone' ? 'memory_spec' : 'memory_storage', better: 'high', label: '메모리(RAM)' },
-    { key: 'power_w', metric: 'sound_output', better: 'high', label: '출력(W)' }
+    { key: 'power_w', metric: 'power_output', better: 'high', label: '출력(W)' },
+    ...(category === 'tablet' ? [{ key: 'pen_supported', metric: 'pen_productivity', better: 'high', label: '스타일러스 펜 지원', allowZero: true }] : []),
+    ...(category === 'earbuds' ? [
+      { key: 'anc', metric: 'anc', better: 'high', label: '액티브 노이즈 캔슬링(ANC)', allowZero: true },
+      { key: 'multipoint', metric: 'connectivity_codecs', better: 'high', label: '멀티포인트 연결', allowZero: true }
+    ] : []),
+    ...(category === 'smartwatch' ? [{ key: 'gps', metric: 'gps_sensors', better: 'high', label: '단독 GPS', allowZero: true }] : []),
+    ...(category === 'laptop' ? [{ key: 'discrete_gpu', metric: 'cpu_gpu', better: 'high', label: '외장 GPU 탑재', allowZero: true }] : [])
   ];
 
   const rankedDefs = fieldDefs
@@ -314,8 +362,8 @@ function buildFieldRecommendations(category, targets, weights) {
 
   for (const def of rankedDefs) {
     const vals = enriched
-      .map(e => ({ id: e.id, val: Number(e.specs[def.key]) }))
-      .filter(x => Number.isFinite(x.val) && x.val > 0);
+      .map(e => ({ id: e.id, val: toNumOrBool(e.specs[def.key]) }))
+      .filter(x => x.val !== null && (def.allowZero ? x.val >= 0 : x.val > 0));
     if (vals.length < 2) continue;
 
     const bestVal = def.better === 'low'
@@ -346,12 +394,19 @@ async function computeComparePersonalization({ db, userId, body }) {
     throw fail('NOT_FOUND', 404, '비교 가능한 공개 검증 기기를 2개 이상 찾을 수 없습니다.');
   }
 
+  const priorities = Array.isArray(profile.smartphone?.priorities) ? profile.smartphone.priorities : [];
+  const preferredBrands = Array.isArray(profile.smartphone?.preferred_brands) ? profile.smartphone.preferred_brands : [];
+  const preferredOs = profile.smartphone?.preferred_os || null;
+
   const hard = {
     budget_unlimited: true,
     ...(Array.isArray(profile.common?.usages) && profile.common.usages.length ? { usages: profile.common.usages } : {})
   };
   const soft = {
-    ...(profile.common?.spending_style ? { spending_intent: profile.common.spending_style } : {})
+    ...(profile.common?.spending_style ? { spending_intent: profile.common.spending_style } : {}),
+    ...(priorities.length ? { priorities, priority_mode: 'ranked' } : {}),
+    ...(category === 'smartphone' && preferredBrands.length ? { preferred_brands: preferredBrands } : {}),
+    ...(category === 'smartphone' && preferredOs ? { preferred_os: preferredOs } : {})
   };
 
   let preferredItemId;
@@ -382,13 +437,14 @@ async function computeComparePersonalization({ db, userId, body }) {
     preferredItemId = String(recommendedCandidate.sku_id);
   }
 
-  const { importantFields, fieldRecommendations } = buildFieldRecommendations(category, targets, weights);
+  const { importantFields, fieldRecommendations } = buildFieldRecommendations(category, targets, weights, profile);
   const summaryLabels = summarizeProfileLabels(profile, category);
 
   return {
     category,
     targets,
     recommendedCandidate,
+    profile,
     insights: {
       profile_summary: {
         has_profile: hasProfile,
@@ -469,11 +525,40 @@ function buildOwnedDeviceComparisonText(category, ownedDevice, ownedDeviceName, 
 
 async function buildPersonalizedReport(params) {
   const computed = await computeComparePersonalization(params);
-  const { category, targets, recommendedCandidate, insights, ownedDevice, ownedDeviceName } = computed;
+  const { category, targets, recommendedCandidate, profile, insights, ownedDevice, ownedDeviceName } = computed;
   const recId = insights.preferred_item_id;
   const recName = recommendedCandidate.model_name;
 
   const profileReasons = [];
+  const recBrand = String(recommendedCandidate.brand || '').toLowerCase();
+  const eco = profile?.common?.ecosystem || null;
+  const prefBrands = Array.isArray(profile?.smartphone?.preferred_brands)
+    ? profile.smartphone.preferred_brands.map(b => String(b || '').toLowerCase())
+    : [];
+
+  // 생태계/선호 브랜드 일치 또는 불일치 사유를 최우선으로 설명해 사용자가 납득할 수 있게 안내
+  if (category !== 'speaker') {
+    const ecoExpectedBrand = eco === 'apple' ? 'apple' : (eco === 'android' ? 'samsung' : null);
+    const hasBrandPref = category === 'smartphone' && prefBrands.length > 0;
+    const brandMatches = hasBrandPref ? prefBrands.includes(recBrand) : (!ecoExpectedBrand || recBrand === ecoExpectedBrand);
+    const hasOppositeInTargets = targets.some(t => {
+      const tb = String(t.brand || '').toLowerCase();
+      return hasBrandPref ? prefBrands.includes(tb) : (ecoExpectedBrand && tb === ecoExpectedBrand);
+    });
+
+    if (brandMatches && (hasBrandPref || ecoExpectedBrand)) {
+      const matchLabel = hasBrandPref
+        ? `선호 브랜드(${prefBrands.map(b => b === 'samsung' ? '삼성' : 'Apple').join('·')})`
+        : `선호 생태계(${eco === 'apple' ? 'Apple' : 'Android'})`;
+      profileReasons.push(`${matchLabel} 조건과 일치합니다.`);
+    } else if (!brandMatches && hasOppositeInTargets) {
+      const prefDesc = hasBrandPref
+        ? `선호 브랜드(${prefBrands.map(b => b === 'samsung' ? '삼성' : 'Apple').join('·')})`
+        : `선호 생태계(${eco === 'apple' ? 'Apple' : 'Android'})`;
+      profileReasons.push(`${prefDesc}와 다르지만, 설정하신 핵심 스펙·성향 가중치 총점에서 우세해 1순위로 선정되었습니다.`);
+    }
+  }
+
   for (const field of insights.important_fields) {
     const rec = insights.field_recommendations[field];
     if (rec?.winner_ids?.includes(recId)) {

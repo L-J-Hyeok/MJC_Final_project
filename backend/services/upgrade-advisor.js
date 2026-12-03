@@ -665,7 +665,11 @@ function evaluateUpgradeDecision(context) {
     : [];
   const measuredFor = (pairs, need) => pairs.filter(pair => MEASURED_UPGRADE_METRICS[need]?.includes(pair.metric));
   const comparable = (candidate, need) => {
-    const field = { storage: 'storage_gb', portability: 'weight_g', display: 'refresh_hz' }[need];
+    if (need === 'display') {
+      return (current.refresh_hz != null && candidate.refresh_hz != null) ||
+        (current.screen_inches != null && candidate.screen_inches != null);
+    }
+    const field = { storage: 'storage_gb', portability: 'weight_g' }[need];
     if (field) return current[field] != null && candidate[field] != null;
     if (need === 'os_ecosystem') return Boolean(conditions.soft?.preferred_os && current.os && candidate.os);
     return measuredFor(measuredByCandidate.get(String(candidate.variant_id)) || [], need).length > 0;
@@ -683,11 +687,19 @@ function evaluateUpgradeDecision(context) {
 
   if (!verifiableNeeds.length) return clarifyEvidence();
 
+  const wantsLargeScreen = /(?:화면\s*(?:이\s*)?(?:작|좁)|더\s*큰\s*화면|화면\s*(?:큰|넓)|대화면|큰\s*거|폴드|폴더블)/i.test(
+    String(conditions.purchase_reason || '')
+  );
   const gain = (c, field, lower = false) => current[field] != null && c[field] != null && (lower ? Number(c[field]) < Number(current[field]) : Number(c[field]) > Number(current[field]));
   const improves = (c, need) => {
     if (need === 'storage') return gain(c, 'storage_gb');
     if (need === 'portability') return gain(c, 'weight_g', true);
-    if (need === 'display') return gain(c, 'refresh_hz');
+    if (need === 'display') {
+      const noHzRegression = current.refresh_hz == null || c.refresh_hz == null || Number(c.refresh_hz) >= Number(current.refresh_hz);
+      const largerScreen = current.screen_inches != null && c.screen_inches != null && Number(c.screen_inches) >= Number(current.screen_inches) + 0.15;
+      if (wantsLargeScreen) return largerScreen && noHzRegression;
+      return gain(c, 'refresh_hz') || (largerScreen && noHzRegression);
+    }
     if (need === 'os_ecosystem') return comparable(c, need) && c.os === conditions.soft.preferred_os && current.os !== c.os;
     const pairs = measuredFor(measuredByCandidate.get(String(c.variant_id)) || [], need);
     // A targeted benefit requires a meaningful gain without measured regression in that field.
