@@ -11,7 +11,7 @@ const KOREAN_DIGIT_MAP = { 일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 
 
 const GIFT_RECIPIENT_REGEX = /부모님|효도|어르신|할머니|할아버지|어머니|아버지|엄마|아빠|남편|아내|와이프|친구|조카|아이\s*(?:선물|쓸)|입학\s*선물|선물용/i;
 
-const EXPLICIT_UNLIMITED_BUDGET_REGEX = /(?:가격|예산)(?:은|이|에)?\s*(?:상관\s*없|관계\s*없|제한(?:이|은)?\s*없|무제한)/;
+const EXPLICIT_UNLIMITED_BUDGET_REGEX = /(?:가격|예산|돈|금액|비용)(?:은|는|이|에|도)?\s*(?:전혀\s*|크게\s*|1도\s*|진짜\s*)?(?:상관\s*없|관계\s*없|제한(?:이|은)?\s*없|무제한|무관|안\s*따지)|비싸도\s*(?:상관\s*없|괜찮|ㄱㅊ|됨|돼)|돈(?:은|이|도)?\s*얼마든지/;
 
 const FOLDABLE_MODEL_REGEX = /\bZ\s*(?:Flip|Fold|TriFold)|플립|폴드|폴더블/i;
 
@@ -95,13 +95,49 @@ function parseKoreanWordManCount(word) {
 
 function parseBudgetRangeKrw(text) {
   const raw = String(text || '');
-  // 과거 기기 구매 금액("2년 전에 80만원 주고 산 폰인데...")을 현재 목표 예산으로 오인하지 않도록 과거 구매 문구 제거
-  const t = raw
+  // 과거 기기 구매 금액 및 수리비·교체비·위약금·중고 시세·월 할부 금액을 현재 목표 예산으로 오인하지 않도록 정규화/제거
+  let t = raw
+    // 음수 금액("-50만원", "-100000원")은 유효 예산으로 오인하지 않도록 제거 ("100-150만원" 범위 기호는 보존)
+    .replace(/(?:^|[\s,(])-\s*\d{1,9}(?:\.\d+)?\s*(?:만\s*원?|원)/g, ' ')
+    // 8자리 초과 비현실적 원화("999999999원")가 앞 8자리만 잘려 파싱되지 않도록 제거
+    .replace(/(?<!\d)\d{9,}\s*원/g, ' ')
+    // 구어체 오타('마넌', '만언') -> '만원' 선변환
+    .replace(/(?:마넌|만언)/g, '만원')
+    // "24개월 할부로 월 4만원" -> 총액 환산("96만원")
+    .replace(/(\d{1,2})\s*개월\s*(?:할부|약정)?(?:로|으로)?[^,.!?\n]{0,12}?월\s*(\d+(?:\.\d+)?)\s*만\s*원?/gi, (_, months, monthly) => `${Math.round(Number(months) * Number(monthly))}만원`)
+    // 개월 수 없이 단독 "월 4만원" 표현은 일시불 총 예산 오인 방지
+    .replace(/월\s*\d+(?:\.\d+)?\s*만\s*원?(?:\s*(?:정도|선|안팎|내외|전후|이하|미만|짜리))?/gi, ' ')
+    // "중고로 50만원에 팔고 80만원 보태서" / "중고가 40만원 나온다는데 60만원 더 보태서" (뒤에 별도 총예산이 없으면 합산 금액으로 환산)
+    .replace(/(?:중고(?:로|가|시세)?|보상\s*판매(?:로|가)?)\s*(\d{1,4}(?:\.\d+)?)\s*만\s*원?(?:에|으로)?\s*(?:팔고|넘기고|받고|나온다는데|나오는데|받는데)\s*(\d{1,4}(?:\.\d+)?)\s*만\s*원?(?:을|를|정도|쯤)?\s*(?:더\s*)?(?:보태|더해|추가)(?:서|해)?(?!\s*\d{1,4}\s*만)/gi, (_, a, b) => `${Math.round(Number(a) + Number(b))}만원`)
+    // "중고로 50만원에 팔고 80만원 보태서 130만원 이하"처럼 별도 총예산이 뒤따르는 경우 앞부분 제거
+    .replace(/(?:중고(?:로)?|보상\s*판매(?:로)?)\s*\d{1,4}(?:\.\d+)?\s*만\s*원?(?:에|으로)?\s*(?:팔고|넘기고|받고)(?:\s*\d{1,4}(?:\.\d+)?\s*만\s*원?(?:을|를|정도|쯤)?\s*(?:보태|더해|추가)(?:서|해)?)?/gi, ' ')
     .replace(/(?:작년|재작년|예전|옛날|기존|원래|\d+\s*년\s*전)에?\s*(?:약\s*)?(?:\d{1,4}(?:\.\d+)?\s*만\s*원?|\d[\d,]*\s*원)(?:에|으로|쯤|정도)?\s*(?:주고\s*산|구매한|샀던|산|쓰던|쓰는)/gi, ' ')
+    .replace(/(?:수리비|교체비|액정비|배터리\s*교체(?:비|비용)?|위약금|할부금|중고(?:가|시세|판매가)?|보상\s*판매(?:가)?)(?:가|이|은|는|만|도)?\s*(?:약\s*)?(?:\d{1,4}(?:\.\d+)?\s*만\s*원?|\d[\d,]*\s*원)(?:\s*(?:나온|나와|든|들어|받|정도|쯤|짜리))?/gi, ' ')
+    .replace(/(?<!\d)(\d{2,3})\s*장(?=\s*(?:정도|선|안팎|내외|전후|이하|미만|안쪽|안짝|언더|까지|에|으로|이면|대|$))/g, '$1만원')
     .replace(/(?<!\d)(\d)\s*백\s*(\d)\s*십\s*만\s*원?/g, (_, h, d) => `${Number(h) * 100 + Number(d) * 10}만원`)
     .replace(/(?<!\d)(\d)\s*백\s*만\s*원?/g, (_, h) => `${Number(h) * 100}만원`)
     .replace(/(?<!\d)(\d)\s*십\s*(\d)\s*만\s*원?/g, (_, d, u) => `${Number(d) * 10 + Number(u)}만원`)
-    .replace(/(?<!\d)(\d)\s*십\s*만\s*원?/g, (_, d) => `${Number(d) * 10}만원`);
+    .replace(/(?<!\d)(\d)\s*십\s*만\s*원?/g, (_, d) => `${Number(d) * 10}만원`)
+    // 한글 수사 금액("이백만원대", "이백만원으로", "백오십만원 이하", "팔십만원")을 아라비아 숫자("200만원대", "150만원")로 정규화
+    .replace(/(?<![\d가-힣])((?:(?:일|이|삼|사|오|육|칠|팔|구)?백(?:\s*(?:(?:일|이|삼|사|오|육|칠|팔|구)?십)?(?:\s*(?:일|이|삼|사|오|육|칠|팔|구))?)?|(?:일|이|삼|사|오|육|칠|팔|구)?십(?:\s*(?:일|이|삼|사|오|육|칠|팔|구))?)\s*만(?:\s*원)?|(?:일|이|삼|사|오|육|칠|팔|구)\s*만\s*원)(?=\s|$|[,.!?~-]|대|으로|로|에|짜리|이하|미만|이상|초과|초반|중반|후반|안팎|전후|내외|정도|까지|언더|선)/g, (full) => {
+      const numPart = full.replace(/\s*만(?:\s*원)?\s*$/, '').replace(/\s+/g, '');
+      const manCount = parseKoreanWordManCount(numPart);
+      return manCount !== null ? `${manCount}만원` : full;
+    });
+
+  // 경량 절 전처리(Clause Pre-Filter): 뒤에 최종 결정 금액이 존재할 때만 앞쪽 가정절·철회절을 제거
+  const condStripped = t.replace(/(?:만약\s*)?\d{1,4}(?:\.\d+)?\s*만\s*원?\s*(?:이|가)?\s*(?:넘으면|넘는다면|넘을\s*경우|초과하면|초과한다면|비싸면|이상이면)/gi, ' ');
+  if (condStripped !== t && /\d{1,4}(?:\.\d+)?\s*만\s*원?|\d[\d,]{4,}\s*원/.test(condStripped)) {
+    t = condStripped;
+  }
+  const retractedStripped = t.replace(/\d{1,4}(?:\.\d+)?\s*만\s*원?\s*(?:짜리\s*)?(?:사려다가|보려다가|생각하다가|고민하다가|하려다가)/gi, ' ');
+  if (retractedStripped !== t && /\d{1,4}(?:\.\d+)?\s*만\s*원?|\d[\d,]{4,}\s*원/.test(retractedStripped)) {
+    t = retractedStripped;
+  }
+  const finalDecisionMatch = t.match(/(?:결국|최종(?:적으로)?)\s*([^.!?\n]*\d{1,4}(?:\.\d+)?\s*만\s*원?[^.!?\n]*)/i);
+  if (finalDecisionMatch && finalDecisionMatch[1]) {
+    t = finalDecisionMatch[1];
+  }
 
   // 1a. 명시적 최소~최대 문구 ("80만원 이상 130만원 이하", "100만원 넘고 150만원 이하", "최소 80만원 최대 130만원")
   const minMaxManMatch = t.match(/(?:최소\s*)?(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:(?:이상|초과|넘고|넘는|넘어|넘게|부터)[\s,]*(?:최대\s*)?|[\s,]*최대\s*)(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이하|미만|까지|안쪽|안짝|내외|선|정도|맥스|최대)?/);
@@ -111,8 +147,8 @@ function parseBudgetRangeKrw(text) {
     return { minKrw: Math.min(a, b), maxKrw: Math.max(a, b) };
   }
 
-  // 1b. 기호/조사 범위 표현 ("100~150만원", "120에서 150만 원", "100만~150만", "100에서 150 사이")
-  const rangeManMatch = t.match(/(\d{1,4}(?:\.\d+)?)\s*(?:만\s*원?\s*)?(?:~|-|에서|부터)\s*(\d{1,4}(?:\.\d+)?)\s*(?:만\s*원?|(?:\s*사이)(?=.*(?:예산|가격|원|만)))/);
+  // 1b. 기호/조사 범위 표현 ("100~150만원", "120에서 150만 원", "100만~150만", "120에서150 사이로")
+  const rangeManMatch = t.match(/(\d{1,4}(?:\.\d+)?)\s*(?:만\s*원?\s*)?(?:~|-|에서|부터)\s*(\d{1,4}(?:\.\d+)?)\s*(?:만\s*원?|(?:\s*사이)(?:로|에)?)/);
   if (rangeManMatch) {
     const a = Math.round(Number(rangeManMatch[1]) * 10000);
     const b = Math.round(Number(rangeManMatch[2]) * 10000);
@@ -187,9 +223,25 @@ function parseBudgetRangeKrw(text) {
   const eokManMatch = t.match(/(\d{1,4}(?:\.\d+)?)\s*만\s*(?:원\s*(?:안팎|전후|내외|선|정도|까지|언더|밑으로|이하|미만|이내|안으로|맥스|최대)?|(?:안팎|전후|내외|선|정도|까지|언더|밑으로|이하|미만|이내|안으로|맥스|최대)|원)/);
   if (eokManMatch) return { minKrw: null, maxKrw: Math.round(Number(eokManMatch[1]) * 10000) };
 
-  // 4b. "예산 150", "맥스 150만"처럼 '원'이 생략된 예산 문맥 표현
-  const contextManMatch = t.match(/(?:예산|최대|맥스|상한)(?:은|이|을)?\s*(\d{2,3})\s*(?:만|까지만|까지|언더|이하)(?!\s*(?:g|그램|GB|기가|Hz|헤르츠|인치|mm|W|시간))/i);
-  if (contextManMatch) return { minKrw: null, maxKrw: Number(contextManMatch[1]) * 10000 };
+  // 4b. "예산 150", "맥스 150만", "예산 120 정도", "최대 140으로"처럼 '만/원'이 생략된 예산 문맥 표현
+  const contextManMatch = t.match(/(?:예산|최대|맥스|상한)(?:은|이|을)?\s*(\d{2,3})\s*(?:만|까지만|까지|언더|이하|정도|선|안팎|내외|전후|으로|로)(?!\s*(?:g|그램|GB|기가|Hz|헤르츠|인치|mm|W|시간))/i);
+  if (contextManMatch) {
+    const baseKrw = Number(contextManMatch[1]) * 10000;
+    if (/(?:정도|안팎|내외|전후)/.test(contextManMatch[0]) && !/(?:이하|미만|까지|언더|최대|맥스|상한)/.test(t)) {
+      const cushion = Math.min(150000, Math.max(10000, Math.round((baseKrw * 0.08) / 10000) * 10000));
+      return { minKrw: Math.max(10000, baseKrw - cushion), maxKrw: baseKrw + cushion, approximate: true };
+    }
+    return { minKrw: null, maxKrw: baseKrw };
+  }
+
+  // 4c. 문맥상 '만/원'이 생략된 단독 근사/상한 예산 ("150 정도 롤 발로란트...", "120 선에서...", "150 안 넘게...")
+  const bareApproxManMatch = t.match(/(?:^|[\s,])(\d{2,3})\s*(?:정도|선(?:에서)?|안팎|내외|전후|언더|안쪽|안짝|이하|미만|밑으로|아래로|안\s*넘(?:게|는|도록)?|넘지\s*않(?:게|는)?)(?!\s*(?:g|그램|GB|기가|Hz|헤르츠|인치|mm|W|시간|프레임|fps|%|퍼센트|명|개|년|개월|일|살|세))/i);
+  if (bareApproxManMatch) {
+    const num = Number(bareApproxManMatch[1]);
+    if (num >= 20 && num <= 900) {
+      return { minKrw: null, maxKrw: num * 10000 };
+    }
+  }
 
   // 5. 쉼표 포함 또는 5~8자리 원화 표현 ("1,500,000원", "850,000원", "1500000원")
   const wonMatch = t.match(/(\d{1,2}(?:,\d{3}){2}|\d{3},\d{3}|\d{5,8})\s*원/);
@@ -201,6 +253,16 @@ function parseBudgetRangeKrw(text) {
     const numPart = korManMatch[1].replace(/\s*만(?:\s*원)?\s*$/, '').replace(/\s+/g, '');
     const manCount = parseKoreanWordManCount(numPart);
     if (manCount !== null) return { minKrw: null, maxKrw: manCount * 10000 };
+  }
+
+  // 7. 달러(USD) 금액 표현 ("under $1000", "$1,200", "1000달러", "1000불") -> 원화 근사 환산 (1 USD ≈ 1,400 KRW)
+  const usdMatch = t.match(/\$\s*(\d{1,4}(?:,\d{3})*(?:\.\d+)?)|(\d{1,4}(?:,\d{3})*(?:\.\d+)?)\s*(?:usd|달러|불)/i);
+  if (usdMatch) {
+    const usd = Number(String(usdMatch[1] || usdMatch[2]).replace(/,/g, ''));
+    if (Number.isFinite(usd) && usd >= 50 && usd <= 20000) {
+      const approxKrw = Math.round((usd * 1400) / 10000) * 10000;
+      return { minKrw: null, maxKrw: approxKrw };
+    }
   }
 
   return { minKrw: null, maxKrw: null };
@@ -219,7 +281,9 @@ function parseRamGb(text) {
 }
 
 function parseStorageGb(text) {
-  const t = String(text || '');
+  const t = String(text || '')
+    // 현재 보유 기기 용량 언급("지금 512기가 쓰는데...", "현재 용량도 128기가라 꽉 찼어요")을 희망 최소 용량으로 오인하지 않도록 제거
+    .replace(/(?:지금|현재|기존|원래)(?:\s*(?:쓰는|사용\s*중인))?(?:\s*(?:폰|기기|노트북|태블릿|용량|저장\s*공간))?(?:은|는|이|가|도)?\s*(?:64|128|256|512|1024)\s*(?:GB|기가바이트|기가|G)?\s*(?:라|라서|인데|인데도|쓰는데|사용\s*중|밖에|뿐)/gi, ' ');
   const slashMatch = t.match(/\b(?:8|12|16|18|24|32|36|48|64)\s*\/\s*(128|256|512|1024)\s*(?:GB|기가|G)?|(128|256|512|1024)\s*\/\s*(?:8|12|16|18|24|32|36|48|64)\s*(?:GB|기가|G)?/i);
   if (slashMatch) return Number(slashMatch[1] || slashMatch[2]);
   const withoutRam = t.replace(/(?:RAM|램|메모리)\s*(?:은|는|이|가|용량)?\s*(?:최소\s*)?(?:8|12|16|18|24|32|36|48|64)\s*(?:GB|기가바이트|기가|G)?|(?:8|12|16|18|24|32|36|48|64)\s*(?:GB|기가바이트|기가|G)\s*(?:RAM|램|메모리)/gi, ' ');
@@ -246,9 +310,13 @@ function parseMaxWeightG(text) {
 }
 
 function parseMinRefreshHz(text) {
-  const t = String(text || '');
-  const hzMatch = t.match(/(60|90|120|144|165|240)\s*(?:Hz|헤르츠)|주사율\s*(?:은|는|이|가)?\s*(?:최소\s*)?(60|90|120|144|165|240)/i);
-  if (hzMatch) return Number(hzMatch[1] || hzMatch[2]);
+  const t = String(text || '')
+    // 현재 기기 주사율 불만("주사율이 60Hz라 피곤해요")은 희망 주사율에서 제외
+    .replace(/(?:지금|현재|기존|주사율이?)?\s*(?:60|90)\s*(?:Hz|헤르츠)\s*(?:라|라서|여서|인데|밖에|뿐)/gi, ' ');
+  const matches = [...t.matchAll(/(60|90|120|144|165|240)\s*(?:Hz|헤르츠)|주사율\s*(?:은|는|이|가)?\s*(?:최소\s*)?(60|90|120|144|165|240)/gi)]
+    .map(m => Number(m[1] || m[2]))
+    .filter(Number.isFinite);
+  if (matches.length) return Math.max(...matches);
   if (/고주사율|부드러운\s*주사율/i.test(t)) return 120;
   return null;
 }
@@ -258,7 +326,7 @@ function detectConcededAxes(text) {
   const t = `${normalizedText} ${String(text || '')}`;
   const conceded = new Set();
 
-  const concedeVerb = String.raw`(?:은|는|이|가|을|를|도)?\s*(?:좀\s*)?(?:크게\s*|별로\s*|전혀\s*)?(?:상관\s*없|관계\s*없|신경\s*안\s*(?:쓰|써)|안\s*중요|중요하지\s*않|포기|무관|괜찮|안\s*따지|안\s*봄|안\s*봐|필요\s*없)`;
+  const concedeVerb = String.raw`(?:은|는|이|가|을|를|도)?\s*(?:좀\s*)?(?:크게\s*|별로\s*|전혀\s*|1도\s*|진짜\s*|절대\s*)?(?:상관\s*없|관계\s*없|신경\s*안\s*(?:쓰|써)|안\s*중요|중요하지\s*않|포기|무관|괜찮|안\s*따지|안\s*봄|안\s*봐|필요\s*없)`;
 
   // 1. Portability / weight conceded ("무거워도 상관없어", "무게는 포기", "휴대성 안 중요", "거치해두고 쓸 거라")
   if (
@@ -312,7 +380,9 @@ function detectNegations(text) {
   const negatedOs = new Set();
   const negatedUsages = new Set();
 
-  const negSuffix = String.raw`(?:\s*(?:꺼|거|것|쪽|브랜드|회사|워치|탭|북|버즈|폰|시리즈|프로|에어|울트라|맥스|플러스|모델|기기|제품))?(?:은|는|이|가|을|를|만)?\s*(?:빼\s*(?:줘|주|자|고)|말고|제외|싫|비선호|별로|아닌|아니고|안\s*(?:쓰|써|사|살|좋|선호|맞)|피하|거르고|보다는?|보단)`;
+  // 절 경계(쓰는데/쓰고/사용/유저/인데/이고/호환/연동)를 넘어 다른 브랜드의 부정어('말고')를 가로채지 않도록 차단
+  const negGap = String.raw`(?:(?!(?:쓰는데|쓰고|사용|유저|인데|이고|호환|연동))[^,.!?\n]){1,20}?\s+`;
+  const negSuffix = String.raw`(?:\s*(?:꺼|거|것|쪽|브랜드|회사|워치|탭|북|버즈|폰|시리즈|프로|에어|울트라|맥스|플러스|모델|기기|제품))?(?:은|는|이|가|을|를|만)?\s*(?:` + negGap + String.raw`)?(?:빼\s*(?:줘|주|자|고)|말고|대신|제외|싫|비선호|별로|아니면\s*(?:됨|돼|괜찮|상관\s*없|좋)|아닌|아니고|안\s*(?:쓰|써|사|살|좋|선호|맞|됨|돼|되)|불가|피하|거르고|보다는?|보단)`;
   const brandNegPatterns = [
     ['samsung', new RegExp(String.raw`(?:삼성|갤럭시|갤탭|갤북|버즈|갤워치)` + negSuffix, 'i')],
     ['apple', new RegExp(String.raw`(?:애플|아이폰|아이패드|아패|맥북|맥프|애플\s*워치|에어팟|\bapple\b|\biphone\b|\bipad\b|\bmacbook\b|\bairpods\b)` + negSuffix, 'i')],
@@ -327,13 +397,33 @@ function detectNegations(text) {
     ['bose', new RegExp(String.raw`(?:보스|\bBOSE\b|qc\s*ultra|콰이어트\s*컴포트)` + negSuffix, 'i')],
     ['sennheiser', new RegExp(String.raw`(?:젠하이저|모멘텀)` + negSuffix, 'i')],
     ['jbl', new RegExp(String.raw`(?:\bJBL\b|플립\s*7|\bflip\s*7\b|붐박스)` + negSuffix, 'i')],
-    ['harman kardon', new RegExp(String.raw`(?:하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱)` + negSuffix, 'i')]
+    ['harman kardon', new RegExp(String.raw`(?:하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱)` + negSuffix, 'i')],
+    ['marshall', new RegExp(String.raw`(?:마샬|\bmarshall\b)` + negSuffix, 'i')],
+    ['xiaomi', new RegExp(String.raw`(?:샤오미|홍미|레드미|포코|\bxiaomi\b|\bredmi\b|\bpoco\b)` + negSuffix, 'i')],
+    ['motorola', new RegExp(String.raw`(?:모토로라|레이저|\bmotorola\b)` + negSuffix, 'i')],
+    ['huawei', new RegExp(String.raw`(?:화웨이|\bhuawei\b)` + negSuffix, 'i')],
+    ['nothing', new RegExp(String.raw`(?:낫싱|\bnothing\b)` + negSuffix, 'i')]
   ];
+  // ① 동일 브랜드 내 등급(티어)만 제외하는 표현("갤럭시 울트라 말고 기본형", "아이폰 프로 말고 일반 모델") 및
+  // ② 이중부정 필수 표현("애플 아니면 안 써요", "소니 아니면 안 써", "LG 아니면 안 살건데", "갤럭시 아니면 절대 안 됨")은 브랜드 제외 대상에서 제거
+  const tForBrandNeg = t
+    .replace(/(?:삼성|갤럭시|애플|아이폰|아이패드|맥북)\s*(?:울트라|프로\s*맥스|프로|맥스|플러스|미니|에어|FE)(?:은|는|이|가|을|를)?\s*(?:말고|빼고|제외|아닌)\s*(?:기본형?|일반\s*(?:모델)?|에어|미니|플러스|프로)/gi, ' ')
+    .replace(/(?:삼성|갤럭시|애플|아이폰|아이패드|맥북|\bLG\b|엘지|소니|\bSONY\b|레노버|보스|젠하이저|\bJBL\b)(?:꺼|거)?(?:만)?\s*아니면\s*(?:절대\s*)?(?:안\s*(?:쓰|써|사|살|됨|돼)|못\s*(?:쓰|써))/gi, ' ');
   for (const [brand, rx] of brandNegPatterns) {
-    if (rx.test(t)) negatedBrands.add(brand);
+    if (rx.test(tForBrandNeg)) negatedBrands.add(brand);
   }
   if (/중국\s*(?:브랜드|폰|회사|기업|제품|모델|기기)?(?:은|는|이|가|을|를)?\s*(?:빼고|말고|제외|싫|비선호|별로|안\s*(?:쓰|써|사|살|좋)|피하|거르고)/i.test(t)) {
     negatedBrands.add('lenovo');
+    negatedBrands.add('xiaomi');
+    negatedBrands.add('huawei');
+    negatedBrands.add('motorola');
+  }
+  // 브랜드 전환 구문 ("갤럭시 S22 쓰다가 아이폰으로 넘어가고 싶어요" / "아이폰 13 쓰는데 갤럭시로 바꿀까" / "맥북 쓰다가 윈도우로 넘어갈건데")
+  if (/(?:삼성|갤럭시)(?:\s*[A-Za-z0-9+]+){0,2}\s*(?:쓰다가|사용하다가|쓰고\s*있는데|쓰는데)[^,.!?\n]{0,24}(?:애플|아이폰)(?:으로|로)?\s*(?:넘어가|넘어갈|갈아타|갈아탈|바꾸|바꿀|이동)/i.test(t)) {
+    negatedBrands.add('samsung');
+  }
+  if (/(?:애플|아이폰|아이패드|맥북|에어팟)(?:\s*[A-Za-z0-9+]+){0,2}\s*(?:쓰다가|사용하다가|쓰고\s*있는데|쓰는데)[^,.!?\n]{0,24}(?:삼성|갤럭시|갤탭|윈도우|소니|보스|엘지|\bLG\b)(?:으로|로)?\s*(?:넘어가|넘어갈|갈아타|갈아탈|바꾸|바꿀|이동)/i.test(t)) {
+    negatedBrands.add('apple');
   }
 
   const osNegPatterns = [
@@ -347,22 +437,22 @@ function detectNegations(text) {
   }
 
   const usageNegPatterns = [
-    ['gaming', /(?:게임|게이밍|고사양\s*게임)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:해|함|하|돌리|즐기|중요)|하지\s*않|말고|제외|필요\s*없|관심\s*없)/i],
-    ['camera', /(?:카메라|사진|촬영)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:찍|쓰|써|중요|해|함|하)|찍지\s*않|하지\s*않|말고|제외|필요\s*없|관심\s*없)/i],
-    ['coding', /(?:코딩|개발|프로그래밍)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:해|함|하|중요)|하지\s*않|말고|제외|필요\s*없)/i],
-    ['video', /(?:유튜브|영상|동영상|넷플릭스|OTT)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:보|봐|봄|해|함|하)|보지\s*않|말고|제외|필요\s*없)/i],
-    ['work', /(?:업무|문서\s*작업|회사\s*일)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*)?(?:안\s*(?:해|함|하)|하지\s*않|말고|제외|필요\s*없)/i]
+    ['gaming', /(?:게임|게이밍|고사양\s*게임)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*|절대\s*|아예\s*)?(?:안\s*(?:해|함|하|돌리|즐기|중요)|하지\s*않|말고|제외|필요\s*없|관심\s*없)/i],
+    ['camera', /(?:카메라|사진|촬영)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*|절대\s*|아예\s*)?(?:안\s*(?:찍|쓰|써|중요|해|함|하)|찍지\s*않|하지\s*않|말고|제외|필요\s*없|관심\s*없)/i],
+    ['coding', /(?:코딩|개발|프로그래밍)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*|절대\s*|아예\s*)?(?:안\s*(?:해|함|하|중요)|하지\s*않|말고|제외|필요\s*없)/i],
+    ['video', /(?:유튜브|영상|동영상|넷플릭스|OTT)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*|절대\s*|아예\s*)?(?:안\s*(?:보|봐|봄|해|함|하)|보지\s*않|말고|제외|필요\s*없)/i],
+    ['work', /(?:업무|문서\s*작업|회사\s*일)(?:은|는|이|가|을|를|도)?\s*(?:거의\s*|전혀\s*|별로\s*|절대\s*|아예\s*)?(?:안\s*(?:해|함|하)|하지\s*않|말고|제외|필요\s*없)/i]
   ];
   for (const [key, pattern] of Object.entries(ADDITIONAL_USAGE_PATTERNS)) {
-    usageNegPatterns.push([key, new RegExp(`(?:${pattern})(?:은|는|이|가|을|를|도)?\\s*(?:거의\\s*|전혀\\s*|별로\\s*)?(?:안\\s*(?:해|함|하|듣|들어|중요)|하지\\s*않|듣지\\s*않|말고|제외|필요\\s*없|관심\\s*없)`, 'i')]);
+    usageNegPatterns.push([key, new RegExp(`(?:${pattern})(?:은|는|이|가|을|를|도)?\\s*(?:거의\\s*|전혀\\s*|별로\\s*|절대\\s*|아예\\s*)?(?:안\\s*(?:해|함|하|듣|들어|중요)|하지\\s*않|듣지\\s*않|말고|제외|필요\\s*없|관심\\s*없)`, 'i')]);
   }
   for (const [u, rx] of usageNegPatterns) {
     if (rx.test(t)) negatedUsages.add(u);
   }
 
-  const dislikesHeavy = /무거운\s*(?:건|거|폰|기기|노트북|태블릿)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰\s*(?:싫|말고|제외)|손목\s*아픈\s*(?:건|거)?\s*싫/i.test(t);
-  const excludesBudgetTier = /(?:보급형|보급기|엔트리급?|저가형|저가폰|A\s*시리즈|FE\s*(?:모델|시리즈)?)(?:은|는|이|가|을|를)?\s*(?:말고|제외|빼고|싫|거르고|아닌)/i.test(t);
-  const excludesFoldable = /(?:폴더블|플립|폴드|접히는\s*(?:폰|스마트폰|모델))(?:은|는|이|가|을|를)?\s*(?:말고|제외|빼고|싫|거르고|아닌)/i.test(t);
+  const dislikesHeavy = /무거운\s*(?:건|거|폰|기기|노트북|태블릿)?\s*(?:(?:절대|진짜|정말|너무)\s+)?(?:싫|극혐|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰\s*(?:싫|극혐|말고|제외)|손목\s*아픈\s*(?:건|거)?\s*싫/i.test(t);
+  const excludesBudgetTier = /(?:보급형|보급기|엔트리급?|저가형|저가폰|A\s*시리즈|FE\s*(?:모델|시리즈)?)(?:은|는|이|가|을|를)?\s*(?:(?:절대|진짜|정말|너무)\s+)?(?:말고|제외|빼고|싫|극혐|거르고|아닌)/i.test(t);
+  const excludesFoldable = /(?:폴더블|플립|폴드|접히는\s*(?:폰|스마트폰|모델))(?:은|는|이|가|을|를)?\s*(?:(?:절대|진짜|정말|너무)\s+)?(?:말고|제외|빼고|싫|극혐|거르고|아닌)/i.test(t);
 
   return { negatedBrands, negatedOs, negatedUsages, dislikesHeavy, excludesBudgetTier, excludesFoldable };
 }
@@ -384,6 +474,9 @@ function detectUnsupportedRequirements(text, category = 'smartphone') {
   }
   if (/(?:물리\s*듀얼\s*(?:심|유심|SIM)|듀얼\s*물리\s*(?:심|유심|SIM))(?:.{0,12})(?:필수|반드시|무조건|있어야|지원)/i.test(t)) {
     out.push('물리 듀얼 SIM 필수');
+  }
+  if (/(?:거치대|파우치|스트랩|시계줄|보호필름|강화유리|보조배터리|어댑터|이어팁|쿨링패드|노트북\s*쿨러|(?:스마트폰|휴대폰|핸드폰|아이폰|갤럭시|태블릿|아이패드|노트북|맥북|워치|이어폰|에어팟|버즈)\s*케이스)/i.test(t) && !/케이스\s*(?:크기|사이즈|mm)/i.test(t)) {
+    out.push('액세서리/주변기기(거치대·케이스·파우치·스트랩 등) 단독 추천 미지원');
   }
   return out;
 }
@@ -458,9 +551,11 @@ function detectSpendingIntent(text) {
 
   const hasPremium = premiumPattern.test(t) || signals.priceIntentHint === 'premium';
   const hasSaver = budgetSaverPattern.test(t) || signals.priceIntentHint === 'budget_saver';
+  const hasValueWord = /가성비|저렴|최저가|싼|싸게|실속|아끼/i.test(t);
+  const superlativeQuality = /(?:카메라|사진|화질|성능|게임)(?:가|이|은|는|도)?\s*(?:제일|가장)\s*좋은|콘서트\s*직캠|야간\s*(?:사진|촬영)\s*(?:좋은|잘)|최고\s*(?:성능|화질|카메라)/i.test(t);
   if (hasPremium && !hasSaver) return 'premium';
   if (hasSaver && !hasPremium) return 'budget_saver';
-  if ((excludesBudget || budgetTierMinTriggered) && !/가성비|저렴|실속|아끼/i.test(t)) return 'premium';
+  if ((excludesBudget || budgetTierMinTriggered || superlativeQuality) && !hasValueWord) return 'premium';
   return null;
 }
 
@@ -614,11 +709,11 @@ function extractOrderedPriorities(text, category = 'smartphone', neg = null) {
     ['battery', !conceded.has('battery') ? (isCommon ? /배터리|오래\s*가는|장시간/i : /배터리|오래\s*가는/i) : null],
     ['camera', (!n.negatedUsages.has('camera') && !conceded.has('camera')) ? /카메라|사진/i : null],
     ['performance', !conceded.has('performance') ? (isCommon
-      ? (!n.negatedUsages.has('gaming') ? /성능|속도|칩셋|고출력|음질|고사양/i : /성능|속도|칩셋|고출력|음질/i)
-      : (!n.negatedUsages.has('gaming') ? /성능|속도|칩셋|고사양/i : /성능|속도|칩셋/i)) : null],
+      ? (!n.negatedUsages.has('gaming') ? /성능|속도|칩셋|고출력|음질|고사양|버벅|느려|느림|렉|끊겨|끊기|끊김|뜨거|발열|프레임|쾌적/i : /성능|속도|칩셋|고출력|음질|버벅|느려|느림|렉|끊겨|끊기|끊김|뜨거|발열|쾌적/i)
+      : (!n.negatedUsages.has('gaming') ? /성능|속도|칩셋|고사양|버벅|느려|느림|렉|끊겨|끊기|끊김|뜨거|발열|프레임|쾌적/i : /성능|속도|칩셋|버벅|느려|느림|렉|끊겨|끊기|끊김|뜨거|발열|쾌적/i)) : null],
     ['portability', !conceded.has('portability') ? (isCommon
-      ? /가벼운|가볍|무게|휴대성|초경량|슬림|무거운\s*(?:건|거|폰|기기|노트북|태블릿)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰/i
-      : /가벼운|가볍|무게|휴대성|무거운\s*(?:건|거|폰|기기)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰/i) : null],
+      ? /가벼운|가볍|무게|휴대성|초경량|슬림|무겁고|무거워서|무거운\s*(?:건|거|폰|기기|노트북|태블릿)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰/i
+      : /가벼운|가볍|무게|휴대성|무겁고|무거워서|무거운\s*(?:건|거|폰|기기)?\s*(?:싫|별로|말고|제외|안\s*좋|피하)|무겁지\s*않|벽돌폰/i) : null],
     ['display', !conceded.has('display') ? (isCommon ? /화면|디스플레이|주사율|화질|OLED/i : /화면|디스플레이|주사율/i) : null]
   ];
 
@@ -651,20 +746,21 @@ function extractOrderedPriorities(text, category = 'smartphone', neg = null) {
 }
 
 const BRAND_PATTERNS = Object.freeze([
-  { brand: 'samsung', strict: /삼성만|갤럭시만|갤탭만|갤북만|버즈만|갤워치만|무조건\s*(?:삼성|갤럭시|갤탭|갤북|버즈|갤워치)/i, soft: /삼성|갤럭시|갤탭|갤북|버즈|갤워치|삼성노트|S펜/i },
-  { brand: 'apple', strict: /애플만|아이폰만|아이패드만|아패만|맥북만|맥프만|(?<![가-힣])맥에만|애플\s*워치만|에어팟만|무조건\s*(?:애플|아이폰|아이패드|아패|맥북|애플\s*워치|에어팟)/i, soft: /애플|아이폰|아이패드|아패|맥북|맥프|(?<![가-힣])맥에|애플\s*워치|에어팟|프로크리에이트|파이널컷|\bxcode\b|\biphone\b|\bipad\b|\bmacbook\b|\bairpods\b/i },
-  { brand: 'lg', strict: /\bLG만|엘지만|그램만|무조건\s*(?:LG|엘지|그램)/i, soft: /\bLG\b|엘지|그램|울트라기어/i },
+  { brand: 'samsung', strict: /삼성만|갤럭시만|갤탭만|갤북만|버즈만|갤워치만|무조건\s*(?:삼성|갤럭시|갤탭|갤북|버즈|갤워치)|(?:삼성|갤럭시)(?:꺼|거)?(?:만)?\s*아니면\s*(?:절대\s*)?(?:안\s*(?:쓰|써|사|살|됨|돼)|못\s*(?:쓰|써))/i, soft: /삼성|갤럭시|갤탭|갤북|버즈|갤워치|삼성노트|S펜/i },
+  { brand: 'apple', strict: /애플만|아이폰만|아이패드만|아패만|맥북만|맥프만|(?<![가-힣])맥에만|애플\s*워치만|에어팟만|무조건\s*(?:애플|아이폰|아이패드|아패|맥북|애플\s*워치|에어팟)|(?:애플|아이폰|아이패드|맥북)(?:꺼|거)?(?:만)?\s*아니면\s*(?:절대\s*)?(?:안\s*(?:쓰|써|사|살|됨|돼)|못\s*(?:쓰|써))/i, soft: /애플|아이폰|아이패드|아패|맥북|맥프|(?<![가-힣])맥에|애플\s*워치|에어팟|프로크리에이트|파이널컷|\bxcode\b|\biphone\b|\bipad\b|\bmacbook\b|\bairpods\b/i },
+  { brand: 'lg', strict: /\bLG만|엘지만|그램만|무조건\s*(?:LG|엘지|그램)|(?:\bLG\b|엘지|그램)(?:꺼|거)?(?:만)?\s*아니면\s*(?:절대\s*)?(?:안\s*(?:쓰|써|사|살|됨|돼)|못\s*(?:쓰|써))/i, soft: /\bLG\b|엘지|그램|그렘|울트라기어/i },
   { brand: 'lenovo', strict: /레노버만|씽크패드만|무조건\s*(?:레노버|씽크패드)/i, soft: /레노버|씽크패드|아이디어패드|요가\s*슬림|리전/i },
   { brand: 'asus', strict: /아수스만|에이수스만|ASUS만|젠북만|무조건\s*(?:아수스|에이수스|ASUS)/i, soft: /아수스|에이수스|\bASUS\b|젠북|비보북|제피러스/i },
   { brand: 'hp', strict: /\bHP만|에이치피만|오멘만|\bOMEN만|빅터스만|무조건\s*(?:HP|에이치피|오멘|빅터스)/i, soft: /\bHP\b|에이치피|오멘|\bOMEN\b|빅터스|\bVictus\b|스펙터|파빌리온|엔비/i },
   { brand: 'dell', strict: /\bDell만|델만|\bXPS만|무조건\s*(?:Dell|델|XPS)/i, soft: /\bDell\b|(?<![가-힣])델(?![가-힣])|\bXPS\b|인스피론|래티튜드|에일리언웨어/i },
   { brand: 'acer', strict: /\bAcer만|에이서만|스위프트만|무조건\s*(?:Acer|에이서)/i, soft: /\bAcer\b|에이서|스위프트|프레데터|니트로/i },
   { brand: 'msi', strict: /\bMSI만|엠에스아이만|무조건\s*(?:MSI|엠에스아이)/i, soft: /\bMSI\b|엠에스아이|스텔스|프레스티지|카타나|사이보그/i },
-  { brand: 'sony', strict: /소니만|SONY만|무조건\s*(?:소니|SONY)/i, soft: /소니|\bSONY\b|링크버즈|wf-1000/i },
+  { brand: 'sony', strict: /소니만|SONY만|무조건\s*(?:소니|SONY)|(?:소니|\bSONY\b)(?:꺼|거)?(?:만)?\s*아니면\s*(?:절대\s*)?(?:안\s*(?:쓰|써|사|살|됨|돼)|못\s*(?:쓰|써))/i, soft: /소니|\bSONY\b|링크버즈|wf-1000/i },
   { brand: 'bose', strict: /보스만|BOSE만|무조건\s*(?:보스|BOSE)/i, soft: /보스|\bBOSE\b|qc\s*ultra/i },
   { brand: 'sennheiser', strict: /젠하이저만|무조건\s*젠하이저/i, soft: /젠하이저|모멘텀/i },
   { brand: 'jbl', strict: /\bJBL만|무조건\s*JBL/i, soft: /\bJBL\b|플립\s*7|\bflip\s*7\b/i },
-  { brand: 'harman kardon', strict: /하만\s*카돈만|Harman\s*Kardon만|무조건\s*(?:하만\s*카돈|Harman\s*Kardon)/i, soft: /하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱/i }
+  { brand: 'harman kardon', strict: /하만\s*카돈만|Harman\s*Kardon만|무조건\s*(?:하만\s*카돈|Harman\s*Kardon)/i, soft: /하만\s*카돈|\bHarman\s*Kardon\b|오닉스\s*스튜디오|고\s*플레이|사운드스틱/i },
+  { brand: 'marshall', strict: /마샬만|\bmarshall만|무조건\s*(?:마샬|marshall)/i, soft: /마샬|\bmarshall\b/i }
 ]);
 
 // 문장 단위 하드코딩이 아닌 [속성 축 × 제약 연산자 × 극성(긍정/부정)] 조합형 제약 추출기
@@ -797,11 +893,16 @@ function extractCanonicalConstraints(text, category = 'smartphone', purpose = 'p
   const require_wireless_charging = /무선\s*충전\s*필수|무선충전\s*지원/i.test(t) ? true : null;
   const require_pen = category === 'tablet' && (persona.inferredFlags.require_pen || /펜\s*(?:지원|필수|되는|가능|포함|호환)|필기.*펜|S펜|애플\s*펜슬|스타일러스/i.test(t)) ? true : null;
   const require_keyboard = category === 'tablet' && /키보드\s*지원\s*필수|전용\s*키보드\s*필수/i.test(t) ? true : null;
-  const require_anc = category === 'earbuds' && (persona.inferredFlags.require_anc || /노이즈\s*캔슬링|노캔|\bANC\b/i.test(t)) ? true : null;
-  const require_cellular = (category === 'tablet' || category === 'smartwatch') && /셀룰러|\bLTE\b|5G\s*개통|단독\s*개통/i.test(t) ? true : null;
-  const require_water_resistance = ['smartwatch', 'earbuds', 'speaker'].includes(category) && (persona.inferredFlags.require_water_resistance || /방수|방진|IP[0-9X]{2}|수영|우천/i.test(t)) ? true : null;
+  const negAdv = String.raw`(?:(?:절대|진짜|정말|완전|아예|전혀)\s+)?`;
+  const negAnc = new RegExp(String.raw`(?:노이즈\s*캔슬링|노캔|\bANC\b)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:없어도|필요\s*없|안\s*(?:돼|되)|상관\s*없|말고|제외)`, 'i').test(t);
+  const negWater = new RegExp(String.raw`(?:방수|방진)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:안\s*(?:돼|되)|없어도|필요\s*없|상관\s*없|말고|제외)`, 'i').test(t);
+  const negCellular = new RegExp(String.raw`(?:셀룰러|\bLTE\b)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:없어도|필요\s*없|안\s*(?:돼|되|써|쓰)|상관\s*없|말고|제외)`, 'i').test(t);
+  const negDgpu = new RegExp(String.raw`(?:외장\s*그래픽|외장\s*GPU|\bRTX\b)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:없어도|필요\s*없|안\s*(?:돼|되|써|쓰)|상관\s*없|말고|제외)`, 'i').test(t);
+  const require_anc = !negAnc && category === 'earbuds' && (persona.inferredFlags.require_anc || /노이즈\s*캔슬링|노캔|\bANC\b/i.test(t)) ? true : null;
+  const require_cellular = !negCellular && (category === 'tablet' || category === 'smartwatch') && /셀룰러|\bLTE\b|5G\s*개통|단독\s*개통/i.test(t) ? true : null;
+  const require_water_resistance = !negWater && ['smartwatch', 'earbuds', 'speaker'].includes(category) && (persona.inferredFlags.require_water_resistance || /방수|방진|IP[0-9X]{2}|수영|우천/i.test(t)) ? true : null;
   const require_gps = category === 'smartwatch' && (persona.inferredFlags.require_gps || /GPS\s*필수|단독\s*GPS/i.test(t)) ? true : null;
-  const require_discrete_gpu = category === 'laptop' && /외장\s*그래픽|외장\s*GPU|\bRTX\b|지포스|Radeon\s*RX|라데온\s*RX/i.test(t) ? true : null;
+  const require_discrete_gpu = !negDgpu && category === 'laptop' && /외장\s*그래픽|외장\s*GPU|\bRTX\b|지포스|Radeon\s*RX|라데온\s*RX/i.test(t) ? true : null;
   const exclude_foldable = neg.excludesFoldable ? true : null;
 
   // 6. Fine-Grained Feature Signals for Ranking (세부 스펙 매칭 신호: 코덱·멀티포인트·화면 크기·워치 케이스 크기·출력·배터리·GPU 등급)
@@ -1185,6 +1286,22 @@ function applyNaturalLanguageRefinement(previousDraft = {}, followUpText = '', c
       if (!nextSoft.preferred_brands.length) delete nextSoft.preferred_brands;
     }
     changes.push(`exclude_brands:${[...neg.negatedBrands].join(',')}`);
+  }
+  // Brand re-inclusion ("아까 뺀 맥북 다시 넣어줘", "제외 취소", "빼지 말고")
+  const hasReinclusionIntent = /다시\s*(?:넣|포함|보여|추가|살려)|제외\s*(?:취소|해제|빼)|빼지\s*말고|포함해\s*줘/i.test(t);
+  if (Array.isArray(nextHard.excluded_brands) && nextHard.excluded_brands.length) {
+    const mentionedToReinclude = (delta.soft.preferred_brands || []).filter(b => !neg.negatedBrands.has(b));
+    if (mentionedToReinclude.length) {
+      const beforeLen = nextHard.excluded_brands.length;
+      nextHard.excluded_brands = nextHard.excluded_brands.filter(b => !mentionedToReinclude.includes(b));
+      if (!nextHard.excluded_brands.length) delete nextHard.excluded_brands;
+      if ((nextHard.excluded_brands?.length || 0) < beforeLen) {
+        changes.push(`reinclude_brands:${mentionedToReinclude.join(',')}`);
+      }
+    } else if (hasReinclusionIntent && !neg.negatedBrands.size) {
+      changes.push(`reinclude_brands:${nextHard.excluded_brands.join(',')}`);
+      delete nextHard.excluded_brands;
+    }
   }
   if (Array.isArray(delta.hard.allowed_brands) && delta.hard.allowed_brands.length) {
     nextHard.allowed_brands = [...delta.hard.allowed_brands];

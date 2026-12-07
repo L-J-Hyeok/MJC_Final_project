@@ -80,19 +80,22 @@ function inferPainPointsFromReason(category, text, hard = {}) {
   const raw = String(text || '');
   const norm = normalizeNaturalLanguage(raw);
   const t = `${norm.normalizedText} ${raw}`;
+  const weightConceded = /(?:무게|휴대성|크기|두께)(?:은|는|이|가|도)?\s*(?:좀\s*)?(?:크게\s*|별로\s*|전혀\s*|1도\s*)?(?:상관\s*없|관계\s*없|신경\s*안|안\s*중요|포기|무관|괜찮|필요\s*없)|무거워도\s*(?:괜찮|상관\s*없|돼|됨)/i.test(t);
   const inferred = [];
   const add = code => {
     if (!inferred.includes(code)) inferred.push(code);
   };
 
   if (/배터리.*(?:부족|짧|빨리|광탈|조루|방전|안\s*가)|광탈|방전(?:\s*(?:빨|심|자주|금방|너무|돼|되))?|사용\s*시간.*짧|충전.*(?:자주|맨날|매일)/i.test(t)) add('battery');
-  if (norm.signals.antiHeavy || /무거|무게|휴대.*불편|가벼운|벽돌|어깨\s*아|손목\s*아/i.test(t) || hard.max_weight_g != null) add('portability');
+  if (!weightConceded && (norm.signals.antiHeavy || /무거|휴대.*불편|가벼운|벽돌|어깨\s*아|손목\s*아/i.test(t) || hard.max_weight_g != null)) add('portability');
   if (/저장\s*공간.*(?:부족|꽉|없|터|모자)|용량.*(?:부족|꽉|없|터|모자)|SSD.*(?:부족|꽉|모자)/i.test(t) || hard.min_storage_gb != null) add('storage');
   if (/램.*(?:부족|모자)|RAM.*(?:부족|모자)|메모리.*(?:부족|모자|터)/i.test(t) || hard.min_ram_gb != null) add('ram');
   if (/화면.*(?:작|답답|어둡|흐릿|눈\s*아)|주사율|60\s*Hz.*답답/i.test(t) || hard.min_refresh_hz != null) add('display');
   if (/카메라.*(?:아쉽|별로|흐릿|구림|안\s*좋)|사진.*(?:흐릿|별로|구림|안\s*좋)/i.test(t)) add('camera');
 
-  if (category === 'tablet') {
+  if (category === 'smartphone') {
+    if (norm.signals.antiLag || /느려|버벅|렉|끊김|끊기|발열|성능.*부족/i.test(t)) add('performance');
+  } else if (category === 'tablet') {
     if (/펜.*(?:안\s*됨|없|미지원|필요|필기)|필기.*불편|S펜|애플\s*펜슬/i.test(t) || hard.require_pen) add('pen');
     if (/키보드.*(?:연결|작업|필요)/i.test(t) || hard.require_keyboard) add('keyboard');
     if (/셀룰러|LTE|데이터.*개통/i.test(t) || hard.require_cellular) add('cellular');
@@ -715,6 +718,9 @@ function checkOwnedMeetsHardRequirements(category, ownedProd, hard = {}) {
   if (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length > 0) {
     if (!hard.allowed_brands.includes(ownedProd.brand_lower)) return false;
   }
+  if (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) {
+    if (hard.excluded_brands.includes(ownedProd.brand_lower)) return false;
+  }
   if (hard.min_storage_gb != null && (ownedProd.storage_gb == null || ownedProd.storage_gb < hard.min_storage_gb)) {
     return false;
   }
@@ -727,6 +733,15 @@ function checkOwnedMeetsHardRequirements(category, ownedProd, hard = {}) {
   if (hard.min_refresh_hz != null && (ownedProd.refresh_hz == null || ownedProd.refresh_hz < hard.min_refresh_hz)) {
     return false;
   }
+  if (hard.min_screen_inches != null && (ownedProd.screen_inches == null || ownedProd.screen_inches < hard.min_screen_inches)) {
+    return false;
+  }
+  if (hard.max_screen_inches != null && (ownedProd.screen_inches == null || ownedProd.screen_inches > hard.max_screen_inches)) {
+    return false;
+  }
+  if (hard.min_power_w != null && (ownedProd.power_w == null || ownedProd.power_w < hard.min_power_w)) {
+    return false;
+  }
   if (hard.require_pen) {
     const hasPen = specs.pen_supported === true || (Array.isArray(specs.ports) && specs.ports.some(p => /S펜|펜/i.test(p)));
     if (!hasPen) return false;
@@ -734,7 +749,15 @@ function checkOwnedMeetsHardRequirements(category, ownedProd, hard = {}) {
   if (hard.require_keyboard && specs.keyboard_supported !== true) return false;
   if (hard.require_anc && specs.anc !== true) return false;
   if (hard.require_cellular && ownedProd.connectivity !== 'cellular') return false;
-  if (hard.require_water_resistance && (typeof specs.water_resistance !== 'string' || !specs.water_resistance.trim())) return false;
+  if (hard.require_multipoint && specs.multipoint !== true) return false;
+  if (hard.require_multipairing) {
+    const hasMp = specs.multipairing === true || (typeof specs.multipairing === 'string' && specs.multipairing.trim() !== '' && !/^(?:미지원|없음|불가|none|false|no|n\/a|-)$/i.test(specs.multipairing.trim()));
+    if (!hasMp) return false;
+  }
+  if (hard.require_water_resistance) {
+    const rawW = typeof specs.water_resistance === 'string' ? specs.water_resistance.trim() : '';
+    if (!rawW || /^(?:미지원|없음|불가|none|no|n\/a|-)$/i.test(rawW)) return false;
+  }
   if (hard.require_gps && specs.gps !== true) return false;
   if (hard.require_discrete_gpu) {
     const gpuStr = String(opts.gpu || specs.gpu || '');
@@ -743,6 +766,13 @@ function checkOwnedMeetsHardRequirements(category, ownedProd, hard = {}) {
   if (category === 'smartwatch' && hard.compatible_os) {
     const supportedOs = catalogEngine.inferSmartwatchCompatibleOs(ownedProd, specs);
     if (!supportedOs.has(hard.compatible_os)) return false;
+  }
+  if ((category === 'laptop' || category === 'tablet') && hard.required_os) {
+    const ownedOsStr = String(specs.os || '').toLowerCase();
+    const ownedOs = /macos|mac\s*os/i.test(ownedOsStr) || (category === 'laptop' && ownedProd.brand_lower === 'apple')
+      ? 'macos'
+      : (/windows/i.test(ownedOsStr) ? 'windows' : (/ipados|ios/i.test(ownedOsStr) || (category === 'tablet' && ownedProd.brand_lower === 'apple') ? 'ios' : (/android/i.test(ownedOsStr) ? 'android' : null)));
+    if (ownedOs && ownedOs !== hard.required_os) return false;
   }
   return true;
 }
@@ -963,7 +993,8 @@ function evaluateCatalogUpgradeDecision({
     comp.compared_needs.includes(need) ||
     comp.fields[{
       anc: 'anc', pen: 'pen_supported', keyboard: 'keyboard_supported',
-      codec: 'codecs', gpu: 'gpu', os_ecosystem: 'compatible_os', water_resistance: 'water_resistance'
+      codec: 'codecs', gpu: 'gpu', os_ecosystem: 'compatible_os', water_resistance: 'water_resistance',
+      gps: 'gps', cellular: 'cellular', multipoint: 'multipoint', multipairing: 'multipairing'
     }[need]]?.status === 'verified_comparison';
   const verifiableTargetNeeds = targetNeeds.filter(need =>
     [...comparisonsBySkuId.values()].some(comp => hasComparison(comp, need)));
@@ -1023,16 +1054,20 @@ function evaluateCatalogUpgradeDecision({
     }
 
     const needText = targetNeeds.map(n => NEED_LABELS[n] || n).join('·');
+    const ownedDisplayName = String(ownedProd.model_name || '').toLowerCase().startsWith(String(ownedProd.brand || '').toLowerCase())
+      ? ownedProd.model_name
+      : `${ownedProd.brand} ${ownedProd.model_name}`;
+    const deferCaution = ['earbuds', 'speaker', 'smartwatch'].includes(category)
+      ? '신제품이라는 이유만으로 교체를 권장하거나, 확인되지 않은 실사용 성능 향상률을 임의로 추정하지 않습니다.'
+      : '신제품이라는 이유만으로 교체를 권장하거나, 확인되지 않은 CPU/GPU 벤치마크 향상률을 임의로 추정하지 않습니다.';
     return {
       status: 'defer',
       upgrade_decision: 'DEFER',
       questions: [],
       reasons: [
-        `요청하신 개선 항목(${needText || '성능·사양'})에 대해 현재 예산 내 후보들이 보유 기기(${ownedProd.brand} ${ownedProd.model_name}) 대비 검증 가능한 사양 향상을 제공하지 못해 교체 보류(DEFER)를 권장합니다.`
+        `요청하신 개선 항목(${needText || '성능·사양'})에 대해 현재 예산 내 후보들이 보유 기기(${ownedDisplayName}) 대비 검증 가능한 사양 향상을 제공하지 못해 교체 보류(DEFER)를 권장합니다.`
       ],
-      cautions: [
-        '신제품이라는 이유만으로 교체를 권장하거나, 확인되지 않은 CPU/GPU 벤치마크 향상률을 임의로 추정하지 않습니다.'
-      ],
+      cautions: [deferCaution],
       eligible_sku_ids: [],
       comparisons_by_sku_id: comparisonsBySkuId
     };

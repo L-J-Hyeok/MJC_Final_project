@@ -32,7 +32,7 @@ const {
 
 const COMMON_CATEGORIES = ['tablet', 'laptop', 'smartwatch', 'earbuds', 'speaker'];
 const ALL_CATEGORIES = ['smartphone', ...COMMON_CATEGORIES];
-const COMMON_BRANDS = ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon'];
+const COMMON_BRANDS = ['apple', 'samsung', 'lg', 'lenovo', 'asus', 'hp', 'dell', 'acer', 'msi', 'sony', 'bose', 'sennheiser', 'jbl', 'harman kardon', 'marshall'];
 const { USAGES, rankingUsages } = require('./usage-options');
 const PRIORITIES = ['battery', 'camera', 'performance', 'portability', 'display'];
 const MAX_RECOMMENDED_ITEMS = 3;
@@ -63,23 +63,24 @@ const BRAND_DISPLAY_NAMES = Object.freeze({
 });
 
 function detectCategoryFromText(text) {
-  const t = String(text || '');
-  if (/(?:스마트폰|휴대폰|핸드폰|아이폰|갤럭시\s*폰|폰)(?:만|을|도|으로)?\s*(?:추천|구매|사려|살|찾|골라)/i.test(t) || /기존\s*워치\s*호환|워치\s*호환\s*필수/i.test(t)) {
+  const raw = String(text || '');
+  const t = raw.replace(/(?:게이밍\s*)?(?:태블릿|타블렛|아이패드|갤럭시\s*탭|갤탭|노트북|랩탑|맥북|그램|갤럭시\s*북|갤북|스마트워치|애플워치|갤럭시\s*워치|갤워치|이어폰|에어팟|버즈|스피커|스마트폰|휴대폰|핸드폰|아이폰|갤럭시\s*폰)(?:은|는|이|가|을|를|이랑|랑|하고|와|과)?\s*(?:말고|제외|빼고|대신|보다는?|보단|연결해서\s*쓸|연동해서\s*쓸|연결용|연동용|같이\s*쓸|호환되는)/gi, ' ');
+  if (/(?:스마트폰|휴대폰|핸드폰|아이폰|갤럭시\s*폰|(?<![가-힣])폰)(?:만|을|도|으로)?\s*(?:추천|구매|사려|살|찾|골라)/i.test(t) || /기존\s*워치\s*호환|워치\s*호환\s*필수/i.test(t)) {
     return 'smartphone';
   }
-  if (/스마트\s*워치|스마트워치|애플\s*워치|갤럭시\s*워치|갤워치|apple\s*watch|galaxy\s*watch|워치\s*(?:추천|구매|사려|살|찾|모델)/i.test(t)) {
+  if (/스마트\s*워치|스마트워치|애플\s*워치|갤럭시\s*워치|갤워치|apple\s*watch|galaxy\s*watch|(?<![가-힣])워치(?![가-힣a-z])/i.test(t)) {
     return 'smartwatch';
   }
-  if (/무선\s*이어폰|블루투스\s*이어폰|이어폰|에어팟|갤럭시\s*버즈|버즈\s*(?:프로|라이브|FE|\d)?|이어버드|링크버즈|모멘텀\s*트루|wf-1000xm5|\bairpods\b|\bearbuds\b/i.test(t)) {
+  if (/무선\s*이어폰|블루투스\s*이어폰|이어폰|에어팟|갤럭시\s*버즈|버즈\s*(?:프로|라이브|FE|\d)?|이어버드|링크버즈|모멘텀\s*트루|wf-1000xm5|wh-1000xm\d|헤드폰|헤드셋|오버이어|\bairpods\b|\bearbuds\b|\bheadphones?\b/i.test(t)) {
     return 'earbuds';
   }
   if (/블루투스\s*스피커|휴대용\s*스피커|무선\s*스피커|스피커|\bjbl\b|\bflip\s*7\b/i.test(t)) {
     return 'speaker';
   }
-  if (/태블릿|아이패드|아패|갤럭시\s*탭|갤탭|레노버\s*탭|리전\s*탭|\bipad\b|galaxy\s*tab|legion\s*tab/i.test(t)) {
+  if (/태블릿|테블릿|아이패드|아패|갤럭시\s*탭|갤탭|레노버\s*탭|리전\s*탭|\bipad\b|galaxy\s*tab|legion\s*tab/i.test(t)) {
     return 'tablet';
   }
-  if (/노트북|랩탑|맥북|맥프|맥에|갤럭시\s*북|갤북|그램|울트라기어|씽크패드|리전\s*프로|요가\s*슬림|젠북|제피러스|비보북|아이디어패드|\bmacbook\b|galaxy\s*book|\bthinkpad\b|\bzenbook\b|\bzephyrus\b/i.test(t)) {
+  if (/노트북|노트븍|놋북|랩탑|맥북|맥프|맥에|갤럭시\s*북|갤북|그램|그렘|울트라기어|씽크패드|리전\s*프로|요가\s*슬림|젠북|제피러스|비보북|아이디어패드|\blaptop\b|\bnotebook\b|\bmacbook\b|galaxy\s*book|\bthinkpad\b|\bzenbook\b|\bzephyrus\b/i.test(t)) {
     return 'laptop';
   }
   return 'smartphone';
@@ -777,10 +778,16 @@ function checkHardEligibility(cand, hard = {}) {
     }
   }
   if (hard.min_gpu_tier != null) {
+    const GPU_TIER_ORDER = {
+      3050: 10, 4050: 20, 3060: 25, 5050: 25, 4060: 30, 3070: 35,
+      5060: 40, 4070: 45, 3080: 45, 5070: 55, 4080: 60, 5080: 70, 4090: 75, 5090: 85
+    };
     const gpuStr = String(opts.gpu || specs.gpu || '');
-    const m = gpuStr.match(/RTX\s*(3050|4050|4060|4070|4080|4090|5060|5070|5080|5090)/i);
+    const m = gpuStr.match(/RTX\s*(3050|3060|3070|3080|4050|4060|4070|4080|4090|5050|5060|5070|5080|5090)/i);
     const tier = m ? Number(m[1]) : null;
-    if (tier === null || tier < hard.min_gpu_tier) {
+    const candRank = tier !== null ? (GPU_TIER_ORDER[tier] ?? tier) : null;
+    const reqRank = GPU_TIER_ORDER[hard.min_gpu_tier] ?? hard.min_gpu_tier;
+    if (candRank === null || candRank < reqRank) {
       return { eligible: false, reason: 'GPU_TIER_BELOW_MIN' };
     }
   }
@@ -869,7 +876,9 @@ function checkHardEligibility(cand, hard = {}) {
     }
   }
   if (hard.require_water_resistance) {
-    if (typeof specs.water_resistance !== 'string' || !specs.water_resistance.trim()) {
+    const rawWater = typeof specs.water_resistance === 'string' ? specs.water_resistance.trim() : '';
+    const isNegativeWater = !rawWater || /^(?:미지원|없음|불가|none|no|n\/a|-)$/i.test(rawWater);
+    if (isNegativeWater || parseWaterResistanceRank(rawWater) === null && !/방수|IP|ATM|수영/i.test(rawWater)) {
       return { eligible: false, reason: 'WATER_RESISTANCE_UNVERIFIED' };
     }
   }
@@ -911,7 +920,7 @@ function computeBudgetFitScore(priceKrw, hard, spendingStyle, maxObservedPrice, 
   if (spendingStyle === 'budget_saver' && !valueFocus) return clamp01(0.15 + 0.85 * headroom);
   if (spendingStyle === 'premium' && !valueFocus) return clamp01(0.88 + 0.12 * headroom);
   if (spendingStyle === 'value' || valueFocus) return clamp01(0.45 + 0.55 * headroom);
-  return clamp01(0.50 + 0.50 * headroom);
+  return clamp01(0.66 + 0.34 * headroom);
 }
 
 function normalizeOutlierScale(value, maxVal) {
@@ -1043,7 +1052,7 @@ function evaluateLaptopMetrics({ cand, specs, opts, common, priorities, priority
   metricScores.cpu_gpu = gpuScore;
   notes.push('CPU·GPU 명칭으로 임의 벤치마크 점수를 생성하지 않고 확인된 코어·외장그래픽 구성과 RAM·SSD 용량을 반영했습니다.');
 
-  const hzScore = cand.refresh_hz != null ? clamp01((cand.refresh_hz - 60) / 180) : 0.4;
+  const hzScore = cand.refresh_hz != null ? clamp01((cand.refresh_hz - 60) / 180) : 0.2;
   const targetInch = featureSignals?.target_screen_inches;
   const wantCompactLaptop = priorities.includes('portability') || common.mobility === 'high' || featureSignals?.wants_compact_screen;
   const screenScore = cand.screen_inches != null
@@ -1083,9 +1092,10 @@ function evaluateSmartwatchMetrics({ cand, specs, common, hard, priorities, feat
   let sensorScore = specs.gps === true ? 0.60 : 0.2;
   if (Array.isArray(specs.sensors) && specs.sensors.length > 0) sensorScore += 0.2;
   const watchWaterRank = parseWaterResistanceRank(specs.water_resistance);
+  const watchWaterRaw = typeof specs.water_resistance === 'string' ? specs.water_resistance.trim() : '';
   if (watchWaterRank !== null) {
     sensorScore += 0.08 + 0.12 * clamp01((watchWaterRank - 40) / 66);
-  } else if (typeof specs.water_resistance === 'string' && specs.water_resistance.trim()) {
+  } else if (watchWaterRaw && !/^(?:미지원|없음|불가|none|no|n\/a|-)$/i.test(watchWaterRaw)) {
     sensorScore += 0.10;
   }
   metricScores.gps_sensors = clamp01(sensorScore);
@@ -1164,9 +1174,10 @@ function evaluateEarbudsMetrics({ cand, specs, usages, featureSignals, stats, me
   }
   const caseBatBonus = cand.case_battery_hours != null && cand.case_battery_hours >= 24 ? 0.05 : 0;
   const budsWaterRank = parseWaterResistanceRank(specs.water_resistance);
+  const budsWaterRaw = typeof specs.water_resistance === 'string' ? specs.water_resistance.trim() : '';
   const waterBonus = budsWaterRank !== null
     ? (0.05 + 0.10 * clamp01((budsWaterRank - 40) / 46))
-    : (typeof specs.water_resistance === 'string' && specs.water_resistance.trim() ? 0.08 : 0);
+    : (budsWaterRaw && !/^(?:미지원|없음|불가|none|no|n\/a|-)$/i.test(budsWaterRaw) ? 0.08 : 0);
   const wirelessBonus = specs.wireless_charging === true ? 0.08 : 0;
   metricScores.battery_durability = batScore !== null ? clamp01(batScore * 0.72 + caseBatBonus + waterBonus + wirelessBonus) : null;
 
@@ -1190,7 +1201,9 @@ function evaluateSpeakerMetrics({ cand, specs, featureSignals, stats, metricScor
   metricScores.power_output = powerScore;
   const btVer = parseFloat(specs.bluetooth_version || '5.0');
   let conn = Number.isFinite(btVer) ? clamp01(0.5 + (btVer - 5.0) * 0.8) : 0.7;
-  if (specs.multipairing === true) {
+  const hasMultipairing = specs.multipairing === true ||
+    (typeof specs.multipairing === 'string' && specs.multipairing.trim() !== '' && !/^(?:미지원|없음|불가|none|false|no|n\/a|-)$/i.test(specs.multipairing.trim()));
+  if (hasMultipairing) {
     conn = clamp01(conn + (featureSignals?.wants_multipairing ? 0.25 : 0.08));
   } else if (featureSignals?.wants_multipairing) {
     conn *= 0.45;
@@ -1241,22 +1254,22 @@ function evaluateCategoryCandidate(cand, priceKrw, profile, hard, soft, stats, p
     (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length > 0) ||
     Boolean(hard.required_os || soft.preferred_os);
   if (Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0) {
-    prefSignals.push(soft.preferred_brands.includes(cand.brand_lower) ? 1.0 : 0.20);
-  } else if (!giftRequest && !hasExplicitBrandOrOs && common.ecosystem === 'apple') {
-    prefSignals.push(cand.brand_lower === 'apple' ? 0.95 : 0.45);
-  } else if (!giftRequest && !hasExplicitBrandOrOs && common.ecosystem === 'android') {
-    prefSignals.push(cand.brand_lower === 'samsung' ? 0.95 : 0.50);
+    prefSignals.push(soft.preferred_brands.includes(cand.brand_lower) ? 1.0 : 0.15);
+  } else if (!giftRequest && !hasExplicitBrandOrOs && cand.category !== 'speaker' && common.ecosystem === 'apple') {
+    prefSignals.push(cand.brand_lower === 'apple' ? 1.0 : 0.15);
+  } else if (!giftRequest && !hasExplicitBrandOrOs && cand.category !== 'speaker' && common.ecosystem === 'android') {
+    prefSignals.push(cand.brand_lower === 'samsung' ? 1.0 : 0.25);
   }
   if (soft.preferred_os && (cand.category === 'laptop' || cand.category === 'tablet')) {
     const osFamily = inferLaptopOrTabletOsFamily(cand.category, cand, specs);
-    if (osFamily) prefSignals.push(osFamily === soft.preferred_os ? 1.0 : 0.15);
+    if (osFamily) prefSignals.push(osFamily === soft.preferred_os ? 1.0 : 0.10);
   }
   const prefScore = prefSignals.length > 0
     ? prefSignals.reduce((a, b) => a + b, 0) / prefSignals.length
     : null;
   metricScores.feature_preference = prefScore;
 
-  if (isModelOlderThanYears(cand.released_on_kr || cand.released_on, 3)) {
+  if (cand.category !== 'speaker' && isModelOlderThanYears(cand.released_on_kr || cand.released_on, 3)) {
     notes.push('출시된 지 3년 이상 경과한 모델이므로 제조사 OS·보안 업데이트 잔여 지원 기간을 확인해 주세요.');
   }
 
@@ -1422,11 +1435,11 @@ function computeCategoryWeights(category, profile = {}, hard = {}, soft = {}, pu
   // 선호 브랜드·OS·생태계가 없으면 feature_preference 가중치를 0으로 비워 스펙 변별력 희석 방지
   const hasBrandPref = Array.isArray(soft.preferred_brands) && soft.preferred_brands.length > 0;
   const hasOsPref = Boolean(soft.preferred_os && (category === 'laptop' || category === 'tablet'));
-  const hasEcoPref = !giftRequest && (common.ecosystem === 'apple' || common.ecosystem === 'android');
+  const hasEcoPref = !giftRequest && category !== 'speaker' && (common.ecosystem === 'apple' || common.ecosystem === 'android');
   if (!hasBrandPref && !hasOsPref && !hasEcoPref) {
     weights.feature_preference = 0;
   } else {
-    weights.feature_preference += 0.08;
+    weights.feature_preference += 0.24;
   }
 
   // 양보절·무관심 축 억제 ("무거워도 상관없어", "배터리 안 중요", "비싸도 괜찮아")

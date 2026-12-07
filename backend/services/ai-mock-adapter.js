@@ -97,11 +97,16 @@ function mockAnalyzeCatalogPurchase({ category, text }) {
 
   const require_pen = category === 'tablet' && (implicit.inferredFlags.require_pen || /펜\s*지원|펜\s*필수|필기.*펜|S펜|애플\s*펜슬|스타일러스/i.test(t)) ? true : null;
   const require_keyboard = category === 'tablet' && /키보드\s*지원\s*필수|전용\s*키보드\s*필수/i.test(t) ? true : null;
-  const require_anc = category === 'earbuds' && (implicit.inferredFlags.require_anc || /노이즈\s*캔슬링|노캔|ANC/i.test(t)) ? true : null;
-  const require_cellular = (category === 'tablet' || category === 'smartwatch') && /셀룰러|LTE|5G\s*개통|단독\s*개통/i.test(t) ? true : null;
-  const require_water_resistance = ['smartwatch', 'earbuds', 'speaker'].includes(category) && (implicit.inferredFlags.require_water_resistance || /방수|방진|IP[0-9X]{2}|수영|우천/i.test(t)) ? true : null;
+  const negAdv = String.raw`(?:(?:절대|진짜|정말|완전|아예|전혀)\s+)?`;
+  const negAnc = new RegExp(String.raw`(?:노이즈\s*캔슬링|노캔|\bANC\b)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:없어도|필요\s*없|안\s*(?:돼|되)|상관\s*없|말고|제외)`, 'i').test(t);
+  const negWater = new RegExp(String.raw`(?:방수|방진)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:안\s*(?:돼|되)|없어도|필요\s*없|상관\s*없|말고|제외)`, 'i').test(t);
+  const negCellular = new RegExp(String.raw`(?:셀룰러|\bLTE\b)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:없어도|필요\s*없|안\s*(?:돼|되|써|쓰)|상관\s*없|말고|제외)`, 'i').test(t);
+  const negDgpu = new RegExp(String.raw`(?:외장\s*그래픽|외장\s*GPU|\bRTX\b)(?:은|는|이|가|도)?\s*` + negAdv + String.raw`(?:없어도|필요\s*없|안\s*(?:돼|되|써|쓰)|상관\s*없|말고|제외)`, 'i').test(t);
+  const require_anc = !negAnc && category === 'earbuds' && (implicit.inferredFlags.require_anc || /노이즈\s*캔슬링|노캔|ANC/i.test(t)) ? true : null;
+  const require_cellular = !negCellular && (category === 'tablet' || category === 'smartwatch') && /셀룰러|LTE|5G\s*개통|단독\s*개통/i.test(t) ? true : null;
+  const require_water_resistance = !negWater && ['smartwatch', 'earbuds', 'speaker'].includes(category) && (implicit.inferredFlags.require_water_resistance || /방수|방진|IP[0-9X]{2}|수영|우천/i.test(t)) ? true : null;
   const require_gps = category === 'smartwatch' && (implicit.inferredFlags.require_gps || /GPS\s*필수|단독\s*GPS/i.test(t)) ? true : null;
-  const require_discrete_gpu = category === 'laptop' && /외장\s*그래픽|외장\s*GPU|RTX|지포스|Radeon\s*RX|라데온\s*RX/i.test(t) ? true : null;
+  const require_discrete_gpu = !negDgpu && category === 'laptop' && /외장\s*그래픽|외장\s*GPU|RTX|지포스|Radeon\s*RX|라데온\s*RX/i.test(t) ? true : null;
   if (category === 'earbuds' && /오픈형|커널형|인이어|귀\s*(?:안\s*아픈|아픈|답답)/i.test(t)) {
     uncertainties.push('착용 형태(오픈형 vs 커널형 인이어)는 정형 사양 필터에 포함되지 않으므로 추천 결과에서 상세 구성을 확인해 주세요.');
   }
@@ -387,7 +392,7 @@ function mockAnalyze({ purpose, text, category = null, existingProfile, upgrade 
 
   return {
     output: {
-      draft: { hard, soft, ...(upgrade && /불편.{0,8}없|만족.{0,8}유지/.test(t) ? { upgrade: { replacement_intent: 'low_or_keep_if_okay', pain_points: [], reason: null } } : {}) },
+      draft: { hard, soft, ...(upgrade && /불편.{0,8}없|불만.{0,8}없|문제.{0,8}없|고장.{0,6}없|만족.{0,8}유지|만족하(?:면서|며|고)|아직\s*쓸만|바꿀\s*필요\s*있을까|그냥\s*혹해서/.test(t) ? { upgrade: { replacement_intent: 'low_or_keep_if_okay', pain_points: [], reason: null } } : {}) },
       questions,
       uncertainties
     },

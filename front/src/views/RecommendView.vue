@@ -2,7 +2,7 @@
   <section class="member-page section-wrap recommend-page">
     <header class="member-heading">
       <span class="eyebrow">{{ isUpgradeRoute ? '보유 기기 유지·교체 판단' : currentCategoryLabel + ' 구매 가이드' }}</span>
-      <h1>{{ isUpgradeRoute ? (activeCategory === 'smartphone' ? '지금 스마트폰을 바꿀 때일까요?' : `지금 ${currentCategoryLabel}을(를) 바꿀 때일까요?`) : `나에게 맞는 ${currentCategoryLabel} 찾기` }}</h1>
+      <h1>{{ isUpgradeRoute ? `지금 ${currentCategoryLabel}${['스마트폰', '노트북', '태블릿', '무선이어폰'].includes(currentCategoryLabel) ? '을' : '를'} 바꿀 때일까요?` : `나에게 맞는 ${currentCategoryLabel} 찾기` }}</h1>
       <p>{{ isUpgradeRoute ? `현재 보유 중인 ${currentCategoryLabel}과 불편 항목을 바탕으로 유지(KEEP)·보류(DEFER)·교체 추천을 객관적으로 판단해 드려요.` : '단계별로 조건을 선택하면 저장된 프로필과 내부 제품 데이터를 바탕으로 AI가 추천해 드려요.' }}</p>
 
       <!-- Category Tabs (Identical to CompareView) -->
@@ -38,10 +38,10 @@
         <select v-if="isUpgradeRoute" id="conversation-device" v-model="form.deviceId" :disabled="busy" required>
           <option value="">기기를 선택해 주세요</option>
           <option v-for="d in filteredDevices" :key="d.id" :value="String(d.id)">
-            {{ d.product?.model_name || d.manual_model_name }} · {{ capacityText(d) }}
+            {{ d.product?.model_name || d.manual_model_name }}{{ capacityText(d) ? ` · ${capacityText(d)}` : '' }}
           </option>
         </select>
-        <p v-if="isUpgradeRoute && !filteredDevices.length && !devicesError">
+        <p v-if="isUpgradeRoute && !profileLoading && !filteredDevices.length && !devicesError">
           등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
         </p>
         <p v-if="isUpgradeRoute && devicesError" role="alert">{{ devicesError }}</p>
@@ -132,7 +132,7 @@
                 {{ d.product?.model_name || d.manual_model_name }} · {{ capacityText(d) }}
               </option>
             </select>
-            <p v-if="!filteredDevices.length && !devicesError">
+            <p v-if="!profileLoading && !filteredDevices.length && !devicesError">
               등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
             </p>
             <template v-if="form.deviceId">
@@ -478,6 +478,7 @@ import RecommendationResult from '../components/RecommendationResult.vue'
 import { useMemberApi } from '../composables/useMemberApi'
 import { createRecommendationApi, buildRecommendationRequest, recommendationMessage } from '../api/recommendations'
 import { DEVICE_CATEGORIES } from '../constants/categories'
+import { detectCategoryFromText, parseLocalBudgetFallback } from '../utils/recommendCategoryDetect'
 
 const callApi = useMemberApi()
 const api = createRecommendationApi(callApi)
@@ -528,6 +529,7 @@ const BRAND_DISPLAY_KR = {
   bose: '보스',
   sennheiser: '젠하이저',
   jbl: 'JBL',
+  marshall: 'Marshall',
   'harman kardon': 'Harman Kardon'
 }
 
@@ -1312,6 +1314,7 @@ function capacityText(d) {
   const cap = d.product?.storage_gb || d.manual_storage_gb
   if (cap) return cap >= 1024 && cap % 1024 === 0 ? `${cap / 1024}TB` : `${cap}GB`
   if (d.product?.ram_gb) return `RAM ${d.product.ram_gb}GB`
+  if (['smartwatch', 'watch', 'earbuds', 'speaker'].includes(d.category)) return d.product?.color || ''
   return d.product?.color || '용량 미확인'
 }
 
@@ -1480,6 +1483,12 @@ async function sendTurn(body) {
 
 async function startConversation() {
   if (!conversationText.value.trim() || (isUpgradeRoute.value && !form.deviceId)) return
+  if (!isUpgradeRoute.value) {
+    const detected = detectCategoryFromText(conversationText.value)
+    if (detected && detected !== activeCategory.value) {
+      switchCategory(detected)
+    }
+  }
   if (activeCategory.value === 'smartphone') {
     return sendTurn({
       action: 'start',
@@ -1524,7 +1533,13 @@ async function startConversation() {
       analysisQuestions = Array.isArray(analysisRes.data?.questions) ? analysisRes.data.questions : []
       analysisUncertainties = Array.isArray(analysisRes.data?.uncertainties) ? analysisRes.data.uncertainties : []
     } catch (_) {
-      // If AI analysis times out or falls back, continue with user inputs
+      // If AI analysis times out or falls back, recover budget deterministically from user text
+      const fallbackBudget = parseLocalBudgetFallback(conversationText.value)
+      if (fallbackBudget.budget_unlimited) {
+        draft = { hard: { budget_unlimited: true } }
+      } else if (fallbackBudget.budget_max_krw) {
+        draft = { hard: { budget_max_krw: fallbackBudget.budget_max_krw } }
+      }
     }
 
     // 이전 자연어 상담의 임시 필터 상태가 다음 상담으로 누수되지 않도록 초기화 후 이번 draft 기준으로 반영

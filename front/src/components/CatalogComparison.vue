@@ -27,7 +27,6 @@
           </button>
           <label class="diff-toggle">
             <input v-model="onlyDifferences" type="checkbox">
-            <span>차이 있는 항목만 보기</span>
           </label>
           <div role="group" aria-label="비교 열 수" class="count-buttons">
             <v-btn

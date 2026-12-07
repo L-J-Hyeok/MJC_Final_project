@@ -1,6 +1,6 @@
 'use strict';
 
-const { isFoldableModel } = require('./nl-parser');
+const { isFoldableModel, isGiftQuery } = require('./nl-parser');
 
 const appError = require('../http/app-error');
 function fail(code = 'INVALID_INPUT', status = 422) {
@@ -292,6 +292,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
     'unsupported_requirements',
     'usages',
     'allowed_brands',
+    'excluded_brands',
     'required_os',
     'min_storage_gb',
     'min_ram_gb',
@@ -333,6 +334,9 @@ function validateCandidateInput(body, profileSmartphone = {}) {
   const allowed_brands = h.allowed_brands === undefined || h.allowed_brands === null
     ? ['samsung', 'apple']
     : list(h.allowed_brands, BRANDS, 1, 2);
+  const excluded_brands = h.excluded_brands === undefined || h.excluded_brands === null
+    ? []
+    : list(h.excluded_brands, BRANDS, 0, 2);
 
   const required_os = option(h.required_os, OS_VALUES);
   const min_storage_gb = h.min_storage_gb === undefined || h.min_storage_gb === null ? null : integer(h.min_storage_gb, 1, 4096);
@@ -366,16 +370,18 @@ function validateCandidateInput(body, profileSmartphone = {}) {
     softInput = body.soft;
   }
 
+  const giftQuery = isGiftQuery(body.purchase_reason);
+  const hasExplicitBrandConstraint = (h.allowed_brands != null && allowed_brands.length === 1) || excluded_brands.length > 0;
   const mergedSoft = {
     preferred_brands: softInput.preferred_brands !== undefined
       ? list(softInput.preferred_brands === null ? [] : softInput.preferred_brands, BRANDS, 0, 2)
-      : (Array.isArray(profileSmartphone.preferred_brands) ? profileSmartphone.preferred_brands : []),
+      : (!giftQuery && !hasExplicitBrandConstraint && Array.isArray(profileSmartphone.preferred_brands) ? profileSmartphone.preferred_brands : []),
     priorities: softInput.priorities !== undefined
       ? list(softInput.priorities === null ? [] : softInput.priorities, PRIORITIES, 0, 3)
-      : (Array.isArray(profileSmartphone.priorities) ? profileSmartphone.priorities : []),
+      : (!giftQuery && Array.isArray(profileSmartphone.priorities) ? profileSmartphone.priorities : []),
     preferred_os: softInput.preferred_os !== undefined
       ? option(softInput.preferred_os, OS_VALUES)
-      : (profileSmartphone.preferred_os || null)
+      : (!giftQuery && !hasExplicitBrandConstraint ? (profileSmartphone.preferred_os || null) : null)
   };
   if (softInput.priority_mode !== undefined && softInput.priority_mode !== null) {
     mergedSoft.priority_mode = option(softInput.priority_mode, ['auto', 'ranked', 'equal']);
@@ -432,6 +438,7 @@ function validateCandidateInput(body, profileSmartphone = {}) {
       ...(unsupported_requirements.length ? { unsupported_requirements } : {}),
       usages,
       allowed_brands,
+      ...(excluded_brands.length ? { excluded_brands } : {}),
       required_os,
       min_storage_gb,
       ...(min_ram_gb !== null ? { min_ram_gb } : {}),
@@ -478,6 +485,9 @@ function effectiveBudgetPriceKrw(price, now = new Date()) {
 function checkSmartphoneSpecHardConditions(candidate, hard = {}) {
   if (Array.isArray(hard.allowed_brands) && hard.allowed_brands.length && !hard.allowed_brands.includes(candidate.brand)) {
     return { eligible: false, reason: 'BRAND_FILTER_MISMATCH' };
+  }
+  if (Array.isArray(hard.excluded_brands) && hard.excluded_brands.length && hard.excluded_brands.includes(candidate.brand)) {
+    return { eligible: false, reason: 'BRAND_EXCLUDED' };
   }
   if (hard.required_os && candidate.os !== hard.required_os) {
     return { eligible: false, reason: 'OS_FILTER_MISMATCH' };

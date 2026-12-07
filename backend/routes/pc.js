@@ -270,7 +270,11 @@ function createPcRouter(deps = {}) {
       const ruleParsed = pcEngine.parsePcNaturalLanguage(rawText);
       const mergeParsed = (aiPart = {}) => {
         const aiHard = aiPart.hard || {};
-        const aiSoft = aiPart.soft || {};
+        const aiSoft = { ...(aiPart.soft || {}) };
+        // 사용자가 소비 성향을 명시하지 않았는데 AI가 기본값 'balanced'를 내려준 경우 마이페이지 프로필 성향이 덮어쓰이지 않도록 제거
+        if (aiSoft.spending_intent === 'balanced' && !ruleParsed.soft?.spending_intent && !/균형|밸런스|적당|무난/i.test(rawText)) {
+          delete aiSoft.spending_intent;
+        }
         const hard = { ...aiHard, ...ruleParsed.hard, ...explicitHard };
         if (hard.budget_unlimited) {
           delete hard.budget_max_krw;
@@ -327,7 +331,31 @@ function createPcRouter(deps = {}) {
       };
     }
 
-    const result = pcEngine.recommendPcBuilds(effectiveBody, req.body.profile || {});
+    // 로그인 유저의 마이페이지 성향 프로필 자동 연동 (req.body.profile 미전달 시 DB 조회)
+    let resolvedProfile = (req.body.profile && typeof req.body.profile === 'object') ? req.body.profile : {};
+    const sessionUid = req.session?.user_id ?? req.session?.userId ?? null;
+    if (!resolvedProfile.common && sessionUid) {
+      try {
+        const db = await connection.connect();
+        let profRow = null;
+        if (typeof db?.models?.profiles?.findByPk === 'function') {
+          profRow = await db.models.profiles.findByPk(sessionUid);
+        } else if (typeof db?.query === 'function') {
+          const [rows] = await db.query('SELECT common_json FROM profiles WHERE user_id = :uid LIMIT 1', { replacements: { uid: sessionUid } });
+          profRow = rows?.[0] || null;
+        }
+        if (profRow) {
+          const common = typeof profRow.common_json === 'string'
+            ? JSON.parse(profRow.common_json)
+            : (profRow.common_json || {});
+          resolvedProfile = { common };
+        }
+      } catch {
+        // 프로필 조회 실패 시 기본 프로필로 안전 폴백
+      }
+    }
+
+    const result = pcEngine.recommendPcBuilds(effectiveBody, resolvedProfile);
     const deferAiReport = req.body.defer_ai_report === true;
     let aiReportMeta = {
       provider: deferAiReport ? 'pending' : 'deterministic',

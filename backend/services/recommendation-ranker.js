@@ -115,6 +115,13 @@ function computeUserMetricWeights(profile = {}, purchaseConditions = {}) {
     weights.display += 0.06;
     weights.memory_spec += 0.05;
     weights.battery += 0.04;
+  } else if (effectiveStyle === 'balanced' && Number.isFinite(hard.budget_max_krw) && hard.budget_max_krw >= 1400000) {
+    // 고예산(140만원 이상) 균형 추천에서 저가 보급기(40~50만원대)가 budget_fit 점수만으로 플래그십을 역전하는 현상 방지
+    weights.budget_fit = Math.min(weights.budget_fit, 0.08);
+    weights.display += 0.06;
+    weights.memory_spec += 0.06;
+    weights.storage += 0.05;
+    weights.battery += 0.03;
   }
 
   // 2. Mobility adjustments
@@ -281,6 +288,9 @@ function evaluateCandidateMetrics(cand, priceKrw, profile = {}, purchaseConditio
     } else if (effectiveStyle === 'premium' && !soft.value_focus) {
       // 프리미엄 지향 시 비싸기만 한 동일 스펙 모델에 가점을 주지 않고 가격 신뢰도·동급 합리성만 소폭 반영
       budget_fit = clamp01((0.90 + 0.10 * headroomRatio) * reliability);
+    } else if (effectiveStyle === 'balanced' && Number.isFinite(hard.budget_max_krw) && hard.budget_max_krw >= 1400000) {
+      // 고예산 균형 모드에서는 저가 편향 기울기를 완화해 플래그십/상위 기종이 정상 평가되도록 보정
+      budget_fit = clamp01((0.72 + 0.28 * headroomRatio) * reliability);
     } else {
       budget_fit = clamp01((0.3 + 0.7 * headroomRatio) * reliability);
     }
@@ -574,7 +584,8 @@ function rankSmartphoneCandidates({
   const dimensionsRequested = performanceDimensions(purchaseConditions, profile);
   const performanceMetrics = dimensionsRequested.includes('sustained')
     ? ['cpu', 'gpu', 'sustained'] : dimensionsRequested.length ? ['cpu', 'gpu'] : [];
-  const cameraMetrics = priorities.includes('camera') || usages.includes('camera') || soft.value_focus === 'camera'
+  const concededAxes = new Set(Array.isArray(soft.conceded_axes) ? soft.conceded_axes : []);
+  const cameraMetrics = !concededAxes.has('camera') && (priorities.includes('camera') || usages.includes('camera') || soft.value_focus === 'camera')
     ? ['camera_photo', 'camera_video', 'camera'] : [];
   const batteryMetrics = ['battery_runtime'];
   const performanceScores = comparableScores(performanceMeasurements, products, performanceMetrics);

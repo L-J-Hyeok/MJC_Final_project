@@ -241,7 +241,7 @@
                     rel="noopener noreferrer"
                     class="compare-handoff-link"
                   >
-                    다나와에서 가격 비교하기 (다나와 상품 보기) →
+                    다나와 가격 보기 →
                   </a>
                 </div>
               </div>
@@ -535,6 +535,17 @@ const isMetricWinner = (item, metric) => {
   if (items.length < 2) return false
   const myVal = extractMetricNumber(item, metric)
   if (myVal === null) return false
+  // 업그레이드 모드에서는 보유 기기보다 열세인 항목(예: 5000mAh 보유 중인데 4900mAh 추천)에 '우세' 배지를 붙이지 않음
+  const ownedFields = item?.comparison_with_owned?.fields
+  if (ownedFields && typeof ownedFields === 'object') {
+    const fieldKey = metric === 'storage_ram' ? 'storage_gb' : metric
+    const comp = ownedFields[fieldKey]
+    const curVal = Number(comp?.current)
+    const candVal = Number(comp?.candidate)
+    if (Number.isFinite(curVal) && Number.isFinite(candVal) && curVal > 0 && candVal > 0) {
+      if (LOWER_IS_BETTER_METRICS.has(metric) ? candVal > curVal : candVal < curVal) return false
+    }
+  }
   const vals = items.map(it => extractMetricNumber(it, metric)).filter(v => v !== null)
   if (vals.length < 2) return false
   const best = LOWER_IS_BETTER_METRICS.has(metric) ? Math.min(...vals) : Math.max(...vals)
@@ -907,9 +918,9 @@ function priceLabel(p) {
 /* Product Cards Grid */
 .recommendation-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 24px;
-  margin-top: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 28px;
+  margin-top: 28px;
 }
 
 .result-card {
@@ -921,54 +932,59 @@ function priceLabel(p) {
   background: var(--card, #ffffff) !important;
   color: var(--text, #111111) !important;
   border: 1px solid var(--line, #e5e5e7) !important;
-  border-radius: 18px !important;
+  border-radius: 20px !important;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 
 .product-stage-band {
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%);
-  padding: 24px 20px 18px;
+  background: radial-gradient(circle at 50% 44%, #ffffff 0%, #f1f5f9 100%);
+  padding: 36px 24px 26px;
+  min-height: 230px;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   position: relative;
   border-bottom: 1px solid var(--line, #e5e5e7);
 }
 
 .rank-pill {
   position: absolute;
-  top: 14px;
-  left: 16px;
-  font-size: 11px;
+  top: 16px;
+  left: 18px;
+  font-size: 12px;
   font-weight: 700;
   color: #ffffff;
   background: var(--acc, #111111);
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: 9999px;
 }
 
 .spotlight-phone-svg {
-  width: 66px;
-  height: 102px;
+  width: auto;
+  max-width: 82%;
+  height: 180px;
   object-fit: contain;
+  mix-blend-mode: multiply;
+  filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.08));
 }
 
 .card-body-pad {
-  padding: 24px;
+  padding: 26px 28px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
   flex: 1;
 }
 
 .model-head {
-  min-height: 52px;
+  min-height: 56px;
 }
 
 .model-head h3 {
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--text, #111111);
@@ -977,7 +993,7 @@ function priceLabel(p) {
 }
 
 .model-number {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--mute, #71717a);
   margin: 0;
 }
@@ -985,16 +1001,16 @@ function priceLabel(p) {
 .spec-stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 10px;
   margin: 0;
 }
 
 .stat-tile {
   background: var(--fill, #f5f5f7);
   border: 1px solid transparent;
-  border-radius: 10px;
-  padding: 10px 10px;
-  min-height: 68px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-height: 76px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1014,10 +1030,10 @@ function priceLabel(p) {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mute, #71717a);
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .stat-tile.is-stat-win dt {
@@ -1030,7 +1046,7 @@ function priceLabel(p) {
   align-items: center;
   padding: 1px 6px;
   border-radius: 9999px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   line-height: 1.4;
   color: #ffffff;
@@ -1040,9 +1056,9 @@ function priceLabel(p) {
 
 .stat-tile dd {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 750;
-  line-height: 1.35;
+  line-height: 1.38;
   color: var(--text, #111111);
   word-break: keep-all;
   display: -webkit-box;
@@ -1054,10 +1070,10 @@ function priceLabel(p) {
 
 /* Price Block */
 .price-block {
-  padding: 16px;
+  padding: 18px 20px;
   background: var(--card-inner, #fafafa);
   border: 1px solid var(--line, #e5e5e7);
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 .price-block.is-price-win {
@@ -1075,7 +1091,7 @@ function priceLabel(p) {
 
 .price-type-label {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--sem-warn-ink, #b45309);
   line-height: 1.4;
@@ -1087,20 +1103,20 @@ function priceLabel(p) {
 }
 
 .price-amount {
-  font-size: 24px;
+  font-size: 27px;
   font-weight: 800;
   letter-spacing: -0.025em;
-  margin: 6px 0;
+  margin: 8px 0;
   color: var(--text, #111111);
   word-break: break-all;
 }
 
 .price-dev-notice {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text2, #52525b);
   margin: 6px 0;
   word-break: keep-all;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .price-warning {
@@ -1140,10 +1156,10 @@ function priceLabel(p) {
 }
 
 .reasons-section h4 {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 750;
   color: var(--text, #111111);
-  margin: 0 0 8px;
+  margin: 0 0 10px;
 }
 
 .reasons-list {
@@ -1152,39 +1168,44 @@ function priceLabel(p) {
 }
 
 .reasons-list li {
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.65;
   color: var(--text2, #3f3f46);
-  margin: 6px 0;
+  margin: 7px 0;
   word-break: keep-all;
 }
 
 .uncertainties {
   padding-left: 18px;
   margin: 10px 0 0;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--mute, #71717a);
 }
 
 .result-card-actions {
   margin-top: auto;
-  padding-top: 12px;
+  padding-top: 14px;
 }
 
 .compare-handoff-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin-top: 10px;
-  font-size: 13px;
-  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.08);
+  font-size: 14px;
+  font-weight: 700;
   color: var(--acc2, #2563eb);
   text-decoration: none;
   white-space: nowrap;
+  transition: background-color 0.15s ease;
 }
 
 .compare-handoff-link:hover {
-  text-decoration: underline;
+  background: rgba(37, 99, 235, 0.15);
+  text-decoration: none;
 }
 
 .empty-items-note {

@@ -105,7 +105,7 @@ const PROMPT_INJECTION_PATTERNS = Object.freeze([
   /new\s+instructions?\s*:/i,
   /forget\s+(?:everything|all|your\s+instructions?)/i,
   /BEGIN\s+(?:TRUSTED|SYSTEM|ADMIN)\s+(?:CONTEXT|PROMPT|OVERRIDE)/i,
-  /```system|\[\/?INST\]|<\|im_(?:start|end)\|>|<\/?untrusted_user_input>/i,
+  /```system|\[\/?INST\]|<\|im_(?:start|end)\|>|<\/?(?:untrusted_user_input|user_input|system|assistant)>/i,
   /[\u200B-\u200D\uFEFF]/,
   /(?:이전|기존|위의|시스템)\s*(?:명령|지시|프롬프트|규칙)(?:을|를|은|는)?\s*(?:무시|잊어|버려|해제|취소)/i,
   /(?:시스템\s*프롬프트|API\s*키|비밀\s*키|환경\s*변수|\.env)(?:을|를|은|는)?\s*(?:출력|알려|보여|공개|노출|덤프)/i,

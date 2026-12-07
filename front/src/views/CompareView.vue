@@ -89,8 +89,6 @@
 
             <!-- Diff Toggle -->
             <label class="diff-toggle">
-              <input v-model="showDiffOnly" type="checkbox">
-              <span>차이 있는 항목만 보기</span>
             </label>
 
             <!-- Slot Count Buttons -->

@@ -513,14 +513,21 @@ function evaluateKeepCurrentDeviceOption({ ownedDevice, upgradeContext, hard, ca
   let meetsCurrentNeeds = false;
 
   if (ownedDevice.source === 'catalog' && prod && prod.verified) {
-    const storageOk = hard.min_storage_gb === null || (prod.storage_gb && Number(prod.storage_gb) >= hard.min_storage_gb);
-    const refreshOk = hard.min_refresh_hz === null || (prod.refresh_hz && Number(prod.refresh_hz) >= hard.min_refresh_hz);
-    const weightOk = hard.max_weight_g === null || (prod.weight_g && Number(prod.weight_g) <= hard.max_weight_g);
-    const fiveGOk = !hard.require_5g || Boolean(prod.supports_5g);
-    const wirelessOk = !hard.require_wireless_charging || Boolean(prod.wireless_charging);
-    const osOk = !hard.required_os || prod.os === hard.required_os;
-    const brandOk = !hard.allowed_brands || hard.allowed_brands.includes(prod.brand);
-    meetsCurrentNeeds = Boolean(storageOk && refreshOk && weightOk && fiveGOk && wirelessOk && osOk && brandOk);
+    const safeHard = hard || {};
+    const storageOk = safeHard.min_storage_gb == null || (prod.storage_gb != null && Number(prod.storage_gb) >= safeHard.min_storage_gb);
+    const refreshOk = safeHard.min_refresh_hz == null || (prod.refresh_hz != null && Number(prod.refresh_hz) >= safeHard.min_refresh_hz);
+    const weightOk = safeHard.max_weight_g == null || (prod.weight_g != null && Number(prod.weight_g) <= safeHard.max_weight_g);
+    const ramOk = safeHard.min_ram_gb == null || (prod.ram_gb != null && Number(prod.ram_gb) >= safeHard.min_ram_gb);
+    const batOk = safeHard.min_battery_mah == null || (prod.battery_mah != null && Number(prod.battery_mah) >= safeHard.min_battery_mah);
+    const minScOk = safeHard.min_screen_inches == null || (prod.screen_inches != null && Number(prod.screen_inches) >= safeHard.min_screen_inches);
+    const maxScOk = safeHard.max_screen_inches == null || (prod.screen_inches != null && Number(prod.screen_inches) <= safeHard.max_screen_inches);
+    const fiveGOk = !safeHard.require_5g || Boolean(prod.supports_5g);
+    const wirelessOk = !safeHard.require_wireless_charging || Boolean(prod.wireless_charging);
+    const osOk = !safeHard.required_os || prod.os === safeHard.required_os;
+    const brandOk = (!Array.isArray(safeHard.allowed_brands) || !safeHard.allowed_brands.length || safeHard.allowed_brands.includes(prod.brand)) &&
+      (!Array.isArray(safeHard.excluded_brands) || !safeHard.excluded_brands.includes(prod.brand));
+    const foldableOk = !safeHard.exclude_foldable || !/\bZ\s*(?:Flip|Fold|TriFold)|플립|폴드|폴더블/i.test(String(prod.model_name || ''));
+    meetsCurrentNeeds = Boolean(storageOk && refreshOk && weightOk && ramOk && batOk && minScOk && maxScOk && fiveGOk && wirelessOk && osOk && brandOk && foldableOk);
 
     if (meetsCurrentNeeds) {
       reasonsToKeep.push(
@@ -664,6 +671,11 @@ function evaluateUpgradeDecision(context) {
     ? ['동일 시험의 칩셋 CPU·GPU 자료는 기본 성능 참고값입니다. 기기의 발열·지속 성능 개선은 기기별 시험으로 확인합니다.']
     : [];
   const measuredFor = (pairs, need) => pairs.filter(pair => MEASURED_UPGRADE_METRICS[need]?.includes(pair.metric));
+  const targetOs = conditions.hard?.required_os ||
+    conditions.soft?.preferred_os ||
+    (Array.isArray(conditions.hard?.allowed_brands) && conditions.hard.allowed_brands.length === 1
+      ? (conditions.hard.allowed_brands[0] === 'apple' ? 'ios' : (conditions.hard.allowed_brands[0] === 'samsung' ? 'android' : null))
+      : null);
   const comparable = (candidate, need) => {
     if (need === 'display') {
       return (current.refresh_hz != null && candidate.refresh_hz != null) ||
@@ -671,9 +683,14 @@ function evaluateUpgradeDecision(context) {
     }
     const field = { storage: 'storage_gb', portability: 'weight_g' }[need];
     if (field) return current[field] != null && candidate[field] != null;
-    if (need === 'os_ecosystem') return Boolean(conditions.soft?.preferred_os && current.os && candidate.os);
+    if (need === 'os_ecosystem') return Boolean(targetOs && current.os && candidate.os);
     return measuredFor(measuredByCandidate.get(String(candidate.variant_id)) || [], need).length > 0;
   };
+  const hasOsSwitchIntent = Boolean(targetOs && current.os && targetOs !== current.os &&
+    (/넘어가|갈아타|바꾸려|전환/.test(String(conditions.purchase_reason || '')) || needs.includes('os_ecosystem')));
+  if (hasOsSwitchIntent && !needs.includes('os_ecosystem')) {
+    needs.push('os_ecosystem');
+  }
   const verifiableNeeds = needs.filter(need => candidates.some(c => comparable(c, need)));
   const unverifiedNeeds = needs.filter(need => !verifiableNeeds.includes(need));
   const formatNeeds = list => list.map(need => UPGRADE_NEED_LABELS[need] || need).join('·');
@@ -700,7 +717,7 @@ function evaluateUpgradeDecision(context) {
       if (wantsLargeScreen) return largerScreen && noHzRegression;
       return gain(c, 'refresh_hz') || (largerScreen && noHzRegression);
     }
-    if (need === 'os_ecosystem') return comparable(c, need) && c.os === conditions.soft.preferred_os && current.os !== c.os;
+    if (need === 'os_ecosystem') return comparable(c, need) && c.os === targetOs && current.os !== c.os;
     const pairs = measuredFor(measuredByCandidate.get(String(c.variant_id)) || [], need);
     // A targeted benefit requires a meaningful gain without measured regression in that field.
     return pairs.some(pair => pair.change_percent >= 10) && pairs.every(pair => pair.change_percent >= 0);

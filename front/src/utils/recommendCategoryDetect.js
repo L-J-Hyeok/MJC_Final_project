@@ -1,11 +1,11 @@
 const CATEGORY_PATTERNS = [
   {
     category: 'tablet',
-    rx: /태블릿|타블렛|아이패드|ipados|아이패드\s*os|갤럭시\s*탭|갤탭|ipad|galaxy\s*tab|tablet/i
+    rx: /태블릿|테블릿|타블렛|아이패드|ipados|아이패드\s*os|갤럭시\s*탭|갤탭|ipad|galaxy\s*tab|tablet/i
   },
   {
     category: 'laptop',
-    rx: /노트북|랩탑|맥북|그램|갤럭시\s*북|갤북|씽크패드|울트라북|게이밍\s*노트북|laptop|macbook|thinkpad|zenbook|vivobook|lg\s*gram/i
+    rx: /노트북|노트븍|놋북|랩탑|맥북|그램|그렘|갤럭시\s*북|갤북|씽크패드|울트라북|게이밍\s*노트북|laptop|macbook|thinkpad|zenbook|vivobook|lg\s*gram/i
   },
   {
     category: 'smartwatch',
@@ -13,7 +13,7 @@ const CATEGORY_PATTERNS = [
   },
   {
     category: 'earbuds',
-    rx: /무선\s*이어폰|블루투스\s*이어폰|이어폰|이어버드|에어팟|갤럭시\s*버즈|버즈|노캔\s*이어폰|earbuds?|airpods?|galaxy\s*buds?/i
+    rx: /무선\s*이어폰|블루투스\s*이어폰|이어폰|이어버드|에어팟|갤럭시\s*버즈|버즈|노캔\s*이어폰|헤드폰|헤드셋|오버이어|wh-1000xm\d|earbuds?|airpods?|galaxy\s*buds?|headphones?/i
   },
   {
     category: 'speaker',
@@ -25,7 +25,11 @@ const CATEGORY_PATTERNS = [
   }
 ]
 
-const ECOSYSTEM_PAIRING_RX = /(?:아이폰|갤럭시|안드로이드|애플|삼성)\s*(?:쓰는|사용|유저|연동|호환|이랑|하고\s*쓸|에서\s*쓸|용)/i
+const ECOSYSTEM_PAIRING_RX = /(?:아이폰|갤럭시|안드로이드|애플|삼성)\s*(?:쓰는(?:데)?|쓰고\s*있|사용|유저|연동|호환|이랑|하고\s*쓸|에서\s*쓸|용)/i
+
+// 부정·대체·연동 문맥에 걸린 카테고리 키워드 구문을 제거해 오탐지를 방지
+// 예: "게이밍 노트북 말고 모니터", "아이패드 대신 들고 다닐 노트북", "맥북이랑 연결해서 쓸 모니터"
+const NEGATED_OR_PAIRED_CATEGORY_RX = /(?:게이밍\s*)?(?:태블릿|타블렛|아이패드|갤럭시\s*탭|갤탭|노트북|랩탑|맥북|그램|갤럭시\s*북|갤북|스마트워치|애플워치|갤럭시\s*워치|갤워치|이어폰|에어팟|버즈|스피커|스마트폰|휴대폰|핸드폰|아이폰|갤럭시\s*폰)(?:은|는|이|가|을|를|이랑|랑|하고|와|과)?\s*(?:말고|제외|빼고|대신|보다는?|보단|연결해서\s*쓸|연동해서\s*쓸|연결용|연동용|같이\s*쓸|호환되는)/gi
 
 /**
  * Detect a clear single IT device category from Korean/English natural language.
@@ -35,8 +39,11 @@ export function detectCategoryFromText(text) {
   const raw = String(text || '').trim()
   if (!raw) return null
 
+  const cleaned = raw.replace(NEGATED_OR_PAIRED_CATEGORY_RX, ' ').trim()
+  const target = cleaned || raw
+
   let matched = CATEGORY_PATTERNS
-    .filter(entry => entry.rx.test(raw))
+    .filter(entry => entry.rx.test(target))
     .map(entry => entry.category)
 
   if (matched.length === 0) return null

@@ -344,3 +344,189 @@ test('COMPOUND-SIEVE-01: 8-to-11-layer stacked natural-language constraints filt
   assert.ok(lpRelax.some(q => q.includes('70Wh')), '배터리 Wh 완화 질문 포함');
   assert.ok(lpRelax.some(q => q.includes('HDMI')), '확장 포트 완화 질문 포함');
 });
+
+test('NL-AUDIT-REGRESSION-01: reason-bearing brand negations, bare approximate budgets, unlimited money, pairing category, current storage separation, and PC CUDA', () => {
+  const catalogEngine = require('../services/catalog-recommendation-engine');
+  const pcEngine = require('../services/pc/engine');
+
+  // 1. Reason-bearing negation ("맥북은 관공서 때문에 안됨") -> excluded_brands: ['apple'], no conflict
+  const negLap = validator.validateAnalysisOutput('purchase', { draft: { category: 'laptop', hard: {}, soft: {} }, questions: [], uncertainties: [] }, '대학생 코딩용 노트북 150만원 이하 1.3kg 이하 가벼운거 맥북은 관공서 때문에 안됨', 'laptop');
+  assert.deepEqual(negLap.draft.hard.excluded_brands, ['apple']);
+  assert.equal(negLap.draft.soft.preferred_os, 'windows');
+  assert.equal(negLap.questions.length, 0);
+
+  // 2. Ecosystem pairing category ("아이폰 쓰는데 50만원 이하 러닝용 워치") -> smartwatch
+  assert.equal(catalogEngine.detectCategoryFromText('아이폰 쓰는데 50만원 이하 러닝용 워치 gps 되고 방수되는거'), 'smartwatch');
+
+  // 3. Bare approximate budgets ("예산 120 정도", "150 정도 롤 발로란트")
+  const b1 = nlParser.parseBudgetRangeKrw('예산 120 정도고 아이폰 말고 갤럭시로 배터리 오래가는거');
+  assert.equal(b1.minKrw, 1100000);
+  assert.equal(b1.maxKrw, 1300000);
+  const pcBare = pcEngine.parsePcNaturalLanguage('150 정도 롤 발로란트만 돌아가면 되고 조용하고 작은 화이트 본체');
+  assert.equal(pcBare.hard.budget_max_krw, 1500000);
+
+  // 4. Unlimited money ("돈은 상관없고 제일 좋은 플래그십 폰")
+  assert.equal(nlParser.EXPLICIT_UNLIMITED_BUDGET_REGEX.test('돈은 상관없고 제일 좋은 플래그십 폰 추천해줘'), true);
+
+  // 5. Current device storage separation ("지금 512기가 쓰는데 256기가로") & colloquial lag priority
+  assert.equal(nlParser.parseStorageGb('지금 512기가 쓰는데 너무 비싸서 이번엔 256기가로 내려가고 싶어요'), 256);
+  const prioLag = nlParser.extractOrderedPriorities('배터리가 반나절도 못 가고 너무 버벅거려서 바꾸고 싶어요', 'smartphone');
+  assert.deepEqual(prioLag, ['battery', 'performance']);
+
+  // 6. PC CUDA -> gpu_brand: 'nvidia'
+  const pcCuda = pcEngine.parsePcNaturalLanguage('300만원 안쪽 AI 딥러닝 쿠다 학습용 램 64기가 이상');
+  assert.equal(pcCuda.hard.gpu_brand, 'nvidia');
+  assert.equal(pcCuda.hard.min_ram_gb, 64);
+
+  // 7. Repair cost / colloquial '장' budget / current 60Hz complaint / brand switch / PC upgrade_friendly
+  assert.equal(nlParser.parseBudgetRangeKrw('액정이 깨져서 수리비 30만원 나온다는데 그냥 130만원 이하 새 폰 사는게 나을까?').maxKrw, 1300000);
+  assert.equal(nlParser.parseBudgetRangeKrw('한 80장 정도에 학생이 쓸만한 태블릿 인강이랑 필기 같이 할거').maxKrw, 860000);
+  assert.equal(nlParser.parseMinRefreshHz('주사율이 60Hz라 스크롤할 때 눈이 피곤해요 120Hz 부드러운 화면으로 130만원 이하 교체'), 120);
+  const swBrand = nlParser.detectNegations('갤럭시 쓰다가 아이폰으로 넘어가고 싶어요 150만원 이하로 추천해줘요');
+  assert.equal(swBrand.negatedBrands.has('samsung'), true);
+  assert.equal(swBrand.negatedBrands.has('apple'), false);
+  const pcUpg = pcEngine.parsePcNaturalLanguage('예산은 140 정도고 나중에 그래픽카드만 업그레이드할 생각이라 파워랑 메인보드 넉넉하게');
+  assert.equal(pcUpg.hard.budget_max_krw, 1400000);
+  assert.equal(pcUpg.soft.upgrade_friendly, true);
+
+  // 8. Round 3 red-team regressions: Korean numerals with particles, installments, trade-in math, bare ceiling, brand exclusions, PC negations, category replacement
+  assert.equal(nlParser.parseBudgetRangeKrw('이백만원으로 프리미어 프로 4K 영상편집').maxKrw, 2000000);
+  assert.equal(nlParser.parseBudgetRangeKrw('이백만원대 영상편집용 노트북 추천').minKrw, 1900000);
+  assert.equal(nlParser.parseBudgetRangeKrw('150 안 넘게 갤럭시 폰 추천해줘').maxKrw, 1500000);
+  assert.equal(nlParser.parseBudgetRangeKrw('24개월 할부로 월 4만원 정도에 쓸 폰 추천').maxKrw, 1040000);
+  assert.equal(nlParser.parseBudgetRangeKrw('중고로 50만원에 팔고 80만원 보태서 130만원 이하 새 폰').maxKrw, 1300000);
+  assert.equal(nlParser.parseBudgetRangeKrw('중고로 50만원에 팔고 80만원 보태서 살건데 추천해줘').maxKrw, 1300000);
+  const cnNeg = nlParser.detectNegations('중국폰 빼고 100만원 이하 스마트폰 추천');
+  assert.equal(cnNeg.negatedBrands.has('xiaomi'), true);
+  assert.equal(cnNeg.negatedBrands.has('lenovo'), true);
+  const multiNeg = nlParser.detectNegations('샤오미랑 모토로라 제외하고 80만원 이하 폰');
+  assert.equal(multiNeg.negatedBrands.has('xiaomi'), true);
+  assert.equal(multiNeg.negatedBrands.has('motorola'), true);
+  assert.equal(catalogEngine.detectCategoryFromText('아이패드 대신 들고 다닐 가벼운 노트북 150만원 이하'), 'laptop');
+  const pcNeg = pcEngine.parsePcNaturalLanguage('수랭 말고 공랭으로 화이트 말고 블랙 라이젠 말고 인텔에 라데온 말고 지포스 180만원 작업용');
+  assert.equal(pcNeg.hard.cooler_type, 'AIR');
+  assert.equal(pcNeg.soft.color_theme, 'BLACK');
+  assert.equal(pcNeg.hard.cpu_brand, 'intel');
+  assert.equal(pcNeg.hard.gpu_brand, 'nvidia');
+  assert.equal(pcNeg.hard.usage, 'work');
+
+  // 9. Round 4 red-team regressions: clause-safe brand negation, replacement ('대신'), marshall, headphones, PC wifi/priority concessions, ITX/mATX OR, monitor/owned notes
+  const b7Neg = nlParser.detectNegations('아이폰 쓰는데 필기용 갤럭시 탭 말고 아이패드 90만원 이하');
+  assert.equal(b7Neg.negatedBrands.has('samsung'), true);
+  assert.equal(b7Neg.negatedBrands.has('apple'), false);
+  const b3Mock = require('../services/ai-mock-adapter').mockAnalyzeCatalogPurchase({
+    category: 'laptop',
+    text: '맥북 대신 쓸 가벼운 윈도우 노트북 150만원 이하'
+  });
+  assert.equal(b3Mock.output.questions.length, 0);
+  assert.deepEqual(b3Mock.output.draft.hard.excluded_brands, ['apple']);
+  assert.equal(catalogEngine.detectCategoryFromText('소니 WH-1000XM5 같은 오버이어 헤드폰 40만원 이하'), 'earbuds');
+  const b8Mock = require('../services/ai-mock-adapter').mockAnalyzeCatalogPurchase({
+    category: 'speaker',
+    text: '캠핑용 방수 블루투스 스피커 20만원 이하 JBL이나 마샬'
+  });
+  assert.ok(b8Mock.output.draft.soft.preferred_brands.includes('marshall'));
+  const pcWifiNo = pcEngine.parsePcNaturalLanguage('와이파이 필요 없고 유선랜만 쓸거라 가성비 120만원 PC');
+  assert.equal(pcWifiNo.hard.require_wifi, undefined);
+  const pcConcede = pcEngine.parsePcNaturalLanguage('소음은 상관없고 발열은 신경 안 쓰니 업그레이드 안 할 거고 가성비 따지지 말고 최고 성능 200만원 PC');
+  assert.equal((pcConcede.soft.priorities || []).includes('quiet'), false);
+  assert.equal((pcConcede.soft.priorities || []).includes('upgradeability'), false);
+  assert.equal((pcConcede.soft.priorities || []).includes('budget_efficiency'), false);
+  const pcOrFf = pcEngine.parsePcNaturalLanguage('ITX나 mATX로 작은 본체 130만원 이하 사무용');
+  assert.equal(pcOrFf.hard.form_factor_limit, 'mATX');
+  const pcNotes = pcEngine.parsePcNaturalLanguage('모니터 포함 150만원으로 기존 RTX 3070 그대로 쓰고 나머지 부품만');
+  assert.equal(pcNotes.soft.nl_notes.length, 2);
+
+  // 10. Round 5 red-team regressions: same-brand tier negation ("갤럭시 울트라 말고 기본형", "아이폰 프로 말고 일반 모델") & "쓰는데" brand switch
+  const tierSam = nlParser.detectNegations('갤럭시 울트라 말고 기본형 120만원 이하 가벼운 스마트폰');
+  assert.equal(tierSam.negatedBrands.has('samsung'), false);
+  const tierApp = nlParser.detectNegations('아이폰 프로 말고 일반 모델 130만원 이하 사진 잘 나오는거');
+  assert.equal(tierApp.negatedBrands.has('apple'), false);
+  const swUsing = nlParser.detectNegations('아이폰 쓰는데 이번에 처음 갤럭시로 갈아타고 싶어요 130만원 이하');
+  assert.equal(swUsing.negatedBrands.has('apple'), true);
+  assert.equal(swUsing.negatedBrands.has('samsung'), false);
+  const pcRecNote = pcEngine.recommendPcBuilds({ text: '모니터 포함 150만원으로 발로란트 게임용 컴퓨터 맞춰줘' });
+  assert.equal(pcRecNote.applied_constraints.soft.nl_notes.length, 1);
+
+  // 11. Round 6 skeptic regressions: double negation, "삼성꺼만 아니면 됨", negated ANC/water, "수랭 절대 싫어", typos "마넌/만언/놋북", colloquial unlimited, bare range, trade-in "중고가 ... 나온다는데"
+  const dnApple = validator.validateAnalysisOutput('purchase', require('../services/ai-mock-adapter').mockAnalyze({ purpose: 'purchase', text: '애플 아니면 안 써요 150만원 이하 폰', category: 'smartphone' }).output, '애플 아니면 안 써요 150만원 이하 폰', 'smartphone');
+  assert.deepEqual(dnApple.draft.hard.allowed_brands, ['apple']);
+  const dnSam = validator.validateAnalysisOutput('purchase', require('../services/ai-mock-adapter').mockAnalyze({ purpose: 'purchase', text: '갤럭시 아니면 절대 안 살건데 100만원 이하', category: 'smartphone' }).output, '갤럭시 아니면 절대 안 살건데 100만원 이하', 'smartphone');
+  assert.deepEqual(dnSam.draft.hard.allowed_brands, ['samsung']);
+  assert.equal(nlParser.detectNegations('삼성꺼만 아니면 됨 120만원 이하 스마트폰').negatedBrands.has('samsung'), true);
+  assert.equal(nlParser.extractCanonicalConstraints('노이즈캔슬링 없어도 되니까 15만원 이하 가성비 이어폰', 'earbuds').hard.require_anc, undefined);
+  assert.equal(nlParser.extractCanonicalConstraints('방수 안 돼도 되니까 실내에서 쓸 20만원 이하 스피커', 'speaker').hard.require_water_resistance, undefined);
+  assert.equal(pcEngine.parsePcNaturalLanguage('수랭 절대 싫어 공랭으로만 160만원 배그 PC').hard.cooler_type, 'AIR');
+  assert.equal(nlParser.parseBudgetRangeKrw('폰좀 ㅊㅊ 100만언 이하').maxKrw, 1000000);
+  assert.equal(nlParser.parseBudgetRangeKrw('90마넌 안쪽').maxKrw, 900000);
+  assert.equal(nlParser.parseBudgetRangeKrw('120에서150 사이로 배터리 오래가는 폰').minKrw, 1200000);
+  assert.equal(nlParser.parseBudgetRangeKrw('지금 쓰는거 중고가 40만원 나온다는데 60만원 더 보태서 새 폰').maxKrw, 1000000);
+  assert.equal(nlParser.EXPLICIT_UNLIMITED_BUDGET_REGEX.test('돈 얼마든지 있음 걍 지구 최강 게이밍 컴'), true);
+  assert.equal(nlParser.EXPLICIT_UNLIMITED_BUDGET_REGEX.test('솔직히 비싸도 상관없음 걍 제일 좋은 맥북'), true);
+  assert.equal(catalogEngine.detectCategoryFromText('놋북 가벼운거 150 이하로'), 'laptop');
+
+  // 12. Round 7 150-case regressions: all-brand double negation, intensifier adverbs ('절대/극혐/1도/아예'), cellular/dGPU negation, cross-product brand switch, typos ('테블릿/노트븍/그렘')
+  assert.equal(nlParser.detectNegations('소니 아니면 안 써요 30만원 이하 노캔 이어폰').negatedBrands.has('sony'), false);
+  assert.equal(nlParser.detectNegations('LG 아니면 안 살건데 170만원 이하 노트북').negatedBrands.has('lg'), false);
+  assert.equal(nlParser.detectNegations('삼성페이 때문에 갤럭시 아니면 절대 안 됨 130만원 이하').negatedBrands.has('samsung'), false);
+  assert.equal(nlParser.extractCanonicalConstraints('셀룰러 필요 없고 와이파이만 되면 됨 80만원 이하 태블릿', 'tablet').hard.require_cellular, undefined);
+  assert.equal(nlParser.extractCanonicalConstraints('외장그래픽 필요 없으니까 가벼운 사무용 노트북 140만원 이하', 'laptop').hard.require_discrete_gpu, undefined);
+  assert.equal(nlParser.detectNegations('맥북 쓰다가 윈도우로 넘어갈건데 180만원 이하 코딩용 노트북').negatedBrands.has('apple'), true);
+  assert.equal(nlParser.detectNegations('아이패드 쓰다가 갤탭으로 갈아탈건데 100만원 이하 필기용').negatedBrands.has('apple'), true);
+  assert.equal(nlParser.detectNegations('폴더블 극혐 바형으로 130만원 이하 폰').excludesFoldable, true);
+  assert.equal(catalogEngine.detectCategoryFromText('테블릿 50마넌 이하 인강용 추천좀'), 'tablet');
+  assert.equal(catalogEngine.detectCategoryFromText('노트븍 150만언 이하 가벼운 코딩용'), 'laptop');
+  const pcR7 = pcEngine.parsePcNaturalLanguage('엔비디아 극혐 라데온으로 화이트 극혐 블랙 ITX 절대 싫어 발열 1도 신경 안 씀 최대 140으로');
+  assert.equal(pcR7.hard.gpu_brand, 'amd');
+  assert.equal(pcR7.soft.color_theme, 'BLACK');
+  assert.equal(pcR7.hard.form_factor_limit, undefined);
+  assert.equal((pcR7.soft.priorities || []).includes('quiet'), false);
+  assert.equal(pcR7.hard.budget_max_krw, 1400000);
+});
+
+test('CORE-ENGINE-REGRESSION-01: PC M.2 zero-slot, smartphone excluded_brands & gift isolation, upgrade KEEP/OS switch, catalog water/multipairing/GPU tier', () => {
+  const pcCompat = require('../services/pc/compatibility');
+  const smartCatalog = require('../services/smartphone-catalog');
+  const upgradeAdvisor = require('../services/upgrade-advisor');
+  const catalogEngine = require('../services/catalog-recommendation-engine');
+
+  // 1. PC Rule 12 M.2 slot falsy-zero bug fixed
+  const m2Check = pcCompat.checkBuildCompatibility({
+    storage: { specs_json: { capacity_gb: 1000 } },
+    motherboard: { specs_json: { socket: 'AM5', memory_type: 'DDR5', m2_slots: 0 } }
+  });
+  assert.equal(m2Check.issues.some(i => i.code === 'NO_M2_SLOT'), true);
+
+  // 2. Smartphone excluded_brands accepted & enforced + gift query does not inherit saved profile preferred_brands
+  const valIn = smartCatalog.validateCandidateInput({
+    expected_profile_version: 1,
+    purchase_reason: '부모님 효도폰 추천',
+    hard: { budget_max_krw: 1000000, usages: ['communication'], excluded_brands: ['apple'] }
+  }, { preferred_brands: ['apple'], preferred_os: 'ios' });
+  assert.deepEqual(valIn.hard.excluded_brands, ['apple']);
+  assert.deepEqual(valIn.soft.preferred_brands, []);
+  assert.equal(smartCatalog.checkSmartphoneSpecHardConditions({ brand: 'apple', os: 'ios' }, valIn.hard).eligible, false);
+  assert.equal(smartCatalog.checkSmartphoneSpecHardConditions({ brand: 'samsung', os: 'android' }, valIn.hard).eligible, true);
+
+  // 3. Upgrade KEEP handles omitted (undefined) hard fields without false-negative
+  const keepEval = upgradeAdvisor.evaluateKeepCurrentDeviceOption({
+    ownedDevice: { source: 'catalog', product: { verified: true, model_name: 'Galaxy S25', brand: 'samsung', os: 'android', storage_gb: 256, ram_gb: 12, refresh_hz: 120, weight_g: 162, supports_5g: true, wireless_charging: true } },
+    hard: { budget_max_krw: 1200000 },
+    upgradeContext: { replacement_intent: 'low_or_keep_if_okay', pain_points: [] },
+    candidates: []
+  });
+  assert.equal(keepEval.recommend_keep, true);
+
+  // 4. Catalog water_resistance rejects "미지원" and min_gpu_tier ranks RTX 4090 > RTX 5060
+  const waterFail = catalogEngine.checkHardEligibility(
+    { category: 'speaker', brand: 'jbl', brand_lower: 'jbl', price: { amount_krw: 150000 }, specifications: { water_resistance: '미지원' } },
+    { budget_max_krw: 200000, require_water_resistance: true }
+  );
+  assert.equal(waterFail.eligible, false);
+  assert.equal(waterFail.reason, 'WATER_RESISTANCE_UNVERIFIED');
+  const gpuPass = catalogEngine.checkHardEligibility(
+    { sku_id: '1', model_name: 'ROG Strix', category: 'laptop', brand: 'asus', brand_lower: 'asus', price: { amount_krw: 3000000 }, specifications: { gpu: 'NVIDIA GeForce RTX 4090' } },
+    { budget_max_krw: 3500000, min_gpu_tier: 5060 }
+  );
+  assert.equal(gpuPass.eligible, true);
+});

@@ -208,12 +208,37 @@ async function loadSmartphoneCompareTargets(db, items) {
   );
   const priceByVar = new Map(priceRows.map(p => [String(p.variant_id), spCatalog.evaluateObservation(p)]));
 
-  const byId = new Map(rows.map(r => [String(r.variant_id), {
-    ...r,
-    price: priceByVar.get(String(r.variant_id))
-      ? { ...priceByVar.get(String(r.variant_id)), price_source: 'danawa_reference', eligible: true, retained_observation: true }
-      : null
-  }]));
+  // 색상 변경 시 대표 색상에만 가격이 저장된 스마트폰 모델도 동일 (smartphone_id, storage_gb) 기준 가격 폴백 적용
+  const missingRows = rows.filter(r => !priceByVar.has(String(r.variant_id)));
+  const siblingPriceByModelStorage = new Map();
+  if (missingRows.length) {
+    const missingPhoneIds = [...new Set(missingRows.map(r => r.smartphone_id))];
+    const siblingPriceRows = await db.query(
+      `SELECT DISTINCT ON (v.smartphone_id, v.storage_gb)
+              v.smartphone_id, v.storage_gb, p.id, p.seller_name, p.amount_krw, p.shipping_krw,
+              p.observed_at, p.expires_at, p.conditions_text, p.unconditional, p.in_stock, p.is_new, p.is_unlocked
+       FROM smartphone_variants v
+       JOIN price_observations p ON p.variant_id = v.id
+       WHERE v.smartphone_id IN (:missingPhoneIds) AND p.amount_krw > 0
+       ORDER BY v.smartphone_id, v.storage_gb, p.observed_at DESC, p.id DESC`,
+      { replacements: { missingPhoneIds }, type: QueryTypes.SELECT }
+    );
+    for (const sp of siblingPriceRows) {
+      siblingPriceByModelStorage.set(`${sp.smartphone_id}:${sp.storage_gb}`, spCatalog.evaluateObservation(sp));
+    }
+  }
+
+  const byId = new Map(rows.map(r => {
+    const resolvedPrice = priceByVar.get(String(r.variant_id))
+      || siblingPriceByModelStorage.get(`${r.smartphone_id}:${r.storage_gb}`)
+      || null;
+    return [String(r.variant_id), {
+      ...r,
+      price: resolvedPrice
+        ? { ...resolvedPrice, price_source: 'danawa_reference', eligible: true, retained_observation: true }
+        : null
+    }];
+  }));
   return variantIds.map(id => byId.get(id)).filter(Boolean);
 }
 

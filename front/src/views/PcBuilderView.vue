@@ -374,7 +374,7 @@
         <!-- 추천 결과 Top 1~3 -->
         <div v-if="activeBuild" ref="pcResultEl" class="pc-result">
           <!-- 입력한 자연어 · 성향 요약 배너 -->
-          <div class="pc-result-context" role="region" aria-label="적용된 조건 및 성향 요약">
+          <div v-if="result?.interpreted_input?.raw_text || pcRecognizedChips.length" class="pc-result-context" role="region" aria-label="적용된 조건 및 성향 요약">
             <div v-if="result?.interpreted_input?.raw_text" class="pc-result-context__nl">
               <span class="pc-nl-pill">자연어 입력</span>
               <strong class="pc-nl-quote">“{{ result.interpreted_input.raw_text }}”</strong>

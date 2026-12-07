@@ -305,7 +305,9 @@ function validateAnalysisOutput(purpose, aiOutput, sourceText, requestedCategory
   }
   if (usages.length) hard.usages = usages.slice(0, USAGES.length);
 
-  const normBrandArr = arr => Array.isArray(arr) ? arr.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b) : arr;
+  const normBrandArr = arr => Array.isArray(arr)
+    ? [...new Set(arr.map(b => typeof b === 'string' ? b.trim().toLowerCase() : b).filter(b => allowedBrandsList.includes(b)))]
+    : arr;
   let allowedBrands = (cleanEnumArray(normBrandArr(rawHard.allowed_brands), allowedBrandsList, allowedBrandsList.length) || [])
     .filter(b => !neg.negatedBrands.has(b));
   const demotedSoftBrands = [];

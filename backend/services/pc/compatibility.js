@@ -172,7 +172,9 @@ function checkBuildCompatibility(parts) {
   // Rule 10: Cooler height & RAM clearance / AIO radiator <-> Case
   if (pcCase && cooler) {
     if (ks.water_cooled) {
-      const supRad = xs.supported_radiators || [240];
+      const supRad = Array.isArray(xs.supported_radiators)
+        ? xs.supported_radiators
+        : (Number(xs.max_radiator_mm) > 0 ? [120, 240, 280, 360].filter(r => r <= Number(xs.max_radiator_mm)) : [240]);
       if (!supRad.includes(ks.radiator_mm)) {
         issues.push({ rule: 10, code: 'RADIATOR_NOT_SUPPORTED_BY_CASE', severity: 'error', affected: ['cooler', 'case'], message: `케이스가 ${ks.radiator_mm}mm 수랭 라디에이터를 지원하지 않습니다.` });
       } else {
@@ -209,7 +211,7 @@ function checkBuildCompatibility(parts) {
   }
 
   // Also check M.2 slot count if SSD present
-  if (ssd && mb && (ms.m2_slots || 1) < 1) {
+  if (ssd && mb && (ms.m2_slots ?? 1) < 1) {
     issues.push({ rule: 12, code: 'NO_M2_SLOT', severity: 'error', affected: ['storage', 'motherboard'], message: '메인보드에 M.2 NVMe 슬롯이 없습니다.' });
   }
 
