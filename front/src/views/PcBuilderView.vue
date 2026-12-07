@@ -61,13 +61,13 @@
               <span class="pc-ai-badge">Gemini AI 자연어 견적</span>
             </div>
             <div class="pc-nl-row">
-              <input
+              <textarea
                 id="pc-nl-input"
                 v-model="nlText"
-                type="text"
-                class="pc-input"
+                rows="2"
+                class="pc-input pc-nl-textarea"
                 placeholder="예: 250만원으로 몬헌 와일즈 QHD 조용하게 돌릴 화이트 게이밍 PC 맞춰줘"
-                @keyup.enter="runRecommend(true)"
+                @keydown.enter.exact.prevent="runRecommend(true)"
               />
               <button type="button" class="pc-btn pc-btn--primary" :disabled="loading || !nlText.trim()" @click="runRecommend(true)">
                 {{ loading ? 'AI 분석·계산 중...' : '바로 견적 산출' }}
@@ -2589,6 +2589,18 @@ onMounted(async () => {
 .pc-nl-row {
   display: flex;
   gap: 10px;
+  align-items: stretch;
+}
+.pc-nl-textarea {
+  resize: vertical;
+  min-height: 54px;
+  line-height: 1.5;
+  border: 1.5px solid rgba(37, 99, 235, 0.38);
+  background: linear-gradient(180deg, rgba(248, 251, 255, 0.96), #ffffff);
+}
+.pc-nl-textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
 }
 .pc-nl-examples {
   display: flex;

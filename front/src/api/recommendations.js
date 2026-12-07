@@ -145,7 +145,7 @@ export function createRecommendationApi(call = request) {
 }
 
 export function recommendationMessage(error) {
-  return ({
+  const codeMap = {
     NOT_FOUND: '추천 이력을 찾을 수 없거나 보관 기간(90일)이 만료되었어요.',
     PROFILE_INCOMPLETE: '먼저 내 프로필에서 사용 목적과 구매 성향을 확인하고 저장해 주세요.',
     CONVERSATION_EXPIRED: '상담 시간이 만료됐어요. 입력 내용을 확인한 후 새 상담을 시작해 주세요.',
@@ -153,13 +153,34 @@ export function recommendationMessage(error) {
     PROFILE_CHANGED: '프로필이 변경됐어요. 입력한 조건을 확인한 후 다시 요청해 주세요.',
     CANDIDATES_CHANGED: '추천 중 제품이나 가격 정보가 변경됐어요. 조건을 확인한 후 다시 요청해 주세요.',
     AUTH_REQUIRED: '로그인이 만료됐어요. 다시 로그인해 주세요.',
-    CSRF_INVALID: '보안 확인에 실패했어요. 새로고침 후 다시 시도해 주세요.',
-    INVALID_INPUT: '예산과 사용 목적을 확인해 주세요.',
-    RATE_LIMITED: '요청이 많아요. 잠시 후 다시 시도해 주세요.',
-    AI_TIMEOUT: 'AI 응답 시간이 초과됐어요. 잠시 후 다시 시도해 주세요.',
-    AI_INVALID_RESULT: '추천 결과를 안전하게 검증하지 못했어요. 잠시 후 다시 시도해 주세요.',
-    AI_KEY_MISSING: '현재 AI 추천 서비스를 사용할 수 없어요. 관리자에게 문의해 주세요.',
-    AI_UNAVAILABLE: '현재 AI 추천 서비스에 연결할 수 없어요.',
-    NETWORK_ERROR: '서버에 연결하지 못했어요. 요청은 자동으로 다시 전송하지 않습니다.'
-  })[error?.code] || (error?.status === 401 ? '로그인이 만료됐어요. 다시 로그인해 주세요.' : error?.status === 404 ? '추천 이력을 찾을 수 없거나 보관 기간(90일)이 만료되었어요.' : '추천을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    FORBIDDEN: '접근 권한이 없거나 로그인 세션이 일치하지 않아요. 다시 로그인해 주세요.',
+    CSRF_INVALID: '보안 확인(CSRF)에 실패했어요. 페이지를 새로고침한 후 다시 시도해 주세요.',
+    INVALID_INPUT: '입력한 예산·사용 목적·조건 형식을 확인해 주세요. (요청 값 검증 실패)',
+    INVALID_JSON: '요청 데이터 형식이 올바르지 않아요. 새로고침 후 다시 시도해 주세요.',
+    BODY_TOO_LARGE: '입력한 내용이 너무 길어 처리할 수 없어요. 조건을 줄여서 다시 시도해 주세요.',
+    RATE_LIMITED: '요청이 너무 많아요. 약 1분 후 다시 시도해 주세요.',
+    VERSION_EXHAUSTED: '상담 수정 횟수 한도에 도달했어요. 새 상담으로 다시 시작해 주세요.',
+    DEVICE_UNAVAILABLE: '선택한 보유 기기 정보가 유효하지 않아 추천을 진행할 수 없어요.',
+    AI_TIMEOUT: 'AI 응답 시간이 초과됐어요(20초). 잠시 후 다시 시도해 주세요.',
+    AI_INVALID_RESULT: 'AI 추천 결과가 서버 안전 검증 기준을 통과하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    AI_RESPONSE_PARSE_FAILED: 'AI 응답 형식을 해석하지 못해 추천을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    AI_RESPONSE_EMPTY: 'AI가 빈 응답을 반환해 추천을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    AI_OUTPUT_TRUNCATED: 'AI 응답이 길이 제한으로 잘려 추천을 완료하지 못했어요. 조건을 간단히 입력해 보세요.',
+    AI_CIRCUIT_OPEN: 'AI 서비스가 일시적 과부하로 보호 모드(약 1분 대기)에 들어갔어요. 잠시 후 다시 시도해 주세요.',
+    AI_MODEL_NOT_ALLOWED: '허용되지 않은 AI 모델 설정으로 추천을 실행할 수 없어요. 관리자에게 문의해 주세요.',
+    AI_KEY_MISSING: '현재 AI 추천 서비스 키가 설정되지 않았어요. 관리자에게 문의해 주세요.',
+    AI_CONFIG_INVALID: 'AI 추천 서비스 설정 오류로 실행할 수 없어요. 관리자에게 문의해 주세요.',
+    AI_UNAVAILABLE: '현재 AI 추천 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.',
+    SERVICE_UNAVAILABLE: '서버 내부 처리 중 일시적 오류(HTTP 503)가 발생해 추천을 완료하지 못했어요. 입력 조건을 확인하거나 잠시 후 다시 시도해 주세요.',
+    INVALID_RESPONSE: '서버가 예상하지 못한 응답 형식을 반환했어요. 잠시 후 다시 시도해 주세요.',
+    NETWORK_ERROR: '서버에 연결하지 못했어요. 요청은 자동으로 다시 전송하지 않습니다. (네트워크 연결과 서버 상태를 확인해 주세요.)'
+  }
+  if (error?.code && codeMap[error.code]) return codeMap[error.code]
+  if (error?.status === 401) return '로그인이 만료됐어요. 다시 로그인해 주세요.'
+  if (error?.status === 403) return '권한 또는 보안 토큰이 만료됐어요. 새로고침 후 다시 시도해 주세요.'
+  if (error?.status === 404) return '추천 이력을 찾을 수 없거나 보관 기간(90일)이 만료되었어요.'
+  if (error?.status === 429) return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'
+  if (error?.status === 503) return '서버 일시 오류(HTTP 503)로 추천을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.'
+  const detail = error?.message && error.message !== '요청을 처리할 수 없습니다.' ? ` (${error.message})` : (error?.status ? ` (HTTP ${error.status})` : '')
+  return `추천을 완료하지 못했어요${detail}. 조건을 확인하거나 잠시 후 다시 시도해 주세요.`
 }

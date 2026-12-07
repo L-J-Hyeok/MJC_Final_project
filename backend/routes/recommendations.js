@@ -674,9 +674,6 @@ async function runRecommendation(uid, body, send, { conversational = false, reqS
       totalUsage = explained.totalUsage;
       if (explained.fallbackReason) aiFallbackReason = explained.fallbackReason;
     } catch (aiErr) {
-      if (aiErr?.code === 'INVALID_INPUT') {
-        throw aiErr;
-      }
       aiFallbackReason = aiErr?.code || 'AI_UNAVAILABLE';
     }
 
@@ -954,6 +951,42 @@ async function searchCatalogCandidatesForUser(uid, rawBody, defaultCategory = nu
   }
 
   if (input.clarify_questions.length > 0) {
+    const onlyBudgetMissing = input.clarify_questions.length === 1 && input.clarify_questions[0] === '최대 예산(원)을 확인해 주세요.';
+    const uCtx = input.upgrade_context || {};
+    const isKeepCandidate = Boolean(
+      ownedResolution &&
+      onlyBudgetMissing &&
+      (!Array.isArray(uCtx.pain_points) || uCtx.pain_points.length === 0) &&
+      (uCtx.no_pain_confirmed || uCtx.replacement_intent === 'low_or_keep_if_okay')
+    );
+    if (isKeepCandidate) {
+      const keepEval = catalogUpgradeAdvisor.evaluateCatalogUpgradeDecision({
+        category: input.category,
+        ownedResolution,
+        upgradeContext: uCtx,
+        purchaseReason: input.purchase_reason,
+        hard: input.hard,
+        soft: input.soft,
+        rankedCandidates: [],
+        excludedCandidates: [],
+        performanceMeasurements: []
+      });
+      if (keepEval.status === 'keep') {
+        return {
+          status: 'keep',
+          upgrade_decision: 'KEEP',
+          category: input.category,
+          profile_version: p.version,
+          input,
+          owned_device: ownedDeviceSnapshot,
+          upgrade_result: keepEval,
+          all_candidates: allCandidates,
+          candidates: [],
+          questions: [],
+          price_availability: priceAvailability
+        };
+      }
+    }
     return {
       status: 'clarify',
       ...(ownedResolution ? { upgrade_decision: 'CLARIFY', owned_device: ownedDeviceSnapshot } : {}),
@@ -1227,9 +1260,6 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
       totalUsage = explained.totalUsage;
       if (explained.fallbackReason) aiFallbackReason = explained.fallbackReason;
     } catch (aiErr) {
-      if (aiErr?.code === 'INVALID_INPUT') {
-        throw aiErr;
-      }
       aiFallbackReason = aiErr?.code || 'AI_UNAVAILABLE';
     }
 
@@ -1305,7 +1335,7 @@ async function runCatalogRecommendation(uid, rawBody, send, { defaultCategory = 
     const profileAlternatives = check.result.status === 'recommend'
       ? profilePrefAlternatives.buildProfilePreferenceAlternatives({
           category: searchResult.category,
-          profile: searchResult.profile,
+          profile: searchResult.profile_snapshot,
           hard: searchResult.input.hard,
           soft: searchResult.input.soft,
           purchaseReason: searchResult.input.purchase_reason,
@@ -1493,6 +1523,20 @@ router.post('/recommendations/conversation', wrap((req, res) => conversation.exc
     catalog.object(input, ['action', 'text', 'replacement_device_id', 'mode']);
     if (!['purchase', 'upgrade'].includes(input.mode)) throw catalog.fail();
     const { text } = validator.validateAnalysisInput({ purpose: 'purchase', text: input.text });
+    const intentInfo = nlParser.classifyQueryIntent(text);
+    if (intentInfo.intent_type === 'out_of_domain') {
+      return res.json({
+        data: {
+          status: 'no_match',
+          category: 'smartphone',
+          conversation: { id: 'out_of_domain', revision: 0, mode: input.mode },
+          out_of_domain: true,
+          items: [],
+          questions: intentInfo.question ? [intentInfo.question] : [],
+          uncertainties: intentInfo.uncertainty ? [intentInfo.uncertainty] : []
+        }
+      });
+    }
     const deviceId = input.mode === 'upgrade' ? catalog.id(input.replacement_device_id) : null;
     if (!deviceId && input.replacement_device_id != null) throw catalog.fail();
     let ownedCapacity = null;

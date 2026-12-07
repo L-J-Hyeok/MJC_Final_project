@@ -603,8 +603,14 @@ function renderReasonTemplate(reason, candidate, hard, replacementDevice) {
     case 'preferred_os_match':
       return `선호하시는 운영체제(${candidate.os === 'android' ? 'Android' : 'iOS'})를 지원합니다.`;
     case 'lighter_than_owned': {
-      const ownedW = replacementDevice?.product?.weight_g;
-      return `기존 보유 기기(${ownedW}g)보다 가벼운 ${candidate.weight_g}g으로 휴대성이 개선됩니다.`;
+      const ownedW = Number(replacementDevice?.product?.weight_g);
+      const candW = Number(candidate?.weight_g);
+      if (!Number.isFinite(ownedW) || !Number.isFinite(candW) || ownedW <= candW) return '';
+      const diff = ownedW - candW;
+      if (diff < 10 && diff / ownedW < 0.05) {
+        return `기존 보유 기기(${ownedW}g) 대비 ${candW}g으로 소폭(${Math.round(diff)}g) 가볍지만 체감 차이는 제한적일 수 있습니다.`;
+      }
+      return `기존 보유 기기(${ownedW}g)보다 가벼운 ${candW}g으로 휴대성이 개선됩니다.`;
     }
     case 'higher_refresh_than_owned': {
       const ownedHz = replacementDevice?.product?.refresh_hz;

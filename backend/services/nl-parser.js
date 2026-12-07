@@ -220,7 +220,11 @@ function parseBudgetRangeKrw(text) {
   }
 
   // 4. 일반 만원 표현 ("150만원", "150만 원", "120.5만원", "150만 이하/언더/맥스/안쪽/선/정도")
-  const eokManMatch = t.match(/(\d{1,4}(?:\.\d+)?)\s*만\s*(?:원\s*(?:안팎|전후|내외|선|정도|까지|언더|밑으로|이하|미만|이내|안으로|맥스|최대)?|(?:안팎|전후|내외|선|정도|까지|언더|밑으로|이하|미만|이내|안으로|맥스|최대)|원)/);
+  // "친구가 100만원짜리 쓰는데 저는 150만원 이하"처럼 타인 비교 금액을 배제하고 본인/상한 예산을 우선
+  const selfBudgetText = t.replace(/(?:친구가|동생이|형이|누나가|언니가|오빠가|엄마가|아빠가|남이|지인이|다른\s*사람이)\s*[^,.!?\n]{0,20}?\d+(?:\.\d+)?\s*만\s*원?\s*(?:짜리|제품|폰|모델)?[^,.!?\n]{0,16}?(?:쓰는데|쓰고|샀는데|사용하는데|인데|이고)/g, ' ');
+  const explicitCapManMatch = selfBudgetText.match(/(\d{1,4}(?:\.\d+)?)\s*만\s*원?\s*(?:이하|미만|까지|언더|밑으로|안쪽|안짝|이내|안으로|맥스|최대)/);
+  if (explicitCapManMatch) return { minKrw: null, maxKrw: Math.round(Number(explicitCapManMatch[1]) * 10000) };
+  const eokManMatch = selfBudgetText.match(/(\d{1,4}(?:\.\d+)?)\s*만\s*(?:원\s*(?:안팎|전후|내외|선|정도|까지|언더|밑으로|이하|미만|이내|안으로|맥스|최대)?|(?:안팎|전후|내외|선|정도|까지|언더|밑으로|이하|미만|이내|안으로|맥스|최대)|원)/);
   if (eokManMatch) return { minKrw: null, maxKrw: Math.round(Number(eokManMatch[1]) * 10000) };
 
   // 4b. "예산 150", "맥스 150만", "예산 120 정도", "최대 140으로"처럼 '만/원'이 생략된 예산 문맥 표현
@@ -1127,8 +1131,8 @@ function classifyQueryIntent(text, requestedCategory = null) {
   }
   const mentionsPc = /조립\s*PC|데스크톱|데스크탑|컴퓨터\s*견적|본체/i.test(t);
 
-  // 1. Out-of-domain guard (unsupported appliances or non-IT chitchat with zero IT device signal)
-  if (!requestedCategory && matchedCategories.length === 0 && !mentionsPc) {
+  // 1. Out-of-domain guard (unsupported appliances or non-IT chitchat with zero IT device signal — runs even if UI sent default tab category)
+  if (matchedCategories.length === 0 && !mentionsPc) {
     if (OUT_OF_DOMAIN_PRODUCT_REGEX.test(t) || OUT_OF_DOMAIN_CHITCHAT_REGEX.test(t)) {
       return {
         intent_type: 'out_of_domain',

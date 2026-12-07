@@ -535,7 +535,7 @@ const isMetricWinner = (item, metric) => {
   if (items.length < 2) return false
   const myVal = extractMetricNumber(item, metric)
   if (myVal === null) return false
-  // 업그레이드 모드에서는 보유 기기보다 열세인 항목(예: 5000mAh 보유 중인데 4900mAh 추천)에 '우세' 배지를 붙이지 않음
+  // 업그레이드 모드에서는 보유 기기보다 열세이거나 동일한 항목(예: 5000mAh 보유 중인데 5000mAh/4900mAh 추천)에 '우세' 배지를 붙이지 않음
   const ownedFields = item?.comparison_with_owned?.fields
   if (ownedFields && typeof ownedFields === 'object') {
     const fieldKey = metric === 'storage_ram' ? 'storage_gb' : metric
@@ -543,7 +543,7 @@ const isMetricWinner = (item, metric) => {
     const curVal = Number(comp?.current)
     const candVal = Number(comp?.candidate)
     if (Number.isFinite(curVal) && Number.isFinite(candVal) && curVal > 0 && candVal > 0) {
-      if (LOWER_IS_BETTER_METRICS.has(metric) ? candVal > curVal : candVal < curVal) return false
+      if (LOWER_IS_BETTER_METRICS.has(metric) ? candVal >= curVal : candVal <= curVal) return false
     }
   }
   const vals = items.map(it => extractMetricNumber(it, metric)).filter(v => v !== null)

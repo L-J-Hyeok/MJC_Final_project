@@ -639,8 +639,8 @@ function rankSmartphoneCandidates({
       scores.memory_spec = blend(scores.memory_spec, perfScore);
       evaluation.insufficient_info_notes = evaluation.insufficient_info_notes.filter(note => !note.startsWith('칩셋 벤치마크'));
       evaluation.insufficient_info_notes.push(performanceMetrics.includes('sustained')
-        ? '동일 기준의 CPU·GPU·게임 시험 중 확보한 지표를 반영했습니다.'
-        : '동일 기준의 CPU·GPU 시험 중 확보한 지표를 반영했습니다.');
+        ? '동일 기준의 CPU·GPU·게임 벤치마크 지표는 반영했습니다(용도별 실측 자료와는 별도).'
+        : '동일 기준의 CPU·GPU 벤치마크 지표는 반영했습니다(용도별 실측 자료와는 별도).');
     }
     if (partialPerformance.has(id)) {
       evaluation.insufficient_info_notes = evaluation.insufficient_info_notes.filter(note => !note.startsWith('칩셋 벤치마크'));

@@ -34,7 +34,7 @@ const DEFAULT_BAZE_MODEL = 'gpt-5.4-mini';
 const BAZE_CREDIT_COOLDOWN_MS = 10 * 60 * 1000;
 const BAZE_TRANSIENT_COOLDOWN_MS = 60 * 1000;
 const CALL_TIMEOUT_MS = 20000;
-const MAX_INPUT_CHARS = 24000;
+const MAX_INPUT_CHARS = 48000;
 const MAX_OUTPUT_TOKENS = 2048;
 
 // 무료 티어 기준 추정 단가(비과금 Free Tier 우선, 참고용 추정치 USD/1M tokens)
@@ -696,14 +696,29 @@ function createAiAdapter(options = {}) {
       if (cfg.provider === 'mock') {
         return mockRecommend({ aiContext, validationErrorCodes });
       }
+      let payloadForGemini = {
+        ai_context: aiContext,
+        previous_validation_errors: validationErrorCodes
+      };
+      if (JSON.stringify(payloadForGemini).length > MAX_INPUT_CHARS - 2000 && Array.isArray(aiContext?.candidates_snapshot)) {
+        const compactedCandidates = aiContext.candidates_snapshot.map(c => {
+          const { raw_specs: _raw, ...rest } = c || {};
+          if (rest.comparison_with_owned && typeof rest.comparison_with_owned === 'object') {
+            const { fields: _fields, ...compRest } = rest.comparison_with_owned;
+            rest.comparison_with_owned = compRest;
+          }
+          return rest;
+        });
+        payloadForGemini = {
+          ai_context: { ...aiContext, candidates_snapshot: compactedCandidates },
+          previous_validation_errors: validationErrorCodes
+        };
+      }
       return callGeminiJson({
         apiKey: cfg.apiKey,
         model: cfg.geminiModel,
         systemInstruction: SYSTEM_RECOMMEND_INSTRUCTION,
-        userPayload: {
-          ai_context: aiContext,
-          previous_validation_errors: validationErrorCodes
-        },
+        userPayload: payloadForGemini,
         responseSchema: getRecommendResponseSchema(aiContext),
         signal,
         timeoutMs: options.timeoutMs || CALL_TIMEOUT_MS

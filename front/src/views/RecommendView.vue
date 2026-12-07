@@ -33,7 +33,7 @@
 
     <form class="member-form" @submit.prevent="startConversation">
       <v-card class="member-card">
-        <h2>{{ isUpgradeRoute ? `지금 기기에서 어떤 점이 고민인가요?` : `어떤 ${currentCategoryLabel}이 필요한가요?` }}</h2>
+        <h2>{{ isUpgradeRoute ? `지금 기기에서 어떤 점이 고민인가요?` : `어떤 ${currentCategorySubject} 필요한가요?` }}</h2>
         <label v-if="isUpgradeRoute" for="conversation-device">평가할 보유 {{ currentCategoryLabel }}</label>
         <select v-if="isUpgradeRoute" id="conversation-device" v-model="form.deviceId" :disabled="busy" required>
           <option value="">기기를 선택해 주세요</option>
@@ -45,16 +45,34 @@
           등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
         </p>
         <p v-if="isUpgradeRoute && devicesError" role="alert">{{ devicesError }}</p>
-        <label for="conversation-text">{{ isUpgradeRoute ? '만족도·불편·교체 이유' : '구매 목적·예산·필수 조건' }}</label>
+        <div class="nl-prompt-header">
+          <span class="nl-prompt-badge">AI 자연어 상담</span>
+          <label for="conversation-text" class="nl-prompt-label">{{ isUpgradeRoute ? '만족도·불편·교체 이유' : '구매 목적·예산·필수 조건' }}</label>
+          <span class="nl-prompt-hint">{{ isUpgradeRoute ? '현재 기기에서 불편한 점과 예산, 원하는 개선 방향을 편하게 적어보세요.' : '예산, 사용 목적, 선호 브랜드나 꼭 필요한 기능을 문장으로 입력해 보세요.' }}</span>
+        </div>
         <textarea
           id="conversation-text"
           v-model="conversationText"
+          class="nl-prompt-textarea"
           rows="3"
           maxlength="2000"
           :disabled="busy"
-          :placeholder="isUpgradeRoute ? '예: 지금 기기에 만족하고 특별한 불편이 없어요.' : `예: 150만 원 이하에서 ${categoryPlaceholderText}`"
+          :placeholder="isUpgradeRoute ? '예: 배터리가 너무 빨리 닳고 버벅거려서 150만원 이하로 바꾸고 싶어요.' : `예: 150만 원 이하에서 ${categoryPlaceholderText}`"
           required
         />
+        <div class="nl-example-row" aria-label="입력 예시">
+          <span class="nl-example-caption">예시 클릭:</span>
+          <button
+            v-for="ex in nlExamplePrompts"
+            :key="ex"
+            type="button"
+            class="nl-example-chip"
+            :disabled="busy"
+            @click="conversationText = ex"
+          >
+            {{ ex }}
+          </button>
+        </div>
         <AppButton
           type="submit"
           :loading="busy"
@@ -1173,6 +1191,12 @@ const aspects = {
 const categories = DEVICE_CATEGORIES
 const activeCategory = ref('smartphone')
 const currentCategoryLabel = computed(() => categories.find(c => c.code === activeCategory.value)?.label || '기기')
+const currentCategorySubject = computed(() => {
+  const label = currentCategoryLabel.value
+  const last = label.charCodeAt(label.length - 1)
+  const hasBatchim = last >= 0xAC00 && last <= 0xD7A3 && (last - 0xAC00) % 28 !== 0
+  return `${label}${hasBatchim ? '이' : '가'}`
+})
 
 const form = reactive({
   budget: '',
@@ -1310,6 +1334,53 @@ const brandSummaryText = computed(() => {
   return form.brands.map(b => BRAND_DISPLAY_KR[b] || b).join(', ')
 })
 
+const nlExamplePrompts = computed(() => {
+  if (isUpgradeRoute.value) {
+    const upgradeMap = {
+      smartphone: [
+        '배터리가 너무 빨리 닳고 버벅거려서 150만원 이하로 바꾸고 싶어요',
+        '지금 쓰는 기기 고장도 없고 불만 없는데 바꿀 필요 있을까요?',
+        '카메라 화질이 아쉽고 용량도 부족해서 180만원 이하로 교체하려고요'
+      ],
+      tablet: [
+        '필기 펜 지연이 있고 화면이 작아서 130만원 이하 태블릿으로 바꾸고 싶어요',
+        '지금 태블릿 별 불편 없고 만족하는데 신형으로 바꿀 필요 있을까요?',
+        '영상 시청과 문서 작업용으로 80만원 이하 태블릿 교체 추천해 주세요'
+      ],
+      laptop: [
+        '램이 부족하고 버벅거려서 200만원 이하 코딩용으로 바꾸고 싶어요',
+        '지금 노트북 별 불편 없고 아직 쓸만한데 바꿀 필요 있을까요?',
+        '맥북 쓰다가 윈도우 노트북 190만원 이하로 넘어가고 싶어요'
+      ],
+      smartwatch: [
+        '배터리가 하루도 못 가서 50만원 이하 러닝 GPS 워치로 바꾸고 싶어요',
+        '지금 스마트워치 불편 없이 잘 쓰고 있는데 바꿀 필요 있을까요?',
+        '아이폰과 잘 연동되는 60만원 이하 워치로 교체하고 싶어요'
+      ],
+      earbuds: [
+        '노캔이 약해서 30만원 이하 출퇴근용 무선 이어폰으로 바꾸고 싶어요',
+        '지금 이어폰 음질도 좋고 불편 없는데 바꿀 필요 있을까요?',
+        '통화 품질과 멀티포인트가 좋은 25만원 이하 이어폰으로 교체하려고요'
+      ],
+      speaker: [
+        '출력이 아쉽고 야외 방수가 필요해서 25만원 이하 스피커로 바꾸고 싶어요',
+        '지금 스피커 음질 만족하는데 바꿀 필요 있을까요?',
+        '실내용 고음질 블루투스 스피커 40만원 이하로 교체하고 싶어요'
+      ]
+    }
+    return upgradeMap[activeCategory.value] || upgradeMap.smartphone
+  }
+  const map = {
+    smartphone: ['180만원 이하 카메라 제일 좋은 스마트폰', '100만원 이하 게임 잘 돌아가는 가성비 폰', '애플 아니면 안 써요 150만원 이하 가벼운 폰'],
+    tablet: ['130만원 이하 필기 펜 지원 태블릿', '50만원 이하 인강·영상용 가성비 태블릿', '180만원 이하 그림 그리기 좋은 최고급 태블릿'],
+    laptop: ['200만원 이하 대학생 코딩용 가벼운 노트북', '250만원 이하 영상편집 외장그래픽 노트북', '190만원 이하 맥북 말고 윈도우 노트북'],
+    smartwatch: ['50만원 이하 러닝 GPS 방수 스마트워치', '60만원 이하 아이폰 호환 애플워치', '30만원대 배터리 오래가는 워치'],
+    earbuds: ['30만원 이하 노캔 성능 좋은 무선 이어폰', '15만원 이하 출퇴근용 가성비 이어폰', '고음질 LDAC 멀티포인트 이어폰 35만원 이하'],
+    speaker: ['15만원 이하 캠핑 야외 방수 스피커', '40만원 이하 음질 좋은 블루투스 스피커', '실내용 출력 강한 스피커 30만원대']
+  }
+  return map[activeCategory.value] || map.smartphone
+})
+
 function capacityText(d) {
   const cap = d.product?.storage_gb || d.manual_storage_gb
   if (cap) return cap >= 1024 && cap % 1024 === 0 ? `${cap / 1024}TB` : `${cap}GB`
@@ -1342,6 +1413,9 @@ function switchCategory(code) {
   form.unsupported_requirements = []
   form.allowed_brands = []
   form.no_pain_confirmed = false
+  form.pains = []
+  form.satisfied = []
+  form.intent = ''
   form.brands = []
   form.os = ''
   form.priorities = []
@@ -1516,6 +1590,13 @@ async function startConversation() {
       appliedRecommendationBody.value.category === activeCategory.value &&
       /(?:올려|늘려|보태|더\s*쓰|추가|낮춰|줄여|깎아|내려|빼고|빼줘|제외|풀어|해제|없이|말고|상관없|무관|대신|말고는|에서\s+\d)/.test(conversationText.value)
     )
+    let analysisIntentType = null
+    if (!isRefinementPatch) {
+      form.pains = []
+      form.satisfied = []
+      form.intent = ''
+      form.no_pain_confirmed = false
+    }
     try {
       const analysisRes = await api.analyze({
         purpose: 'purchase',
@@ -1532,6 +1613,7 @@ async function startConversation() {
       draft = analysisRes.data?.draft || {}
       analysisQuestions = Array.isArray(analysisRes.data?.questions) ? analysisRes.data.questions : []
       analysisUncertainties = Array.isArray(analysisRes.data?.uncertainties) ? analysisRes.data.uncertainties : []
+      analysisIntentType = analysisRes.data?.ai_meta?.intent_type || draft.intent_type || null
     } catch (_) {
       // If AI analysis times out or falls back, recover budget deterministically from user text
       const fallbackBudget = parseLocalBudgetFallback(conversationText.value)
@@ -1540,6 +1622,17 @@ async function startConversation() {
       } else if (fallbackBudget.budget_max_krw) {
         draft = { hard: { budget_max_krw: fallbackBudget.budget_max_krw } }
       }
+    }
+
+    if (analysisIntentType === 'out_of_domain') {
+      result.value = {
+        status: 'no_match',
+        category: activeCategory.value,
+        items: [],
+        questions: analysisQuestions.length ? analysisQuestions : ['기기로움은 스마트폰·태블릿·노트북·스마트워치·무선이어폰·스피커(및 조립 PC)만 추천합니다. 원하시는 IT 제품군과 예산·용도를 알려 주세요.'],
+        uncertainties: analysisUncertainties
+      }
+      return
     }
 
     // 이전 자연어 상담의 임시 필터 상태가 다음 상담으로 누수되지 않도록 초기화 후 이번 draft 기준으로 반영
@@ -1569,12 +1662,45 @@ async function startConversation() {
       return
     }
 
+    const CATEGORY_DEFAULT_USAGES = {
+      tablet: ['study', 'video'],
+      laptop: ['work', 'video'],
+      smartwatch: ['exercise', 'communication'],
+      earbuds: ['music', 'communication'],
+      speaker: ['music', 'video']
+    }
+    const resolvedUsages = (draft.hard?.usages && draft.hard.usages.length)
+      ? draft.hard.usages
+      : (activeCategory.value === 'smartphone'
+          ? (form.usages.length ? form.usages : ['video'])
+          : (CATEGORY_DEFAULT_USAGES[activeCategory.value] || ['video']))
+
+    const hasNlBrandOrOs =
+      (Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length > 0) ||
+      (Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length > 0) ||
+      (Array.isArray(draft.soft?.preferred_brands) && draft.soft.preferred_brands.length > 0) ||
+      Boolean(draft.hard?.required_os || draft.hard?.compatible_os || draft.soft?.preferred_os)
+
+    let inferredWatchCompatOs = draft.hard?.compatible_os || null
+    if (activeCategory.value === 'smartwatch' && !inferredWatchCompatOs && !hasNlBrandOrOs) {
+      const eco = String(profile.value?.common?.ecosystem || '').toLowerCase()
+      const spOs = String(profile.value?.smartphone?.preferred_os || '').toLowerCase()
+      const spBrands = Array.isArray(profile.value?.smartphone?.preferred_brands)
+        ? profile.value.smartphone.preferred_brands.map(b => String(b).toLowerCase())
+        : []
+      if (eco === 'apple' || spOs === 'ios' || (spBrands.length === 1 && spBrands[0] === 'apple')) {
+        inferredWatchCompatOs = 'ios'
+      } else if (eco === 'android' || spOs === 'android' || (spBrands.length === 1 && spBrands[0] === 'samsung')) {
+        inferredWatchCompatOs = 'android'
+      }
+    }
+
     const hard = {
       ...(draft.hard?.budget_min_krw ? { budget_min_krw: draft.hard.budget_min_krw } : {}),
       ...(isBudgetUnlimited ? { budget_unlimited: true } : (resolvedBudget ? { budget_max_krw: resolvedBudget } : {})),
-      usages: (draft.hard?.usages && draft.hard.usages.length) ? draft.hard.usages : (form.usages.length ? form.usages : ['video']),
+      usages: resolvedUsages,
       ...(draft.hard?.required_os ? { required_os: draft.hard.required_os } : {}),
-      ...(draft.hard?.compatible_os ? { compatible_os: draft.hard.compatible_os } : {}),
+      ...(inferredWatchCompatOs ? { compatible_os: inferredWatchCompatOs } : {}),
       ...(Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length ? { allowed_brands: draft.hard.allowed_brands } : {}),
       ...(Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length ? { excluded_brands: draft.hard.excluded_brands } : {}),
       ...(draft.hard?.min_storage_gb ? { min_storage_gb: draft.hard.min_storage_gb } : {}),
@@ -1608,12 +1734,6 @@ async function startConversation() {
       ...(draft.hard?.require_multipairing ? { require_multipairing: true } : {}),
       ...(Array.isArray(draft.hard?.unsupported_requirements) && draft.hard.unsupported_requirements.length ? { unsupported_requirements: draft.hard.unsupported_requirements } : {})
     }
-
-    const hasNlBrandOrOs =
-      (Array.isArray(draft.hard?.allowed_brands) && draft.hard.allowed_brands.length > 0) ||
-      (Array.isArray(draft.hard?.excluded_brands) && draft.hard.excluded_brands.length > 0) ||
-      (Array.isArray(draft.soft?.preferred_brands) && draft.soft.preferred_brands.length > 0) ||
-      Boolean(draft.hard?.required_os || draft.soft?.preferred_os)
 
     const soft = {
       preferred_brands: Array.isArray(draft.soft?.preferred_brands)
@@ -2472,6 +2592,96 @@ onBeforeUnmount(() => controller.abort())
   cursor: pointer;
   padding: 8px 0;
   color: var(--text, #111111);
+}
+
+.nl-prompt-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.nl-prompt-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+}
+
+.nl-prompt-label {
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #1e3a8a !important;
+  margin: 0 !important;
+}
+
+.nl-prompt-hint {
+  font-size: 13px;
+  color: #475569;
+  font-weight: 500;
+}
+
+.nl-prompt-textarea {
+  width: 100%;
+  padding: 14px 16px !important;
+  font-size: 15.5px !important;
+  line-height: 1.65 !important;
+  color: #0f172a !important;
+  background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%) !important;
+  border: 2px solid #93c5fd !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.nl-prompt-textarea:focus {
+  outline: none !important;
+  border-color: #2563eb !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16), 0 8px 20px rgba(37, 99, 235, 0.12) !important;
+}
+
+.nl-prompt-textarea::placeholder {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.nl-example-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.nl-example-caption {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.nl-example-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.nl-example-chip:hover:not(:disabled) {
+  background: #dbeafe;
+  transform: translateY(-1px);
 }
 
 .recommendation-output {
