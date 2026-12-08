@@ -145,7 +145,7 @@
     <p v-else-if="loading" role="status">제품 목록을 불러오는 중이에요.</p>
     <p v-else-if="!models.length">등록된 공개 제품이 없어요.</p>
     <template v-else>
-      <div class="device-grid hero-row" :style="columnStyle">
+      <div class="device-grid hero-row" :style="[columnStyle, optionGridStyle]">
         <article
           v-for="(slot, index) in visibleSlots"
           :key="index"
@@ -195,23 +195,30 @@
             <template v-else>{{ modelFor(slot)?.model_name }}</template>
           </h3>
           <p v-if="slot.modelId" class="muted">{{ modelFor(slot)?.model_number }}</p>
-          <div v-if="selectedSku(slot)" class="option-panel">
-            <div v-for="group in skuDimensions(category, slot.skus)" :key="group.key" class="option-field">
-              <span>{{ fieldLabels[group.key] }}</span>
-              <strong v-if="group.values.length === 1">{{ displayValue(group.key, skuValue(selectedSku(slot), group.key)) }}</strong>
-              <div v-else class="option-chips" role="group" :aria-label="fieldLabels[group.key]">
-                <button v-for="value in group.values" :key="value" type="button"
-                  :aria-pressed="skuValue(selectedSku(slot), group.key) === value"
-                  :disabled="!optionSku(slot, index, group.key, value)"
-                  @click="changeOption(slot, index, group.key, value)">
-                  <span v-if="group.key === 'color'" class="color-swatch-dot"
-                    :style="{ backgroundColor: getColorSwatchHex(value) }" aria-hidden="true" />
-                  <span>{{ displayValue(group.key, value) }}</span>
-                </button>
+          <div v-if="selectedSku(slot) && optionRows.length" class="option-panel">
+            <div v-for="row in optionRows" :key="row[0]" class="option-row" :style="{ '--option-cells': row.length }">
+              <div v-for="key in row" :key="key" class="option-field">
+                <span>{{ fieldLabels[key] }}</span>
+                <div v-if="optionGroupsBySlot[index].get(key)?.values.length > 1"
+                  class="option-chips" role="group" :aria-label="fieldLabels[key]">
+                  <button v-for="value in optionGroupsBySlot[index].get(key).values" :key="value" type="button"
+                    :aria-pressed="skuValue(selectedSku(slot), key) === value"
+                    :disabled="!optionSku(slot, index, key, value)"
+                    @click="changeOption(slot, index, key, value)">
+                    <span v-if="key === 'color'" class="color-swatch-dot"
+                      :style="{ backgroundColor: getColorSwatchHex(value) }" aria-hidden="true" />
+                    <span>{{ displayValue(key, value) }}</span>
+                  </button>
+                </div>
+                <strong v-else class="option-value-chip">
+                  <span v-if="key === 'color' && skuValue(selectedSku(slot), key) != null" class="color-swatch-dot"
+                    :style="{ backgroundColor: getColorSwatchHex(skuValue(selectedSku(slot), key)) }" aria-hidden="true" />
+                  <span>{{ displayValue(key, skuValue(selectedSku(slot), key)) }}</span>
+                </strong>
               </div>
             </div>
-            <small v-if="slot.notice" role="status">{{ slot.notice }}</small>
           </div>
+          <small v-if="selectedSku(slot) && slot.notice" class="option-notice" role="status">{{ slot.notice }}</small>
 
           <div v-if="selectedSku(slot)" class="hero-price">
             <template v-if="selectedSku(slot).reference_price">
@@ -574,6 +581,23 @@ const onlyDifferences = ref(false)
 const emptySlot = () => ({ modelId: null, skuId: null, skus: [], loading: false, error: '', notice: '' })
 const slots = ref(Array.from({ length: 3 }, emptySlot))
 const visibleSlots = computed(() => slots.value.slice(0, count.value))
+const optionRowKeys = {
+  laptop: [['cpu'], ['gpu'], ['ram_gb', 'storage_gb', 'storage_type'], ['display'], ['connectivity', 'color']],
+  tablet: [['storage_gb', 'ram_gb'], ['connectivity', 'color']],
+  smartwatch: [['case_size_mm', 'connectivity'], ['case_material', 'band'], ['color']],
+  earbuds: [['connectivity', 'color']],
+  speaker: [['connectivity', 'audio_configuration', 'color']]
+}
+const optionGroupsBySlot = computed(() => visibleSlots.value.map(slot => new Map(
+  (selectedSku(slot) ? skuDimensions(props.category, slot.skus) : []).map(group => [group.key, group])
+)))
+const optionRows = computed(() => (optionRowKeys[props.category] || [])
+  .map(row => row.filter(key => optionGroupsBySlot.value.some(groups => groups.has(key))))
+  .filter(row => row.length))
+const optionGridStyle = computed(() => ({
+  '--option-desktop-rows': optionRows.value.length,
+  '--option-mobile-rows': optionRows.value.flat().length
+}))
 const columnStyle = computed(() => ({ '--columns': count.value, '--tablet-gap': count.value === 3 ? '16px' : '32px', '--tablet-row-gap': count.value === 3 ? '16px' : '42px' }))
 const pickerOpen = ref(false)
 const pickerSlot = ref(0)
@@ -1217,11 +1241,60 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
 .pedestal { height: 240px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
 .pedestal img { max-width: 90%; max-height: 92%; object-fit: contain; }
 .device-column h3 { font-size: clamp(1rem, 2.2vw, 1.65rem); line-height: 1.2; color: var(--text, #111111); }
-.option-panel { display: grid; gap: 8px; text-align: start; margin: 12px 0; }
-.option-field { font-size: 13.5px; display: grid; gap: 5px; color: var(--text, #111111); }
+.hero-row { --option-tracks: var(--option-desktop-rows); }
+.device-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  grid-row: 1 / span calc(8 + var(--option-tracks));
+  align-items: start;
+}
+.device-column > .col-utility { grid-row: 1; }
+.device-column > .hero-personal-strip { grid-row: 2; }
+.device-column > .pedestal { grid-row: 3; }
+.device-column > h3 { grid-row: 4; }
+.device-column > .muted { grid-row: 5; }
+.option-panel {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 6 / span var(--option-tracks);
+  row-gap: 8px;
+  margin: 12px 0;
+}
+.option-row {
+  display: grid;
+  grid-template-columns: repeat(var(--option-cells), minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 12px;
+}
+.option-field {
+  min-inline-size: 0;
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  color: var(--text, #111111);
+}
 .option-field > span { color: var(--mute, #65656b); }
-.option-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.option-chips button { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--line2, #d4d4d8); background: var(--card-inner, #ffffff); color: var(--text2, #3f3f46); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; cursor: pointer; }
+.option-notice { grid-row: calc(6 + var(--option-tracks)); }
+.device-column > .hero-price { grid-row: calc(7 + var(--option-tracks)); }
+.device-column > :is(.device-select, p[role]) { grid-row: calc(8 + var(--option-tracks)); }
+.device-column > .device-select { justify-self: center; }
+@media (max-width: 600px) {
+  .hero-row { --option-tracks: var(--option-mobile-rows); }
+  .option-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    grid-row: span var(--option-cells);
+  }
+}
+.option-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.option-chips button,
+.option-value-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--line2, #d4d4d8); background: var(--card-inner, #ffffff); color: var(--text2, #3f3f46); border-radius: 9999px; padding: 5px 11px; font-size: 12.5px; }
+.option-chips button { cursor: pointer; }
+.option-value-chip { justify-self: center; font-weight: 650; }
+.option-chips button > span:last-child,
+.option-value-chip > span:last-child { min-inline-size: 0; text-align: center; white-space: normal; }
 .color-swatch-dot { width: 10px; height: 10px; border-radius: 9999px; flex-shrink: 0; border: 1px solid rgba(148, 163, 184, 0.4); }
 .option-chips button[aria-pressed="true"] { background: var(--acc, #111111); color: #ffffff; border-color: var(--acc, #111111); font-weight: 700; }
 .option-chips button:disabled { opacity: .45; }
@@ -1658,11 +1731,12 @@ td a, th small { display: block; }
 .tag-msi { background: #dc2626; color: #ffffff; }
 @media (max-width: 600px) {
   .toolbar-right { width: 100%; justify-content: space-between; }
+  .toolbar-pickers { width: 100%; min-width: 0; }
   .quick-field { width: 100%; min-width: 0; }
   .quick-select { min-width: 0; flex: 1; max-width: 100%; }
   .device-select { padding-inline: 8px; font-size: .8rem; }
   th, td { padding: 8px; }
-  .option-chips button { padding-inline: 6px; }
+  .option-chips button, .option-value-chip { padding-inline: 6px; }
   .spec-guide-grid { grid-template-columns: 1fr; }
 }
 .spec-help-pill {
