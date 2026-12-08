@@ -87,10 +87,6 @@
               <span class="spec-qmark" aria-hidden="true">?</span> 스펙 용어 쉽게 보기
             </button>
 
-            <!-- Diff Toggle -->
-            <label class="diff-toggle">
-            </label>
-
             <!-- Slot Count Buttons -->
             <div role="group" aria-label="비교 열 수" class="count-buttons">
               <v-btn
@@ -381,6 +377,23 @@
           </div>
         </v-card>
       </v-dialog>
+
+      <!-- Floating Diff Toggle Button -->
+      <div
+        v-if="!loading && selectedProducts.filter(Boolean).length >= 2"
+        class="detail-compare-float"
+      >
+        <button
+          type="button"
+          class="float-diff-btn"
+          :aria-pressed="showDiffOnly"
+          @click="showDiffOnly = !showDiffOnly"
+        >
+          <span class="float-check-box" aria-hidden="true">{{ showDiffOnly ? '✓' : '' }}</span>
+          <span>차이 있는 항목만 보기</span>
+          <span class="float-diff-badge">{{ showDiffOnly ? 'ON' : 'OFF' }}</span>
+        </button>
+      </div>
     </template>
   </section>
 </template>
@@ -1554,5 +1567,78 @@ onBeforeUnmount(() => {
   background: rgba(0, 119, 255, 0.12);
   color: var(--acc, #0077ff);
   font-weight: 700;
+}
+.detail-compare-float {
+  position: fixed;
+  z-index: 55;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+.detail-compare-float .float-diff-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--text, #111111);
+  background: var(--text, #111111);
+  color: var(--bg, #ffffff);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+.detail-compare-float .float-diff-btn:hover {
+  transform: translateY(-1px);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.detail-compare-float .float-diff-btn[aria-pressed="true"] {
+  background: var(--acc, #0077ff);
+  border-color: var(--acc, #0077ff);
+  color: #ffffff;
+  box-shadow: 0 6px 22px rgba(0, 119, 255, 0.36);
+}
+.float-check-box {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid currentColor;
+  font-size: 12px;
+  line-height: 1;
+}
+.float-diff-btn[aria-pressed="true"] .float-check-box {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: var(--acc, #0077ff);
+  font-weight: 900;
+}
+.float-diff-badge {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 750;
+  background: rgba(128, 128, 128, 0.22);
+}
+.float-diff-btn[aria-pressed="true"] .float-diff-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+@media (max-width: 980px) {
+  .detail-compare-float {
+    inset-inline: 16px;
+    max-width: 440px;
+    margin-inline: auto;
+  }
+  .detail-compare-float .float-diff-btn {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
 }
 </style>
