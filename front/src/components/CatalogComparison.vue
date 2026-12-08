@@ -193,8 +193,11 @@
           </h3>
           <p v-if="slot.modelId" class="muted">{{ modelFor(slot)?.model_number }}</p>
           <div v-if="selectedSku(slot) && optionRows.length" class="option-panel">
-            <div v-for="row in optionRows" :key="row[0]" class="option-row" :style="{ '--option-cells': row.length }">
-              <div v-for="key in row" :key="key" class="option-field">
+            <div v-for="row in optionRows" :key="row[0]" class="option-row"
+              :class="{ 'option-row--speaker': row.length === 3 && row[1] === 'audio_configuration' }"
+              :style="{ '--option-cells': row.length }">
+              <div v-for="key in row" :key="key" class="option-field"
+                :class="{ 'option-field--audio': key === 'audio_configuration' }">
                 <span>{{ fieldLabels[key] }}</span>
                 <div v-if="optionGroupsBySlot[index].get(key)?.values.length > 1"
                   class="option-chips" role="group" :aria-label="fieldLabels[key]">
@@ -1277,6 +1280,12 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
   grid-template-columns: repeat(var(--option-cells), minmax(0, 1fr));
   align-items: start;
   gap: 8px 12px;
+}
+.option-row--speaker {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+}
+.option-field--audio :is(.option-value-chip, .option-chips button) > span:last-child {
+  word-break: keep-all;
 }
 .option-field {
   min-inline-size: 0;
