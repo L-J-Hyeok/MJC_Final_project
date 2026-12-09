@@ -199,8 +199,8 @@
               <p v-if="searched && !options.length" role="status">검색 결과가 없어요. 다른 검색어를 사용하거나 직접 입력해 주세요.</p>
               <fieldset class="search-options">
                 <legend>정확한 모델과 옵션 선택</legend>
-                <label v-for="p in options" :key="`${p.category || 'sp'}-${p.id}`">
-                  <input v-model="selected" type="radio" :value="p.id">
+                <label v-for="p in options" :key="`${p.category || 'smartphone'}-${p.id}`">
+                  <input v-model="selected" type="radio" :value="`${p.category || 'smartphone'}:${p.id}`">
                   <span>
                     <template v-if="catalogCategory === 'all' && p.category">[{{ categories[p.category] || p.category }}] </template>{{ p.brand }} {{ p.model_name }}
                     <template v-if="p.storage_gb"> · {{ capacity(p.storage_gb) }}</template>
@@ -208,20 +208,19 @@
                       {{ p.domestic_model_number || p.model_number || p.sku_code || '' }}
                       <template v-if="p.ram_gb"> · RAM {{ capacity(p.ram_gb) }}</template>
                       <template v-if="p.color"> · {{ p.color }}</template>
-                      <template v-if="p.connectivity"> · {{ p.connectivity }}</template>
+                      <template v-if="p.connectivity"> · {{ formatConnectivityLabel(p.connectivity) }}</template>
                       · {{ p.verified ? '검증됨' : '정보 확인 필요' }}
                     </small>
                   </span>
                 </label>
               </fieldset>
               <AppButton v-if="cursor" secondary type="button" @click="search(true)">검색 결과 더 보기</AppButton>
-              <p v-if="selected">선택한 옵션 ID: {{ selected }}</p>
               <small>출시 3년 제한 없이 검색합니다. 같은 모델의 여러 기기를 등록할 수 있습니다.</small>
             </template>
             <template v-else>
               <label for="category">제품 유형</label>
               <select id="category" v-model="manual.category" :disabled="!!editingId" @change="resetSpecs">
-                <option v-for="(label,key) in categories" :key="key" :value="key">{{ label }}</option>
+                <option v-for="[key, label] in manualCategoryEntries" :key="key" :value="key">{{ label }}</option>
               </select>
               <div class="member-grid">
                 <div><label for="brand">제조사 · 필수</label><input id="brand" v-model="manual.manual_brand" required maxlength="80"></div>
@@ -263,6 +262,9 @@ import UpgradeNotice from '../UpgradeNotice.vue'
 import { useMemberApi, memberMessage } from '../../composables/useMemberApi'
 import { useHomeTheme } from '../../composables/useHomeTheme.js'
 import { resolveDeviceImage } from '../../utils/deviceImages.js'
+const CONN_MAP = { wifi: 'Wi-Fi', 'wi-fi': 'Wi-Fi', cellular: '셀룰러', bluetooth: 'Bluetooth', gps: 'GPS', lte: 'LTE', '5g': '5G', wired: '유선', wireless: '무선' }
+function formatConnectivityLabel(v) { const raw = String(v || '').trim(); return raw ? raw.split(/[,/|]+/).map(p => CONN_MAP[p.trim().toLowerCase()] || p.trim()).filter(Boolean).join(' · ') : '' }
+function formatStorageCapacity(gb) { const n = Number(gb); if (!Number.isFinite(n) || n <= 0) return ''; if (n >= 1024) { const tb = n / 1024; return Number.isInteger(tb) ? `${tb}TB` : `${tb.toFixed(1)}TB` } return `${n}GB` }
 
 const api = useMemberApi()
 const themeStore = useHomeTheme()
@@ -293,17 +295,18 @@ let searchDebounceTimer = null
 let searchSeq = 0
 
 const categories = { smartphone:'스마트폰',laptop:'노트북',tablet:'태블릿',watch:'스마트워치',smartwatch:'스마트워치',earbuds:'무선이어폰',speaker:'스피커',monitor:'모니터',pc:'데스크톱 PC',cpu:'CPU',gpu:'GPU',ram:'RAM',ssd:'SSD',motherboard:'메인보드',psu:'파워서플라이',case:'케이스',cooler:'쿨러',other:'기타' }
+const manualCategoryEntries = Object.entries(categories).filter(([key]) => key !== 'watch')
 const specKeys = { smartphone:['ram_gb','processor_model','gpu_model','os_name'],laptop:['ram_gb','processor_model','gpu_model','os_name'],tablet:['ram_gb','processor_model','gpu_model','os_name'],smartwatch:['os_name','note'],earbuds:['note'],speaker:['note'],pc:['ram_gb','processor_model','gpu_model','os_name'],cpu:['socket','cores'],gpu:['vram_gb','power_w'],ram:['capacity_gb','memory_standard','speed_mt_s','module_count'],ssd:['interface','form_factor'],motherboard:['socket','memory_standard','form_factor'],psu:['rated_power_w'],case:['form_factor'],cooler:['form_factor'],watch:['note'],monitor:['note'],other:['note'] }
 const specs = { ram_gb:{label:'RAM (GB)',number:true},processor_model:{label:'CPU / 칩셋'},gpu_model:{label:'GPU 모델'},os_name:{label:'운영체제'},socket:{label:'소켓'},cores:{label:'코어 수',number:true},vram_gb:{label:'VRAM (GB)',number:true},power_w:{label:'소비 전력 (W)',number:true},capacity_gb:{label:'RAM 용량 (GB)',number:true},memory_standard:{label:'메모리 규격'},speed_mt_s:{label:'메모리 속도 (MT/s)',number:true},module_count:{label:'모듈 수',number:true},interface:{label:'인터페이스'},form_factor:{label:'폼팩터'},rated_power_w:{label:'정격 출력 (W)',number:true},note:{label:'메모'} }
 const blank = () => ({ category:'smartphone',manual_brand:'',manual_model_name:'',manual_model_number:'',manual_storage_gb:'',manual_specs_json:{} })
 const manual = ref(blank())
 const hasStorage = computed(() => ['smartphone','laptop','tablet','pc','ssd'].includes(manual.value.category))
-const selectedOption = computed(() => options.value.find(o => String(o.id) === String(selected.value)) || null)
+const selectedOption = computed(() => options.value.find(o => `${o.category || 'smartphone'}:${o.id}` === String(selected.value)) || null)
 const current = d => String(offer.value?.current_device?.owned_device_id) === String(d.id)
 const title = d => d.product ? `${d.product.brand} ${d.product.model_name}` : `${d.manual_brand} ${d.manual_model_name}`
 const deviceIcon = category => ({ smartphone:'mdi-cellphone',laptop:'mdi-laptop',tablet:'mdi-tablet',watch:'mdi-watch',smartwatch:'mdi-watch',earbuds:'mdi-headphones',speaker:'mdi-speaker',monitor:'mdi-monitor',pc:'mdi-desktop-tower',cpu:'mdi-chip',gpu:'mdi-expansion-card',ram:'mdi-memory',ssd:'mdi-harddisk' }[category] || 'mdi-devices')
 const registeredDate = value => { if (!value) return '정보 없음'; const date = new Date(value); return Number.isNaN(date.getTime()) ? '정보 없음' : new Intl.DateTimeFormat('ko-KR', { year:'numeric',month:'long',day:'numeric' }).format(date) }
-const capacity = v => v === null || v === undefined || v === '' ? '정보 없음' : `${v}GB`
+const capacity = v => v === null || v === undefined || v === '' ? '정보 없음' : (formatStorageCapacity(v) || `${v}GB`)
 
 const orderedDevices = computed(() => {
   if (!devices.value.length) return []
@@ -368,7 +371,9 @@ function start(d) {
   query.value = ''
   searchQuery = ''
   options.value = d?.product ? [d.product] : []
-  selected.value = d?.variant_id || d?.product?.sku_id || d?.product?.catalog_sku_id || d?.manual_specs_json?._catalog_ref?.sku_id || null
+  const rawId = d?.variant_id || d?.product?.sku_id || d?.product?.catalog_sku_id || d?.manual_specs_json?._catalog_ref?.sku_id || null
+  const catPrefix = d?.product?.category || (d?.category === 'watch' ? 'smartwatch' : d?.category) || 'smartphone'
+  selected.value = rawId ? `${catPrefix}:${rawId}` : null
   cursor.value = null
   searched.value = false
   formError.value = ''
@@ -413,10 +418,11 @@ async function search(more) {
 function payload() {
   if (mode.value === 'catalog') {
     if (!selected.value) throw new Error('정확한 모델과 옵션을 선택해 주세요.')
-    const chosen = options.value.find(o => String(o.id) === String(selected.value))
+    const chosen = options.value.find(o => `${o.category || 'smartphone'}:${o.id}` === String(selected.value))
+    const rawId = chosen?.id ?? String(selected.value).replace(/^[^:]+:/, '')
     const cat = (catalogCategory.value && catalogCategory.value !== 'all') ? catalogCategory.value : (chosen?.category || 'smartphone')
-    if (cat === 'smartphone') return { variant_id: selected.value }
-    return { category: cat, catalog_sku_id: chosen?.catalog_sku_id || selected.value, catalog_model_id: chosen?.catalog_model_id || null }
+    if (cat === 'smartphone') return { variant_id: rawId }
+    return { category: cat, catalog_sku_id: chosen?.catalog_sku_id || rawId, catalog_model_id: chosen?.catalog_model_id || null }
   }
   const m = manual.value
   if (!m.manual_brand.trim() || !m.manual_model_name.trim()) throw new Error('제조사와 모델명을 입력해 주세요.')

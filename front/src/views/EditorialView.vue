@@ -6,6 +6,7 @@
         :key="item.path"
         :to="item.path"
         :class="{ 'is-current': channel === key }"
+        :aria-current="channel === key ? 'page' : undefined"
       >{{ item.title }}</router-link>
     </nav>
 
@@ -173,7 +174,10 @@ const retry = ref(0)
 function load() { retry.value++ }
 
 watch(() => [props.channel, articleId.value, retry.value], async ([channel, id], previous, onCleanup) => {
-  if (channel !== previous?.[0]) category.value = ''
+  if (channel !== previous?.[0]) {
+    category.value = ''
+    search.value = ''
+  }
   rows.value = []
   article.value = null
   error.value = ''
@@ -224,7 +228,7 @@ watch(() => [props.channel, articleId.value, retry.value], async ([channel, id],
 .editorial-nav a:hover,.editorial-nav .is-current { color:var(--text,var(--ink)); }
 .editorial-nav .is-current { box-shadow:inset 0 -2px var(--acc,#0077ff); font-weight:750; }
 .editorial-header { display:flex; justify-content:space-between; align-items:end; gap:16px 28px; flex-wrap:wrap; margin:32px 0 28px; }
-.editorial-header h1 { font-size:clamp(32px,5vw,58px); letter-spacing:-.055em; line-height:1.15; }
+.editorial-header h1 { font-size:clamp(32px,5vw,58px); letter-spacing:-.025em; line-height:1.15; }
 .editorial-header p { color:var(--mute,var(--muted)); font-size:15px; margin-top:12px; }
 .news-masthead { border-bottom:2px solid var(--acc,#0077ff); padding-bottom:24px; margin-bottom:20px; }
 .news-masthead h1 { font-size:clamp(38px,6vw,68px); }

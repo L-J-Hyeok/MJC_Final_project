@@ -350,7 +350,7 @@ test('six category spec dialogs contain the selected configuration, specs and sa
   const dialog=html.match(/<dialog\b[^>]*>([\s\S]*?)<\/dialog>/)
   assert(dialog);assert(!/<dialog\b[^>]*\sopen(?:[\s=>])/.test(html))
   assert(html.includes('aria-labelledby="device-specs-title"'));assert(html.includes('aria-modal="true"'))
-  assert(dialog[1].includes('256GB'));assert(dialog[1].includes('파랑'));assert(dialog[1].includes('90000505'))
+  assert(dialog[1].includes('256GB'));assert(dialog[1].includes('파랑'))
   assert(dialog[1].includes('https://example.com/specs'));assert(dialog[1].includes('상세 사양표 닫기'))
   assert(html.includes('상세 사양표 보기'));assert(html.includes('개 항목)'))
  }

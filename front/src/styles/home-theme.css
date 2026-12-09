@@ -14,8 +14,10 @@
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --nav: 72px;
-  --gut: clamp(20px, 4vw, 48px);
-  --wrap-max: 1380px;
+  --gut: clamp(20px, 3vw, 32px);
+  --wrap-max: 1280px;
+  --container-max: 1280px;
+  --container-gutter: clamp(20px, 3vw, 32px);
   --grid-gap: 20px;
 
   --r-sm: 10px;
@@ -46,6 +48,7 @@
 /* 1. Spotlight Blue (Default Dark Theme) */
 [data-home-theme='dark'] {
   color-scheme: dark;
+  background-color: #02050b;
   --bg: #02050b;
   --bg-main: #02050b;
   --bg-spotlight: radial-gradient(circle at 50% 18%, rgba(0, 150, 255, 0.11), transparent 60%);
@@ -284,7 +287,8 @@ html.snap-lock body {
 [data-home-theme] .member-heading p,
 [data-home-theme] .compare-page > p,
 [data-home-theme] .auth-card p,
-[data-home-theme] .compare-notes p {
+[data-home-theme] .compare-notes p,
+[data-home-theme] .status-panel p {
   color: var(--text2);
 }
 

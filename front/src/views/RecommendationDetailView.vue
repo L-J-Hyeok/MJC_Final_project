@@ -94,6 +94,12 @@ import AppButton from '../components/AppButton.vue'
 import RecommendationResult from '../components/RecommendationResult.vue'
 import { useMemberApi } from '../composables/useMemberApi'
 import { createRecommendationApi, recommendationMessage } from '../api/recommendations'
+const OS_MAP = { ios: 'iOS', ipados: 'iPadOS', macos: 'macOS', android: 'Android', windows: 'Windows', watchos: 'watchOS', wearos: 'Wear OS' }
+const PORT_MAP = { thunderbolt: '썬더볼트', 'usb-c': 'USB-C', usbc: 'USB-C', 'usb-a': 'USB-A', usba: 'USB-A', hdmi: 'HDMI', sd: 'SD 카드' }
+const PRIO_MAP = { battery: '배터리', camera: '카메라', portability: '휴대성', performance: '성능', display: '디스플레이', price: '가격 · 가성비', value: '가격 · 가성비', weight: '무게 · 휴대성', storage: '저장 용량', ram: '메모리(RAM)', sound: '음질', anc: '노이즈 캔슬링', durability: '내구성 · 방수', gaming: '게임 성능', health: '건강 · 피트니스', connectivity: '연결성' }
+const formatOsLabel = v => OS_MAP[String(v || '').trim().toLowerCase()] || String(v || '').trim()
+const formatPortLabel = v => PORT_MAP[String(v || '').trim().toLowerCase()] || String(v || '').trim()
+const formatPriorityLabel = k => PRIO_MAP[String(k || '').trim().toLowerCase()] || k
 
 const props = defineProps({
   initialData: { type: Object, default: null }
@@ -153,8 +159,8 @@ const snapshotDetailChips = computed(() => {
   if (Array.isArray(h.excluded_brands) && h.excluded_brands.length) {
     chips.push({ id: 'ex_brand', group: '제외 제조사', label: formatBrands(h.excluded_brands) })
   }
-  if (h.required_os) chips.push({ id: 'os', group: '필수 OS', label: String(h.required_os).toUpperCase() })
-  if (h.compatible_os) chips.push({ id: 'cos', group: '호환 OS', label: `${String(h.compatible_os).toUpperCase()} 연동` })
+  if (h.required_os) chips.push({ id: 'os', group: '필수 OS', label: formatOsLabel(h.required_os) })
+  if (h.compatible_os) chips.push({ id: 'cos', group: '호환 OS', label: `${formatOsLabel(h.compatible_os)} 연동` })
   if (Number(h.min_ram_gb) > 0) chips.push({ id: 'ram', group: 'RAM', label: `${h.min_ram_gb}GB 이상` })
   if (Number(h.min_storage_gb) > 0) {
     chips.push({ id: 'storage', group: '저장용량', label: h.min_storage_gb >= 1024 ? `${h.min_storage_gb / 1024}TB 이상` : `${h.min_storage_gb}GB 이상` })
@@ -174,7 +180,7 @@ const snapshotDetailChips = computed(() => {
   }
   if (Number(h.min_release_year) > 0) chips.push({ id: 'rel_yr', group: '출시 연도', label: `${h.min_release_year}년 이후` })
   if (Array.isArray(h.required_codecs) && h.required_codecs.length) chips.push({ id: 'codecs', group: '필수 코덱', label: h.required_codecs.join(', ') })
-  if (Array.isArray(h.required_ports) && h.required_ports.length) chips.push({ id: 'ports', group: '필수 포트', label: h.required_ports.map(p => String(p).toUpperCase()).join(', ') })
+  if (Array.isArray(h.required_ports) && h.required_ports.length) chips.push({ id: 'ports', group: '필수 포트', label: h.required_ports.map(p => formatPortLabel(p)).join(', ') })
   if (h.require_pen) chips.push({ id: 'pen', group: '필수 기능', label: '스타일러스 펜' })
   if (h.require_anc) chips.push({ id: 'anc', group: '필수 기능', label: '노이즈캔슬링(ANC)' })
   if (h.require_discrete_gpu) chips.push({ id: 'dgpu', group: '필수 기능', label: '외장 GPU' })
@@ -190,20 +196,13 @@ const snapshotDetailChips = computed(() => {
     if (map[s.spending_intent]) chips.push({ id: 'intent', group: '소비 성향', label: map[s.spending_intent] })
   }
   if (Array.isArray(s.priorities) && s.priorities.length) {
-    const prioLabels = {
-      battery: '배터리',
-      camera: '카메라',
-      portability: '휴대성',
-      performance: '성능',
-      display: '디스플레이'
-    }
     const isEqual = s.priority_mode === 'equal'
     chips.push({
       id: 'prio',
       group: isEqual ? '우선순위 (동등)' : '우선순위',
       label: isEqual
-        ? s.priorities.map(p => prioLabels[p] || p).join(' = ')
-        : s.priorities.map((p, i) => `${i + 1}.${prioLabels[p] || p}`).join(' > ')
+        ? s.priorities.map(p => formatPriorityLabel(p)).join(' = ')
+        : s.priorities.map((p, i) => `${i + 1}.${formatPriorityLabel(p)}`).join(' > ')
     })
   }
   if (Array.isArray(s.target_games) && s.target_games.length) {

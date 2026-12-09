@@ -52,7 +52,7 @@
         role="status"
       >
         공개 승인된 스마트폰은 로그인 없이 비교할 수 있어요. 개인화 추천은 로그인 후 이용해 주세요.
-        <router-link to="/login?next=/compare" class="login-action-link">로그인하기 →</router-link>
+        <router-link :to="{ path: '/login', query: { next: route.fullPath } }" class="login-action-link">로그인하기 →</router-link>
       </v-alert>
 
       <!-- Error message if any -->
@@ -132,7 +132,7 @@
         </div>
         <div v-if="personalizedNotice" class="personal-summary-banner personal-notice-banner" role="status">
           <span>{{ personalizedNotice }}</span>
-          <router-link v-if="!isLoggedIn" to="/login?next=/compare" class="personal-login-link">로그인하기 →</router-link>
+          <router-link v-if="!isLoggedIn" :to="{ path: '/login', query: { next: route.fullPath } }" class="personal-login-link">로그인하기 →</router-link>
         </div>
         <div v-else-if="personalizedActive && personalizedInsights" class="personal-summary-banner" role="region" aria-label="내 성향 기준 요약">
           <div class="personal-summary-left">
@@ -265,7 +265,7 @@
         <p>• 스마트폰은 검증된 공식 카탈로그 데이터베이스를 연동하며, 미공개(pending) 모델은 노출되지 않습니다.</p>
 
         <p>• 일반 스펙 비교는 AI를 호출하지 않으며, 공개 제품 카탈로그에서 직접 불러옵니다.</p>
-        <p>• 표시된 출고가 및 개발용 참고 가격은 실제 판매처의 현재 판매가 및 재고와 다를 수 있습니다.</p>
+        <p>• 표시된 출고가 및 참고 가격은 실제 판매처의 현재 판매가 및 재고와 다를 수 있습니다.</p>
       </div>
 
       <!-- Smartphone Spec Guide Dialog -->
@@ -283,9 +283,6 @@
               <strong>{{ item.name }}</strong>
               <p>{{ item.desc }}</p>
             </div>
-          </div>
-          <div class="picker-footer" style="margin-top: 18px">
-            <button type="button" class="picker-cancel-btn" @click="specHelpOpen = false">닫기</button>
           </div>
         </v-card>
       </v-dialog>
@@ -378,7 +375,7 @@
 
       <!-- Floating Diff Toggle Button -->
       <div
-        v-if="!loading && selectedProducts.filter(Boolean).length >= 2"
+        v-if="!loading && selectedProducts.filter(Boolean).length >= 2 && !specHelpOpen && !pickerOpen"
         class="detail-compare-float"
       >
         <button
@@ -770,14 +767,42 @@ function initCategoryDefaults() {
 
 }
 
+const categoryStateCache = new Map()
+
 function switchCategory(cat) {
-  if (activeCategory.value === cat) return
+  const prev = activeCategory.value
+  if (prev === cat) return
+  if (prev === 'smartphone') {
+    categoryStateCache.set('smartphone', {
+      slots: [...selectedSlots.value],
+      count: count.value,
+      showDiffOnly: showDiffOnly.value,
+    })
+  } else {
+    categoryStateCache.set(prev, { ...(route?.query || {}), category: prev })
+  }
   activeCategory.value = cat
   pickerOpen.value = false
-  selectedSlots.value = [null, null, null]
-  if (cat === 'smartphone') initCategoryDefaults()
+  if (cat === 'smartphone') {
+    const cached = categoryStateCache.get('smartphone')
+    if (cached) {
+      selectedSlots.value = [...cached.slots]
+      count.value = cached.count
+      showDiffOnly.value = cached.showDiffOnly
+    } else {
+      selectedSlots.value = [null, null, null]
+      initCategoryDefaults()
+    }
+  } else {
+    selectedSlots.value = [null, null, null]
+  }
   if (router?.replace) {
-    router.replace({ path: route.path, query: cat === 'smartphone' ? {} : { category: cat } })
+    if (cat === 'smartphone') {
+      router.replace({ path: route.path, query: {} })
+    } else {
+      const cachedQuery = categoryStateCache.get(cat)
+      router.replace({ path: route.path, query: cachedQuery || { category: cat } })
+    }
   }
 }
 
@@ -1015,8 +1040,13 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px 16px;
+  flex-wrap: nowrap;
+  gap: 10px 12px;
+}
+@media (max-width: 820px) {
+  .quick-pickers {
+    flex-wrap: wrap;
+  }
 }
 .quick-field {
   display: flex;
@@ -1143,10 +1173,10 @@ onBeforeUnmount(() => {
 .picker-card {
   padding: 28px !important;
   border-radius: 16px !important;
-  border: 1px solid var(--line, #e5e5e7) !important;
-  background-color: var(--card, #ffffff) !important;
+  border: 1px solid var(--line2, #e5e5e7) !important;
+  background: var(--glass-s, #ffffff) !important;
   color: var(--text, #111111) !important;
-  box-shadow: none !important;
+  box-shadow: var(--card-shadow, none) !important;
 }
 .picker-header {
   display: flex;
@@ -1482,8 +1512,8 @@ onBeforeUnmount(() => {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: rgba(0, 119, 255, 0.14);
-  color: var(--acc, #0077ff);
+  background: rgba(56, 189, 248, 0.22);
+  color: var(--acc2, #0077ff);
   font-size: 11px;
   font-weight: 800;
 }
@@ -1563,7 +1593,7 @@ onBeforeUnmount(() => {
 }
 .detail-compare-float {
   position: fixed;
-  z-index: 55;
+  z-index: 25;
   right: max(24px, env(safe-area-inset-right, 0px));
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
@@ -1571,15 +1601,15 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
-  padding: 10px 18px;
+  min-height: 44px;
+  padding: 10px 16px;
   border-radius: 999px;
-  border: 1px solid var(--text, #111111);
-  background: var(--text, #111111);
-  color: var(--bg, #ffffff);
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--glass-s, #ffffff);
+  color: var(--text, #111111);
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
   transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;

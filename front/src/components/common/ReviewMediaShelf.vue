@@ -46,7 +46,7 @@
         </ul>
       </div>
 
-      <div v-if="activeData.status === 'live'" class="rms-grid">
+      <div v-if="activeData.status === 'live' && (activeData.videos?.length || activeData.blogs?.length)" class="rms-grid">
         <article v-for="v in activeData.videos" :key="v.video_id" class="rms-card">
           <button type="button" class="rms-thumb" @click="openVideoModal(v)">
             <img v-if="v.thumbnail_url" :src="v.thumbnail_url" :alt="v.title" loading="lazy" />

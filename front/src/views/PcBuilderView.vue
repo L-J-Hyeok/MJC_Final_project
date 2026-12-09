@@ -461,7 +461,7 @@
               </div>
               <p v-if="saveNotice" class="pc-save-notice" :class="{ 'is-err': saveNoticeError }">
                 {{ saveNotice }}
-                <a v-if="saveNeedsLogin" href="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</a>
+                <router-link v-if="saveNeedsLogin" to="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</router-link>
               </p>
 
               <div class="pc-simple-grid">
@@ -690,7 +690,7 @@
                   </div>
                   <p v-if="saveNotice" class="pc-save-notice" :class="{ 'is-err': saveNoticeError }">
                     {{ saveNotice }}
-                    <a v-if="saveNeedsLogin" href="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</a>
+                    <router-link v-if="saveNeedsLogin" to="/login?next=/pc" class="pc-inline-link">로그인하러 가기 →</router-link>
                   </p>
                   <p class="pc-headline">{{ activeBuild.headline || buildShortSummary }}</p>
                 </div>
@@ -1069,9 +1069,9 @@
 
           <div v-if="savedAuthRequired" class="pc-empty-box">
             <p>로그인하시면 맞춤 8부품 견적을 계정에 저장하고 언제든 다시 불러올 수 있습니다.</p>
-            <a href="/login?next=/pc" class="pc-btn pc-btn--primary" style="display: inline-flex; align-items: center; text-decoration: none">
+            <router-link to="/login?next=/pc" class="pc-btn pc-btn--primary" style="display: inline-flex; align-items: center; text-decoration: none">
               로그인하고 내 견적함 보기
-            </a>
+            </router-link>
           </div>
 
           <p v-else-if="savedError" class="pc-alert pc-alert--err" role="alert">{{ savedError }}</p>
@@ -1104,7 +1104,7 @@
                   <span class="pc-tag pc-tag--ok">등급 {{ item.grade }}</span>
                   <strong class="pc-saved-title">{{ item.title }}</strong>
                 </div>
-                <span class="pc-muted" style="font-size: 12px">{{ formatSavedDate(item.created_at) }}</span>
+                <span class="pc-muted" style="font-size: 12px; white-space: nowrap; flex-shrink: 0">{{ formatSavedDate(item.created_at) }}</span>
               </div>
               <p class="pc-saved-parts">
                 {{ item.cpu_name || 'CPU' }} + {{ item.gpu_name || 'GPU' }}
@@ -1246,7 +1246,7 @@
           <h3 style="margin: 0">{{ compareModal.part_a.model_name }} vs {{ compareModal.part_b.model_name }}</h3>
           <button type="button" class="pc-mini-btn" @click="compareModal = null">닫기</button>
         </div>
-        <p class="pc-muted">동일 벤치마크 규격(protocol_key) 실측 점수 및 다나와 참고가 차액 비교</p>
+        <p class="pc-muted">동일 벤치마크 기준 실측 점수 및 다나와 참고가 차액 비교</p>
 
         <div class="pc-verdict-box">
           참고가 차액:
@@ -1678,11 +1678,13 @@ function formatWon(n) {
   return `${Number(n || 0).toLocaleString('ko-KR')}원`
 }
 
+const kstDateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' })
+
 function formatPriceDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toISOString().slice(0, 10)
+  return kstDateFmt.format(d)
 }
 
 function isPriceExpired(refPrice) {
@@ -1706,7 +1708,7 @@ function buildPriceMetaLabel(build) {
     .filter(Number.isFinite)
   const hasExpired = parts.some(p => isPriceExpired(p?.reference_price))
   if (!dates.length) return '다나와 참고가 합계 · 배송비 및 판매처 조건 별도'
-  const latest = new Date(Math.max(...dates)).toISOString().slice(0, 10)
+  const latest = kstDateFmt.format(new Date(Math.max(...dates)))
   return hasExpired
     ? `다나와 참고가 합계 (${latest} 직전 관측 기준) · 배송비 및 판매처 조건 별도`
     : `다나와 참고가 합계 (${latest} 기준) · 배송비 및 판매처 조건 별도`
@@ -2589,8 +2591,13 @@ onMounted(async () => {
   resize: vertical;
   min-height: 54px;
   line-height: 1.5;
-  border: 1.5px solid rgba(37, 99, 235, 0.38);
+  border: 1.5px solid var(--line2, rgba(37, 99, 235, 0.38));
+  background: var(--frag, rgba(15, 23, 42, 0.72));
+  color: var(--text, #f8fafc);
+}
+.pc-page[data-home-theme='white'] .pc-nl-textarea {
   background: linear-gradient(180deg, rgba(248, 251, 255, 0.96), #ffffff);
+  color: #0f172a;
 }
 .pc-nl-textarea:focus {
   border-color: #2563eb;
@@ -3225,7 +3232,7 @@ onMounted(async () => {
   height: 78px;
   border-radius: 12px;
   overflow: hidden;
-  background: #0b1324;
+  background: var(--fill, rgba(148, 163, 184, 0.12));
   border: 1px solid rgba(148, 163, 184, 0.22);
 }
 .pc-part-thumb.is-photo {
@@ -3476,15 +3483,15 @@ onMounted(async () => {
 }
 .pc-tag--ok {
   background: rgba(34, 197, 94, 0.14);
-  color: #16a34a;
+  color: var(--sem-ok-ink, #16a34a);
 }
 .pc-tag--warn {
   background: rgba(245, 158, 11, 0.16);
-  color: #d97706;
+  color: var(--sem-warn-ink, #d97706);
 }
 .pc-tag--err {
   background: rgba(239, 68, 68, 0.14);
-  color: #dc2626;
+  color: var(--sem-err-ink, #dc2626);
 }
 .pc-check-list {
   list-style: none;
@@ -3899,8 +3906,14 @@ onMounted(async () => {
   flex-wrap: wrap;
 }
 .pc-page[data-home-theme='white'] .pc-view-tabs {
-  background: #1e293b;
-  border-color: rgba(15, 23, 42, 0.2);
+  background: #e2e8f0;
+  border-color: rgba(15, 23, 42, 0.14);
+}
+.pc-page[data-home-theme='white'] .pc-view-tab {
+  color: #1e293b;
+}
+.pc-page[data-home-theme='white'] .pc-view-tab.is-on {
+  color: #ffffff;
 }
 .pc-view-tab {
   border: 0;

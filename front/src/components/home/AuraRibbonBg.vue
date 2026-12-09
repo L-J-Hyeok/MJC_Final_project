@@ -418,8 +418,13 @@ watch(
 
 watch(
   () => themeStore.isWhite,
-  () => {
-    themeLerp = true
+  (isWhite) => {
+    const target = isWhite ? THEMES.white : THEMES.dark
+    TC.A = target.A.slice()
+    TC.B = target.B.slice()
+    TC.bg = target.bg.slice()
+    TC.light = target.light
+    themeLerp = false
   },
 )
 

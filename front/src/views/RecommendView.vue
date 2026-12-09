@@ -3,7 +3,7 @@
     <header class="member-heading">
       <span class="eyebrow">{{ isUpgradeRoute ? '보유 기기 유지·교체 판단' : currentCategoryLabel + ' 구매 가이드' }}</span>
       <h1>{{ isUpgradeRoute ? `지금 ${currentCategoryLabel}${['스마트폰', '노트북', '태블릿', '무선이어폰'].includes(currentCategoryLabel) ? '을' : '를'} 바꿀 때일까요?` : `나에게 맞는 ${currentCategoryLabel} 찾기` }}</h1>
-      <p>{{ isUpgradeRoute ? `현재 보유 중인 ${currentCategoryLabel}과 불편 항목을 바탕으로 유지(KEEP)·보류(DEFER)·교체 추천을 객관적으로 판단해 드려요.` : '단계별로 조건을 선택하면 저장된 프로필과 내부 제품 데이터를 바탕으로 AI가 추천해 드려요.' }}</p>
+      <p>{{ isUpgradeRoute ? `현재 보유 중인 ${currentCategoryLabel}과 불편 항목을 바탕으로 유지·보류·교체 추천을 객관적으로 판단해 드려요.` : '단계별로 조건을 선택하면 저장된 프로필과 내부 제품 데이터를 바탕으로 AI가 추천해 드려요.' }}</p>
 
       <!-- Category Tabs (Identical to CompareView) -->
       <div class="category-tabs" role="tablist" aria-label="기기 카테고리 전환">
@@ -42,7 +42,7 @@
           </option>
         </select>
         <p v-if="isUpgradeRoute && !profileLoading && !filteredDevices.length && !devicesError">
-          등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
+          등록된 {{ currentCategoryLabel }}{{ currentCategorySubject }} 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
         </p>
         <p v-if="isUpgradeRoute && devicesError" role="alert">{{ devicesError }}</p>
         <div class="nl-prompt-header">
@@ -151,7 +151,7 @@
               </option>
             </select>
             <p v-if="!profileLoading && !filteredDevices.length && !devicesError">
-              등록된 {{ currentCategoryLabel }}이(가) 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
+              등록된 {{ currentCategoryLabel }}{{ currentCategorySubject }} 없어요. <router-link to="/profile#my-devices">보유 기기 등록</router-link>
             </p>
             <template v-if="form.deviceId">
               <label for="upgrade-reason">교체를 고려하는 이유</label>
@@ -162,17 +162,43 @@
                 <option value="moderate">유지와 교체를 비교하고 싶음</option>
                 <option value="high">불편해서 교체하고 싶음</option>
               </select>
-              <fieldset>
-                <legend>만족하는 항목 (최대 6개)</legend>
-                <label v-for="(label, key) in aspects" :key="key">
-                  <input v-model="form.satisfied" type="checkbox" :value="key"> {{ label }}
-                </label>
+              <fieldset class="aspect-fieldset">
+                <legend class="aspect-legend">만족하는 항목 <span class="aspect-count">({{ form.satisfied.length }}/6)</span></legend>
+                <div class="aspect-chip-grid">
+                  <label
+                    v-for="(label, key) in aspects"
+                    :key="key"
+                    class="aspect-chip"
+                    :class="{ 'is-selected': form.satisfied.includes(key), 'is-disabled': (!form.satisfied.includes(key) && form.satisfied.length >= 6) || form.pains.includes(key) }"
+                  >
+                    <input
+                      v-model="form.satisfied"
+                      type="checkbox"
+                      :value="key"
+                      :disabled="(!form.satisfied.includes(key) && form.satisfied.length >= 6) || form.pains.includes(key)"
+                    >
+                    <span>{{ label }}</span>
+                  </label>
+                </div>
               </fieldset>
-              <fieldset>
-                <legend>개선하고 싶은 불편 (최대 6개)</legend>
-                <label v-for="(label, key) in aspects" :key="key">
-                  <input v-model="form.pains" type="checkbox" :value="key"> {{ label }}
-                </label>
+              <fieldset class="aspect-fieldset">
+                <legend class="aspect-legend">개선하고 싶은 불편 <span class="aspect-count">({{ form.pains.length }}/6)</span></legend>
+                <div class="aspect-chip-grid">
+                  <label
+                    v-for="(label, key) in aspects"
+                    :key="key"
+                    class="aspect-chip"
+                    :class="{ 'is-selected': form.pains.includes(key), 'is-disabled': (!form.pains.includes(key) && form.pains.length >= 6) || form.satisfied.includes(key) }"
+                  >
+                    <input
+                      v-model="form.pains"
+                      type="checkbox"
+                      :value="key"
+                      :disabled="(!form.pains.includes(key) && form.pains.length >= 6) || form.satisfied.includes(key)"
+                    >
+                    <span>{{ label }}</span>
+                  </label>
+                </div>
               </fieldset>
               <label v-if="['smartphone', 'smartwatch', 'tablet', 'laptop'].includes(activeCategory)" for="upgrade-os">선호 운영체제</label>
               <select v-if="['smartphone', 'smartwatch', 'tablet'].includes(activeCategory)" id="upgrade-os" v-model="form.os">
@@ -1415,7 +1441,7 @@ function switchCategory(code) {
   form.no_pain_confirmed = false
   form.pains = []
   form.satisfied = []
-  form.intent = ''
+  form.intent = 'moderate'
   form.brands = []
   form.os = ''
   form.priorities = []
@@ -1594,7 +1620,7 @@ async function startConversation() {
     if (!isRefinementPatch) {
       form.pains = []
       form.satisfied = []
-      form.intent = ''
+      form.intent = 'moderate'
       form.no_pain_confirmed = false
     }
     try {
@@ -1665,7 +1691,7 @@ async function startConversation() {
     const CATEGORY_DEFAULT_USAGES = {
       tablet: ['study', 'video'],
       laptop: ['work', 'video'],
-      smartwatch: ['exercise', 'communication'],
+      smartwatch: ['fitness', 'communication'],
       earbuds: ['music', 'communication'],
       speaker: ['music', 'video']
     }
@@ -2618,13 +2644,13 @@ onBeforeUnmount(() => controller.abort())
 .nl-prompt-label {
   font-size: 16px !important;
   font-weight: 800 !important;
-  color: #1e3a8a !important;
+  color: var(--text, #1e3a8a) !important;
   margin: 0 !important;
 }
 
 .nl-prompt-hint {
   font-size: 13px;
-  color: #475569;
+  color: var(--mute, #475569);
   font-weight: 500;
 }
 
@@ -2633,9 +2659,9 @@ onBeforeUnmount(() => controller.abort())
   padding: 14px 16px !important;
   font-size: 15.5px !important;
   line-height: 1.65 !important;
-  color: #0f172a !important;
-  background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%) !important;
-  border: 2px solid #93c5fd !important;
+  color: var(--text, #0f172a) !important;
+  background: var(--card-inner, #ffffff) !important;
+  border: 1.5px solid var(--line2, #93c5fd) !important;
   border-radius: 14px !important;
   box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
@@ -2643,13 +2669,13 @@ onBeforeUnmount(() => controller.abort())
 
 .nl-prompt-textarea:focus {
   outline: none !important;
-  border-color: #2563eb !important;
-  background: #ffffff !important;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.16), 0 8px 20px rgba(37, 99, 235, 0.12) !important;
+  border-color: var(--acc, #2563eb) !important;
+  background: var(--card, #ffffff) !important;
+  box-shadow: 0 0 0 4px var(--a15, rgba(37, 99, 235, 0.16)) !important;
 }
 
 .nl-prompt-textarea::placeholder {
-  color: #64748b;
+  color: var(--mute, #64748b);
   font-weight: 500;
 }
 
@@ -2664,15 +2690,15 @@ onBeforeUnmount(() => controller.abort())
 .nl-example-caption {
   font-size: 12px;
   font-weight: 700;
-  color: #2563eb;
+  color: var(--acc2, #2563eb);
 }
 
 .nl-example-chip {
   padding: 5px 12px;
   border-radius: 999px;
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border: 1px solid var(--a25, #bfdbfe);
+  background: var(--a08, #eff6ff);
+  color: var(--acc2, #1d4ed8);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -2680,8 +2706,60 @@ onBeforeUnmount(() => controller.abort())
 }
 
 .nl-example-chip:hover:not(:disabled) {
-  background: #dbeafe;
+  background: var(--a15, #dbeafe);
   transform: translateY(-1px);
+}
+
+.aspect-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 6px;
+}
+.aspect-legend {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text, #0f172a);
+  margin-bottom: 10px;
+}
+.aspect-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute, #64748b);
+  margin-left: 4px;
+}
+.aspect-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aspect-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line2, #cbd5e1);
+  background: var(--card-inner, #f8fafc);
+  color: var(--text2, #334155);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.aspect-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.aspect-chip.is-selected {
+  border-color: var(--acc, #0077ff);
+  background: var(--a15, rgba(0, 119, 255, 0.14));
+  color: var(--acc2, #0077ff);
+}
+.aspect-chip.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .recommendation-output {

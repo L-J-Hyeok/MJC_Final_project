@@ -1,3 +1,21 @@
+const BRAND_CANONICAL = Object.freeze({
+  apple: 'Apple',
+  samsung: 'Samsung',
+  lg: 'LG',
+  asus: 'ASUS',
+  lenovo: 'Lenovo',
+  sony: 'Sony',
+  bose: 'Bose',
+  garmin: 'Garmin',
+  xiaomi: 'Xiaomi',
+  jbl: 'JBL',
+  hp: 'HP',
+  dell: 'Dell',
+  msi: 'MSI',
+  sennheiser: 'Sennheiser',
+  'harman kardon': 'Harman Kardon',
+})
+
 export function resolveBrandInfo(brandInput) {
   const raw = String(brandInput || '').trim()
   const lower = raw.toLowerCase()
@@ -12,11 +30,17 @@ export function resolveBrandInfo(brandInput) {
   else if (lower.includes('garmin') || lower.includes('가민')) slug = 'garmin'
   else if (lower.includes('xiaomi') || lower.includes('샤오미')) slug = 'xiaomi'
   else if (lower.includes('jbl')) slug = 'jbl'
+  else if (lower.includes('sennheiser') || lower.includes('젠하이저')) slug = 'sennheiser'
+  else if (lower.includes('harman') || lower.includes('하만카돈')) slug = 'harman kardon'
+  else if (lower === 'hp') slug = 'hp'
+  else if (lower.includes('dell') || lower.includes('델')) slug = 'dell'
+  else if (lower === 'msi') slug = 'msi'
   else if (lower) slug = lower.replace(/[^a-z0-9]+/g, '-')
 
+  const normalizedName = BRAND_CANONICAL[slug] || raw || '공식 브랜드'
   return {
-    slug,
-    name: raw || '공식 브랜드',
+    slug: slug.replace(/\s+/g, '-'),
+    name: normalizedName,
   }
 }
 

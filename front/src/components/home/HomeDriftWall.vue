@@ -24,7 +24,7 @@ const props = defineProps({
 const OFFICIAL_TILES = [
   { cat: '스마트폰', slug: 'smartphone', name: 'Galaxy S25 Ultra', code: 'sm-s938n', aliases: ['갤럭시 s25 울트라', 'galaxy s25 ultra'], img: '/images/official/variants/smartphone/sm-s938n/titanium-black.png' },
   { cat: '노트북', slug: 'laptop', name: 'MacBook Air M4', code: 'a3240', aliases: ['macbook air m4', '맥북 에어 m4'], img: '/images/official/variants/laptop/a3240/midnight.png' },
-  { cat: '이어폰', slug: 'earbuds', name: 'Galaxy Buds3 Pro', code: 'sm-r530', aliases: ['갤럭시 버즈3 프로', 'galaxy buds3 pro'], img: '/images/official/variants/earbuds/sm-r530/silver.png' },
+  { cat: '무선이어폰', slug: 'earbuds', name: 'Galaxy Buds3 Pro', code: 'sm-r530', aliases: ['갤럭시 버즈3 프로', 'galaxy buds3 pro'], img: '/images/official/variants/earbuds/sm-r530/silver.png' },
   { cat: '스피커', slug: 'speaker', name: 'JBL Flip 7', code: 'flip-7', aliases: ['jbl flip 7', 'flip 7'], img: '/images/official/variants/speaker/flip-7/blue.png' },
 
   { cat: '스마트폰', slug: 'smartphone', name: 'iPhone 16 Pro Max', code: 'a3102', aliases: ['아이폰 16 프로 맥스', 'iphone 16 pro max'], img: '/images/official/variants/smartphone/a3102/black-titanium.jpg' },
@@ -34,13 +34,13 @@ const OFFICIAL_TILES = [
 
   { cat: '스마트폰', slug: 'smartphone', name: 'Galaxy S25', code: 'sm-s931n', aliases: ['갤럭시 s25', 'galaxy s25'], img: '/images/official/variants/smartphone/sm-s931n/ice-blue.png' },
   { cat: '노트북', slug: 'laptop', name: 'MacBook Pro 14', code: 'a3112', aliases: ['macbook pro 14', '맥북 프로 14'], img: '/images/official/variants/laptop/a3112/space-black.png' },
-  { cat: '이어폰', slug: 'earbuds', name: 'Sony WF-1000XM6', code: 'wf-1000xm6', aliases: ['wf-1000xm6', 'sony wf-1000xm6'], img: '/images/official/variants/earbuds/wf-1000xm6/black.jpg' },
+  { cat: '무선이어폰', slug: 'earbuds', name: 'Sony WF-1000XM6', code: 'wf-1000xm6', aliases: ['wf-1000xm6', 'sony wf-1000xm6'], img: '/images/official/variants/earbuds/wf-1000xm6/black.jpg' },
   { cat: '스피커', slug: 'speaker', name: 'Harman Kardon Go+3', code: 'hk-go-play-3', aliases: ['go+3', 'go + play 3', 'go+play 3', 'harman kardon go'], img: '/images/official/variants/speaker/hk-go-play-3/black.png' },
 
   { cat: '스마트폰', slug: 'smartphone', name: 'Galaxy S25 Edge', code: 'sm-s937n', aliases: ['갤럭시 s25 엣지', 'galaxy s25 edge'], img: '/images/official/variants/smartphone/sm-s937n/titanium-iceblue.png' },
   { cat: '태블릿', slug: 'tablet', name: 'iPad Air', code: 'a2993', aliases: ['ipad air', '아이패드 에어'], img: '/images/official/variants/tablet/a2993/purple.jpg' },
   { cat: '스마트워치', slug: 'smartwatch', name: 'Galaxy Watch 7', code: 'sm-l300', aliases: ['갤럭시 워치7', '갤럭시 워치 7', 'galaxy watch 7', 'galaxy watch7'], img: '/images/official/variants/smartwatch/sm-l300/cream.png' },
-  { cat: '이어폰', slug: 'earbuds', name: 'Bose QC Ultra', code: 'qc-ultra-eb', aliases: ['quietcomfort ultra', 'qc ultra', 'bose qc ultra'], img: '/images/official/variants/earbuds/qc-ultra-eb/white-smoke.jpg' },
+  { cat: '무선이어폰', slug: 'earbuds', name: 'Bose QC Ultra', code: 'qc-ultra-eb', aliases: ['quietcomfort ultra', 'qc ultra', 'bose qc ultra'], img: '/images/official/variants/earbuds/qc-ultra-eb/white-smoke.jpg' },
 ]
 
 function norm(value) {

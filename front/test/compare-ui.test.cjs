@@ -203,7 +203,7 @@ test('SpecComparison renders tablet category with rawSpecs verbatim and source a
 
   // Data source attribution & disclaimer
   assert.ok(html.includes('조원 제공 참고 데이터'))
-  assert.ok(html.includes('출고가 · 조원 참고'))
+  assert.ok(html.includes('출고가 · 참고용'))
 })
 
 test('SpecComparison renders smartwatch category with watch-specific specs and watch SVG', async () => {
@@ -725,7 +725,7 @@ test('CatalogComparison uses the shared detail dialog with lead tags and perform
   const source = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8')
   const compiled = compileScript(parse(source).descriptor, { id: 'test-catalog-compare', inlineTemplate: true }).content
   assert.ok(compiled.includes('ComparisonSpecsModal'))
-  assert.ok(compiled.includes('하드웨어 실측 성능 비교 (동일 프로토콜)'))
+  assert.ok(compiled.includes('하드웨어 실측 성능 비교 (동일 기준)'))
   assert.ok(compiled.includes('cell-lead-tag'))
   assert.ok(compiled.includes('performanceComparisons'))
   assert.doesNotMatch(compiled, /verdict-badge|cell-personal-tag|비교 불가|값 다름/)

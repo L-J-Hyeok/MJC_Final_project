@@ -20,10 +20,10 @@ const trackRef = ref(null)
 const paused = ref(false)
 
 const notices = [
-  { tag: '공지', tone: 'accent', text: '다나와 24시간 자동 시세 동기화 가동 · 최신 실측 최저가 반영', to: '/products' },
+  { tag: '공지', tone: 'accent', text: '다나와 참고 가격 기준 · 실시간 가격조회 연동', to: '/products' },
   { tag: 'PC-FIT', tone: 'blue', text: '조립 PC 맞춤 견적 · 12대 호환성 자동 검증 & 다나와 실측 연동', to: '/pc' },
   { tag: '비교', tone: 'mint', text: '6개 제품군 공식 스튜디오 이미지 · 개인화 ON/OFF & AI 리포트 지원', to: '/compare' },
-  { tag: 'AI', tone: 'blue', text: '보유 기기 기반 KEEP / REPLACE / DEFER 업그레이드 정직 판정', to: '/upgrade' },
+  { tag: 'AI', tone: 'blue', text: '보유 기기 기반 유지 · 교체 · 보류 업그레이드 정직 판정', to: '/upgrade' },
 ]
 
 let rafId = 0

@@ -1,5 +1,5 @@
 <template>
-  <div class="detailed-toggle-wrap">
+  <div v-if="canFilter" class="detailed-toggle-wrap">
     <button
       type="button"
       class="detail-specs-btn"
@@ -9,7 +9,6 @@
     >
       <span>상세 사양표 보기</span>
       <span class="btn-meta">({{ sectionCount }}개 영역)</span>
-      <span aria-hidden="true">↗</span>
     </button>
   </div>
   <DeviceSpecsModal ref="modal" class="comparison-specs-modal" :model-name="label + ' 비교'" option-label="" id-prefix="compare" wide>

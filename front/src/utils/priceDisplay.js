@@ -58,9 +58,9 @@ export function formatPriceAmount(price, { emptyText = '가격 정보 없음', i
   if (!includeTag) return formatted
   if (isVerifiedPrice(price, now)) return formatted
   if (isDanawaReferencePrice(price)) return `${formatted} (다나와 수집 당시 참고 가격)`
-  if (price.price_source === 'official_launch') return `${formatted} (개발용 출고가)`
-  if (price.price_source === 'reference_sale') return `${formatted} (개발용 참고가)`
-  return `${formatted} (개발용 가격)`
+  if (price.price_source === 'official_launch') return `${formatted} (참고 출고가)`
+  if (price.price_source === 'reference_sale') return `${formatted} (참고 판매가)`
+  return `${formatted} (참고 가격)`
 }
 
 function priceTimestamp(price, now) {
@@ -90,9 +90,9 @@ export function formatPriceTypeLabel(price, { emptyText = '가격 정보 없음'
   if (!price || isPriceExpired(price, now)) return emptyText
   if (isVerifiedPrice(price, now)) return '수집 당시 참고 가격 · 배송비 포함'
   if (isDanawaReferencePrice(price)) return DANAWA_REFERENCE_LABEL
-  if (price.price_source === 'official_launch') return '개발용 공식 출고가 · 실제 판매가 아님'
-  if (price.price_source === 'reference_sale') return '개발용 참고가 · 구매 조건 미검증'
-  if (price.development_only === true) return '개발용 가격 · 실제 판매가 아님'
+  if (price.price_source === 'official_launch') return '공식 출고가 참고 · 실제 판매가 아님'
+  if (price.price_source === 'reference_sale') return '참고 판매가 · 구매 조건 미검증'
+  if (price.development_only === true) return '참고 가격 · 실제 판매가 아님'
   return emptyText
 }
 

@@ -8,7 +8,12 @@ const route = useRoute()
 const store = useCompareStore()
 const themeStore = useHomeTheme()
 
-const showTray = computed(() => store.count > 0 && !['/compare', '/admin', '/login', '/register'].includes(route.path))
+const HIDDEN_TRAY_PREFIXES = ['/compare', '/admin', '/login', '/register', '/pc', '/news', '/notices', '/community']
+const showTray = computed(
+  () =>
+    store.count > 0 &&
+    !HIDDEN_TRAY_PREFIXES.some((prefix) => route.path === prefix || route.path.startsWith(`${prefix}/`)),
+)
 
 watchEffect(() => {
   if (typeof document !== 'undefined') {

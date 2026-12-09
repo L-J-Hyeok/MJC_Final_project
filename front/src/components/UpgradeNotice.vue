@@ -6,7 +6,7 @@
     <p v-if="device.dismissed_permanently">이 기기의 업그레이드 제안을 숨겼어요.</p><p v-else-if="device.notification_state==='snoozed'">{{ date(device.snoozed_until) }}까지 안내를 미뤘어요.</p>
     <div v-if="offer.should_show_popup" class="upgrade-banner"><h3>교체가 필요한지 차분히 살펴보세요</h3><p>3년 경과가 교체 필요성을 뜻하지는 않아요. 현재 기기를 계속 사용하는 것도 좋은 선택입니다.</p><div class="member-actions"><AppButton secondary :disabled="busy" @click="$emit('action','snooze',device.owned_device_id)">나중에 보기 ({{ offer.snooze_policy_days }}일)</AppButton><AppButton secondary :disabled="busy" @click="$emit('action','dismiss_permanent',device.owned_device_id)">이 기기에서는 다시 표시하지 않기</AppButton></div></div>
     <small>개인 구매일이나 사용 기간이 아닌 제품의 국내 공식 출시일 기준입니다.</small>
-  </template><p class="member-footnote">출시 경과 기간과 관계없이 일반 추천을 이용할 수 있습니다. 유지와 교체를 비교해 보세요.</p><router-link class="text-link" :to="device.owned_device_id ? '/recommend?device='+device.owned_device_id : '/recommend'">유지·교체 판단하기 →</router-link>
+  </template><p class="member-footnote">출시 경과 기간과 관계없이 일반 추천을 이용할 수 있습니다. 유지와 교체를 비교해 보세요.</p><router-link class="text-link" :to="device.owned_device_id ? '/upgrade?device='+device.owned_device_id : '/upgrade'">유지·교체 판단하기 →</router-link>
 </v-card></template>
 <script setup>
 import {computed} from 'vue'

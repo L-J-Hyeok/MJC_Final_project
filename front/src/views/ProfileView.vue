@@ -205,7 +205,7 @@
           </div>
 
           <div v-else class="panel-empty">
-            <p>아직 찜한 기기가 없어요. 카탈로그에서 찜 버튼을 눌러 관심 기기를 모아보세요.</p>
+            <p>아직 찜한 기기가 없어요. 카탈로그에서 북마크 버튼을 눌러 관심 기기를 모아보세요.</p>
             <router-link to="/products" class="mini-btn">기기 둘러보기</router-link>
           </div>
 
@@ -341,6 +341,10 @@
         </div>
 
         <p v-if="historyLoading" class="feed-empty">추천 이력을 불러오는 중이에요...</p>
+        <div v-else-if="historyError" class="feed-empty" role="alert">
+          <p>{{ historyError }}</p>
+          <button type="button" class="link-btn" @click="loadHistory">다시 불러오기</button>
+        </div>
         <div v-else-if="!historyItems.length" class="feed-empty">
           <p>아직 저장된 AI 추천 이력이 없어요.</p>
           <router-link to="/recommend" class="link-btn">첫 AI 추천 받기 →</router-link>
@@ -356,12 +360,14 @@
               <span :class="rec.status === 'keep' ? 'feed-status-keep' : 'feed-status-ok'">{{ statusLabel(rec.status) }}</span>
               <span>{{ formatDate(rec.created_at) }}</span>
             </div>
-            <div class="feed-title">{{ formatBudget(rec.input_snapshot?.hard?.budget_max_krw) }} · {{ formatUsages(rec.input_snapshot?.hard?.usages) }}</div>
+            <div class="feed-title">{{ formatBudget(rec.input_snapshot?.hard) }} · {{ formatUsages(rec.input_snapshot?.hard?.usages) }}</div>
             <div class="feed-picks">
               <template v-if="rec.status === 'recommend' && rec.items?.length">
-                {{ rec.items.map(i => i.product?.model_name || '스마트폰').join(', ') }}
+                {{ rec.items.map(i => i.product?.model_name || ({ smartphone:'스마트폰', tablet:'태블릿', laptop:'노트북', smartwatch:'스마트워치', earbuds:'무선이어폰', speaker:'스피커' }[rec.category] || '기기')).join(', ') }}
               </template>
               <template v-else-if="rec.status === 'keep'">현재 기기 유지 권장</template>
+              <template v-else-if="rec.status === 'clarify'">추가 확인이 필요합니다</template>
+              <template v-else-if="rec.status === 'defer'">구매 보류를 권장합니다</template>
               <template v-else>조건에 맞는 후보가 없었습니다</template>
             </div>
           </router-link>
@@ -416,6 +422,7 @@ function editDevicePreferences(category) {
 
 const historyItems = ref([])
 const historyLoading = ref(false)
+const historyError = ref('')
 
 const usages = USAGE_LABELS
 const priorities = { battery:'배터리',camera:'카메라',performance:'성능',portability:'휴대성',display:'화면' }
@@ -516,7 +523,8 @@ const latestRecPicks = computed(() => {
   const rec = latestRec.value
   if (!rec) return ''
   if (rec.status === 'recommend' && rec.items?.length) {
-    return rec.items.map(i => i.product?.model_name || '스마트폰').slice(0, 2).join(', ')
+    const fallbackName = ({ smartphone:'스마트폰', tablet:'태블릿', laptop:'노트북', smartwatch:'스마트워치', earbuds:'무선이어폰', speaker:'스피커' }[rec.category] || '기기')
+    return rec.items.map(i => i.product?.model_name || fallbackName).slice(0, 2).join(', ')
   }
   return statusLabel(rec.status)
 })
@@ -571,11 +579,13 @@ async function load() {
 
 async function loadHistory() {
   historyLoading.value = true
+  historyError.value = ''
   try {
     const res = await recApi.history()
     historyItems.value = Array.isArray(res?.data) ? res.data : []
-  } catch (_) {
+  } catch (e) {
     historyItems.value = []
+    historyError.value = memberMessage(e) || '추천 이력을 불러오지 못했습니다.'
   } finally {
     historyLoading.value = false
   }
@@ -634,7 +644,7 @@ function statusLabel(status) {
 function formatDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(d)
+  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(d)
 }
 
 function formatBudget(krwOrHard) {

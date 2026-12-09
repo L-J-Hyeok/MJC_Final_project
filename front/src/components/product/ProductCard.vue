@@ -506,12 +506,16 @@ function toggleBookmark(e) {
   min-height: 40px;
   padding: 8px 12px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .pcard__compare-btn {
   flex: 1;
-  height: 40px;
-  font-size: 14px;
+  min-width: 108px;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  white-space: nowrap;
 }
 
 .pcard__save-btn {

@@ -174,8 +174,8 @@ button:focus-visible{outline:2px solid var(--text);outline-offset:4px}
 .variant-options-grid--adaptive{grid-template-columns:repeat(var(--option-columns),minmax(0,1fr))}
 .variant-options-grid--adaptive .variant-selector-group{grid-column:span var(--option-span)}
 .variant-options-grid--adaptive .variant-pill-btn{padding:10px 12px}
-.variant-options-grid--laptop .variant-option-value{text-wrap:balance}
-@container(max-width:300px){.variant-options-grid{grid-template-columns:minmax(0,1fr)}.variant-selector-group{grid-column:auto}}
+.variant-options-grid--laptop .variant-option-value{text-wrap:balance;word-break:keep-all}
+@container(max-width:300px){.variant-options-grid,.variant-options-grid--adaptive{grid-template-columns:minmax(0,1fr)}.variant-options-grid .variant-selector-group{grid-column:auto}}
 .variant-options-grid--compact{
   display:flex;
   flex-wrap:wrap;

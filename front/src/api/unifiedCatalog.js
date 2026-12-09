@@ -164,7 +164,7 @@ export function mapSmartphoneGroups(rows) {
         name: '스마트폰',
       },
       series: entry.series,
-      releaseDate: entry.releaseDate || '2025-01-01',
+      releaseDate: entry.releaseDate || null,
       releaseYear: parseReleaseYear(entry.releaseDate),
       baseModelNumber: entry.domesticModelNumber || (storageLabel ? `기본 ${storageLabel}` : null),
       keySpecText: [...specParts, storageLabel].filter(Boolean).join(' · ') || '공식 사양 비교 가능',
@@ -212,7 +212,7 @@ export function mapCatalogModel(catDef, item) {
       image_url: item.image_url,
     })
   const thumb = typeof resolvedImg === 'string' ? resolvedImg : resolvedImg?.src || null
-  const releaseDate = item.released_on || item.release_date || '2025-01-01'
+  const releaseDate = item.released_on || item.release_date || null
 
   return {
     id: `${catDef.dbCategory}-${modelId}`,

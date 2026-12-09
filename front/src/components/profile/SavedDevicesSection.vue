@@ -52,7 +52,7 @@ function formatKrw(value) {
     <p v-if="feedbackMsg" class="saved-feedback" role="status">{{ feedbackMsg }}</p>
 
     <div v-if="!savedStore.items.length" class="saved-empty">
-      <p>아직 찜한 기기가 없어요. 카탈로그에서 하트를 눌러 관심 기기를 모아보세요.</p>
+      <p>아직 찜한 기기가 없어요. 카탈로그에서 북마크 버튼을 눌러 관심 기기를 모아보세요.</p>
       <router-link to="/products" class="rail-btn">기기 둘러보기</router-link>
     </div>
 

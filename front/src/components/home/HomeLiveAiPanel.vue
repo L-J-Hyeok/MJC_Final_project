@@ -437,12 +437,12 @@ onBeforeUnmount(() => {
 
 .lai-submit {
   height: 46px;
-  padding: 0 18px;
-  border: 0;
+  padding: 0 14px;
+  border: 1px solid var(--a25, rgba(56, 189, 248, 0.3));
   border-radius: 12px;
-  background: var(--acc, #0096ff);
-  color: #ffffff;
-  font: 700 13.5px var(--font-sans);
+  background: var(--a15, rgba(0, 150, 255, 0.14));
+  color: var(--acc2, #38bdf8);
+  font: 700 13px var(--font-sans);
   cursor: default;
   opacity: 1;
   white-space: nowrap;
@@ -471,6 +471,7 @@ onBeforeUnmount(() => {
   font: 600 12px var(--font-sans);
   padding: 6px 11px;
   border-radius: 999px;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.16s, background 0.16s, color 0.16s;
 }

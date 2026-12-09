@@ -154,7 +154,7 @@
                   </div>
                   <div class="stat-tile">
                     <dt>연결</dt>
-                    <dd>{{ item.product?.connectivity === 'cellular' ? '셀룰러+GPS' : (item.product?.connectivity || 'Wi-Fi / 블루투스') }}</dd>
+                    <dd>{{ item.product?.connectivity === 'cellular' ? '셀룰러+GPS' : formatConnectivity(item.product?.connectivity) }}</dd>
                   </div>
                   <div
                     v-for="tile in extraCatalogStatTiles(item)"
@@ -233,7 +233,7 @@
                 <p v-if="item.price?.warning && !isDanawaRef(item.price)" class="price-warning" role="note">{{ item.price.warning }}</p>
                 <div class="price-meta-foot">
                   <p v-if="item.price?.source_name" class="price-source">출처: {{ item.price.source_name }}</p>
-                  <small class="price-date">수집 시각: {{ checkedAt(item.price) }}</small>
+                  <small class="price-date">{{ formatPriceBasis(item.price) }}</small>
                   <a
                     v-if="danawaUrl(item.price)"
                     :href="danawaUrl(item.price)"
@@ -241,7 +241,7 @@
                     rel="noopener noreferrer"
                     class="compare-handoff-link"
                   >
-                    다나와 가격 보기 →
+                    실시간 가격조회 →
                   </a>
                 </div>
               </div>
@@ -263,7 +263,7 @@
                       <span class="owned-metric-label">{{ comparisonLabels[key] || key }}</span>
                       <strong v-if="key === 'price' && value.candidate_total_krw != null" class="owned-metric-val">
                         {{ value.candidate_total_krw.toLocaleString('ko-KR') }}원
-                        <small class="owned-metric-sub">{{ value.price_source === 'danawa_reference' ? '다나와 참고가' : value.development_only ? '개발용 참고가' : '참고가' }}</small>
+                        <small class="owned-metric-sub">{{ value.price_source === 'danawa_reference' ? '다나와 참고가' : '참고가' }}</small>
                       </strong>
                       <strong v-else class="owned-metric-val">
                         {{ formatComparisonValue(value.current) }} → {{ formatComparisonValue(value.candidate) }}
@@ -389,6 +389,22 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { resolveDeviceImage } from '../utils/deviceImages.js'
+const CONN_MAP = { wifi: 'Wi-Fi', 'wi-fi': 'Wi-Fi', cellular: '셀룰러', bluetooth: 'Bluetooth', gps: 'GPS', lte: 'LTE', '5g': '5G', wired: '유선', wireless: '무선' }
+const formatConnectivity = (value) => {
+  const raw = String(value || '').trim()
+  if (!raw) return 'Wi-Fi / 블루투스'
+  return raw.split(/[,/|]+/).map(p => CONN_MAP[p.trim().toLowerCase()] || p.trim()).filter(Boolean).join(' · ')
+}
+const formatPriceBasis = (price) => {
+  if (!price || isExpired(price)) return '가격 기준 시각 미확인'
+  const raw = price.observed_at || price.checked_at
+  if (!raw) return '가격 기준 시각 미확인'
+  const date = new Date(raw)
+  if (Number.isNaN(date.getTime())) return '가격 기준 시각 미확인'
+  const parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23' }).formatToParts(date)
+  const val = t => Number(parts.find(p => p.type === t)?.value)
+  return `${val('year')}년 ${val('month')}월 ${val('day')}일 ${val('hour')}시 가격 기준`
+}
 
 const props = defineProps({ result: Object, loading: Boolean, error: String, ownedVariantId: [String, Number] })
 
@@ -812,9 +828,9 @@ function formatCompatibleOs(item) {
 function priceLabel(p) {
   if (!p || isExpired(p)) return '현재 판매가 정보 없음'
   if (isDanawaRef(p)) return '다나와 수집 당시 참고 가격'
-  if (p.price_source === 'official_launch') return '개발용 공식 출고가 기준 · 현재 판매가 아님'
-  if (p.price_source === 'reference_sale') return '개발용 참고 판매가 · 구매 조건 미검증'
-  if (development(p)) return '개발용 가격 · 실제 판매가 아님'
+  if (p.price_source === 'official_launch') return '공식 출고가 참고 · 현재 판매가 아님'
+  if (p.price_source === 'reference_sale') return '참고 판매가 · 구매 조건 미검증'
+  if (development(p)) return '참고 가격 · 실제 판매가 아님'
   return isVerifiedPrice(p) ? '수집 당시 참고 가격 · 배송비 포함' : '현재 판매가 정보 없음'
 }
 </script>
@@ -1383,17 +1399,17 @@ function priceLabel(p) {
 
 .owned-summary-item.is-good .owned-summary-pill {
   background: rgba(16, 185, 129, 0.14);
-  color: #047857;
+  color: var(--sem-ok-ink, #047857);
 }
 
 .owned-summary-item.is-warn .owned-summary-pill {
   background: rgba(245, 158, 11, 0.16);
-  color: #b45309;
+  color: var(--sem-warn-ink, #b45309);
 }
 
 .owned-summary-item.is-info .owned-summary-pill {
   background: rgba(59, 130, 246, 0.14);
-  color: #2563eb;
+  color: var(--acc2, #2563eb);
 }
 
 .profile-alt-box {

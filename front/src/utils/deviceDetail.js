@@ -68,6 +68,22 @@ export function safeDeviceLink(value, image = false) {
   try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null } catch { return null }
 }
 
+const DETAIL_OS_LABELS = { ios: 'iOS', ipados: 'iPadOS', macos: 'macOS', android: 'Android', windows: 'Windows', watchos: 'watchOS', wearos: 'Wear OS', chromeos: 'ChromeOS', linux: 'Linux' }
+const DETAIL_CONN_LABELS = { wifi: 'Wi-Fi', 'wi-fi': 'Wi-Fi', cellular: '셀룰러', 'wifi+cellular': 'Wi-Fi + 셀룰러', bluetooth: 'Bluetooth', gps: 'GPS', lte: 'LTE', '5g': '5G', wired: '유선', wireless: '무선', 'usb-c': 'USB-C', nfc: 'NFC' }
+function formatOsLabel(v) { const raw = String(v || '').trim(); return raw ? (DETAIL_OS_LABELS[raw.toLowerCase().replace(/\s+/g, '')] || raw) : '' }
+function formatConnectivityLabel(v) { const raw = String(v || '').trim(); return raw ? raw.split(/[,/|]+/).map(p => DETAIL_CONN_LABELS[p.trim().toLowerCase()] || p.trim()).filter(Boolean).join(' · ') : '' }
+
+function formatTelephoto(value) {
+  if (!value) return ''
+  if (Array.isArray(value)) return value.map(formatTelephoto).filter(Boolean).join(' · ')
+  if (typeof value === 'object') {
+    const mp = value.mp != null ? `${value.mp}MP` : ''
+    const zoom = value.optical_zoom_x != null ? `(${value.optical_zoom_x}배 광학 줌)` : ''
+    return [mp, zoom].filter(Boolean).join(' ')
+  }
+  return String(value)
+}
+
 function display(value) {
   if (typeof value === 'boolean') return value ? '지원' : '미지원'
   if (Array.isArray(value)) return value.map(display).filter(Boolean).join(', ')
@@ -86,7 +102,11 @@ export function deviceSpecRows(category, model, sku) {
   const specs = model.specifications || {}, details = specs.details || {}, options = sku?.options || {}
   return (categoryFields[category] || []).flatMap(key => {
     const value = sku?.[key] ?? options[key] ?? (key === 'weight_g' ? model.weight_g : undefined) ?? specs[key] ?? details[key]
-    const text = formatChipSpec(key, display(value))
+    let text = ''
+    if (key === 'telephoto_cameras') text = formatTelephoto(value)
+    else if (key === 'os') text = formatOsLabel(value, '')
+    else if (key === 'connectivity') text = formatConnectivityLabel(value, '')
+    else text = formatChipSpec(key, display(value))
     if (!text) return []
     const [label, unit] = fields[key]
     const row = { key, label, text: key==='storage_gb' ? formatStorage(value) : text + (unit ? ` ${unit}` : '') }
@@ -97,8 +117,8 @@ export function deviceSpecRows(category, model, sku) {
 
 export function skuLabel(sku) {
   return [sku.sku_code || sku.manufacturer_part_number, sku.storage_gb ? formatStorage(sku.storage_gb) : null,
-    sku.ram_gb ? `메모리 ${sku.ram_gb}GB` : null, sku.connectivity, sku.color,
-    ...['cpu','gpu','case_size_mm','case_material','band'].map(key => formatChipSpec(key, sku.options?.[key])), `옵션 #${sku.sku_id}`].filter(v => v != null && v !== '').join(' · ')
+    sku.ram_gb ? `메모리 ${sku.ram_gb}GB` : null, sku.connectivity ? formatConnectivityLabel(sku.connectivity, '') : null, sku.color,
+    ...['cpu','gpu','case_size_mm','case_material','band'].map(key => formatChipSpec(key, sku.options?.[key]))].filter(v => v != null && v !== '').join(' · ')
 }
 
 export function detailPrice(sku) {

@@ -105,7 +105,7 @@ test('HomeView includes Section A (AI 추천), Section B (스펙 비교), Sectio
   assert.ok(html.includes('data-home-theme="dark"'))
   // Notice Ticker below navbar
   assert.ok(html.includes('notice-ticker'))
-  assert.ok(html.includes('다나와 24시간 자동 시세 동기화'))
+  assert.ok(html.includes('다나와 참고 가격 기준'))
   // Section A (Auto-Demo + Live AI)
   assert.ok(html.includes('예산과 일상에 맞춘'))
   assert.ok(html.includes('live-ai-panel'))

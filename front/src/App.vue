@@ -475,7 +475,7 @@
             </ul>
           </div>
         </nav>
-        <small class="site-footer__caption">스마트폰 AI 추천 · 6대 제품군 스펙 비교 플랫폼</small>
+        <small class="site-footer__caption">6대 IT 기기 · 조립 PC AI 추천 · 스펙 비교 플랫폼</small>
       </div>
     </footer>
 
@@ -561,7 +561,7 @@ const catalogCategories = [
   { key: 'tablet', to: { path: '/products', query: { category: 'tablet' } }, label: '태블릿', sub: '스펙 비교' },
   { key: 'laptop', to: { path: '/products', query: { category: 'laptop' } }, label: '노트북', sub: '스펙 비교' },
   { key: 'smartwatch', to: { path: '/products', query: { category: 'smartwatch' } }, label: '스마트워치', sub: '스펙 비교' },
-  { key: 'audio', to: { path: '/products', query: { category: 'audio' } }, label: '오디오', sub: '이어버드 · 스피커' },
+  { key: 'audio', to: { path: '/products', query: { category: 'audio' } }, label: '오디오', sub: '무선이어폰 · 스피커' },
 ]
 
 function isCatalogCatActive(catKey) {
@@ -931,9 +931,10 @@ onErrorCaptured(() => {
 }
 
 .site-header.is-home-shell .nav-dropdown__menu {
-  background: var(--dropdown-bg, rgba(10, 20, 38, 0.97));
+  background: var(--dropdown-bg, rgba(8, 16, 32, 0.99));
   border-color: var(--line2);
   box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
 }
 
 .nav-dropdown.is-open .nav-dropdown__menu {
@@ -1041,18 +1042,24 @@ onErrorCaptured(() => {
 }
 
 .site-header.is-home-shell .account-dropdown__cta {
-  background: var(--acc);
-  color: #ffffff !important;
+  background: transparent;
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--line);
+  border-radius: 8px;
   margin-bottom: 4px;
 }
 
 .site-header.is-home-shell .account-dropdown__cta .nav-dropdown__item-sub {
-  color: rgba(255, 255, 255, 0.84);
+  color: var(--mute);
 }
 
 .site-header.is-home-shell .account-dropdown__cta:hover {
-  background: var(--acc2);
+  background: var(--acc);
   color: #ffffff !important;
+}
+
+.site-header.is-home-shell .account-dropdown__cta:hover .nav-dropdown__item-sub {
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .site-header.is-home-shell .account-dropdown__logout {
@@ -1277,26 +1284,27 @@ onErrorCaptured(() => {
   cursor: pointer;
 }
 
-@media (min-width: 1281px) and (max-width: 1400px) {
+@media (min-width: 1025px) and (max-width: 1380px) {
   .header-inner {
-    gap: 12px;
+    gap: 10px;
     padding-inline: 18px;
   }
   .desktop-nav {
-    gap: 10px;
+    gap: 8px;
     font-size: 13px;
   }
   .account-dropdown__trigger {
-    max-width: 154px;
-    padding-inline: 11px;
+    max-width: none;
+    padding-inline: 12px;
     font-size: 13px;
+    white-space: nowrap;
   }
   .header-actions {
     gap: 8px;
   }
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1024px) {
   .desktop-nav,
   .account-dropdown {
     display: none !important;

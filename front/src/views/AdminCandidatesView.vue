@@ -1151,8 +1151,8 @@ async function logoutAdmin() {
   error.value = '';
   try {
     await store.dispatch('logout');
-    adminSession.value = null;
-    await router.replace('/login');
+    const navResult = await router.replace('/login');
+    if (!navResult) adminSession.value = null;
   } catch (err) {
     error.value = authMessage(err);
   } finally {
@@ -1863,7 +1863,7 @@ onBeforeUnmount(() => window.removeEventListener('admin-access-lost', handleAcce
 .admin-workspace { min-height:100dvh; --panel:var(--bg-surface,#0a1224); --panel-solid:var(--bg-surface,#0a1224); }
 .admin-workspace[data-admin-theme="dark"] { color-scheme:dark; }
 .admin-workspace[data-admin-theme="white"] { color-scheme:light; }
-.admin-workspace :deep(.v-btn) { color:var(--text,#f8fafc); }
+.admin-workspace :deep(.v-btn:not(.text-error)) { color:var(--text,#f8fafc); }
 .admin-workspace :deep(.v-btn--variant-elevated),.admin-workspace :deep(.v-btn--variant-flat),.admin-workspace :deep(.v-btn--variant-tonal) { background:var(--bg-surface,#0a1224); border:1px solid var(--line2,#334155); }
 .admin-workspace :deep(.v-btn.workspace-primary-action),.admin-workspace :deep(.v-btn[aria-current="page"]) { background:var(--btn-primary-bg,#0077ff); border-color:var(--btn-primary-bg,#0077ff); color:var(--btn-primary-ink,#fff); }
 .admin-workspace :deep(.v-btn:not(:disabled):hover) { border-color:var(--acc,#0077ff); }

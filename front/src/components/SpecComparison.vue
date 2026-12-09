@@ -202,7 +202,7 @@
                 {{ category === 'smartphone' ? formatPriceShort(product) : formatSupplementalPriceShort(product) }}
               </strong>
               <span :class="['hero-price-note', { warn: isDevOrRefPrice(product) }]">
-                {{ category === 'smartphone' ? formatPriceNoteShort(product) : '출고가 · 조원 참고' }}
+                {{ category === 'smartphone' ? formatPriceNoteShort(product) : '출고가 · 참고용' }}
               </span>
               <MallLookupBar
                 compact
@@ -241,7 +241,10 @@
 
     <!-- 3. Apple-Style Icon + Core Metric Vertical Spec Comparison (No HTML table, no left label column) -->
     <section class="visual-specs-area" :aria-label="`${categoryLabel} 핵심 사양 시각적 비교`">
-      <div v-if="!visibleVisualSpecs.length" class="no-diff-notice">
+      <div v-if="selectedProducts.length < 2" class="no-diff-notice">
+        비교할 기기를 한 대 더 선택해 주세요.
+      </div>
+      <div v-else-if="!visibleVisualSpecs.length" class="no-diff-notice">
         선택한 기기 간 차이가 있는 핵심 사양이 없습니다.
       </div>
 
@@ -294,7 +297,7 @@
           <thead>
             <tr>
               <th scope="col" class="corner-head">
-                <strong>세부 비교 항목</strong>
+                <strong>비교 항목</strong>
               </th>
               <th v-for="(product, i) in slots" :key="'th-' + i" scope="col" class="table-col-head">
                 {{ product ? product.model_name : `기기 ${i + 1} 미선택` }}
@@ -646,7 +649,7 @@ function getDanawaUrl(p) {
 
 function formatSupplementalPrice(p) {
   if (!p || !p.launch_price_krw) return '가격 정보 없음'
-  return `${Number(p.launch_price_krw).toLocaleString('ko-KR')}원 (출고가 · 조원 참고)`
+  return `${Number(p.launch_price_krw).toLocaleString('ko-KR')}원 (출고가 · 참고용)`
 }
 
 function formatOfficialLaunchPrice(p) {
@@ -1072,7 +1075,7 @@ const smartphoneCategories = [
   {
     name: '가격 및 구매 정보',
     fields: [
-      { key: 'price_amount', label: '현재 판매가', format: formatPriceAmount },
+      { key: 'price_amount', label: '참고 가격', format: formatPriceAmount },
       { key: 'launch_price', label: '공식 출고가', format: formatOfficialLaunchPrice },
       { key: 'price_type', label: '가격 유형', format: formatPriceType },
       { key: 'price_source', label: '가격 출처', format: p => p.price?.source_name || '정보 없음' },
@@ -1536,17 +1539,17 @@ const visibleCategories = computed(() => {
 }
 
 .product-visual-pedestal.pedestal-smartphone {
-  height: 280px;
+  height: 260px;
   padding: 18px 20px;
 }
 
 .product-visual-pedestal.pedestal-tablet {
-  height: 240px;
+  height: 260px;
   padding: 16px 20px;
 }
 
 .product-visual-pedestal.pedestal-smartwatch {
-  height: 240px;
+  height: 260px;
   padding: 16px 20px;
 }
 
@@ -1655,7 +1658,7 @@ const visibleCategories = computed(() => {
 }
 
 .empty-visual-pedestal.pedestal-smartphone {
-  height: 280px;
+  height: 260px;
 }
 
 .empty-visual-pedestal:hover {

@@ -1,5 +1,5 @@
 <template>
-  <main class="device-detail" :class="{'device-detail--compare-visible':showCompareAction}" :aria-busy="loading || selecting">
+  <div class="device-detail" :class="{'device-detail--compare-visible':showCompareAction}" :aria-busy="loading || selecting">
     <nav class="detail-breadcrumb" aria-label="현재 위치">
       <router-link to="/products">전체 기기</router-link>
       <span aria-hidden="true">/</span>
@@ -78,8 +78,8 @@
         </div>
         <p v-if="!visualSpecs.length" class="option-notice">등록된 핵심 사양 정보가 없습니다.</p>
       </section>
-      <div class="detailed-toggle-wrap"><button type="button" class="detail-specs-btn" aria-haspopup="dialog" aria-controls="device-detailed-specs" :disabled="selecting" @click="specsModal.open($event.currentTarget)"><span>상세 사양표 보기</span><span class="btn-meta">({{ specRows.length }}개 항목)</span><span aria-hidden="true">↗</span></button></div>
-      <DeviceSpecsModal ref="specsModal" :model-name="model.model_name" :option-label="sku ? skuLabel(sku) : '모델 공통 사양'"><dl class="detail-specs"><div v-for="row in specRows" :key="row.key"><dt>{{ row.label }}</dt><dd>{{ row.text }}</dd></div><div><dt>모델 ID</dt><dd>{{ model.model_id }}</dd></div><div v-if="sku"><dt>선택 옵션 ID</dt><dd>{{ sku.sku_id }}</dd></div></dl>
+      <div class="detailed-toggle-wrap"><button type="button" class="detail-specs-btn" aria-haspopup="dialog" aria-controls="device-detailed-specs" :disabled="selecting" @click="specsModal.open($event.currentTarget)"><span>상세 사양표 보기</span><span class="btn-meta">({{ specRows.length }}개 항목)</span></button></div>
+      <DeviceSpecsModal ref="specsModal" :model-name="model.model_name" :option-label="sku ? skuLabel(sku) : '모델 공통 사양'"><dl class="detail-specs"><div v-for="row in specRows" :key="row.key"><dt>{{ row.label }}</dt><dd>{{ row.text }}</dd></div></dl>
         <footer class="detail-sources"><h3>사양 출처</h3><a v-if="safeDeviceLink(model.source?.url)" :href="safeDeviceLink(model.source.url)" target="_blank" rel="noopener noreferrer">{{ model.source.name || '모델 사양 출처' }} ↗</a><span v-else>모델 출처 링크 정보 없음</span><a v-if="safeDeviceLink(sku?.source?.url) && sku.source.url !== model.source?.url" :href="safeDeviceLink(sku.source.url)" target="_blank" rel="noopener noreferrer">선택 옵션 사양 출처 ↗</a><p>확인일 {{ dateOnly(sku?.source?.verified_at || model.source?.verified_at) }}</p></footer>
       </DeviceSpecsModal>
       <nav class="detail-footer-links" aria-label="기기 관련 페이지"><a v-if="safeDeviceLink(model.official_product_url)" :href="safeDeviceLink(model.official_product_url)" target="_blank" rel="noopener noreferrer">제조사 제품 정보 ↗</a><router-link :to="{path:'/products',query:{category:model.category}}">{{ categoryLabel }} 더 보기</router-link></nav>
@@ -93,7 +93,7 @@
       />
     </template>
     <RecentDevices placement="detail"/>
-  </main>
+  </div>
 </template>
 
 <script setup>
@@ -180,7 +180,11 @@ const savedProduct = computed(() => {
     })))[0] ?? null
   }
   const category = CATEGORY_DEFINITIONS.find(item => item.dbCategory === device.category)
-  return mapCatalogModel(category, { ...device, image_url: safeDeviceLink(device.image_url, true) })
+  return mapCatalogModel(category, {
+    ...device,
+    reference_price: sku.value?.reference_price ?? device.reference_price,
+    image_url: safeDeviceLink(sku.value?.variant_image_url || sku.value?.image_url || device.image_url, true),
+  })
 })
 const isSaved = computed(() => Boolean(savedProduct.value && savedStore.has(savedProduct.value.slug)))
 function toggleSaved() {
@@ -273,30 +277,30 @@ watch(() => [route.params.category, route.params.modelId, route.query.variant, r
   text-decoration:underline;
   text-underline-offset:3px;
 }
-.device-detail{max-width:1160px;margin:0 auto;padding:28px 32px 64px;color:var(--text);overflow-wrap:anywhere;min-width:0}.device-detail a{color:inherit;text-decoration:none}.detail-breadcrumb{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--text-sub);margin-bottom:22px}.detail-page-heading{margin-bottom:28px}.detail-page-heading h1{font-size:28px;font-weight:800;letter-spacing:-.04em;margin:8px 0 0}
+.device-detail{max-width:var(--container-max,1280px);margin:0 auto;padding:28px var(--container-gutter,clamp(20px,3vw,32px)) 64px;color:var(--text);overflow-wrap:anywhere;min-width:0}.device-detail a{color:inherit;text-decoration:none}.detail-breadcrumb{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--text-sub);margin-bottom:22px}.detail-page-heading{margin-bottom:28px}.detail-page-heading h1{font-size:28px;font-weight:800;letter-spacing:-.04em;margin:8px 0 0}
 .detail-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:0 32px;align-items:start}.detail-product-column{grid-column:1;grid-row:1;min-width:0;width:100%;max-width:640px;justify-self:center;display:flex;flex-direction:column;align-items:center;text-align:center}.detail-insights{grid-column:2;grid-row:1 / span 2;min-width:0;width:100%;max-width:360px;justify-self:end;display:grid;gap:20px}.detail-specifications{grid-column:1;grid-row:2;min-width:0;width:100%;max-width:640px;justify-self:center}.product-topline{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:20px;text-align:start}
 .product-visual-pedestal{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:clamp(320px,31vw,420px);padding:24px;background:var(--surface-white);border:1px solid var(--line);border-radius:16px;margin-bottom:24px}.product-photo{display:block;width:100%;height:100%;object-fit:contain;object-position:center}.reference-caption-pill{position:absolute;bottom:8px;max-width:calc(100% - 20px);padding:4px 8px;border-radius:99px;background:var(--surface-white);color:var(--text-sub);font-size:11px}.detail-placeholder{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--text-sub);font-size:14px}.hero-model-name{font-size:clamp(28px,3vw,38px);font-weight:800;line-height:1.3;letter-spacing:-.035em;margin:0;max-width:100%;word-break:keep-all}.release-caption{font-size:13px;line-height:1.7;color:var(--text-sub);margin:0}
 .option-notice{font-size:13px;line-height:1.8;color:var(--text-sub);max-width:100%;margin:6px 0}
 .hero-price-box{width:100%;min-width:0;display:flex;flex-direction:column;align-items:start;gap:8px;margin:0;padding-bottom:20px;border-bottom:1px solid var(--line)}.hero-price-main{font-size:clamp(26px,2.6vw,34px);font-weight:800;line-height:1.4;color:var(--text)}.hero-price-note{font-size:13px;line-height:1.7;color:var(--text-sub)}.hero-price-note.warn{color:var(--sem-warn-ink)}.seller-price-mini{font-size:12px;line-height:1.7;color:var(--text-sub);max-width:100%}.hero-change-btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;margin-top:6px;border:1px solid var(--line2);border-radius:999px;font-size:13px;font-weight:650;background:var(--surface-white)}
 .detail-price-panel{min-width:0}.detail-price-panel h2{font-size:22px}.trend-disclaimer{font-size:12px;line-height:1.8;color:var(--text-sub);margin-top:12px}.detail-insights :deep(.ptrend){margin-top:0}.detail-insights :deep(.ptrend__card){margin-top:0;padding:14px;background:var(--surface-white)}.detail-insights :deep(.ptrend__title){font-size:17px}.detail-insights :deep(.ptrend__subline){flex-wrap:wrap;font-size:13px}.detail-insights :deep(.ptrend__ranges){flex-wrap:wrap;justify-content:start;gap:4px}.detail-insights :deep(.ptrend__range-pill){min-height:44px;padding:4px 8px;font-size:12px}.detail-insights :deep(.ptrend__state),.detail-insights :deep(.ptrend__empty),.detail-insights :deep(.ptrend__xaxis){font-size:13px;color:var(--text-sub)}.detail-insights :deep(.ptrend__state--err){color:var(--sem-err-ink)}.detail-insights :deep(.ptrend__help-btn){min-width:32px;min-height:32px}.detail-insights :deep(.ptrend__ext-link){font-size:13px}
-.apple-section-divider{border-top:1px solid var(--line);margin:32px 0 28px}.visual-specs-area{margin-bottom:28px}.specs-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px}.visual-spec-block{display:flex;flex-direction:column;align-items:start;min-width:0;gap:8px}.spec-icon-holder{color:var(--acc2)}.spec-headline-val{font-size:23px;font-weight:750;line-height:1.4;letter-spacing:-.025em;max-width:100%;word-break:keep-all}.spec-sub-caption{font-size:14px;line-height:1.7;color:var(--text-sub);max-width:100%;word-break:keep-all}.detailed-toggle-wrap{padding:12px 0 24px}.detail-specs-btn{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:46px;max-width:100%;padding:12px 20px;border:1px solid var(--line2);border-radius:12px;background:var(--surface-white);color:var(--text);font-size:15px;font-weight:650;cursor:pointer}.btn-meta{font-size:13px;color:var(--text-sub)}.detail-specs{border-top:1px solid var(--line)}.detail-specs>div{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:18px;padding:15px 0;border-bottom:1px solid var(--line)}.detail-specs dt{font-size:14px;color:var(--text-sub)}.detail-specs dd{margin:0;font-size:15px;line-height:1.8}.detail-sources{margin-top:24px;font-size:14px;line-height:2;color:var(--text-sub)}.detail-sources h3{font-size:15px}.detail-sources a{display:block;text-decoration:underline}.detail-sources p{color:var(--text-sub)}.detail-footer-links{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--text-sub)}.detail-state{padding:40px 16px;line-height:2}.detail-state p{color:var(--text-sub)}.detail-state h2{font-size:24px}.detail-state a,.detail-state button{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:99px;margin:12px 12px 0 0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}a:focus-visible,button:focus-visible{outline:2px solid var(--text);outline-offset:4px}
+.apple-section-divider{border-top:1px solid var(--line);margin:18px 0 24px}.visual-specs-area{margin-bottom:28px}.specs-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px}.visual-spec-block{display:flex;flex-direction:column;align-items:start;min-width:0;gap:8px}.spec-icon-holder{color:var(--acc2)}.spec-headline-val{font-size:23px;font-weight:750;line-height:1.4;letter-spacing:-.025em;max-width:100%;word-break:keep-all}.spec-sub-caption{font-size:14px;line-height:1.7;color:var(--text-sub);max-width:100%;word-break:keep-all}.detailed-toggle-wrap{padding:12px 0 24px}.detail-specs-btn{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:46px;max-width:100%;padding:12px 20px;border:1px solid var(--line2);border-radius:12px;background:var(--surface-white);color:var(--text);font-size:15px;font-weight:650;cursor:pointer}.btn-meta{font-size:13px;color:var(--text-sub)}.detail-specs{border-top:1px solid var(--line)}.detail-specs>div{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:18px;padding:15px 0;border-bottom:1px solid var(--line)}.detail-specs dt{font-size:14px;color:var(--text-sub)}.detail-specs dd{margin:0;font-size:15px;line-height:1.8}.detail-sources{margin-top:24px;font-size:14px;line-height:2;color:var(--text-sub)}.detail-sources h3{font-size:15px}.detail-sources a{display:block;text-decoration:underline}.detail-sources p{color:var(--text-sub)}.detail-footer-links{display:flex;flex-wrap:wrap;gap:20px;font-size:14px;color:var(--text-sub)}.detail-state{padding:40px 16px;line-height:2}.detail-state p{color:var(--text-sub)}.detail-state h2{font-size:24px}.detail-state a,.detail-state button{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:99px;margin:12px 12px 0 0}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}a:focus-visible,button:focus-visible{outline:2px solid var(--text);outline-offset:4px}
 @media(max-width:980px){.detail-layout{grid-template-columns:minmax(0,1fr);gap:28px}.detail-product-column,.detail-insights,.detail-specifications{grid-column:auto;grid-row:auto}.detail-insights{gap:20px;justify-self:center}.apple-section-divider{margin-top:0}.product-visual-pedestal{height:380px}.detail-page-heading h1{font-size:26px}}
 @media(max-width:480px){.product-topline{align-items:center;text-align:center}.device-detail{padding:22px 16px 48px}.product-visual-pedestal{height:300px;padding:18px}.hero-model-name{font-size:29px}.specs-column{gap:24px 16px}.spec-headline-val{font-size:21px}.detail-specs>div{grid-template-columns:minmax(80px,1fr) minmax(0,1.8fr);gap:14px}.detail-insights :deep(.ptrend__card){padding:14px}.detail-specs-btn{padding:12px 16px}}
 .detail-compare-float{
-  position:fixed;
-  z-index:55;
-  right:max(32px,calc((100% - 1160px)/2 + 32px));
-  bottom:calc(16px + var(--detail-compare-offset,env(safe-area-inset-bottom,0px)));
+  margin-top:14px;
 }
 .detail-compare-float .hero-change-btn{
-  min-height:48px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  width:100%;
+  min-height:44px;
   margin-top:0;
-  gap:10px;
-  padding:10px 18px;
+  gap:8px;
+  padding:10px 16px;
   background:var(--text);
   color:var(--bg);
   border-color:var(--text);
-  box-shadow:0 5px 18px rgba(0,0,0,.22);
 }
 .detail-compare-float .hero-change-btn:hover{text-decoration:underline;text-underline-offset:3px}
 :global(body.has-tray .device-detail){

@@ -12,6 +12,7 @@ const routes=[
   {path:'/products',name:'catalog',component:()=>import('../views/CatalogView.vue'),meta:{title:'전체 기기 탐색',themedShell:true}},
   {path:'/products/:category/:modelId',name:'device-detail',component:()=>import('../views/DeviceDetailView.vue'),meta:{title:'기기 상세',themedShell:true}},
   {path:'/devices',redirect:'/profile#my-devices'},
+  {path:'/signup',redirect:'/register'},
   ...Object.entries({'/register':'회원가입','/login':'로그인','/profile':'내 프로필','/recommend':'AI 제품 추천','/recommendations/:id':'추천 결과','/history':'추천 이력','/upgrade':'업그레이드 추천','/pc':'조립 PC 추천'}).map(([path,title])=>({path,component:['/register','/login'].includes(path)?()=>import('../views/AuthView.vue'):path==='/profile'?()=>import('../views/ProfileView.vue'):['/recommend','/upgrade'].includes(path)?()=>import('../views/RecommendView.vue'):path==='/history'?()=>import('../views/HistoryView.vue'):path==='/recommendations/:id'?()=>import('../views/RecommendationDetailView.vue'):()=>import('../views/PcBuilderView.vue'),meta:{title,themedShell:true,requiresAuth:['/profile','/recommend','/recommendations/:id','/history','/upgrade'].includes(path),description:path==='/pc'?'용도와 예산에 맞는 조립 PC 8부품 추천 및 12대 호환성 자동 검증을 제공합니다.':undefined}})),
   {path:'/compare',name:'compare',component:()=>import('../views/CompareView.vue'),meta:{title:'제품 스펙 비교',themedShell:true}},
   {path:'/admin',name:'admin-candidates',component:()=>import('../views/AdminCandidatesView.vue'),props:{test2:true},meta:{title:'관리자 대시보드',requiresAuth:true,themedShell:true,adminWorkspace:true}},

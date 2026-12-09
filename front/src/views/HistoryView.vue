@@ -27,9 +27,35 @@
       </div>
     </div>
 
+    <!-- Category Filter Bar -->
+    <div v-if="items.length" class="history-cat-tabs" role="tablist" aria-label="제품군 필터">
+      <button
+        v-for="tab in categoryTabs"
+        :key="tab.code"
+        type="button"
+        role="tab"
+        class="history-cat-tab"
+        :class="{ active: selectedCategory === tab.code }"
+        :aria-selected="selectedCategory === tab.code"
+        @click="selectedCategory = tab.code"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+
+    <!-- Filtered Empty State -->
+    <div v-if="items.length && !filteredItems.length" class="member-card empty-history">
+      <h2>{{ categoryLabel(selectedCategory) }} 추천 이력이 없어요</h2>
+      <p>선택한 제품군의 저장된 추천 기록이 없습니다. 전체 보기를 선택하거나 새 추천을 받아보세요.</p>
+      <div class="mt-4" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <AppButton secondary @click="selectedCategory = 'all'">전체 보기</AppButton>
+        <AppButton :to="`/recommend?category=${selectedCategory}`">{{ categoryLabel(selectedCategory) }} 추천 받기</AppButton>
+      </div>
+    </div>
+
     <!-- History List -->
-    <div v-if="items.length" class="history-list">
-      <v-card v-for="rec in items" :key="rec.id" class="member-card history-item-card">
+    <div v-if="filteredItems.length" class="history-list">
+      <v-card v-for="rec in filteredItems" :key="rec.id" class="member-card history-item-card">
         <div class="history-card-header">
           <div class="header-left">
             <span class="category-badge">
@@ -130,7 +156,13 @@
 
 <script setup>
 import { USAGE_LABELS } from '../constants/usages'
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+const OS_MAP = { ios: 'iOS', ipados: 'iPadOS', macos: 'macOS', android: 'Android', windows: 'Windows', watchos: 'watchOS', wearos: 'Wear OS' }
+const PORT_MAP = { thunderbolt: '썬더볼트', 'usb-c': 'USB-C', usbc: 'USB-C', 'usb-a': 'USB-A', usba: 'USB-A', hdmi: 'HDMI', sd: 'SD 카드' }
+const PRIO_MAP = { battery: '배터리', camera: '카메라', portability: '휴대성', performance: '성능', display: '디스플레이', price: '가격 · 가성비', value: '가격 · 가성비', weight: '무게 · 휴대성', storage: '저장 용량', ram: '메모리(RAM)', sound: '음질', anc: '노이즈 캔슬링', durability: '내구성 · 방수', gaming: '게임 성능', health: '건강 · 피트니스', connectivity: '연결성' }
+const formatOsLabel = v => OS_MAP[String(v || '').trim().toLowerCase()] || String(v || '').trim()
+const formatPortLabel = v => PORT_MAP[String(v || '').trim().toLowerCase()] || String(v || '').trim()
+const formatPriorityLabel = k => PRIO_MAP[String(k || '').trim().toLowerCase()] || k
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import AppButton from '../components/AppButton.vue'
 import { useMemberApi } from '../composables/useMemberApi'
 import { createRecommendationApi, recommendationMessage } from '../api/recommendations'
@@ -177,6 +209,23 @@ const categoryLabels = {
   earbuds: '무선이어폰',
   speaker: '스피커'
 }
+const categoryTabs = [
+  { code: 'all', label: '전체' },
+  { code: 'smartphone', label: '스마트폰' },
+  { code: 'tablet', label: '태블릿' },
+  { code: 'laptop', label: '노트북' },
+  { code: 'smartwatch', label: '스마트워치' },
+  { code: 'earbuds', label: '무선이어폰' },
+  { code: 'speaker', label: '스피커' },
+]
+const selectedCategory = ref('all')
+const filteredItems = computed(() => {
+  if (selectedCategory.value === 'all') return items.value
+  return items.value.filter(rec => {
+    const c = resolveCategory(rec)
+    return (c === 'watch' ? 'smartwatch' : c) === selectedCategory.value
+  })
+})
 
 function resolveCategory(rec) {
   return rec?.category || rec?.input_snapshot?.category || rec?.items?.[0]?.category || 'smartphone'
@@ -237,24 +286,17 @@ function formatBudget(valOrHard) {
 
 function formatPriorities(soft) {
   if (!soft || !Array.isArray(soft.priorities) || !soft.priorities.length) return ''
-  const labels = {
-    battery: '배터리',
-    camera: '카메라',
-    portability: '휴대성',
-    performance: '성능',
-    display: '디스플레이'
-  }
   if (soft.priority_mode === 'equal') {
-    return soft.priorities.map(p => labels[p] || p).join(' = ')
+    return soft.priorities.map(p => formatPriorityLabel(p)).join(' = ')
   }
-  return soft.priorities.map((p, i) => `${i + 1}.${labels[p] || p}`).join(' > ')
+  return soft.priorities.map((p, i) => `${i + 1}.${formatPriorityLabel(p)}`).join(' > ')
 }
 
 function formatExtraSpecs(hard) {
   if (!hard || typeof hard !== 'object') return ''
   const parts = []
-  if (hard.required_os) parts.push(`OS ${String(hard.required_os).toUpperCase()}`)
-  if (hard.compatible_os) parts.push(`${String(hard.compatible_os).toUpperCase()} 호환`)
+  if (hard.required_os) parts.push(`OS ${formatOsLabel(hard.required_os)}`)
+  if (hard.compatible_os) parts.push(`${formatOsLabel(hard.compatible_os)} 호환`)
   if (Number(hard.min_ram_gb) > 0) parts.push(`RAM ${hard.min_ram_gb}GB+`)
   if (Number(hard.min_storage_gb) > 0) {
     parts.push(hard.min_storage_gb >= 1024 ? `용량 ${hard.min_storage_gb / 1024}TB+` : `용량 ${hard.min_storage_gb}GB+`)
@@ -274,7 +316,7 @@ function formatExtraSpecs(hard) {
   }
   if (Number(hard.min_release_year) > 0) parts.push(`${hard.min_release_year}년+`)
   if (Array.isArray(hard.required_codecs) && hard.required_codecs.length) parts.push(hard.required_codecs.join('/'))
-  if (Array.isArray(hard.required_ports) && hard.required_ports.length) parts.push(hard.required_ports.map(p => String(p).toUpperCase()).join('/'))
+  if (Array.isArray(hard.required_ports) && hard.required_ports.length) parts.push(hard.required_ports.map(p => formatPortLabel(p)).join('/'))
   if (hard.require_pen) parts.push('펜 지원')
   if (hard.require_anc) parts.push('ANC')
   if (hard.require_discrete_gpu) parts.push('외장 GPU')
@@ -363,6 +405,27 @@ onBeforeUnmount(() => controller.abort())
 .history-page {
   padding-top: 56px;
   padding-bottom: 88px;
+}
+.history-cat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.history-cat-tab {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #52525b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.history-cat-tab.active {
+  background: var(--acc, #0077ff);
+  border-color: var(--acc, #0077ff);
+  color: #ffffff;
 }
 .loading-status {
   padding: 24px 0;

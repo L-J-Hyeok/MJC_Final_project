@@ -220,35 +220,56 @@ const activePlanIdx = computed(() => (budget.value <= 60 ? 0 : budget.value <= 1
 
 const BUDGET_REC = [
   {
-    name: '이어폰 · 스마트워치 엔트리',
+    name: '무선이어폰 · 스마트워치 엔트리',
     pair: 'Buds3 Pro ↔ AirPods Pro 2',
     sub: '실속형',
+    category: 'earbuds',
+    matchNames: ['buds3 pro', 'airpods pro 2'],
     route: { path: '/compare', query: { category: 'earbuds' } },
   },
   {
     name: '스마트폰 · 태블릿 주력',
     pair: 'iPhone 17 Pro ↔ Galaxy S25',
     sub: '',
+    category: 'smartphone',
+    matchNames: ['iphone 17 pro', 'galaxy s25'],
     route: { path: '/compare', query: { category: 'smartphone' } },
   },
   {
     name: '프로 노트북 워크스테이션',
     pair: 'MacBook Pro ↔ Galaxy Book4',
     sub: '풀스펙',
+    category: 'laptop',
+    matchNames: ['macbook pro', 'galaxy book4'],
     route: { path: '/compare', query: { category: 'laptop' } },
   },
 ]
-const currentRec = computed(() => BUDGET_REC[activePlanIdx.value] ?? BUDGET_REC[1])
+const catalogStatus = ref('loading')
+const currentRec = computed(() => {
+  const base = BUDGET_REC[activePlanIdx.value] ?? BUDGET_REC[1]
+  if (!allProducts.value.length || !Array.isArray(base.matchNames)) return base
+  const matched = base.matchNames
+    .map((kw) => allProducts.value.find((p) => p.category?.dbCategory === base.category && String(p.name || '').toLowerCase().includes(kw)))
+    .filter(Boolean)
+  if (matched.length < 2) return base
+  if (base.category === 'smartphone') {
+    const variants = matched.map((p) => p.defaultVariantId || p.compareRoute?.query?.variants).filter(Boolean).join(',')
+    return variants ? { ...base, route: { path: '/compare', query: { category: 'smartphone', variants } } } : base
+  }
+  const models = matched.map((p) => p.modelId || p.compareRoute?.query?.model_id).filter(Boolean).join(',')
+  const skus = matched.map((p) => p.compareRoute?.query?.sku_id || p.defaultVariantId).filter(Boolean).join(',')
+  return models ? { ...base, route: { path: '/compare', query: { category: base.category, models, ...(skus ? { skus } : {}) } } } : base
+})
 
 const PLANS = [
   {
-    name: '이어폰 · 워치',
+    name: '무선이어폰 · 워치',
     price: '20~60만 원',
     cap: '실속 · 웨어러블',
     features: [
       'AirPods Pro 2 ↔ Galaxy Buds3 Pro',
       'Apple Watch ↔ Galaxy Watch 비교',
-      '다나와·네이버·쿠팡 가격 검색 연동',
+      '다나와 참고 가격 · 실시간 가격조회 연동',
     ],
     cta: '이어폰 비교',
     route: { path: '/compare', query: { category: 'earbuds' } },
@@ -259,7 +280,7 @@ const PLANS = [
     cap: '주력 플래그십 · AI 추천',
     features: [
       'iPhone 17 시리즈 ↔ Galaxy S25 시리즈',
-      '스마트폰 맞춤 AI 추천 엔진 지원',
+      '6대 제품군 맞춤 AI 추천 엔진 지원',
       '2~3대 동시 비교 · 차이 항목 하이라이트',
     ],
     cta: '스마트폰 비교',
@@ -279,14 +300,15 @@ const PLANS = [
   },
 ]
 
-const matchingBudgetCount = computed(() => {
-  if (!allProducts.value.length) return budget.value <= 60 ? 24 : budget.value <= 180 ? 78 : 108
+const matchingBudgetCountLabel = computed(() => {
+  if (catalogStatus.value === 'loading') return '확인 중'
+  if (catalogStatus.value === 'error') return '조회 실패'
   const maxWon = budget.value * 10000
   const priced = allProducts.value.filter((p) => {
     const pr = p.currentLowestPriceKrw ?? p.launchPriceKrw ?? 0
     return pr > 0 && pr <= maxWon
   })
-  return priced.length || (budget.value <= 60 ? 24 : budget.value <= 180 ? 78 : allProducts.value.length)
+  return `${priced.length}종`
 })
 
 const scrollUv = computed(() => activeSlide.value / Math.max(1, SLIDES.length - 1))
@@ -368,10 +390,12 @@ onMounted(async () => {
     window.addEventListener('keydown', onKeyDown)
   }
   try {
+    catalogStatus.value = 'loading'
     const res = await fetchUnifiedCatalog()
     allProducts.value = res.products || []
+    catalogStatus.value = 'ready'
   } catch (_) {
-    // Graceful fallback counts remain ready
+    catalogStatus.value = 'error'
   }
 })
 
@@ -595,12 +619,12 @@ onBeforeUnmount(() => {
                 :style="{ '--p': budgetPct }"
               />
               <div class="ticks">
-                <span>20만 원</span>
+                <span>20만원</span>
                 <b class="budget-selection">
-                  <span>{{ budget }}만 원 이하</span>
-                  <small>({{ matchingBudgetCount }}종)</small>
+                  <span>{{ budget }}만원 이하</span>
+                  <small>({{ matchingBudgetCountLabel }})</small>
                 </b>
-                <span>350만 원</span>
+                <span>350만원</span>
               </div>
             </div>
 
@@ -724,7 +748,7 @@ onBeforeUnmount(() => {
               <router-link to="/history">추천 이력</router-link>
               <router-link to="/pc">조립 PC · PC-FIT</router-link>
             </div>
-            <small class="hf-copy">스마트폰 AI 추천 · 6대 제품군 스펙 비교 플랫폼</small>
+            <small class="hf-copy">6대 IT 기기 · 조립 PC AI 추천 · 스펙 비교 플랫폼</small>
           </footer>
         </div>
       </section>
@@ -756,10 +780,10 @@ onBeforeUnmount(() => {
 }
 
 .wrap {
-  max-width: min(1380px, 93vw);
+  max-width: min(var(--container-max, 1280px), 93vw);
   width: 100%;
   margin: 0 auto;
-  padding: 0 clamp(20px, 2.6vw, 42px);
+  padding: 0 var(--container-gutter, clamp(20px, 3vw, 32px));
 }
 
 .slide {
@@ -983,11 +1007,14 @@ em {
   color: var(--mute);
   font-size: clamp(15.5px, 1.25vw, 18.5px);
   line-height: 1.65;
-  max-width: 500px;
+  max-width: 540px;
+  word-break: keep-all;
 }
 
 .hero .ctas {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
   flex-wrap: wrap;
   gap: 12px;
   margin: 28px 0 0;

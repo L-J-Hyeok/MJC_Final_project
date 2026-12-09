@@ -72,6 +72,20 @@ const contextualProducts = computed(() =>
   }),
 )
 
+const brandOptions = computed(() => {
+  const pool = allProducts.value
+  const map = new Map()
+  for (const p of pool) {
+    const slug = String(p.brand?.slug || '').trim()
+    const label = String(p.brand?.name || '').trim()
+    if (!slug || !label || slug === 'brand') continue
+    if (!map.has(slug)) map.set(slug, label)
+  }
+  return Array.from(map.entries())
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'en'))
+})
+
 const seriesOptions = computed(() => {
   const pool = contextualProducts.value
   if (!pool.length) return BASE_SERIES_OPTIONS
@@ -415,7 +429,7 @@ watch(
             v-model="qInput"
             type="search"
             class="filter-bar__input"
-            placeholder="한글·영문 검색 (예: 아이폰, 갤럭시, 맥북, 그램, iPhone, i)"
+            placeholder="모델명·브랜드 검색 (예: 아이폰, 갤럭시, 맥북, 그램)"
             autocomplete="off"
             @input="onSearchInput"
             @compositionstart="onCompositionStart"
@@ -428,16 +442,7 @@ watch(
             <label for="filter-brand" class="label">브랜드</label>
             <select id="filter-brand" v-model="brand" class="select" @change="syncQueryToUrl">
               <option value="">전체 브랜드</option>
-              <option value="apple">Apple</option>
-              <option value="samsung">Samsung</option>
-              <option value="lg">LG</option>
-              <option value="lenovo">Lenovo</option>
-              <option value="asus">ASUS</option>
-              <option value="sony">Sony</option>
-              <option value="bose">Bose</option>
-              <option value="garmin">Garmin</option>
-              <option value="xiaomi">Xiaomi</option>
-              <option value="jbl">JBL</option>
+              <option v-for="b in brandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
             </select>
           </div>
 
@@ -449,8 +454,8 @@ watch(
               <option value="tablet">태블릿 ({{ categoryCountText('tablet') }})</option>
               <option value="laptop">노트북 ({{ categoryCountText('laptop') }})</option>
               <option value="smartwatch">스마트워치 ({{ categoryCountText('smartwatch') }})</option>
-              <option value="audio">오디오 통합 ({{ categoryCountText('audio') }})</option>
-              <option value="earbuds">이어버드 ({{ categoryCountText('earbuds') }})</option>
+              <option value="audio">오디오 ({{ categoryCountText('audio') }})</option>
+              <option value="earbuds">무선이어폰 ({{ categoryCountText('earbuds') }})</option>
               <option value="speaker">스피커 ({{ categoryCountText('speaker') }})</option>
             </select>
           </div>
@@ -676,7 +681,8 @@ watch(
 
 .select {
   height: 46px;
-  padding: 0 var(--s-3);
+  padding: 10px var(--s-3);
+  line-height: 1.35;
   border-radius: var(--r-sm);
   border: 1px solid var(--hairline-strong);
   background: var(--card-inner);

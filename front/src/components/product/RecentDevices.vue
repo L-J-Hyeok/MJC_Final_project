@@ -39,7 +39,7 @@ function removeDevice(device, event) {
 
 <style scoped>
 .recent-devices {
-  --recent-content-width: calc(1160px - 64px);
+  --recent-content-width: calc(var(--container-max, 1280px) - 64px);
   --recent-gap: 24px;
   --recent-top: calc(var(--nav, 72px) + 40px);
   --recent-bottom: calc(16px + env(safe-area-inset-bottom, 0px));

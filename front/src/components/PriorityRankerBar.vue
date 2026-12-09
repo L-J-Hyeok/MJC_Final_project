@@ -162,6 +162,12 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 
+const EXTRA_PRIORITY_LABELS = Object.freeze({
+  price: '가격 · 가성비', value: '가격 · 가성비', weight: '무게 · 휴대성', storage: '저장 용량',
+  ram: '메모리(RAM)', sound: '음질', anc: '노이즈 캔슬링', durability: '내구성 · 방수',
+  gaming: '게임 성능', health: '건강 · 피트니스', connectivity: '연결성',
+})
+
 const CATEGORY_PRIORITY_LABELS = {
   smartphone: {
     battery: '배터리',
@@ -247,7 +253,7 @@ const visible = computed(() => Array.isArray(localPriorities.value) && localPrio
 
 function labelFor(key) {
   const catMap = CATEGORY_PRIORITY_LABELS[props.category] || CATEGORY_PRIORITY_LABELS.smartphone
-  return catMap[key] || key
+  return catMap[key] || EXTRA_PRIORITY_LABELS[String(key || '').toLowerCase()] || key
 }
 
 const baseInitial = computed(() => {

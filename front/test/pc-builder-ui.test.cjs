@@ -220,7 +220,7 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
     await cmpBtn.props.onClick()
     await new Promise(r => setTimeout(r, 20))
     await vue.nextTick()
-    assert(allText().includes('동일 벤치마크 규격(protocol_key) 실측 점수'), 'Should render protocol_key benchmark comparison modal')
+    assert(allText().includes('동일 벤치마크 기준 실측 점수'), 'Should render benchmark comparison modal')
   }
 
   // The owned-PC diagnosis tab is temporarily disabled in the UI (v-if="false").

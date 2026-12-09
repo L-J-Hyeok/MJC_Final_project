@@ -147,14 +147,17 @@ async function storedPrices(db, modelIdOrIds, targets, priceCurrency) {
         AND status = 'normal' AND observed_at <= CURRENT_TIMESTAMP(3) AND checked_at <= CURRENT_TIMESTAMP(3)
     ) ranked WHERE price_rank = 1
   `, { ...(isMulti ? { modelIds: modelIdOrIds } : { modelId: modelIdOrIds }), targets, priceCurrency });
-  return new Map(rows.map(({ model_id: mid, target_key: target, ...row }) => [
-    isMulti ? `${mid}:${target}` : target,
-    {
-      ...row, scope: target === 'model' ? 'model' : target.startsWith('s:') ? 'sku' : 'group',
-      label: '수집 당시 참고 가격', price_source: new URL(row.product_url).hostname === 'prod.danawa.com'
-        ? 'danawa_reference' : 'seller_reference'
-    }
-  ]));
+  return new Map(rows.map(({ model_id: mid, target_key: target, ...row }) => {
+    let isDanawa = false;
+    try { isDanawa = Boolean(row.product_url) && new URL(row.product_url).hostname === 'prod.danawa.com'; } catch { isDanawa = false; }
+    return [
+      isMulti ? `${mid}:${target}` : target,
+      {
+        ...row, scope: target === 'model' ? 'model' : target.startsWith('s:') ? 'sku' : 'group',
+        label: '수집 당시 참고 가격', price_source: isDanawa ? 'danawa_reference' : 'seller_reference'
+      }
+    ];
+  }));
 }
 
 function toSmartphoneSkuDto(row, observations) {

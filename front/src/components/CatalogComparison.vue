@@ -69,7 +69,7 @@
       </div>
       <div v-if="personalizedNotice" class="personal-summary-banner personal-notice-banner" role="status">
         <span>{{ personalizedNotice }}</span>
-        <router-link v-if="!isLoggedIn" to="/login?next=/compare" class="personal-login-link">로그인하기 →</router-link>
+        <router-link v-if="!isLoggedIn" :to="{ path: '/login', query: { next: $route.fullPath } }" class="personal-login-link">로그인하기 →</router-link>
       </div>
       <div v-else-if="personalizedActive && personalizedInsights" class="personal-summary-banner" role="region" aria-label="내 성향 기준 요약">
         <div class="personal-summary-left">
@@ -155,8 +155,8 @@
           ]"
         >
           <div class="col-utility">
-            <span>{{ modelFor(slot)?.brand || '기기 ' + (index + 1) }}</span>
-            <button v-if="slot.modelId" type="button" @click="selectModel(index, null)">제거</button>
+            <span>{{ displayBrand(modelFor(slot)?.brand) || '기기 ' + (index + 1) }}</span>
+            <button v-if="slot.modelId" type="button" class="remove-slot-chip" @click="selectModel(index, null)">제거</button>
           </div>
           <div v-if="personalizedActive && slot.modelId && (isPreferredSlot(slot) || personalWinHighlights(slot).length)" class="hero-personal-strip">
             <span v-if="isPreferredSlot(slot)" class="hero-personal-rank-badge">★ 내 성향 1순위 추천</span>
@@ -183,6 +183,8 @@
             <template v-else>
               <v-icon :icon="deviceIcons[category]" size="62" aria-hidden="true" />
               <small>{{ slot.modelId ? '제품 이미지 없음' : '선택된 기기 없음' }}</small>
+              <button v-if="!slot.modelId" type="button" class="device-select device-select--inline" :aria-label="'기기 ' + (index + 1) + ' 선택'"
+                @click="openPicker(index)">기기 선택</button>
             </template>
           </component>
           <h3 v-if="slot.modelId">
@@ -227,7 +229,7 @@
             </template>
             <template v-else>
               <strong>{{ selectedSku(slot).price_status ? priceStatusLabel(selectedSku(slot).price_status) : '국내 신품 최저가 미확인' }}</strong>
-              <small>단종·품절 또는 해외직구 모델 · 다나와에서 실시간 확인</small>
+              <small>확인되지 않은 가격을 추정해 표시하지 않습니다.</small>
               <small v-if="selectedSku(slot).price_status_reviewed_at" class="seller-price-mini">
                 확인 기록 · {{ formatPriceCheckedAt({ checked_at: selectedSku(slot).price_status_reviewed_at }) }}
               </small>
@@ -249,8 +251,6 @@
             />
           </div>
 
-          <button v-if="!slot.modelId" type="button" class="device-select" :aria-label="'기기 ' + (index + 1) + ' 선택'"
-            @click="openPicker(index)">기기 선택</button>
           <p v-if="slot.loading" role="status">옵션을 불러오는 중이에요.</p>
           <p v-else-if="slot.error" role="alert">
             {{ slot.error }} <v-btn variant="text" @click="selectModel(index, slot.modelId)">다시 시도</v-btn>
@@ -259,7 +259,7 @@
         </article>
       </div>
       <v-dialog v-model="pickerOpen" max-width="620">
-        <v-card class="picker-card" :data-home-theme="themeStore.current" title="비교할 기기 선택">
+        <v-card class="picker-card" :data-home-theme="themeStore.current" :title="`${label || '제품'} 선택 · 기기 ${pickerSlot + 1}`">
           <v-card-text>
             <v-select v-model="pickerBrand" :items="brands" label="제조사" variant="outlined" density="compact" />
             <v-text-field v-model="pickerQuery" label="모델명 또는 모델번호 검색" variant="outlined" density="compact" />
@@ -268,7 +268,7 @@
                 <span class="item-brand-tag" :class="`tag-${brandSlug(model.brand)}`">{{ displayBrand(model.brand) }}</span>
                 <span class="picker-item-info">
                   <strong>{{ model.model_name }}</strong>
-                  <small>{{ model.brand }} · {{ model.model_number }}</small>
+                  <small>{{ displayBrand(model.brand) }} · {{ model.model_number }}</small>
                 </span>
               </button>
               <p v-if="!filteredModels.length">검색 조건에 맞는 기기가 없어요.</p>
@@ -313,7 +313,7 @@
           </template>
         </div>
       </section>
-      <ComparisonSpecsModal :label="label" :section-count="detailGroups.length" v-model:diff-only="onlyDifferences">
+      <ComparisonSpecsModal :label="label" :section-count="detailGroups.length + 1" :can-filter="result.items.length >= 2" v-model:diff-only="onlyDifferences">
         <div class="comparison-table" tabindex="0" role="region" :aria-label="label + ' 상세 사양 비교'">
           <table>
             <caption class="sr-only">기기 간 상세 사양 및 가격 비교표</caption>
@@ -337,7 +337,7 @@
             </tbody>
             <tbody>
               <tr class="group-heading">
-                <th scope="colgroup" :colspan="result.items.length + 1">하드웨어 실측 성능 비교 (동일 프로토콜)</th>
+                <th scope="colgroup" :colspan="result.items.length + 1">하드웨어 실측 성능 비교 (동일 기준)</th>
               </tr>
               <template v-if="performanceComparisons.length">
                 <tr v-for="perf in performanceComparisons" :key="perf.protocol_key">
@@ -412,7 +412,7 @@
       </section>
 
       <!-- Floating Diff Toggle Button -->
-      <div class="detail-compare-float">
+      <div v-show="!specHelpOpen && !pickerOpen" class="detail-compare-float">
         <button
           type="button"
           class="float-diff-btn"
@@ -442,9 +442,6 @@
               <strong>{{ item.name }}</strong>
               <p>{{ item.desc }}</p>
             </div>
-          </div>
-          <div class="spec-guide-foot">
-            <button type="button" class="spec-guide-ok" @click="specHelpOpen = false">닫기</button>
           </div>
         </v-card-text>
       </v-card>
@@ -1184,7 +1181,7 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
   color: var(--sem-ok-ink, #047857);
 }
 .col-utility { min-height: 36px; font-size: .82rem; color: var(--text2, #65656b); }
-.pedestal { height: 240px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
+.pedestal { height: 260px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
 .pedestal img { max-width: 90%; max-height: 92%; object-fit: contain; }
 .device-column h3 { font-size: clamp(1rem, 2.2vw, 1.65rem); line-height: 1.2; color: var(--text, #111111); }
 .hero-row { --option-tracks: var(--option-desktop-rows); }
@@ -1533,6 +1530,8 @@ td a, th small { display: block; }
 .picker-list button.picker-item-row {
   text-align: start;
   padding: 12px;
+  background: transparent;
+  border: 0;
   border-bottom: 1px solid var(--line, #e5e5e7);
   color: var(--text, #111);
   display: flex;
@@ -1597,10 +1596,15 @@ td a, th small { display: block; }
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: rgba(0, 119, 255, 0.14);
-  color: var(--acc, #0077ff);
+  background: rgba(56, 189, 248, 0.22);
+  color: var(--acc2, #0077ff);
   font-size: 11px;
   font-weight: 800;
+}
+.picker-card {
+  background: var(--glass-s, #ffffff) !important;
+  color: var(--text, #111111) !important;
+  border: 1px solid var(--line2, #e5e5e7) !important;
 }
 .spec-guide-head {
   display: flex;
@@ -1682,7 +1686,7 @@ td a, th small { display: block; }
 }
 .detail-compare-float {
   position: fixed;
-  z-index: 55;
+  z-index: 25;
   right: max(24px, env(safe-area-inset-right, 0px));
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
@@ -1690,15 +1694,15 @@ td a, th small { display: block; }
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
-  padding: 10px 18px;
+  min-height: 44px;
+  padding: 10px 16px;
   border-radius: 999px;
-  border: 1px solid var(--text, #111111);
-  background: var(--text, #111111);
-  color: var(--bg, #ffffff);
+  border: 1px solid var(--line2, #d4d4d8);
+  background: var(--glass-s, #ffffff);
+  color: var(--text, #111111);
   font-family: inherit;
   font-size: 13.5px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   box-shadow: 0 5px 18px rgba(0, 0, 0, 0.22);
   transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
