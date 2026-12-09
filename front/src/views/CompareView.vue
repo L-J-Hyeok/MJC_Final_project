@@ -270,7 +270,7 @@
 
       <!-- Smartphone Spec Guide Dialog -->
       <v-dialog v-model="specHelpOpen" max-width="640">
-        <v-card class="picker-card">
+        <v-card :class="['picker-card', { 'is-dark-modal': !themeStore.isWhite }]">
           <div class="picker-header">
             <h2>스마트폰 핵심 스펙 쉽게 보기</h2>
             <button type="button" class="close-btn" @click="specHelpOpen = false" aria-label="닫기">✕</button>
@@ -289,7 +289,7 @@
 
       <!-- Product Selection Dialog Modal -->
       <v-dialog v-model="pickerOpen" max-width="640">
-        <v-card class="picker-card">
+        <v-card :class="['picker-card', { 'is-dark-modal': !themeStore.isWhite }]">
           <div class="picker-header">
             <h2>{{ currentCategoryLabel }} 선택 · 기기 {{ pickerSlotIndex + 1 }}</h2>
             <button type="button" class="close-btn" @click="pickerOpen = false" aria-label="닫기">✕</button>
@@ -405,8 +405,10 @@ import { createComparePersonalizationApi } from '../api/comparePersonalization'
 import CatalogComparison from '../components/CatalogComparison.vue'
 import { createCatalogApi } from '../api/catalog'
 import { request } from '../api/client'
+import { useHomeTheme } from '../composables/useHomeTheme'
 
 const store = useStore()
+const themeStore = useHomeTheme()
 const route = useRoute() || { query: {} }
 const router = useRouter()
 const memberApi = useMemberApi()
@@ -1177,6 +1179,38 @@ onBeforeUnmount(() => {
   background: var(--glass-s, #ffffff) !important;
   color: var(--text, #111111) !important;
   box-shadow: var(--card-shadow, none) !important;
+}
+.picker-card.is-dark-modal {
+  --glass-s: #0d1629;
+  --surface-white: #132038;
+  --fill: #132038;
+  --fill2: #1b2c4a;
+  --text: #f8fafc;
+  --text2: #cbd5e1;
+  --mute: #94a3b8;
+  --line: rgba(148, 163, 184, 0.22);
+  --line2: rgba(148, 163, 184, 0.32);
+  --acc: #38bdf8;
+  --acc2: #60a5fa;
+  background: #0d1629 !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+.picker-card.is-dark-modal .picker-input,
+.picker-card.is-dark-modal .brand-chip,
+.picker-card.is-dark-modal .picker-item,
+.picker-card.is-dark-modal .spec-guide-item,
+.picker-card.is-dark-modal .picker-cancel-btn {
+  background: #132038;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.picker-card.is-dark-modal .close-btn {
+  color: #cbd5e1;
+}
+.picker-card.is-dark-modal .spec-guide-intro,
+.picker-card.is-dark-modal .spec-guide-item p {
+  color: #cbd5e1;
 }
 .picker-header {
   display: flex;

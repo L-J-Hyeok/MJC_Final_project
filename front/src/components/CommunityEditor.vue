@@ -5,7 +5,7 @@
       <button v-if="user" type="button" :disabled="busy || photoBusy" @click="toggleEditing">
         {{ article ? "내 글 수정" : "이야기 작성" }}
       </button>
-      <router-link v-else to="/login?next=/community"
+      <router-link v-else to="/login?next=/community" class="community-login-cta"
         >로그인 후 작성하기</router-link
       >
       <form v-if="editing && user" @submit.prevent="savePost">
@@ -277,6 +277,28 @@ function deleteComment(id) {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card);
+}
+.community-editor--all:has(> .community-login-cta) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.community-login-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: var(--acc, #0077ff);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+.community-login-cta:hover {
+  opacity: 0.9;
 }
 .community-editor--post {
   margin: 12px 0 18px;

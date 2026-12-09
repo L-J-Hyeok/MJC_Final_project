@@ -202,7 +202,7 @@ test('SpecComparison renders tablet category with rawSpecs verbatim and source a
   if (t1.specs.battery) assert.ok(html.includes(t1.specs.battery))
 
   // Data source attribution & disclaimer
-  assert.ok(html.includes('조원 제공 참고 데이터'))
+  assert.ok(html.includes('공식 사양 참고'))
   assert.ok(html.includes('출고가 · 참고용'))
 })
 
@@ -225,7 +225,7 @@ test('SpecComparison renders smartwatch category with watch-specific specs and w
   // Raw specs verbatim
   if (w1.specs.processor) assert.ok(html.includes(w1.specs.processor))
   if (w1.specs.battery) assert.ok(html.includes(w1.specs.battery))
-  assert.ok(html.includes('조원 제공 참고 데이터'))
+  assert.ok(html.includes('공식 사양 참고'))
 })
 
 test('Differences-only mode filters detail rows inside the modal', async () => {

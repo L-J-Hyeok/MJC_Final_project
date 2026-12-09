@@ -115,7 +115,7 @@ onBeforeUnmount(()=>{
 .variant-chip-list--colors .color-row-start{grid-column-start:1}
 .variant-pill-btn{box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;min-height:44px;min-width:0;max-width:100%;padding:var(--option-chip-padding);border:1px solid var(--line2);background:var(--surface-white);color:var(--text2);font-size:14px;font-weight:600;line-height:1.5;border-radius:10px;white-space:normal;text-align:start;cursor:pointer}
 .variant-option-value{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
-.variant-pill-btn.active{background:var(--text);border-color:var(--text);color:var(--bg)}
+.variant-pill-btn.active{background:var(--acc,#0077ff);border-color:var(--acc,#0077ff);color:#ffffff}
 .variant-pill-btn:not(:disabled):hover{border-color:var(--text-sub)}
 .variant-pill-btn:disabled{opacity:.45;cursor:not-allowed}
 .variant-pill-btn.is-unavailable{
@@ -123,8 +123,8 @@ onBeforeUnmount(()=>{
   border-color:var(--line);color:var(--text-sub);opacity:1;
 }
 .variant-pill-btn.active{
-  --swatch-outer:var(--bg);
-  --swatch-inner:var(--text);
+  --swatch-outer:#ffffff;
+  --swatch-inner:var(--acc,#0077ff);
 }
 .color-swatch-dot{
   box-sizing:border-box;

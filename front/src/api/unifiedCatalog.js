@@ -14,7 +14,7 @@ export const CATEGORY_DEFINITIONS = [
   { slug: 'smartphone', dbCategory: 'smartphone', name: '스마트폰', shortLabel: '스마트폰', ico: '#ico-phone' },
   { slug: 'laptop', dbCategory: 'laptop', name: '노트북', shortLabel: '노트북', ico: '#ico-laptop' },
   { slug: 'tablet', dbCategory: 'tablet', name: '태블릿', shortLabel: '태블릿', ico: '#ico-tab' },
-  { slug: 'earbuds', dbCategory: 'earbuds', name: '이어버드', shortLabel: '이어버드', ico: '#ico-audio' },
+  { slug: 'earbuds', dbCategory: 'earbuds', name: '무선이어폰', shortLabel: '무선이어폰', ico: '#ico-audio' },
   { slug: 'smartwatch', dbCategory: 'smartwatch', name: '스마트워치', shortLabel: '워치', ico: '#ico-watch' },
   { slug: 'speaker', dbCategory: 'speaker', name: '스피커', shortLabel: '스피커', ico: '#ico-speaker' },
 ]
@@ -25,7 +25,7 @@ export const NAV_CATEGORY_FILTER_GROUPS = [
   { slug: 'tablet', label: '태블릿' },
   { slug: 'laptop', label: '노트북' },
   { slug: 'smartwatch', label: '스마트워치' },
-  { slug: 'audio', label: '오디오 (이어버드·스피커)' },
+  { slug: 'audio', label: '오디오 (무선이어폰·스피커)' },
 ]
 
 let cachedCatalogPromise = null

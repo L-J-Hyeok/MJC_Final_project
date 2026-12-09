@@ -1181,6 +1181,21 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
   color: var(--sem-ok-ink, #047857);
 }
 .col-utility { min-height: 36px; font-size: .82rem; color: var(--text2, #65656b); }
+.remove-slot-chip {
+  background: var(--fill, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--line2, #d4d4d8);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2, #52525b);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.remove-slot-chip:hover {
+  border-color: var(--text, #111111);
+  color: var(--text, #111111);
+}
 .pedestal { height: 260px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
 .pedestal--empty { background: var(--card-inner, #f1f5f9); color: var(--text2, #475569); }
 .pedestal img { max-width: 90%; max-height: 92%; object-fit: contain; }

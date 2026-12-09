@@ -215,6 +215,7 @@ function resize() {
     c.height = h
     dprScale = w / Math.max(1, window.innerWidth)
     gl.viewport(0, 0, w, h)
+    drawFrameOnce(accumSec, 1)
   }
 }
 
@@ -425,6 +426,7 @@ watch(
     TC.bg = target.bg.slice()
     TC.light = target.light
     themeLerp = false
+    if (gl) drawFrameOnce(accumSec, 1)
   },
 )
 
@@ -468,5 +470,6 @@ onBeforeUnmount(() => {
   z-index: 0;
   pointer-events: none;
   display: block;
+  background: var(--bg, #040710);
 }
 </style>

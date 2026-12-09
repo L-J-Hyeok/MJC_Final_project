@@ -1134,9 +1134,9 @@ const tabletCategories = [
     name: '가격 및 데이터 출처',
     fields: [
       { key: 'price_amount', label: '출고가 (참고)', format: formatSupplementalPrice },
-      { key: 'price_type', label: '가격 구분', format: () => '출고가 기준 (조원 제공 참고 데이터)' },
-      { key: 'price_source', label: '데이터 출처', format: p => p.source_name ? `조원 제공 참고 데이터 (${p.source_name})` : '조원 제공 참고 데이터' },
-      { key: 'price_notice', label: '구매 참고사항', format: () => '조원 제공 참고 데이터입니다. 실제 판매처의 현재 가격 및 재고와 다를 수 있습니다.' }
+      { key: 'price_type', label: '가격 구분', format: () => '출고가 기준 (참고 사양)' },
+      { key: 'price_source', label: '데이터 출처', format: p => p.source_name ? `공식 사양 참고 (${p.source_name})` : '공식 사양 참고' },
+      { key: 'price_notice', label: '구매 참고사항', format: () => '참고용 출고가 정보입니다. 실제 판매처의 현재 가격 및 재고와 다를 수 있습니다.' }
     ]
   }
 ]
@@ -1186,9 +1186,9 @@ const smartwatchCategories = [
     name: '가격 및 데이터 출처',
     fields: [
       { key: 'price_amount', label: '출고가 (참고)', format: formatSupplementalPrice },
-      { key: 'price_type', label: '가격 구분', format: () => '출고가 기준 (조원 제공 참고 데이터)' },
-      { key: 'price_source', label: '데이터 출처', format: p => p.source_name ? `조원 제공 참고 데이터 (${p.source_name})` : '조원 제공 참고 데이터' },
-      { key: 'price_notice', label: '구매 참고사항', format: () => '조원 제공 참고 데이터입니다. 실제 판매처의 현재 가격 및 재고와 다를 수 있습니다.' }
+      { key: 'price_type', label: '가격 구분', format: () => '출고가 기준 (참고 사양)' },
+      { key: 'price_source', label: '데이터 출처', format: p => p.source_name ? `공식 사양 참고 (${p.source_name})` : '공식 사양 참고' },
+      { key: 'price_notice', label: '구매 참고사항', format: () => '참고용 출고가 정보입니다. 실제 판매처의 현재 가격 및 재고와 다를 수 있습니다.' }
     ]
   }
 ]
@@ -1500,15 +1500,19 @@ const visibleCategories = computed(() => {
 }
 
 .col-remove-link {
-  background: none;
-  border: 0;
-  font-size: 13px;
-  color: var(--mute, #71717a);
+  background: var(--fill, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--line2, #d4d4d8);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2, #52525b);
   cursor: pointer;
-  padding: 2px 6px;
+  padding: 4px 11px;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .col-remove-link:hover {
+  border-color: var(--sem-err-ink, #b42318);
   color: var(--sem-err-ink, #b42318);
 }
 

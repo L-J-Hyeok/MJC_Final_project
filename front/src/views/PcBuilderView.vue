@@ -1145,7 +1145,7 @@
       <div class="pc-card pc-modal pc-modal--wide">
         <div class="pc-row-between" style="margin-bottom: 12px">
           <h3 style="margin: 0">저장 견적 2개 나란히 비교</h3>
-          <button type="button" class="pc-mini-btn" @click="showSavedCompareModal = false">닫기</button>
+          <button type="button" class="pc-mini-btn" aria-label="닫기" @click="showSavedCompareModal = false">✕</button>
         </div>
 
         <div class="pc-cmp-summary">
@@ -1218,7 +1218,7 @@
       <div class="pc-card pc-modal">
         <div class="pc-row-between" style="margin-bottom: 10px">
           <h3 style="margin: 0">컴퓨터 부품, 각각 무슨 역할을 하나요?</h3>
-          <button type="button" class="pc-mini-btn" @click="showHelpModal = false">닫기</button>
+          <button type="button" class="pc-mini-btn" aria-label="닫기" @click="showHelpModal = false">✕</button>
         </div>
         <p class="pc-muted" style="margin-top: 0">
           조립 PC는 아래 8가지 핵심 부품이 서로 규격이 맞을 때 정상 작동합니다. 어려운 용어 없이 핵심 역할만 정리했습니다.
@@ -1244,7 +1244,7 @@
       <div class="pc-card pc-modal">
         <div class="pc-row-between">
           <h3 style="margin: 0">{{ compareModal.part_a.model_name }} vs {{ compareModal.part_b.model_name }}</h3>
-          <button type="button" class="pc-mini-btn" @click="compareModal = null">닫기</button>
+          <button type="button" class="pc-mini-btn" aria-label="닫기" @click="compareModal = null">✕</button>
         </div>
         <p class="pc-muted">동일 벤치마크 기준 실측 점수 및 다나와 참고가 차액 비교</p>
 
@@ -2936,15 +2936,18 @@ onMounted(async () => {
   border-radius: 14px;
   padding: 13px 15px;
   cursor: pointer;
+  word-break: keep-all;
 }
 .pc-opt strong {
   display: block;
   font-size: 14.5px;
   margin-bottom: 4px;
+  word-break: keep-all;
 }
 .pc-opt span {
   font-size: 12px;
   color: var(--mute, #64748b);
+  word-break: keep-all;
 }
 .pc-opt.is-on {
   border-color: var(--acc, #0077ff);
