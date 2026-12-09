@@ -656,7 +656,7 @@ onBeforeUnmount(() => {
             <div class="glass fl">
               <router-link to="/" class="brand">
                 <span class="logo"><svg><use href="#g" /></svg></span>
-                기기로운
+                기기로움
               </router-link>
               <svg class="chev" viewBox="0 0 24 24"><use href="#g" /></svg>
 
@@ -714,7 +714,7 @@ onBeforeUnmount(() => {
 
           <footer class="home-footer">
             <div class="hf-brand">
-              <router-link to="/" class="brand">기기로운</router-link>
+              <router-link to="/" class="brand">기기로움</router-link>
               <p>더 많은 선택보다, 나에게 맞는 선택.</p>
             </div>
             <div class="hf-links">

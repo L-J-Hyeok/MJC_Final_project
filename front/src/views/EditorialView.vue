@@ -14,7 +14,7 @@
         <h1>{{ board.title }}</h1>
         <p v-if="channel === 'community'">스마트폰부터 노트북, 이어폰까지. 써 본 기기와 궁금한 점을 나눠보세요.</p>
         <p v-else-if="channel === 'news'">신제품 발표, 소프트웨어 업데이트, IT 업계 소식.</p>
-        <p v-else>기기로운의 서비스 변경과 점검 일정을 확인하세요.</p>
+        <p v-else>기기로움의 서비스 변경과 점검 일정을 확인하세요.</p>
       </div>
     </header>
 

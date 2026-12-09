@@ -9,8 +9,8 @@
       :data-home-theme="themeStore.current"
     >
       <div class="header-inner">
-        <router-link to="/" class="brand" aria-label="기기로운 홈">
-          <span class="brand-mark">g.</span>기기로운
+        <router-link to="/" class="brand" aria-label="기기로움 홈">
+          <span class="brand-mark">g.</span>기기로움
         </router-link>
 
         <nav class="desktop-nav" aria-label="주 메뉴">
@@ -454,7 +454,7 @@
     <footer v-if="!isFullBleed && !isAdminWorkspace" class="site-footer">
       <div class="site-footer__inner">
         <div class="site-footer__brand">
-          <router-link to="/" class="brand">기기로운</router-link>
+          <router-link to="/" class="brand">기기로움</router-link>
           <p>더 많은 선택보다, 나에게 맞는 선택.</p>
         </div>
         <nav class="site-footer__nav" aria-label="하단 메뉴">

@@ -21,5 +21,5 @@ const routes=[
 ]
 const router=createRouter({history:createWebHistory(process.env.BASE_URL),routes,scrollBehavior(to){return to.hash?{el:to.hash,top:100}:{top:0}}})
 router.beforeEach(async to=>{await store.dispatch('restore');if(to.meta.requiresAuth&&!store.state.user)return {path:'/login',query:{next:to.fullPath}};if(['/login','/register'].includes(to.path)&&store.state.user)return '/'})
-router.afterEach(to=>{if(typeof document!=='undefined')document.title=`${to.meta.title || '홈'} · 기기로운`})
+router.afterEach(to=>{if(typeof document!=='undefined')document.title=`${to.meta.title || '홈'} · 기기로움`})
 export default router

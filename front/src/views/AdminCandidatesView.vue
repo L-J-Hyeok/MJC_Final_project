@@ -16,7 +16,7 @@
     <template v-else-if="adminSession">
       <div :class="{ 'workspace-grid': test2 }">
       <aside v-if="test2" class="workspace-side">
-        <div class="workspace-brand"><span class="workspace-mark" aria-hidden="true">g.</span><strong>기기로운</strong></div>
+        <div class="workspace-brand"><span class="workspace-mark" aria-hidden="true">g.</span><strong>기기로움</strong></div>
         <button type="button" class="mobile-toggle" :aria-expanded="mobileOpen" aria-controls="admin-side-nav" @click="mobileOpen = !mobileOpen">관리 메뉴 {{ mobileOpen ? '접기' : '열기' }} <v-icon aria-hidden="true">{{ mobileOpen ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon></button>
         <nav id="admin-side-nav" aria-label="관리 메뉴" :class="{ expanded: mobileOpen }">
           <button v-for="item in sideItems" :key="item.id" type="button" :aria-current="activeAdminTab === item.id ? 'page' : undefined"
@@ -33,7 +33,7 @@
     <header v-if="!test2" class="admin-v2-hero">
       <div class="admin-v2-hero__left">
         <span class="eyebrow">KIKIROWUM · ADMIN WORKSPACE</span>
-        <h1>기기로운 통합 관리자 대시보드</h1>
+        <h1>기기로움 통합 관리자 대시보드</h1>
         <p class="admin-v2-hero__sub">
           안녕하세요, <strong>{{ adminDisplayName }}</strong> 관리자님. 회원·카탈로그·AI 추천·최저가 수집·공지 및 후보 DB 검수를 한눈에 관리하세요.
         </p>
@@ -50,7 +50,7 @@
     </header>
 
       <div v-if="test2" class="workspace-toolbar">
-        <span class="workspace-toolbar-label">기기로운 운영 센터</span>
+        <span class="workspace-toolbar-label">기기로움 운영 센터</span>
         <div class="workspace-toolbar-actions">
           <v-btn variant="tonal" size="small" :aria-current="activeAdminTab === 'settings' ? 'page' : undefined" @click="selectWorkspaceSection('settings')">관리 설정</v-btn>
           <v-btn variant="text" size="small" @click="themeStore.toggleTheme()">{{ themeStore.isWhite ? '다크 모드' : '라이트 모드' }}</v-btn>
