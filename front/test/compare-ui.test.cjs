@@ -32,10 +32,13 @@ function load(file, mocks = {}) {
 const apiModule = load('api/smartphones.js')
 const deviceImages = load('utils/deviceImages.js')
 const mallLookupBar = load('components/common/MallLookupBar.vue', {
-  '../../utils/shopping.js': load('utils/shopping.js'),
-  './TechIcon.vue': { __esModule: true, default: { setup: () => () => null } }
+  '../../utils/shopping.js': load('utils/shopping.js')
+})
+const comparisonSpecsModal = load('components/ComparisonSpecsModal.vue', {
+  './DeviceSpecsModal.vue': load('components/DeviceSpecsModal.vue')
 })
 const specComponent = load('components/SpecComparison.vue', {
+  './ComparisonSpecsModal.vue': comparisonSpecsModal,
   '../utils/deviceImages.js': deviceImages,
   '../utils/deviceImages': deviceImages,
   './common/MallLookupBar.vue': mallLookupBar,
@@ -225,19 +228,19 @@ test('SpecComparison renders smartwatch category with watch-specific specs and w
   assert.ok(html.includes('조원 제공 참고 데이터'))
 })
 
-test('Differences between products trigger spec-difference and showDiffOnly filters rows', async () => {
-  const t1 = supplementalData.tablets[0]
-  const t2 = supplementalData.tablets.find(t => t.brand === 'apple')
+test('Differences-only mode filters detail rows inside the modal', async () => {
+  const products = [mockSamsungPhone, mockApplePhone]
+  const all = await renderTable({ products, count: 2, category: 'smartphone' })
+  const differences = await renderTable({ products, count: 2, category: 'smartphone', showDiffOnly: true })
+  const labels = html => [...html.matchAll(/<span class="spec-label-text">([^<]+)<[/]span>/g)].map(match => match[1])
 
-  const htmlAll = await renderTable({ products: [t1, t2], count: 2, category: 'tablet' })
-  assert.ok(htmlAll.includes('spec-difference'))
-  assert.ok(htmlAll.includes('값 다름'))
-
-  const htmlDiffOnly = await renderTable({ products: [t1, t2], count: 2, category: 'tablet', showDiffOnly: true })
-  assert.ok(htmlDiffOnly.includes('spec-difference'))
+  assert.ok(labels(all).includes('화면 주사율'))
+  assert.ok(!labels(differences).includes('화면 주사율'))
+  assert.ok(labels(differences).includes('저장 용량'))
+  assert.doesNotMatch(differences, /값 다름|spec-difference/)
 })
 
-test('SpecComparison renders Apple-style independent vertical columns, and collapsed detailed accordion by default', async () => {
+test('SpecComparison renders core cards and a closed detail dialog', async () => {
   const html = await renderTable({ products: [mockSamsungPhone, mockApplePhone], count: 2, category: 'smartphone' })
   assert.ok(html.includes('apple-columns-grid hero-row'))
   assert.ok(html.includes('product-visual-pedestal'))
@@ -246,20 +249,14 @@ test('SpecComparison renders Apple-style independent vertical columns, and colla
   assert.ok(html.includes('spec-icon-holder'))
   assert.ok(html.includes('spec-headline-val'))
   assert.ok(html.includes('spec-sub-caption'))
-  assert.ok(html.includes('aria-expanded="false"'))
-  assert.ok(html.includes('상세 사양표 모두 보기'))
-  assert.ok(html.includes('id="detailed-spec-panel"'))
-  assert.ok(html.includes('aria-hidden="true"'))
-  assert.ok(!html.includes('detailed-panel is-open'))
-
-  const beforePanel = html.slice(0, html.indexOf('id="detailed-spec-panel"'))
-  assert.ok(!beforePanel.includes('<table'))
-  assert.ok(!beforePanel.includes('값 다름'))
-
-  const htmlExpanded = await renderTable({ products: [mockSamsungPhone, mockApplePhone], count: 2, category: 'smartphone', defaultExpanded: true })
-  assert.ok(htmlExpanded.includes('aria-expanded="true"'))
-  assert.ok(htmlExpanded.includes('상세 사양표 접기'))
-  assert.ok(htmlExpanded.includes('detailed-panel is-open'))
+  assert.match(html, /aria-haspopup="dialog" aria-controls="compare-detailed-specs"/)
+  assert.match(html, /상세 사양표 보기/)
+  assert.match(html, /<dialog id="compare-detailed-specs"[^>]*aria-labelledby="compare-specs-title"/)
+  assert.doesNotMatch(html, /<dialog[^>]*\sopen(?:[\s=>])/)
+  const dialog = html.match(/<dialog[^>]*>([\s\S]*?)<[/]dialog>/)?.[1]
+  assert.match(dialog, /상세 사양표 닫기/)
+  assert.match(dialog, /차이 있는 항목만 보기/)
+  assert.match(dialog, /<table/)
 })
 
 test('SpecComparison supports 3-slot comparison in sticky header, hero columns, and visual specs', async () => {
@@ -275,6 +272,32 @@ test('SpecComparison visual spec blocks respect showDiffOnly filter', async () =
   const countBlocks = (s) => (s.match(/visual-spec-block/g) || []).length
   assert.ok(countBlocks(htmlAll) > 0)
   assert.ok(countBlocks(htmlDiff) < countBlocks(htmlAll))
+})
+
+test('Smartphone storage and weight compare independently of color and launch date', async () => {
+  const peer = {
+    ...mockApplePhone,
+    storage_gb: mockSamsungPhone.storage_gb,
+    weight_g: mockSamsungPhone.weight_g
+  }
+  const compare = async (product, showDiffOnly) => {
+    const html = await renderTable({ products: [mockSamsungPhone, product], count: 2, category: 'smartphone', showDiffOnly })
+    return { html, core: html.match(/<section class="visual-specs-area"[\s\S]*?<\/section>/)?.[0] }
+  }
+
+  const all = await compare(peer, false)
+  assert.match(all.core, />저장 용량</)
+  assert.match(all.core, />무게</)
+  assert.doesNotMatch(all.core, /오닉스 블랙|내추럴 티타늄|2024-01-30|2023-10-13/)
+
+  const same = await compare(peer, true)
+  assert.doesNotMatch(same.core, />저장 용량<|>무게</)
+  assert.match(same.html, />색상</)
+  assert.match(same.html, />국내 출시일</)
+
+  const different = await compare(mockApplePhone, true)
+  assert.match(different.core, />저장 용량</)
+  assert.match(different.core, />무게</)
 })
 
 test('deviceImages enforces official_render_only policy with exact model and DB color matching and SVG fallback', async () => {
@@ -677,7 +700,7 @@ test('deviceImages Plus-model name lookup does not collide with non-Plus base mo
   assert.equal(deviceImages.isOfficialRender(s10PlusByName), true)
 })
 
-test('SpecComparison renders objective verdict badges inside detailed panel and handles string telephoto specs', async () => {
+test('SpecComparison renders only lead tags inside the detail dialog and handles string telephoto specs', async () => {
   const phoneWithStrTele = {
     ...mockSamsungPhone,
     details_json: {
@@ -688,47 +711,40 @@ test('SpecComparison renders objective verdict badges inside detailed panel and 
   const html = await renderTable({
     products: [phoneWithStrTele, mockApplePhone],
     count: 2,
-    category: 'smartphone',
-    defaultExpanded: true
+    category: 'smartphone'
   })
 
   assert.ok(html.includes('10MP 광학 3배 줌'))
-  const beforePanel = html.slice(0, html.indexOf('id="detailed-spec-panel"'))
-  const afterPanel = html.slice(html.indexOf('id="detailed-spec-panel"'))
-  assert.ok(!beforePanel.includes('verdict-badge'))
-  assert.ok(afterPanel.includes('기기 1 우세'))
-  assert.ok(afterPanel.includes('동등'))
-  assert.ok(afterPanel.includes('비교 불가'))
-  assert.ok(afterPanel.includes('spec-cell-lead'))
+  const dialog = html.match(/<dialog[^>]*>([\s\S]*?)<[/]dialog>/)?.[1]
+  assert.match(dialog, /class="cell-lead-tag"[^>]*>우세</)
+  assert.match(dialog, /comparison-lead-cell/)
+  assert.doesNotMatch(dialog, /값 다름|동등|비교 불가|맞춤 추천|내 성향 핵심/)
 })
 
-test('CatalogComparison compiles cleanly and exposes verdict & performance comparison markup', () => {
+test('CatalogComparison uses the shared detail dialog with lead tags and performance rows', () => {
   const source = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8')
   const compiled = compileScript(parse(source).descriptor, { id: 'test-catalog-compare', inlineTemplate: true }).content
+  assert.ok(compiled.includes('ComparisonSpecsModal'))
   assert.ok(compiled.includes('하드웨어 실측 성능 비교 (동일 프로토콜)'))
-  assert.ok(compiled.includes('객관적 사양 비교 · 개인화 미적용'))
-  assert.ok(compiled.includes('verdict-badge'))
   assert.ok(compiled.includes('cell-lead-tag'))
   assert.ok(compiled.includes('performanceComparisons'))
+  assert.doesNotMatch(compiled, /verdict-badge|cell-personal-tag|비교 불가|값 다름/)
 })
 
 test('comparison detailed table rowheaders and group headings use dual-theme tokens to preserve dark-mode contrast', () => {
   const globalCss = fs.readFileSync(path.join(root, 'styles/global.css'), 'utf8').replace(/\r\n/g, '\n')
   const homeThemeCss = fs.readFileSync(path.join(root, 'styles/home-theme.css'), 'utf8').replace(/\r\n/g, '\n')
   const catalogVue = fs.readFileSync(path.join(root, 'components/CatalogComparison.vue'), 'utf8').replace(/\r\n/g, '\n')
-  const specVue = fs.readFileSync(path.join(root, 'components/SpecComparison.vue'), 'utf8').replace(/\r\n/g, '\n')
 
   const legacyIdx = globalCss.indexOf('.comparison-table tbody th{background:#f7f8fa')
   const overrideIdx = globalCss.indexOf('.comparison-table tbody th {\n  background: var(--card-inner, #f7f8fa);')
   assert.ok(overrideIdx > legacyIdx && overrideIdx !== -1, 'global.css must override legacy #f7f8fa tbody th background with theme token')
   assert.ok(catalogVue.includes('th[scope="row"] { min-width: 106px; background: var(--card-inner, #fafafa); color: var(--text, #111111); }'))
   assert.ok(catalogVue.includes('.group-heading, .group-heading th { background: var(--fill2, #f5f5f7); color: var(--text, #111111); }'))
-  assert.ok(catalogVue.includes('.verdict-personal-key {\n  color: var(--sem-ok-ink, #047857);'))
-  assert.ok(specVue.includes('.verdict-personal-key {\n  color: var(--sem-ok-ink, #047857);'))
   assert.ok(homeThemeCss.includes("[data-home-theme='dark'] .comparison-table th[scope=\"row\"]"))
 })
 
-test('SpecComparison renders personalized badges only when personalizedActive is true', async () => {
+test('SpecComparison displays personalization outside the detail dialog', async () => {
   const insights = {
     profile_summary: {
       has_profile: true,
@@ -748,7 +764,6 @@ test('SpecComparison renders personalized badges only when personalizedActive is
     products: [mockSamsungPhone, mockApplePhone],
     count: 2,
     category: 'smartphone',
-    defaultExpanded: true,
     personalizedActive: false,
     personalizedInsights: insights
   })
@@ -761,16 +776,15 @@ test('SpecComparison renders personalized badges only when personalizedActive is
     products: [mockSamsungPhone, mockApplePhone],
     count: 2,
     category: 'smartphone',
-    defaultExpanded: false,
     personalizedActive: true,
     personalizedInsights: insights
   })
-  assert.ok(htmlOn.includes('내 성향 핵심'))
   assert.ok(htmlOn.includes('맞춤 추천'))
   assert.ok(htmlOn.includes('내 성향 1순위 추천'))
   assert.ok(htmlOn.includes('is-personal-preferred'))
   assert.ok(htmlOn.includes('is-personal-win-box'))
-  assert.ok(htmlOn.includes('detailed-panel is-open'))
-  assert.ok(htmlOn.includes('verdict-personal-key'))
-  assert.ok(htmlOn.includes('cell-personal-tag'))
+  const dialog = htmlOn.match(/<dialog[^>]*>([\s\S]*?)<[/]dialog>/)?.[1]
+  assert.match(dialog, /class="cell-lead-tag"[^>]*>우세</)
+  assert.doesNotMatch(dialog, /맞춤 추천|내 성향 핵심|cell-personal-tag/)
+  assert.doesNotMatch(htmlOn, /<dialog[^>]*\sopen(?:[\s=>])/)
 })

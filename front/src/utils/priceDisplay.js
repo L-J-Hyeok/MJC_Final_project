@@ -63,32 +63,33 @@ export function formatPriceAmount(price, { emptyText = '가격 정보 없음', i
   return `${formatted} (개발용 가격)`
 }
 
-export function formatPriceYearMonth(price, now = new Date()) {
+function priceTimestamp(price, now) {
   if (!price || isPriceExpired(price, now)) return null
   const raw = price.observed_at || price.checked_at
   if (!raw) return null
-  const d = new Date(raw)
-  if (Number.isNaN(d.getTime())) return null
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const date = new Date(raw)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export function formatPriceBasis(price, now = new Date()) {
+  const date = priceTimestamp(price, now)
+  if (!date) return '가격 기준 시각 미확인'
+  const parts = new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul',
     year: 'numeric',
-    month: 'numeric'
-  }).formatToParts(d)
-  const year = parts.find(p => p.type === 'year')?.value
-  const month = parts.find(p => p.type === 'month')?.value
-  return year && month ? `${year}년 ${Number(month)}월 수집` : null
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    hourCycle: 'h23'
+  }).formatToParts(date)
+  const value = type => Number(parts.find(part => part.type === type)?.value)
+  return `${value('year')}년 ${value('month')}월 ${value('day')}일 ${value('hour')}시 가격 기준`
 }
 
 export function formatPriceTypeLabel(price, { emptyText = '가격 정보 없음', now = new Date() } = {}) {
   if (!price || isPriceExpired(price, now)) return emptyText
   if (isVerifiedPrice(price, now)) return '수집 당시 참고 가격 · 배송비 포함'
-  if (isDanawaReferencePrice(price)) {
-    const base = price.color_scope === 'capacity_common'
-      ? '모델·용량 기준 수집 당시 참고 가격'
-      : DANAWA_REFERENCE_LABEL
-    const ym = formatPriceYearMonth(price, now)
-    return ym ? `${base} (${ym})` : base
-  }
+  if (isDanawaReferencePrice(price)) return DANAWA_REFERENCE_LABEL
   if (price.price_source === 'official_launch') return '개발용 공식 출고가 · 실제 판매가 아님'
   if (price.price_source === 'reference_sale') return '개발용 참고가 · 구매 조건 미검증'
   if (price.development_only === true) return '개발용 가격 · 실제 판매가 아님'
@@ -108,22 +109,21 @@ export function formatPriceNotice(price, now = new Date()) {
 
 export function getDanawaProductUrl(price, now = new Date()) {
   if (!price || isPriceExpired(price, now)) return null
-  const candidate = price.danawa_product_url || null
+  const candidate = price.danawa_product_url || price.product_url
   if (typeof candidate !== 'string' || !candidate.trim()) return null
   try {
     const parsed = new URL(candidate)
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null
+    const supported = parsed.protocol === 'https:' || parsed.protocol === 'http:'
+    const danawaHost = parsed.hostname === 'danawa.com' || parsed.hostname.endsWith('.danawa.com')
+    return supported && danawaHost && !parsed.username && !parsed.password ? parsed.href : null
   } catch {
     return null
   }
 }
 
 export function formatPriceCheckedAt(price, now = new Date()) {
-  if (!price || isPriceExpired(price, now)) return '정보 없음'
-  const raw = price.observed_at || price.checked_at
-  if (!raw) return '정보 없음'
-  const d = new Date(raw)
-  if (Number.isNaN(d.getTime())) return '정보 없음'
+  const d = priceTimestamp(price, now)
+  if (!d) return '정보 없음'
   return d.toLocaleString('ko-KR', {
     timeZone: 'Asia/Seoul',
     year: 'numeric',

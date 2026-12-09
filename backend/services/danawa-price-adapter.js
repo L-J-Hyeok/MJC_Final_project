@@ -50,7 +50,7 @@ const DANAWA_CLI_COMPATIBILITY = Object.freeze({
   ]),
   mallPricesCapability: Object.freeze({
     supportsPerSellerBreakdownInCli: false,
-    reason: 'danawa-cli v3.0.0 search returns only single product-level minPrice; per-mall offers (Coupang, 11st, Gmarket, official store) reside on Danawa detail/ajax endpoints.',
+    reason: 'danawa-cli v3.0.0 search returns only single product-level minPrice; per-mall offers reside on Danawa detail/ajax endpoints.',
     danawaMallCompareEndpoint: 'https://prod.danawa.com/info/ajax/getAllPriceCompareMallList.ajax.php',
     kikirowumStorageSupportsMultiSeller: true,
   }),

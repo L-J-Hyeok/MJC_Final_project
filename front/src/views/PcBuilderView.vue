@@ -830,14 +830,13 @@
                     </div>
                     <div class="pc-mall-group">
                       <a
-                        v-for="mall in getPartMallLinks(activeBuild.parts[cat.key])"
-                        :key="mall.id"
-                        :href="mall.url"
+                        v-if="!activeBuild.parts[cat.key].specs_json?.is_igpu"
+                        :href="getPartDanawaUrl(activeBuild.parts[cat.key])"
                         target="_blank"
                         rel="noopener noreferrer"
                         class="pc-mall-link"
                       >
-                        {{ mall.shortLabel }}
+                        다나와
                       </a>
                     </div>
                   </div>
@@ -1325,7 +1324,8 @@ import { useStore } from 'vuex'
 import PriorityRankerBar from '../components/PriorityRankerBar.vue'
 import { useHomeTheme } from '../composables/useHomeTheme'
 import { request } from '../api/client'
-import { buildShoppingMallLinks } from '../utils/shopping'
+import { buildDanawaSearchUrl } from '../utils/shopping'
+import { getDanawaProductUrl } from '../utils/priceDisplay'
 import { getPcPartFallbackSvg, getPcPartInsight, getPcPartSpecChips } from '../utils/pcPartVisuals'
 import ReviewMediaShelf from '../components/common/ReviewMediaShelf.vue'
 import {
@@ -1716,14 +1716,8 @@ function formatManWon(n) {
   return `${Math.round(Number(n || 0) / 10000).toLocaleString('ko-KR')}만 원`
 }
 
-function getPartMallLinks(part) {
-  if (!part || part.specs_json?.is_igpu) return []
-  const links = buildShoppingMallLinks({ brandName: part.brand, name: part.model_name }).slice(0, 3)
-  const directUrl = part.reference_price?.product_url
-  if (directUrl && links[0]?.id === 'danawa') {
-    links[0] = { ...links[0], url: directUrl, shortLabel: '다나와 상품 보기' }
-  }
-  return links
+function getPartDanawaUrl(part) {
+  return getDanawaProductUrl(part.reference_price) || buildDanawaSearchUrl({ name: part.model_name, brand: part.brand })
 }
 
 function getPartImageSrc(catKey, part) {

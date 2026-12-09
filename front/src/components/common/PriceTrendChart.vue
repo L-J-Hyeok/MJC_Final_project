@@ -396,6 +396,11 @@ function formatAxisDate(isoDate) {
   cursor: pointer;
 }
 
+.ptrend--comparison .ptrend__toggle {
+  width: min(100%, 150px);
+  margin-inline: auto;
+}
+
 .ptrend__toggle:hover {
   border-color: var(--acc, #1d6ef5);
   color: var(--acc, #1d6ef5);

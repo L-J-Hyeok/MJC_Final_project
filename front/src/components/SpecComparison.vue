@@ -210,30 +210,8 @@
                 :brand="product.brand || ''"
                 :danawa-url="category === 'smartphone' ? getDanawaUrl(product) : null"
               />
-              <small v-if="category === 'smartphone' && product.seller_price_summary?.lowest" class="seller-price-mini">
-                참고 최저가 {{ Number(product.seller_price_summary.lowest.total_krw).toLocaleString('ko-KR') }}원 · {{ product.seller_price_summary.lowest.seller_name }} ({{ formatPriceCheckedAt(product.seller_price_summary.lowest) }})
-              </small>
-              <details v-if="category === 'smartphone' && product.seller_price_summary" class="seller-price-disclosure">
-                <summary>판매처별 조회 가격 · 구매 조건 확인 필요</summary>
-                <ul>
-                  <li v-for="offer in product.latest_prices_by_seller" :key="offer.observation_id">
-                    {{ offer.seller_name }}:
-                    <template v-if="offer.is_expired">가격 만료</template>
-                    <template v-else>
-                      {{ Number(offer.amount_krw).toLocaleString('ko-KR') }}원
-                      · {{ offer.shipping_krw == null ? '배송비 미확인' : `배송비 ${Number(offer.shipping_krw).toLocaleString('ko-KR')}원` }}
-                      · {{ offer.eligible ? '구매 조건 확인 가격' : '참고 가격 · 조건 미확인' }}
-                    </template>
-                    <small> · {{ offer.observed_at }}</small>
-                    <a v-if="safeDeviceLink(offer.danawa_product_url)" :href="safeDeviceLink(offer.danawa_product_url)" target="_blank" rel="noopener noreferrer">다나와에서 조건 확인</a>
-                  </li>
-                </ul>
-                <p v-for="seller in product.seller_price_summary.sellers.filter(s => s.status === 'unknown')" :key="seller.seller_key">
-                  {{ seller.seller_name }}: 가격 미확인
-                </p>
-                <small>조회 시점의 참고 정보이며 실제 결제금액은 달라질 수 있습니다.</small>
-              </details>
               <PriceTrendChart
+                class="ptrend--comparison"
                 v-if="category === 'smartphone' && (product.variant_id || product.id)"
                 category="smartphone"
                 :variant-id="product.variant_id || product.id"
@@ -242,9 +220,6 @@
               />
             </div>
 
-            <button type="button" class="hero-change-btn" @click="$emit('change', i)">
-              기기 변경
-            </button>
           </div>
 
           <div v-else key="empty" class="hero-empty-content">
@@ -305,130 +280,89 @@
       </div>
     </section>
 
-    <!-- 4. Progressive Disclosure Accordion Button for Detailed Spec Table -->
-    <div class="detailed-toggle-wrap">
-      <button
-        type="button"
-        class="detail-accordion-btn"
-        :aria-expanded="detailsExpanded"
-        aria-controls="detailed-spec-panel"
-        @click="detailsExpanded = !detailsExpanded"
-      >
-        <span>{{ detailsExpanded ? '상세 사양표 접기' : '상세 사양표 모두 보기' }}</span>
-        <span class="btn-meta">({{ currentCategories.length }}개 영역)</span>
-        <span class="btn-arrow" aria-hidden="true">{{ detailsExpanded ? '⌃' : '⌄' }}</span>
-      </button>
-    </div>
-
-    <!-- 5. Existing Full Detailed Spec Table (Collapsed by default, synchronized with slots & showDiffOnly) -->
-    <div
-      id="detailed-spec-panel"
-      :class="['detailed-panel', { 'is-open': detailsExpanded }]"
-      :aria-hidden="!detailsExpanded"
-      :inert="!detailsExpanded"
+    <ComparisonSpecsModal
+      :label="categoryLabel"
+      :section-count="visibleCategories.length"
+      :can-filter="selectedProducts.length >= 2"
+      :diff-only="showDiffOnly"
+      @update:diff-only="emit('update:showDiffOnly', $event)"
     >
-      <div class="detailed-panel-inner">
-        <div class="comparison-scroll" role="region" aria-label="기기 상세 사양 비교표" tabindex="0">
-          <table :class="['comparison-table', { 'cols-3': slots.length === 3 }]">
-            <caption class="sr-only">기기 간 상세 사양 및 가격 비교표. 값 다름 표시는 차이 안내이며 우열을 의미하지 않습니다.</caption>
-            <thead>
-              <tr>
-                <th scope="col" class="corner-head">
-                  <span class="corner-label">{{ categoryBadge }}</span>
-                  <strong>세부 비교 항목</strong>
-                </th>
-                <th v-for="(product, i) in slots" :key="'th-' + i" scope="col" class="table-col-head">
-                  {{ product ? product.model_name : `기기 ${i + 1} 미선택` }}
+      <p v-if="!visibleCategories.length" class="no-diff-notice">차이가 있는 상세 사양이 없습니다.</p>
+      <div class="comparison-scroll" role="region" aria-label="기기 상세 사양 비교표" tabindex="0">
+        <table :class="['comparison-table', { 'cols-3': slots.length === 3 }]">
+          <caption class="sr-only">기기 간 상세 사양 및 가격 비교표</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="corner-head">
+                <strong>세부 비교 항목</strong>
+              </th>
+              <th v-for="(product, i) in slots" :key="'th-' + i" scope="col" class="table-col-head">
+                {{ product ? product.model_name : `기기 ${i + 1} 미선택` }}
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <template v-for="catGroup in visibleCategories" :key="catGroup.name">
+              <tr class="category-header-row">
+                <th :colspan="slots.length + 1" scope="colgroup">
+                  <span class="category-title">{{ catGroup.name }}</span>
                 </th>
               </tr>
-            </thead>
 
-            <tbody>
-              <template v-for="catGroup in visibleCategories" :key="catGroup.name">
-                <tr class="category-header-row">
-                  <th :colspan="slots.length + 1" scope="colgroup">
-                    <span class="category-title">{{ catGroup.name }}</span>
-                  </th>
-                </tr>
-
-                <tr
-                  v-for="field in catGroup.fields"
-                  :key="field.key"
-                  :class="{ 'spec-difference': differs(field) }"
+              <tr v-for="field in catGroup.fields" :key="field.key">
+                <th scope="row" class="spec-label-cell">
+                  <span class="spec-label-text">{{ field.label }}</span>
+                </th>
+                <td
+                  v-for="(product, i) in slots"
+                  :key="'td-' + field.key + '-' + i"
+                  class="spec-value-cell"
+                  :class="{ 'comparison-lead-cell': isSlotLeader(field, i) }"
                 >
-                  <th scope="row" class="spec-label-cell">
-                    <div class="spec-label-wrap">
-                      <span class="spec-label-text">{{ field.label }}</span>
-                      <span v-if="differs(field)" class="difference-label">값 다름</span>
-                      <span
-                        v-if="personalizedActive && isPersonalKeyField(field)"
-                        class="verdict-badge verdict-personal-key"
-                        :title="personalFieldReason(field) || '사용자 성향 핵심 항목'"
+                  <template v-if="product">
+                    <div class="spec-value-wrap">
+                      <a
+                        v-if="field.href && field.href(product)"
+                        :href="field.href(product)"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="spec-external-link"
                       >
-                        내 성향 핵심
+                        {{ field.format(product) }}
+                      </a>
+                      <span v-else :class="{ 'is-unknown': isUnknown(field.format(product)) }">
+                        {{ field.format(product) }}
                       </span>
                       <span
-                        v-else-if="fieldVerdict(field)"
-                        :class="['verdict-badge', `verdict-${verdictTone(fieldVerdict(field))}`]"
-                        :title="fieldVerdict(field).basis"
-                      >
-                        {{ verdictText(fieldVerdict(field)) }}
-                      </span>
+                        v-if="isSlotLeader(field, i)"
+                        class="cell-lead-tag"
+                        :title="SMARTPHONE_VERDICT_SPECS[field.key].basis"
+                      >우세</span>
                     </div>
-                  </th>
-                  <td
-                    v-for="(product, i) in slots"
-                    :key="'td-' + field.key + '-' + i"
-                    :class="['spec-value-cell', { 'spec-cell-lead': isSlotLeader(field, i), 'spec-cell-personal-lead': isPersonalWinnerSlot(field, product) }]"
-                  >
-                    <template v-if="product">
-                      <div class="spec-value-wrap">
-                        <a
-                          v-if="field.href && field.href(product)"
-                          :href="field.href(product)"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="spec-external-link"
-                        >
-                          {{ field.format(product) }}
-                        </a>
-                        <span v-else :class="{ 'is-unknown': isUnknown(field.format(product)) }">
-                          {{ field.format(product) }}
-                        </span>
-                        <span v-if="isPersonalWinnerSlot(field, product)" class="cell-lead-tag cell-personal-tag">맞춤 추천</span>
-                        <span v-else-if="isSlotLeader(field, i)" class="cell-lead-tag">우세</span>
-                      </div>
-                    </template>
-                    <template v-else>
-                      <div class="spec-value-wrap">
-                        <span class="cell-empty">-</span>
-                      </div>
-                    </template>
-                  </td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-        </div>
+                  </template>
+                  <template v-else>
+                    <div class="spec-value-wrap">
+                      <span class="cell-empty">-</span>
+                    </div>
+                  </template>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
       </div>
-    </div>
+    </ComparisonSpecsModal>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { reactive, computed } from 'vue'
+import ComparisonSpecsModal from './ComparisonSpecsModal.vue'
 import MallLookupBar from './common/MallLookupBar.vue'
 import PriceTrendChart from './common/PriceTrendChart.vue'
 import { safeDeviceLink } from '../utils/deviceDetail.js'
-import {
-  verdictTone,
-  verdictText,
-  normalizePersonalFieldKey,
-  isPersonalKeyFieldFor,
-  personalFieldReasonFor,
-  isPersonalWinnerFor,
-  personalWinHighlightsFor
-} from '../utils/comparePersonalizationHelpers.js'
+import { personalWinHighlightsFor } from '../utils/comparePersonalizationHelpers.js'
 import {
   resolveDeviceImage,
   isOfficialRender,
@@ -445,7 +379,9 @@ import {
   formatPriceTypeLabel as formatPolicyPriceTypeLabel,
   formatPriceNotice as formatPolicyPriceNotice,
   getDanawaProductUrl,
-  formatPriceCheckedAt
+  formatPriceBasis,
+  isDanawaReferencePrice,
+  isVerifiedPrice
 } from '../utils/priceDisplay.js'
 
 const props = defineProps({
@@ -454,17 +390,12 @@ const props = defineProps({
   count: { type: Number, default: 2 },
   showDiffOnly: { type: Boolean, default: false },
   category: { type: String, default: 'smartphone' },
-  defaultExpanded: { type: Boolean, default: false },
   personalizedActive: { type: Boolean, default: false },
   personalizedInsights: { type: Object, default: null }
 })
 
-const emit = defineEmits(['select', 'remove', 'change', 'select-variant'])
+const emit = defineEmits(['select', 'remove', 'select-variant', 'update:showDiffOnly'])
 
-const detailsExpanded = ref(props.defaultExpanded || props.personalizedActive)
-watch(() => props.personalizedActive, (active) => {
-  if (active) detailsExpanded.value = true
-})
 const failedImages = reactive({})
 const loadedImages = reactive({})
 
@@ -480,8 +411,6 @@ const categoryLabel = computed(() => {
   if (props.category === 'smartwatch') return '스마트워치'
   return '스마트폰'
 })
-
-const categoryBadge = computed(() => `${categoryLabel.value} 비교`)
 
 function isLoaded(key) {
   if (typeof window === 'undefined') return true
@@ -677,9 +606,12 @@ function formatPriceNoteShort(p) {
     if (p && p.launch_price_krw) {
       return `국내 신품 최저가 미확인 · 출시 출고가 ${Number(p.launch_price_krw).toLocaleString('ko-KR')}원 (참고)`
     }
-    return '국내 신품 최저가 미확인 · 하단 쇼핑몰에서 실시간 확인'
+    return '국내 신품 최저가 미확인 · 다나와에서 실시간 확인'
   }
-  return formatPolicyPriceTypeLabel(p.price, { emptyText: '국내 신품 최저가 미확인 · 하단 쇼핑몰에서 실시간 확인' })
+  if (isVerifiedPrice(p.price) || (isDanawaReferencePrice(p.price) && isReferenceOrDevPrice(p.price))) {
+    return formatPriceBasis(p.price)
+  }
+  return formatPolicyPriceTypeLabel(p.price, { emptyText: '국내 신품 최저가 미확인 · 다나와에서 실시간 확인' })
 }
 
 function formatSupplementalPriceShort(p) {
@@ -700,7 +632,7 @@ function formatPriceType(p) {
 
 function formatPriceDate(p) {
   if (!p || !p.price) return '정보 없음'
-  return formatPriceCheckedAt(p.price)
+  return formatPriceBasis(p.price)
 }
 
 function formatPriceNotice(p) {
@@ -931,7 +863,7 @@ const smartphoneVisualSpecs = [
     key: 'storage',
     icon: 'mdi-sd',
     value: p => p.storage_gb ? formatStorageLabel(p.storage_gb) : '정보 없음',
-    caption: p => displayColor(p) ? `저장 용량 · ${displayColor(p)}` : '저장 용량'
+    caption: () => '저장 용량'
   },
   {
     key: 'battery',
@@ -966,7 +898,7 @@ const smartphoneVisualSpecs = [
     key: 'weight',
     icon: 'mdi-scale-balance',
     value: p => weightGVal(p) ? `${weightGVal(p)}g` : '정보 없음',
-    caption: p => p.released_on_kr ? `국내 출시 ${p.released_on_kr}` : '무게 및 출시일'
+    caption: () => '무게'
   }
 ]
 
@@ -1305,65 +1237,21 @@ const SMARTPHONE_VERDICT_SPECS = {
   nfc: { type: 'bool', get: p => (typeof detailsOf(p).nfc === 'boolean' ? detailsOf(p).nfc : null), basis: 'NFC 지원 여부 기준' },
   waterproof: { type: 'num', higher: true, get: p => parseIpRank(detailsOf(p).ip_rating), basis: '공식 방수·방진(IP) 등급 기준' },
   bluetooth: { type: 'num', higher: true, get: p => parseBtNum(detailsOf(p).bluetooth), basis: 'Bluetooth 규격 버전 기준' },
-  chipset: { type: 'none', basis: '칩셋 명칭만으로 우열을 단정하지 않으며 동일 기준 실측 자료가 필요합니다.' },
-  rear_camera: { type: 'none', basis: '화소 수만으로 종합 카메라 화질 우열을 판정하지 않습니다.' },
-  ultrawide_camera: { type: 'none', basis: '화소 수만으로 종합 카메라 화질 우열을 판정하지 않습니다.' },
-  telephoto_camera: { type: 'none', basis: '렌즈 구성 차이만 표시하며 종합 화질 우열은 실측 자료가 필요합니다.' },
-  front_camera: { type: 'none', basis: '화소 수만으로 종합 카메라 화질 우열을 판정하지 않습니다.' },
-  screen_inches: { type: 'none', basis: '화면 크기는 휴대성·시인성 선호에 따라 달라 우열을 단정하지 않습니다.' }
 }
 
-function fieldVerdict(f) {
-  if (props.category !== 'smartphone') return null
-  const activeEntries = slots.value.map((p, idx) => ({ p, idx })).filter(x => Boolean(x.p))
-  if (activeEntries.length < 2) return null
-  const rule = SMARTPHONE_VERDICT_SPECS[f.key]
-  if (!rule) return null
-  if (rule.type === 'none') {
-    return { status: 'not_comparable', leader_indices: [], basis: rule.basis }
-  }
-  const rawVals = activeEntries.map(x => rule.get(x.p))
+function isSlotLeader(field, slotIndex) {
+  const rule = Object.hasOwn(SMARTPHONE_VERDICT_SPECS, field.key) && SMARTPHONE_VERDICT_SPECS[field.key]
+  if (props.category !== 'smartphone' || !rule || selectedProducts.value.length < 2 || !slots.value[slotIndex]) return false
+
+  const values = selectedProducts.value.map(rule.get)
+  const value = rule.get(slots.value[slotIndex])
   if (rule.type === 'bool') {
-    if (rawVals.some(v => typeof v !== 'boolean')) {
-      return { status: 'not_comparable', leader_indices: [], basis: '지원 여부가 확인되지 않은 기기가 있어 비교할 수 없습니다.' }
-    }
-    if (!rawVals.includes(true) || !rawVals.includes(false)) {
-      return { status: 'tie', leader_indices: [], basis: '비교 대상의 지원 여부가 동등합니다.' }
-    }
-    const leaders = activeEntries.filter((_, i) => rawVals[i] === true).map(x => x.idx)
-    const status = activeEntries.length === 2 && leaders.length === 1 ? (leaders[0] === activeEntries[0].idx ? 'a_leads' : 'b_leads') : 'leader'
-    return { status, leader_indices: leaders, basis: rule.basis }
+    return values.every(item => typeof item === 'boolean') && value === true && values.includes(false)
   }
-  if (rawVals.some(v => v == null || !Number.isFinite(v))) {
-    return { status: 'not_comparable', leader_indices: [], basis: '일부 기기의 사양 정보가 없어 비교할 수 없습니다.' }
-  }
-  const maxVal = Math.max(...rawVals)
-  const minVal = Math.min(...rawVals)
-  if (maxVal === minVal) {
-    return { status: 'tie', leader_indices: [], basis: '비교 대상의 수치가 동등합니다.' }
-  }
-  const target = rule.higher ? maxVal : minVal
-  const leaders = activeEntries.filter((_, i) => rawVals[i] === target).map(x => x.idx)
-  const status = activeEntries.length === 2 && leaders.length === 1 ? (leaders[0] === activeEntries[0].idx ? 'a_leads' : 'b_leads') : 'leader'
-  return { status, leader_indices: leaders, basis: rule.basis }
-}
-
-function isSlotLeader(f, slotIdx) {
-  const v = fieldVerdict(f)
-  return Boolean(v && Array.isArray(v.leader_indices) && v.leader_indices.includes(slotIdx))
-}
-
-function isPersonalKeyField(f) {
-  return isPersonalKeyFieldFor(props.personalizedActive, props.personalizedInsights, f.key)
-}
-
-function personalFieldReason(f) {
-  return personalFieldReasonFor(props.personalizedActive, props.personalizedInsights, f.key)
-}
-
-function isPersonalWinnerSlot(f, product) {
-  const pid = product ? String(product.variant_id || product.id || '') : ''
-  return isPersonalWinnerFor(props.personalizedActive, props.personalizedInsights, f.key, pid)
+  if (!values.every(Number.isFinite)) return false
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  return min !== max && value === (rule.higher ? max : min)
 }
 
 const VISUAL_SPEC_FIELD_KEYS = {
@@ -1622,7 +1510,6 @@ const visibleCategories = computed(() => {
 
 .col-remove-link:hover {
   color: var(--sem-err-ink, #b42318);
-  text-decoration: underline;
 }
 
 .hero-product-content,
@@ -1896,44 +1783,6 @@ const visibleCategories = computed(() => {
   color: var(--sem-warn-ink, #92400e);
 }
 
-.seller-price-mini,
-.seller-price-disclosure {
-  font-size: 10.5px;
-  line-height: 1.45;
-  color: var(--mute, #71717a);
-  max-width: 100%;
-}
-
-.seller-price-disclosure summary {
-  cursor: pointer;
-  font-size: 10.5px;
-  color: var(--mute, #71717a);
-  list-style-position: inside;
-}
-
-.seller-price-disclosure ul {
-  margin: 6px 0 4px;
-  padding-left: 14px;
-  text-align: left;
-  font-size: 10.5px;
-}
-
-.hero-change-btn {
-  background: transparent;
-  border: 1px solid var(--line2, #d4d4d8);
-  border-radius: 9999px;
-  padding: 8px 20px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text, #111111);
-  cursor: pointer;
-}
-
-.hero-change-btn:hover {
-  background: var(--fill2, #f5f5f7);
-  border-color: var(--acc, #111111);
-}
-
 .hero-select-btn {
   background: var(--acc, #111111);
   border: 1px solid var(--acc, #111111);
@@ -2036,70 +1885,6 @@ const visibleCategories = computed(() => {
   font-size: 18px;
 }
 
-/* 4. Detailed Table Progressive Disclosure Button */
-.detailed-toggle-wrap {
-  display: flex;
-  justify-content: center;
-  padding: 12px 0 32px;
-}
-
-.detail-accordion-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 28px;
-  border-radius: 9999px;
-  border: 1px solid var(--acc, #111111);
-  background: var(--card, #ffffff);
-  color: var(--text, #111111);
-  font-size: 15px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.detail-accordion-btn:hover {
-  background: var(--acc, #111111);
-  color: #ffffff;
-}
-
-.btn-meta {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.72;
-}
-
-.btn-arrow {
-  font-size: 16px;
-  line-height: 1;
-}
-
-/* 5. Smooth Grid Collapse for Detailed Spec Table */
-.detailed-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease;
-  pointer-events: none;
-}
-
-.detailed-panel.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  pointer-events: auto;
-  margin-bottom: 24px;
-}
-
-.detailed-panel-inner {
-  overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .detailed-panel {
-    transition: none !important;
-  }
-}
-
 .comparison-scroll {
   overflow-x: auto;
   border: 1px solid var(--line, #e5e5e7);
@@ -2127,15 +1912,6 @@ const visibleCategories = computed(() => {
   padding: 16px 20px;
   text-align: left;
   border-bottom: 1px solid var(--line, #e5e5e7);
-}
-
-.corner-label {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--mute, #71717a);
-  margin-bottom: 4px;
 }
 
 .table-col-head {
@@ -2178,14 +1954,6 @@ const visibleCategories = computed(() => {
   vertical-align: middle;
   text-align: left;
   border-bottom: 1px solid var(--line, #f0f0f2);
-}
-
-.spec-label-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  width: 100%;
 }
 
 .spec-label-text {
@@ -2234,87 +2002,6 @@ const visibleCategories = computed(() => {
 
 .spec-external-link:hover {
   color: var(--acc, #3f3f46);
-}
-
-.difference-label {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--acc3-ink, #c2410c);
-  background: var(--acc3-soft, rgba(234, 88, 12, 0.1));
-  border: 1px solid var(--acc3-border, rgba(234, 88, 12, 0.28));
-  padding: 2px 8px;
-  border-radius: 9999px;
-  white-space: nowrap;
-  line-height: 1.4;
-  letter-spacing: -0.01em;
-  flex-shrink: 0;
-}
-
-.verdict-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 9999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.4;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.verdict-lead {
-  color: var(--sem-ok-ink, #0f766e);
-  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.12));
-}
-
-.verdict-tie {
-  color: var(--text2, #52525b);
-  background: var(--fill2, #f2f2f5);
-}
-
-.verdict-muted {
-  color: var(--mute, #71717a);
-  border: 1px solid var(--line, #e5e5e7);
-  background: transparent;
-}
-
-.verdict-personal-key {
-  color: var(--sem-ok-ink, #047857);
-  background: var(--sem-ok-bg, rgba(16, 185, 129, 0.15));
-  border: 1px solid rgba(16, 185, 129, 0.45);
-}
-
-.spec-cell-lead {
-  font-weight: 700;
-  background: var(--fill2, #f5f5f7);
-}
-
-.spec-cell-personal-lead {
-  font-weight: 700;
-  background: rgba(16, 185, 129, 0.14);
-  box-shadow: inset 4px 0 0 #10b981, inset 0 0 0 1px rgba(16, 185, 129, 0.36);
-}
-
-.cell-lead-tag {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: 9999px;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--text2, #475569);
-  background: var(--fill2, rgba(100, 116, 139, 0.14));
-  border: 1px solid var(--line2, rgba(100, 116, 139, 0.25));
-}
-
-.cell-personal-tag {
-  color: #ffffff;
-  background: #059669;
-  border-color: #059669;
 }
 
 @media (max-width: 800px) {

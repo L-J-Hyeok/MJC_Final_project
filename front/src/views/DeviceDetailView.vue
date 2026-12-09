@@ -38,16 +38,19 @@
       </section>
       <aside class="detail-insights" aria-label="가격 추이와 관련 뉴스">
         <div class="hero-price-box">
-          <template v-if="price"><strong class="hero-price-main">{{ price.text }}</strong><span class="hero-price-note warn">{{ price.scope==='capacity_common' ? '모델·용량 기준 수집 당시 참고 가격' : price.scope==='group' ? '동일 가격 그룹의 수집 당시 참고 가격' : '선택 옵션의 수집 당시 참고 가격' }}</span><small class="seller-price-mini">{{ price.seller_name || '판매처 정보 없음' }} · {{ formatPriceCheckedAt(price) }}</small></template>
+          <template v-if="price">
+            <strong class="hero-price-main">{{ price.text }}</strong>
+            <span class="hero-price-note">{{ formatPriceBasis(price) }}</span>
+          </template>
           <template v-else><strong class="hero-price-main">{{ selecting ? '선택한 가격 확인 중' : !sku && skus.length ? '옵션을 선택해 주세요' : '가격 정보 없음' }}</strong><span class="hero-price-note">확인되지 않은 가격을 추정해 표시하지 않습니다.</span></template>
-          <MallLookupBar compact :name="model.model_name" :brand="model.brand || ''" :danawa-url="safeDeviceLink(price?.product_url)"/>
+          <MallLookupBar compact :name="model.model_name" :brand="model.brand || ''" :danawa-url="getDanawaProductUrl(price)"/>
           <small class="seller-price-mini">조회 당시 참고 정보 · 현재 최저가·재고 보장 아님</small>
         <div v-if="showCompareAction" class="detail-compare-float">
           <router-link class="hero-change-btn" :to="compareRoute">다른 기기와 비교하기 <span aria-hidden="true">↗</span></router-link>
         </div>
         </div>
         <section class="detail-price-panel" aria-label="선택 구성의 최저가 추이">
-          <PriceTrendChart v-if="sku" v-show="!selecting" always-open :category="model.category" :model-id="model.model_id" :variant-id="model.category==='smartphone' ? sku.sku_id : null" :sku-id="model.category==='smartphone' ? null : sku.sku_id" :danawa-url="safeDeviceLink(price?.product_url)"/>
+          <PriceTrendChart v-if="sku" v-show="!selecting" always-open :category="model.category" :model-id="model.model_id" :variant-id="model.category==='smartphone' ? sku.sku_id : null" :sku-id="model.category==='smartphone' ? null : sku.sku_id" :danawa-url="getDanawaProductUrl(price)"/>
           <p v-if="selecting" class="option-notice" role="status">선택한 구성의 가격 추이를 준비하고 있습니다.</p>
           <template v-else-if="!sku"><h2>최저가 추이</h2><p class="option-notice">{{ skus.length ? '옵션을 선택하면 해당 구성의 가격 추이를 확인할 수 있습니다.' : '공개된 제품 옵션이 없어 가격 추이를 표시할 수 없습니다.' }}</p></template>
           <p class="trend-disclaimer">수집 시점의 참고 가격이며 현재 최저가·재고를 보장하지 않습니다.</p>
@@ -111,7 +114,7 @@ import { useRecentDevices } from '../composables/useRecentDevices'
 import { useSavedStore } from '../composables/useCatalogStore.js'
 import { skuValue } from '../utils/catalogComparison'
 import { detailOptionGroups, matchingDetailSkus, planDetailOption } from '../utils/deviceDetailOptions'
-import { formatPriceCheckedAt } from '../utils/priceDisplay'
+import { formatPriceBasis, getDanawaProductUrl } from '../utils/priceDisplay'
 import { deviceCategories, detailSelection, loadDeviceDetail, deviceSpecRows, detailCompareRoute, safeDeviceLink, skuLabel, detailPrice, detailVisualSpecs, detailImageBounds } from '../utils/deviceDetail'
 
 const route = useRoute(), router = useRouter(), api = createCatalogApi(request)

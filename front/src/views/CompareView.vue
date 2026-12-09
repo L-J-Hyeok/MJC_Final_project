@@ -221,12 +221,11 @@
         :products="selectedProducts"
         :catalog="currentCatalog"
         :count="count"
-        :show-diff-only="showDiffOnly"
+        v-model:show-diff-only="showDiffOnly"
         :category="activeCategory"
         :personalized-active="personalizedActive"
         :personalized-insights="personalizedInsights"
         @select="openPicker"
-        @change="openPicker"
         @remove="removeSlot"
         @select-variant="onSelectVariant"
       />
@@ -263,7 +262,6 @@
             AI {{ currentCategoryLabel }} 맞춤 추천 받기 →
           </router-link>
         </div>
-        <p>• ‘값 다름’ 표시는 기기 간 사양 차이를 안내하며, 더 우수한 제품이라는 뜻이 아닙니다.</p>
         <p>• 스마트폰은 검증된 공식 카탈로그 데이터베이스를 연동하며, 미공개(pending) 모델은 노출되지 않습니다.</p>
 
         <p>• 일반 스펙 비교는 AI를 호출하지 않으며, 공개 제품 카탈로그에서 직접 불러옵니다.</p>
@@ -968,14 +966,12 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: var(--text, #111111);
   margin-left: 10px;
-  text-decoration: underline;
 }
 .retry-btn {
   background: none;
   border: none;
   color: inherit;
   font-weight: 700;
-  text-decoration: underline;
   margin-left: 12px;
   cursor: pointer;
 }
@@ -1390,13 +1386,11 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 650;
   color: var(--sem-ok-ink, #047857);
-  text-decoration: underline;
   cursor: pointer;
 }
 .personal-login-link {
   font-weight: 700;
   color: var(--sem-ok-ink, #047857);
-  text-decoration: underline;
 }
 .personal-report-card {
   margin-top: 18px;
@@ -1480,7 +1474,6 @@ onBeforeUnmount(() => {
 .compare-to-recommend-link {
   font-weight: 700;
   color: var(--acc, #111111);
-  text-decoration: underline;
   white-space: nowrap;
 }
 .spec-qmark {
@@ -1593,8 +1586,6 @@ onBeforeUnmount(() => {
 }
 .detail-compare-float .float-diff-btn:hover {
   transform: translateY(-1px);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .detail-compare-float .float-diff-btn[aria-pressed="true"] {
   background: var(--acc, #0077ff);
@@ -1641,4 +1632,10 @@ onBeforeUnmount(() => {
     width: 100%;
   }
 }
+.compare-page :deep(.mall-price-link:hover),
+.compare-page :deep(.mall-price-link:focus-visible),
+.compare-page :deep(.ptrend__ext-link:hover) {
+  text-decoration: none;
+}
+
 </style>

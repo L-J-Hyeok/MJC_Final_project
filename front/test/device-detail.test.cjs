@@ -236,7 +236,7 @@ test('category-specific specs retain false and SKU values while hiding other cat
  assert.equal(helpers.deviceSpecRows('earbuds',data,sku).find(row=>row.key==='anc').text,'미지원')
 })
 test('detail renders one device, exact comparison link, escaped text and historical price labels',async()=>{
- const html=await render();assert(html.includes('핵심 사양'));assert(html.includes('상세 사양'));assert(html.includes('123,000원'));assert(html.includes('수집 당시 참고 가격'))
+ const html=await render();assert(html.includes('핵심 사양'));assert(html.includes('상세 사양'));assert(html.includes('123,000원'));assert(html.includes('2026년 11월 24일 9시 가격 기준'))
  assert(html.includes('&lt;script&gt;'));assert(!html.includes('<script>'));assert(html.includes('90000505'));assert(html.includes('다른 기기와 비교하기'));assert(!html.includes('VS'));assert(!html.includes('상대 기기'))
 })
 test('404/hidden and network failure are distinct, invalid category does not fetch, no options is readable',async()=>{

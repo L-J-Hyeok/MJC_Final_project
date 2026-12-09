@@ -7,7 +7,7 @@ const preview = require('../services/smartphone-price-preview');
 const upgrade = require('../services/upgrade-advisor');
 const now = new Date('2026-11-13T03:00:00Z');
 const variant = { variant_id: '1', smartphone_id: '1', brand: 'samsung', model_name: 'Galaxy S24', domestic_model_number: 'SM-S921N', storage_gb: 256, ram_gb: 8, color: '마블 그레이', phone_verified: true, variant_verified: true };
-const offer = { seller_key: 'coupang', seller_name: '쿠팡', seller_product_url: 'https://www.coupang.com/test-only', product_name: '삼성 갤럭시 S24 SM-S921N 256GB RAM 8GB 마블 그레이 자급제', amount_krw: 800000, shipping_krw: 3000, unconditional: true, in_stock: true, is_new: true, is_unlocked: true, conditions_text: 'Mock only' };
+const offer = { seller_key: '11st', seller_name: '11번가', seller_product_url: 'https://www.11st.co.kr/test-only', product_name: '삼성 갤럭시 S24 SM-S921N 256GB RAM 8GB 마블 그레이 자급제', amount_krw: 800000, shipping_krw: 3000, unconditional: true, in_stock: true, is_new: true, is_unlocked: true, conditions_text: 'Mock only' };
 const feed = { product_code: '12345678', maker: '삼성전자', observed_at: now.toISOString(), offers: [offer] };
 function prepare(overrides = {}, extra = {}) { return sellers.prepareSellerObservations(variant, { ...feed, ...extra, offers: [{ ...offer, ...overrides }] }, { now }); }
 module.exports = { variant, offer, feed, now }; // Shared only by isolated-DB harness.
@@ -23,6 +23,8 @@ test('seller extraction preserves exact matched options and links, rejects other
 });
 test('seller allowlist distinguishes manufacturer store from certified reseller', () => {
   assert.equal(prepare({ seller_key: 'unknown' }).accepted.length, 0);
+  assert.equal(prepare({ seller_key: 'coupang', seller_name: '쿠팡', seller_product_url: 'https://www.coupang.com/test-only' }).accepted.length, 0);
+  assert.equal(prepare({ seller_key: 'naver', seller_name: '네이버', seller_product_url: 'https://search.shopping.naver.com/test-only' }).accepted.length, 0);
   assert.equal(prepare({ seller_key: 'samsung', seller_name: '삼성공식인증점' }).accepted.length, 0);
   assert.equal(prepare({ seller_key: 'samsung', seller_name: '삼성닷컴' }).accepted.length, 0);
   assert.equal(prepare({ seller_key: 'samsung', seller_name: '삼성닷컴', seller_product_url: 'https://www.samsung.com/sec/test' }).accepted.length, 1);
@@ -45,7 +47,7 @@ test('latest per seller precedes eligibility; price updates change lowest stored
   const a2 = { ...a, id: 3, amount_krw: 820000, observed_at: new Date(now.getTime()+1000) };
   assert.equal(catalog.selectBestPrice([a,b,a2],new Date(now.getTime()+2000)).selected.seller_name,'G마켓');
   const gone = { ...a2,id:4,in_stock:false };
-  assert.equal(catalog.selectBestPrice([a,b,gone],new Date(now.getTime()+2000)).selected.seller_name,'쿠팡');
+  assert.equal(catalog.selectBestPrice([a,b,gone],new Date(now.getTime()+2000)).selected.seller_name,'11번가');
   assert.equal(catalog.selectBestPrice([a,b],new Date(now.getTime()+86400000)).selected.total_krw,803000);
 });
 test('stored seller price flows into candidate DTO, budget and upgrade comparison without AI price generation', () => {
@@ -70,7 +72,7 @@ test('designated seller summary distinguishes unknown, expired, and overall Dana
   const p = catalog.evaluateObservation({id:1,...prepare().accepted[0]},now);
   const s = sellers.summarizeSellerPrices([p]);
   assert.equal(s.lowest.total_krw,803000);
-  assert.equal(s.sellers.filter(x=>x.status==='unknown').length,4);
+  assert.equal(s.sellers.filter(x=>x.status==='unknown').length,3);
   assert.equal(s.overall_danawa_minimum_krw,null);
 });
 test('transaction writer preserves history, deduplicates exact observations and rolls back failed batch (mock DB)', async () => {

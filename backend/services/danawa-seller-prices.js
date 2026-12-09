@@ -3,9 +3,8 @@
 const { createHash } = require('node:crypto');
 const adapter = require('./danawa-price-adapter');
 const matcher = require('./danawa-price-matcher');
-const DEFAULT_SELLERS = Object.freeze(['coupang', 'gmarket', '11st', 'samsung', 'apple']);
+const DEFAULT_SELLERS = Object.freeze(['gmarket', '11st', 'samsung', 'apple']);
 const SELLERS = Object.freeze({
-  coupang: { names: ['쿠팡', 'Coupang'], hosts: ['coupang.com'], type: 'marketplace' },
   gmarket: { names: ['G마켓', 'Gmarket', '지마켓'], hosts: ['gmarket.co.kr'], type: 'marketplace' },
   '11st': { names: ['11번가'], hosts: ['11st.co.kr'], type: 'marketplace' },
   samsung: { names: ['삼성닷컴'], hosts: ['samsung.com'], type: 'manufacturer_store' },

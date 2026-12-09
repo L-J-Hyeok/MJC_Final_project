@@ -80,6 +80,7 @@ test('PcBuilderView renders natural language input, 3-step wizard, owned PC diag
       useHomeTheme: () => ({ current: 'dark' })
     },
     '../utils/shopping': shopping,
+    '../utils/priceDisplay': load('utils/priceDisplay.js'),
     '../utils/pcPartVisuals': pcPartVisuals,
     '../api/pc': {
       recommendPcBuilds: async () => ({
@@ -125,6 +126,7 @@ test('PcBuilderView interactive mount integrates cleanly with real backend engin
       useHomeTheme: () => ({ current: 'dark' })
     },
     '../utils/shopping': shopping,
+    '../utils/priceDisplay': load('utils/priceDisplay.js'),
     '../utils/pcPartVisuals': pcPartVisuals,
     '../api/pc': {
       recommendPcBuilds: async payload => ({ data: backendEngine.recommendPcBuilds(payload) }),

@@ -46,6 +46,7 @@ function loadSfcOrModule(relPath, cache = {}) {
 const SpecComparison = loadSfcOrModule('components/SpecComparison.vue').default
 const RecommendationResult = loadSfcOrModule('components/RecommendationResult.vue').default
 const priceDisplay = loadSfcOrModule('utils/priceDisplay.js')
+const MallLookupBar = loadSfcOrModule('components/common/MallLookupBar.vue').default
 
 async function renderSpecComparison(props) {
   const app = vue.createSSRApp(SpecComparison, props)
@@ -86,9 +87,8 @@ const EXPIRED_DANAWA_PRICE = {
   expires_at: new Date(Date.now() - 60 * 1000).toISOString(),
 }
 
-test('SpecComparison renders 다나와 수집 당시 참고 가격, link, checked timestamp, disclaimer, and hides expired prices', async () => {
+test('SpecComparison renders the price basis hour, Danawa link and disclaimer and hides expired prices', async () => {
   const html = await renderSpecComparison({
-    defaultExpanded: true,
     category: 'smartphone',
     products: [
       {
@@ -115,6 +115,8 @@ test('SpecComparison renders 다나와 수집 당시 참고 가격, link, checke
   })
 
   assert.ok(html.includes('918,000원'))
+  assert.ok(html.includes('2026년 11월 12일 15시 가격 기준'))
+  assert.ok(!html.includes('모델·용량 기준 수집 당시 참고 가격'))
   assert.ok(html.includes('다나와 수집 당시 참고 가격'))
   assert.ok(html.includes('실제 최종 결제가격'))
   assert.ok(html.includes('https://prod.danawa.com/info/?pcode=33921003'))
@@ -169,15 +171,27 @@ test('priceDisplay helper treats expired 24h prices strictly as null / 가격 �
   assert.equal(priceDisplay.formatPriceAmount(EXPIRED_DANAWA_PRICE, { emptyText: '가격 정보 없음' }), '가격 정보 없음')
   assert.equal(priceDisplay.getDanawaProductUrl(EXPIRED_DANAWA_PRICE), null)
   assert.equal(priceDisplay.formatPriceCheckedAt(EXPIRED_DANAWA_PRICE), '정보 없음')
+  assert.equal(priceDisplay.formatPriceBasis(EXPIRED_DANAWA_PRICE), '가격 기준 시각 미확인')
 })
 
-test('seller prices display designated minimum, unknown shipping, expiry and missing sellers', async () => {
+test('comparison omits the seller disclosure even when historical offers are returned', async () => {
   const row = { observation_id:'1', seller_name:'쿠팡', amount_krw:800000, shipping_krw:null, observed_at:'2026-11-13T03:00:00Z', eligible:false, is_expired:false, danawa_product_url:'https://prod.danawa.com/info/?pcode=12345678' }
   const html = await renderSpecComparison({ category:'smartphone', products:[{
     variant_id:'1',model_name:'Galaxy S24',price:null,
     latest_prices_by_seller:[row,{...row,observation_id:'2',seller_name:'G마켓',is_expired:true}],
     seller_price_summary:{lowest:null,sellers:[{seller_key:'11st',seller_name:'11번가',status:'unknown'}]}
   },null] })
-  for(const text of ['판매처별 조회 가격','배송비 미확인','가격 만료','11번가: 가격 미확인','800,000']) assert.ok(html.includes(text),text)
-  assert.ok(!html.includes('지정 판매처 중 최저가:'))
+  assert.doesNotMatch(html, /판매처별 조회 가격|배송비 미확인|11번가: 가격 미확인|800,000/)
+})
+
+test('the live price lookup text is the only link and opens Danawa', async () => {
+  for (const direct of ['https://prod.danawa.com/info/?pcode=12345678', 'https://www.coupang.com/vp/products/123']) {
+    const html = await renderToString(vue.createSSRApp(MallLookupBar, { brand: 'Samsung', name: 'Galaxy S24', danawaUrl: direct }))
+    assert.equal((html.match(/<a /g) || []).length, 1)
+    assert.match(html, /<a [^>]*>\s*실시간 가격조회\s*<[/]a>/)
+    assert.match(html, /target="_blank"/)
+    assert.doesNotMatch(html, /쿠팡|네이버|coupang\.com|naver\.com/)
+    assert.match(html, direct.includes('prod.danawa.com') ? /prod\.danawa\.com\/info/ : /search\.danawa\.com\/dsearch\.php\?k1=Samsung%20Galaxy%20S24/)
+  }
+  assert.equal(priceDisplay.formatPriceBasis({ observed_at: '2026-11-30T15:15:00Z' }), '2026년 12월 1일 0시 가격 기준')
 })

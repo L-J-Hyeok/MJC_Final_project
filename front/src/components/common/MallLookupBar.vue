@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { buildShoppingMallLinks, resolveBrandInfo } from '../../utils/shopping.js'
-import TechIcon from './TechIcon.vue'
+import { buildDanawaSearchUrl } from '../../utils/shopping.js'
+import { getDanawaProductUrl } from '../../utils/priceDisplay.js'
 
 const props = defineProps({
   name: {
@@ -26,22 +26,8 @@ const props = defineProps({
   },
 })
 
-const links = computed(() => {
-  const info = resolveBrandInfo(props.brand)
-  const baseLinks = buildShoppingMallLinks({
-    name: props.name,
-    brandName: info.name,
-    brandSlug: info.slug,
-    officialWebsite: info.officialWebsite,
-  }).slice(0, 3)
-
-  if (props.danawaUrl) {
-    return baseLinks.map((mall) =>
-      mall.id === 'danawa' ? { ...mall, url: props.danawaUrl } : mall,
-    )
-  }
-  return baseLinks
-})
+const link = computed(() => getDanawaProductUrl({ danawa_product_url: props.danawaUrl }) ||
+  buildDanawaSearchUrl({ name: props.name, brand: props.brand }))
 
 function onAnchorClick(e) {
   if (props.stopPropagation) {
@@ -51,74 +37,57 @@ function onAnchorClick(e) {
 </script>
 
 <template>
-  <div class="mall-bar" :class="{ 'is-compact': compact }" aria-label="실시간 쇼핑몰 최저가 자동 검색">
-    <span class="mall-bar__label">실시간 가격조회</span>
-    <div class="mall-bar__links">
-      <a
-        v-for="mall in links"
-        :key="mall.id"
-        :href="mall.url"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="mall-chip"
-        @click="onAnchorClick"
-      >
-        <TechIcon :name="mall.id" :size="11" />
-        <span>{{ mall.shortLabel || (mall.id === 'danawa' ? '다나와' : mall.id === 'naver' ? '네이버' : '쿠팡') }}</span>
-      </a>
-    </div>
+  <div class="mall-bar" :class="{ 'is-compact': compact }">
+    <a
+      :href="link"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="실시간 가격조회 · 다나와 새 탭"
+      class="mall-price-link"
+      @click="onAnchorClick"
+    >
+      실시간 가격조회
+    </a>
   </div>
 </template>
 
 <style scoped>
 .mall-bar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0;
   width: 100%;
-  flex-wrap: wrap;
+  padding: 6px 0;
 }
 
 .mall-bar.is-compact {
   justify-content: center;
-  gap: 6px;
   padding: 4px 0 6px;
 }
 
-.mall-bar__label {
-  font-size: 12px;
-  color: var(--mute, #71717a);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.mall-bar__links {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.mall-chip {
+.mall-price-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--hairline-strong, var(--line2, rgba(148, 163, 184, 0.28)));
-  background: var(--g-alt, var(--card-inner, #f8fafc));
-  color: var(--text, #111111);
-  font-size: 12px;
+  padding: 5px 11px;
+  border: 1px solid var(--line2, #d4d4d8);
+  border-radius: 9999px;
+  background: var(--card-inner, #ffffff);
+  color: var(--text2, #3f3f46);
+  font-size: 12.5px;
   font-weight: 600;
-  text-decoration: none !important;
+  line-height: 1.4;
+  text-decoration: none;
   white-space: nowrap;
-  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.mall-chip:hover {
-  border-color: var(--acc, #0077ff);
-  color: var(--acc, #0077ff);
+.mall-price-link:hover,
+.mall-price-link:focus-visible {
+  border-color: var(--acc, #111111);
+  color: var(--text, #111111);
+  text-decoration: underline;
+}
+
+.mall-price-link:focus-visible {
+  outline: 2px solid var(--acc2, #0284c7);
+  outline-offset: 2px;
 }
 </style>

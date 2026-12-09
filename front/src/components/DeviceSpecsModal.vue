@@ -1,7 +1,21 @@
 <template>
-  <dialog ref="dialog" id="device-detailed-specs" class="spec-modal" aria-modal="true" aria-labelledby="device-specs-title" aria-describedby="device-specs-option" @cancel.prevent="close" @close="restore" @click="backdrop">
+  <dialog
+    :id="`${idPrefix}-detailed-specs`"
+    ref="dialog"
+    class="spec-modal"
+    :class="{ 'spec-modal--wide': wide }"
+    aria-modal="true"
+    :aria-labelledby="`${idPrefix}-specs-title`"
+    :aria-describedby="optionLabel ? `${idPrefix}-specs-option` : undefined"
+    @cancel.prevent="close"
+    @close="restore"
+    @click="backdrop"
+  >
     <header class="spec-modal-header">
-      <div class="spec-modal-heading"><h2 id="device-specs-title">{{ modelName }} 상세 사양</h2><p id="device-specs-option">{{ optionLabel || '모델 공통 사양' }}</p></div>
+      <div class="spec-modal-heading">
+        <h2 :id="`${idPrefix}-specs-title`">{{ modelName }} 상세 사양</h2>
+        <p v-if="optionLabel" :id="`${idPrefix}-specs-option`">{{ optionLabel }}</p>
+      </div>
       <button ref="closeButton" type="button" class="spec-modal-close" aria-label="상세 사양표 닫기" autofocus @click="close"><span aria-hidden="true">×</span></button>
     </header>
     <div class="spec-modal-body" tabindex="0" role="region" aria-label="상세 사양과 출처"><slot/></div>
@@ -11,7 +25,12 @@
 <script setup>
 import { ref, onBeforeUnmount } from 'vue'
 
-defineProps({ modelName: { type: String, required: true }, optionLabel: { type: String, default: '' } })
+defineProps({
+  modelName: { type: String, required: true },
+  optionLabel: { type: String, default: '모델 공통 사양' },
+  idPrefix: { type: String, default: 'device' },
+  wide: { type: Boolean, default: false }
+})
 const dialog = ref(null), closeButton = ref(null)
 let trigger = null, unlock = null
 
@@ -69,6 +88,7 @@ defineExpose({ open, close })
 
 <style scoped>
 .spec-modal{width:min(760px,calc(100% - 32px));max-width:none;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;border:1px solid var(--line2);border-radius:20px;background:var(--surface-white);color:var(--text);font:inherit;overflow:hidden;overflow-wrap:anywhere}
+.spec-modal--wide{width:min(1120px,calc(100% - 32px))}
 .spec-modal[open]{display:flex;flex-direction:column}
 .spec-modal::backdrop{background:color-mix(in srgb,var(--bg) 78%,transparent)}
 .spec-modal-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-shrink:0;padding:24px;border-bottom:1px solid var(--line)}
