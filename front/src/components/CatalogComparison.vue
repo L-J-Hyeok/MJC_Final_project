@@ -175,7 +175,7 @@
             :is="slotDetailRoute(slot) ? 'router-link' : 'div'"
             :to="slotDetailRoute(slot) || undefined"
             class="pedestal"
-            :class="{ 'pedestal-clickable': Boolean(slotDetailRoute(slot)) }"
+            :class="{ 'pedestal-clickable': Boolean(slotDetailRoute(slot)), 'pedestal--empty': !slot.modelId }"
             :title="slotDetailRoute(slot) ? `${modelFor(slot)?.model_name} 상세 페이지 보기` : undefined"
           >
             <img v-if="imageUrl(slot, index)" :key="imageUrl(slot, index)" :src="imageUrl(slot, index)"
@@ -1182,8 +1182,9 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
 }
 .col-utility { min-height: 36px; font-size: .82rem; color: var(--text2, #65656b); }
 .pedestal { height: 260px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #475569; background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f5f9 100%); border: 1px solid var(--line, #e5e5e7); border-radius: 18px; margin-bottom: 22px; }
+.pedestal--empty { background: var(--card-inner, #f1f5f9); color: var(--text2, #475569); }
 .pedestal img { max-width: 90%; max-height: 92%; object-fit: contain; }
-.device-column h3 { font-size: clamp(1rem, 2.2vw, 1.65rem); line-height: 1.2; color: var(--text, #111111); }
+.device-column > h3 { font-size: 24px; line-height: 1.2; color: var(--text, #111111); }
 .hero-row { --option-tracks: var(--option-desktop-rows); }
 .device-column {
   display: grid;
@@ -1247,7 +1248,8 @@ small, .muted { color: var(--mute, #65656b); font-size: .8rem; font-weight: 400;
 .color-swatch-dot { width: 10px; height: 10px; border-radius: 9999px; flex-shrink: 0; border: 1px solid rgba(148, 163, 184, 0.4); }
 .option-chips button[aria-pressed="true"] { background: var(--acc, #111111); color: #ffffff; border-color: var(--acc, #111111); font-weight: 700; }
 .option-chips button:disabled { opacity: .45; }
-.device-select { border-radius: 999px; border: 1px solid var(--line2, currentColor); color: var(--text, #111111); padding: 7px 14px; margin: 8px 0; background: transparent; cursor: pointer; }
+.device-select { max-inline-size: 100%; min-block-size: 40px; border-radius: 999px; border: 1px solid var(--line2, currentColor); color: var(--text, #111111); padding: 7px 14px; margin: 8px 0 0; background: var(--card, #ffffff); cursor: pointer; overflow-wrap: anywhere; }
+.device-select:focus-visible { outline: 2px solid var(--text, #111111); outline-offset: 2px; }
 .hero-price { display: grid; gap: 3px; margin: 14px 0; justify-items: center; color: var(--text, #111111); }
 .hero-price strong { font-size: clamp(.9rem, 1.7vw, 1.25rem); color: var(--text, #111111); }
 .seller-price-mini { font-size: 10.5px; color: var(--mute, #71717a); line-height: 1.4; }
@@ -1516,6 +1518,7 @@ a { color: inherit; text-decoration: none; font-size: .83rem; }
 }
 @media (max-width: 560px) {
   .device-grid { column-gap: 12px; }
+  .device-column > h3 { font-size: 18px; }
   .specs-matrix { row-gap: 12px; }
   .spec-headline-val { font-size: 15px; }
 }
@@ -1569,6 +1572,7 @@ td a, th small { display: block; }
   .toolbar-pickers { width: 100%; min-width: 0; }
   .quick-field { width: 100%; min-width: 0; }
   .quick-select { min-width: 0; flex: 1; max-width: 100%; }
+  .pedestal--empty { padding-inline: 8px; }
   .device-select { padding-inline: 8px; font-size: .8rem; }
   th, td { padding: 8px; }
   .option-chips button, .option-value-chip { padding-inline: 6px; }
@@ -1653,6 +1657,7 @@ td a, th small { display: block; }
 }
 .catalog-model-link {
   color: inherit;
+  font-size: inherit;
   text-decoration: none;
 }
 .catalog-model-link:hover {

@@ -222,14 +222,10 @@
 
           </div>
 
-          <div v-else key="empty" class="hero-empty-content">
-            <button type="button" :class="['empty-visual-pedestal', `pedestal-${category}`]" @click="$emit('select', i)">
-              <v-icon icon="mdi-plus" size="30" />
-              <span>비교할 기기 선택</span>
-            </button>
-            <h2 class="hero-model-name muted">선택된 기기 없음</h2>
-            <p class="hero-model-sub">비교할 {{ categoryLabel }}을 추가하세요</p>
-            <button type="button" class="hero-select-btn" @click="$emit('select', i)">
+          <div v-else key="empty" :class="['product-visual-pedestal', 'empty-visual-pedestal', `pedestal-${category}`]">
+            <v-icon :icon="emptyDeviceIcons[category] || emptyDeviceIcons.smartphone" size="62" aria-hidden="true" />
+            <small>선택된 기기 없음</small>
+            <button type="button" class="hero-select-btn" :aria-label="'기기 ' + (i + 1) + ' 선택'" @click="$emit('select', i)">
               기기 선택
             </button>
           </div>
@@ -401,6 +397,7 @@ const emit = defineEmits(['select', 'remove', 'select-variant', 'update:showDiff
 
 const failedImages = reactive({})
 const loadedImages = reactive({})
+const emptyDeviceIcons = { smartphone: 'mdi-cellphone', tablet: 'mdi-tablet', smartwatch: 'mdi-watch' }
 
 const slots = computed(() => {
   const targetLen = Math.min(3, Math.max(2, props.count))
@@ -1515,8 +1512,7 @@ const visibleCategories = computed(() => {
   color: var(--sem-err-ink, #b42318);
 }
 
-.hero-product-content,
-.hero-empty-content {
+.hero-product-content {
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -1640,30 +1636,16 @@ const visibleCategories = computed(() => {
 }
 
 .empty-visual-pedestal {
-  width: 100%;
-  height: 224px;
-  border: 1.5px dashed var(--line2, #d4d4d8);
-  border-radius: 16px;
-  background: var(--fill, #fafafa);
-  display: flex;
+  background: var(--card-inner, #f1f5f9);
+  color: var(--text2, #475569);
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--mute, #71717a);
-  font-size: 13px;
-  cursor: pointer;
-  margin-bottom: 22px;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  gap: 6px;
+  overflow-wrap: anywhere;
 }
 
-.empty-visual-pedestal.pedestal-smartphone {
-  height: 260px;
-}
-
-.empty-visual-pedestal:hover {
-  border-color: var(--acc, #111111);
-  color: var(--text, #111111);
+.empty-visual-pedestal small {
+  color: var(--mute, #65656b);
+  font-size: .8rem;
 }
 
 .hero-model-name {
@@ -1673,11 +1655,6 @@ const visibleCategories = computed(() => {
   color: var(--text, #111111);
   margin: 0 0 6px;
   word-break: keep-all;
-}
-
-.hero-model-name.muted {
-  color: var(--mute, #71717a);
-  font-weight: 600;
 }
 
 .hero-model-sub {
@@ -1787,15 +1764,20 @@ const visibleCategories = computed(() => {
 }
 
 .hero-select-btn {
-  background: var(--acc, #111111);
-  border: 1px solid var(--acc, #111111);
-  border-radius: 9999px;
-  padding: 9px 22px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #ffffff;
+  max-inline-size: 100%;
+  min-block-size: 40px;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line2, currentColor);
+  border-radius: 999px;
+  padding: 7px 14px;
+  color: var(--text, #111111);
   cursor: pointer;
-  margin-top: 6px;
+  margin-top: 8px;
+}
+
+.hero-select-btn:focus-visible {
+  outline: 2px solid var(--text, #111111);
+  outline-offset: 2px;
 }
 
 /* Divider */
@@ -2007,6 +1989,17 @@ const visibleCategories = computed(() => {
   color: var(--acc, #3f3f46);
 }
 
+@media (max-width: 600px) {
+  .product-visual-pedestal.empty-visual-pedestal {
+    padding-inline: 8px;
+  }
+
+  .hero-select-btn {
+    padding-inline: 8px;
+    font-size: .8rem;
+  }
+}
+
 @media (max-width: 800px) {
   .sticky-compare-bar {
     top: 60px;
@@ -2030,13 +2023,11 @@ const visibleCategories = computed(() => {
     gap: 12px;
   }
 
-  .product-visual-pedestal,
-  .empty-visual-pedestal {
+  .product-visual-pedestal {
     height: 164px;
   }
 
-  .product-visual-pedestal.pedestal-smartphone,
-  .empty-visual-pedestal.pedestal-smartphone {
+  .product-visual-pedestal.pedestal-smartphone {
     height: 208px;
   }
 
